@@ -47,14 +47,16 @@ from floorplan_engine.drawing.layers import (
     PLUMBING_LAYERS,
     TEXT_SMALL_MM,
     WIRING_LAYERS,
+    add_text,
     new_document,
     text_width,
     wrap,
 )
 from floorplan_engine.drawing.lighting import draw_lighting, lighting_model, switch_table
 from floorplan_engine.drawing.mounting import bends_table, fixings_table, lane_turns
-from floorplan_engine.drawing.panel import devices_table, draw_panel_front, fit_panel, panel_notes
-from floorplan_engine.drawing.plan import RoomArea, add_text, draw_plan
+from floorplan_engine.drawing.panel import draw_panel_front, fit_panel
+from floorplan_engine.drawing.panel_table import devices_table, panel_notes
+from floorplan_engine.drawing.plan import RoomArea, draw_plan
 from floorplan_engine.drawing.plan_legend import plan_legend_variants
 from floorplan_engine.drawing.plumbing import draw_plumbing, fixtures_table, pipes_table
 from floorplan_engine.drawing.plumbing_legend import legend_variants

@@ -8,7 +8,8 @@ from ezdxf.entities.text import Text
 from ezdxf.filemanagement import new
 
 from floorplan_engine.drawing.ids import object_id
-from floorplan_engine.drawing.panel import device_rows, draw_panel_front, fit_panel, panel_notes
+from floorplan_engine.drawing.panel import draw_panel_front, fit_panel
+from floorplan_engine.drawing.panel_table import device_rows, panel_notes
 from floorplan_engine.electrical.panel import build_panel
 from floorplan_engine.electrical.panel_text import DEVICE_LEGEND
 from floorplan_engine.model.geometry import Vec

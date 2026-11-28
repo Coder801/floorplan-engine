@@ -52,7 +52,8 @@ from matplotlib.path import Path as MplPath
 from floorplan_engine import __version__
 from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.drawing.layers import A_VPORT
-from floorplan_engine.epd.objects import ObjectInfo, page_objects
+from floorplan_engine.epd.object_info import ObjectInfo
+from floorplan_engine.epd.objects import page_objects
 from floorplan_engine.epd.side import STAGE_OBJECTS, LegendEntry, SideTable
 from floorplan_engine.model.schema import Plan
 from floorplan_engine.sheets.document import sheet_slug

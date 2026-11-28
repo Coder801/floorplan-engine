@@ -6,7 +6,6 @@ leader points to the place).
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -14,17 +13,18 @@ from ezdxf.colors import RGB
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
 
+from floorplan_engine.drawing.elevation_cables import bend_labels, cable_turns, frame_x, quarter_arc
+from floorplan_engine.drawing.elevation_labels import ORD_TEXT, Box, place_label
 from floorplan_engine.drawing.ids import tagged
 from floorplan_engine.drawing.layers import (
     E_ELEV,
     MIN_TEXT_MM,
     TEXT_DIM_MM,
     TEXT_SMALL_MM,
+    add_text,
     text_width,
 )
-from floorplan_engine.drawing.plan import add_text
 from floorplan_engine.electrical.elevations import (
-    CableView,
     WallElevation,
     behind_text,
 )
@@ -62,7 +62,6 @@ SIDE_H = TEXT_SMALL_MM  # line under the heading: view from inside, what is behi
 SIDE_GAP = 1.0
 TITLE_GAP = 3.0
 HEAD = TITLE_H + SIDE_GAP + SIDE_H + TITLE_GAP  # heading above the wall
-ORD_TEXT = TEXT_SMALL_MM  # dimension labels
 ORD_GAP = 0.8  # between neighbouring labels
 TICK = 1.2  # leader up to the bend
 JOG = 2.0  # bend
@@ -71,8 +70,6 @@ DASH, DASH_GAP = 0.8, 0.6  # dashed leaders from an outlet to the scales, sheet 
 
 LOW_TYPES = frozenset({PointType.DATA, PointType.TV})
 DIAL = 0.5  # floor heating controller: dial radius as a share of the symbol half-size
-
-Box = tuple[float, float, float, float]  # x0, y0, x1, y1 in sheet mm
 
 
 def spread(wanted: Sequence[float], gap: float, lo: float, hi: float) -> list[float]:
@@ -241,7 +238,7 @@ def _draw(
     for cable in e.cables:
         if cable.x1 is None:
             by_x.setdefault(cable.x, []).append(cable.run)
-    turns = _turns(e, by_x, lane, scale, on_wall)
+    turns = cable_turns(e, by_x, lane, scale, on_wall)
     cable_boxes: list[Box] = []
     for cable in e.cables:
         color = colors.get(cable.group, DARK)
@@ -253,7 +250,7 @@ def _draw(
             psp.add_arc(
                 centre.as_tuple(),
                 radius,
-                *_quarter(corner - centre),
+                *quarter_arc(corner - centre),
                 dxfattribs={"layer": E_ELEV.name, "lineweight": LW_CABLE, "true_color": color},
             )
             line(Vec(centre.x, corner.y), end, LW_CABLE, color)
@@ -281,7 +278,7 @@ def _draw(
                 hi = turn[0].y
         line(Vec(a.x + dx, lo), Vec(b.x + dx, hi), LW_CABLE, color)
         cable_boxes.append((a.x + dx - CABLE_ROOM, lo, a.x + dx + CABLE_ROOM, hi))
-    bends = _bend_labels(e, turns)
+    bends = bend_labels(e, turns)
     counts: list[tuple[str, Vec, float]] = []  # fixing counts: label, stroke middle, half
     tops = {f.x: max(g.y for g in e.fixings if g.x == f.x) for f in e.fixings}
     for f in e.fixings:
@@ -345,7 +342,7 @@ def _draw(
         half = max(bx.size / 2 / scale, 0.8)
         rect((c.x - half, c.y - half, c.x + half, c.y + half), LW_WALL, BOX, 0xFFFFFF)
         taken.append((c.x - half, c.y - half, c.x + half, c.y + half))
-        _label(bx.label, c, half, taken, text, BOX, lead)
+        place_label(bx.label, c, half, taken, text, BOX, lead)
 
     def circle(cx: float, cy: float, radius: float, lw: int, color: int) -> None:
         psp.add_circle(
@@ -401,7 +398,7 @@ def _draw(
         nums, half = labels.get(key, ([], 0.0))
         labels[key] = ([*nums, p.number], max(half, half_block))
     for (cx, cy), (nums, half) in labels.items():
-        _label(ranges(nums), Vec(cx, cy), half, taken, text, DARK, lead)
+        place_label(ranges(nums), Vec(cx, cy), half, taken, text, DARK, lead)
     # Plumbing: pipe rise from the floor in the network colour, a water outlet is a filled circle,
     # a drain is a circle of the pipe diameter; fixture number as on the "Plumbing" sheet (* =
     # typical height)
@@ -428,188 +425,20 @@ def _draw(
             top_c, top_r = c, rr
         fixtures[v.fixture] = (top_c, top_r, v.number, assumed or v.assumed)
     for c, rr, number, assumed in fixtures.values():
-        _label(f"{number}{'*' if assumed else ''}", c, rr, taken, text, WATER["sewer"], lead)
+        place_label(f"{number}{'*' if assumed else ''}", c, rr, taken, text, WATER["sewer"], lead)
     # Fixing counts and turn radii after the numbers, where there is room
     for note, spot, half in counts:
-        _label(note, spot, half, taken, text, DARK, lead, wall)
+        place_label(note, spot, half, taken, text, DARK, lead, wall)
     for note, arc_mid in bends:
-        _label(note, arc_mid, 0.3, taken, text, DARK, lead, wall)
+        place_label(note, arc_mid, 0.3, taken, text, DARK, lead, wall)
     # Numbers of the far side's outlets come after our own: the spot by the symbol goes to ours
     # first
     for p in e.back:
         c = at(p.x, p.y)
-        _label(str(p.number), c, r + pitch * (p.frame - 1) / 2, taken, text, BACK)
+        place_label(str(p.number), c, r + pitch * (p.frame - 1) / 2, taken, text, BACK)
 
     _ordinates_x(e, scale, x0, floor, w, line, text)
     _ordinates_y(e, scale, x0 + w, floor, top, line, text)
-
-
-Turn = tuple[Vec, float, Vec, Vec]  # arc centre, radius, lane corner, end at the point
-
-
-def _turns(
-    e: WallElevation,
-    by_x: Mapping[float, Sequence[str]],
-    pitch: float,
-    scale: float,
-    at: Callable[[float, float], Vec],
-) -> dict[tuple[str, float], Turn]:
-    """Turns past an opening on the sheet, by (run, drop x): the lanes of one corner bend round
-    one centre, the inner lane (nearest the side the turn goes to) at its bend radius, each
-    outer one a lane further (concentric, like the bundle); the radius never takes more than
-    the arms have. A cable without a radius turns at a sharp corner."""
-    verticals = {(c.run, c.x): c for c in e.cables if c.x1 is None}
-    corners: dict[tuple[float, float, bool, bool], list[CableView]] = {}
-    for c in e.cables:
-        v = verticals.get((c.run, c.x))
-        if c.x1 is None or v is None or c.run not in by_x.get(c.x, ()):
-            continue
-        up = v.y1 > c.y0 + 0.5  # the drop goes up from the turn: a ceiling route
-        corners.setdefault((c.x, c.y0, c.x1 > c.x, up), []).append(c)
-    out: dict[tuple[str, float], Turn] = {}
-    for (x, y, right, up), turning in corners.items():
-        sx, sy = (1.0 if right else -1.0), (1.0 if up else -1.0)
-        runs = by_x[x]
-
-        def lane(c: CableView, runs: Sequence[str] = runs) -> float:
-            return (runs.index(c.run) - (len(runs) - 1) / 2) * pitch
-
-        inner = max(turning, key=lambda c: lane(c) * sx)
-        corner = at(x, y)
-        ix, iy = corner.x + lane(inner), corner.y + lane(inner) * sx * sy
-        reach = min(
-            abs(at(c.x1, y).x - ix) for c in turning if c.x1 is not None
-        )  # the horizontal arm
-        rise = min(
-            abs(at(x, verticals[(c.run, x)].y1 if up else verticals[(c.run, x)].y0).y - iy)
-            for c in turning
-        )
-        r0 = min((inner.radius or 0.0) / scale, reach, rise)
-        centre = Vec(ix + sx * r0, iy + sy * r0)
-        for c in turning:
-            t = (lane(inner) - lane(c)) * sx
-            k = Vec(corner.x + lane(c), iy - sy * t)
-            end = at(c.x1 if c.x1 is not None else x, y).x
-            out[(c.run, x)] = (centre, r0 + t, k, Vec(end, k.y))
-    return out
-
-
-def _quarter(v: Vec) -> tuple[float, float]:
-    """Start and end angle, degrees, of the quarter arc round a centre: the lane corner lies at
-    v from the centre, the arc runs between the two tangent points either side of it."""
-    a = 180.0 if v.x < 0 else 0.0  # the tangent point on the drop
-    b = 270.0 if v.y < 0 else 90.0  # the tangent point on the arm along the wall
-    return (a, b) if (b - a) % 360 == 90 else (b, a)
-
-
-def frame_x(e: WallElevation, scale: float, pitch: float) -> Callable[[float], float]:
-    """Sheet x from the wall start of a drop, chase or fixing (decision 2026-11-17): a symbol
-    is drawn no smaller than MIN_SYMBOL, so a block may be wider on the sheet than on the wall
-    (pitch: sheet mm per post); a spot inside a frame keeps its place in posts, the cable at the
-    side of a block stays at the side of the drawn one."""
-    frames = sorted({(p.x, p.frame) for p in e.points})
-
-    def x_of(x: float) -> float:
-        for cx, n in frames:
-            if abs(x - cx) <= n * POST_PITCH_MM / 2 + 0.5:
-                return cx / scale + (x - cx) / POST_PITCH_MM * pitch
-        return x / scale
-
-    return x_of
-
-
-def _bend_labels(
-    e: WallElevation, turns: Mapping[tuple[str, float], Turn]
-) -> list[tuple[str, Vec]]:
-    """One radius label per turning bundle: "R130–160" inner to outer, "R138" for one cable;
-    with the middle of the outer lane's arc it names."""
-    groups: dict[tuple[float, float], list[tuple[float, Vec, Vec]]] = {}
-    for c in e.cables:
-        turn = turns.get((c.run, c.x))
-        if c.x1 is None or turn is None or c.radius is None:
-            continue
-        centre, radius, corner, _ = turn
-        groups.setdefault((centre.x, centre.y), []).append((radius, corner, centre))
-    out: list[tuple[str, Vec]] = []
-    radii_by = {
-        key: sorted(
-            c.radius
-            for c in e.cables
-            if c.x1 is not None
-            and c.radius is not None
-            and (t := turns.get((c.run, c.x))) is not None
-            and (t[0].x, t[0].y) == key
-        )
-        for key in groups
-    }
-    for key, members in groups.items():
-        _, corner, centre = max(members, key=lambda m: m[0])  # the outer lane
-        lo, hi = radii_by[key][0], radii_by[key][-1]
-        label = f"R{lo:.0f}" if round(lo) == round(hi) else f"R{lo:.0f}–{hi:.0f}"
-        out.append((label, centre + (corner - centre) * math.sqrt(0.5)))
-    return out
-
-
-LABEL_RINGS = 6  # how far a label may go from its symbol, in label heights
-
-
-def _label(
-    s: str,
-    c: Vec,
-    half: float,
-    taken: list[Box],
-    text: Callable[..., None],
-    color: int,
-    lead: Callable[[Vec, Vec], None] | None = None,
-    bounds: Box | None = None,
-) -> None:
-    """Label next to a symbol: right, left, above or below, wherever is free; if none is, further
-    out ring by ring (also the corners), with a dashed leader to the symbol. With bounds (the
-    wall) a moved label stays within them."""
-    tw, th = text_width(s, ORD_TEXT), max(ORD_TEXT, MIN_TEXT_MM)
-    gap = 0.6
-
-    def ring(d: float) -> list[Box]:
-        r = half + d
-        return [
-            (c.x + r, c.y - th / 2, c.x + r + tw, c.y + th / 2),
-            (c.x - r - tw, c.y - th / 2, c.x - r, c.y + th / 2),
-            (c.x - tw / 2, c.y + r, c.x + tw / 2, c.y + r + th),
-            (c.x - tw / 2, c.y - r - th, c.x + tw / 2, c.y - r),
-            (c.x + r, c.y + r, c.x + r + tw, c.y + r + th),
-            (c.x - r - tw, c.y + r, c.x - r, c.y + r + th),
-            (c.x + r, c.y - r - th, c.x + r + tw, c.y - r),
-            (c.x - r - tw, c.y - r - th, c.x - r, c.y - r),
-        ]
-
-    def free(b: Box) -> bool:
-        return not any(_hit(b, t) for t in taken)
-
-    def inside(b: Box) -> bool:
-        return bounds is None or (
-            b[0] >= bounds[0] and b[1] >= bounds[1] and b[2] <= bounds[2] and b[3] <= bounds[3]
-        )
-
-    near = ring(gap)[:4]
-    choice = next((b for b in near if free(b) and inside(b)), None)
-    if choice is None:
-        far = (b for k in range(1, LABEL_RINGS + 1) for b in ring(gap + k * th))
-        choice = next((b for b in far if free(b) and inside(b)), None)
-        if choice is not None and lead is not None:
-            # From the nearest point of the label box to the symbol's edge
-            px = min(max(c.x, choice[0]), choice[2])
-            py = min(max(c.y, choice[1]), choice[3])
-            to = Vec(px, py) - c
-            if to.length() > half:
-                lead(Vec(px, py), c + to * (half / to.length()))
-    if choice is None:
-        choice = near[0]
-    taken.append(choice)
-    text(s, Vec(choice[0], (choice[1] + choice[3]) / 2), color=color)
-
-
-def _hit(a: Box, b: Box) -> bool:
-    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 def _ordinates_x(

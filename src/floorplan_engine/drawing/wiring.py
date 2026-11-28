@@ -45,11 +45,11 @@ from floorplan_engine.drawing.layers import (
     W_BOX,
     W_CABLES,
     W_TEXT,
+    add_text,
     text_descender,
     text_width,
 )
 from floorplan_engine.drawing.mounting import lane_turns, rounded
-from floorplan_engine.drawing.plan import add_text
 from floorplan_engine.drawing.wiring_marks import draw_marks
 from floorplan_engine.electrical.anchors import SYMBOL_DEPTH, symbol_key
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_center, box_square

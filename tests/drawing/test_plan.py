@@ -14,15 +14,15 @@ from ezdxf.entities.text import Text
 from ezdxf.filemanagement import readfile
 from shapely.geometry.base import BaseGeometry
 
+from floorplan_engine.drawing.callouts import readable_angle
 from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.drawing.layers import A_SILL, new_document
-from floorplan_engine.drawing.plan import (
+from floorplan_engine.drawing.plan import draw_plan
+from floorplan_engine.drawing.walls import (
     BEARING_STYLE,
     HATCH_SCALE_BEARING,
     HATCH_SCALE_PARTITION,
     PARTITION_STYLE,
-    draw_plan,
-    readable_angle,
     wall_pieces,
 )
 from floorplan_engine.model.geometry import Vec, room_geometries
@@ -70,13 +70,6 @@ def test_l_shape_builds(tmp_path: Path) -> None:
     targets = [t.value for f in fields for t in f.xtags.subclasses[1] if t.code == 331]
     assert targets.count(area.dxf.handle) == 3
     assert any(t.value == "AcExpr" for f in fields for t in f.xtags.subclasses[1] if t.code == 1)
-
-
-@pytest.mark.parametrize(
-    ("angle", "expected"), [(0, 0), (90, 90), (180, 0), (-90, 90), (270, 90), (45, 45)]
-)
-def test_readable_angle(angle: float, expected: float) -> None:
-    assert readable_angle(angle) == pytest.approx(expected)
 
 
 def _two_rooms() -> Plan:

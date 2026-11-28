@@ -1,6 +1,6 @@
 """Legend of the plan sheet: load-bearing walls, partitions and a window with its sill, each row
-only if the plan has it; samples are drawn as on the plan (`plan.wall_fill`,
-`plan.draw_sill_in_window`)."""
+only if the plan has it; samples are drawn as on the plan (`walls.wall_fill`,
+`openings.draw_sill_in_window`)."""
 
 from __future__ import annotations
 
@@ -8,15 +8,9 @@ from ezdxf.layouts.layout import Paperspace
 from shapely.geometry import Polygon
 
 from floorplan_engine.drawing.layers import A_WALL, A_WIND
-from floorplan_engine.drawing.plan import (
-    BEARING_STYLE,
-    PARTITION_STYLE,
-    SILL_PAD_MM,
-    WallStyle,
-    draw_sill_in_window,
-    wall_fill,
-)
+from floorplan_engine.drawing.openings import SILL_PAD_MM, draw_sill_in_window
 from floorplan_engine.drawing.sample_legend import LegendDraw, LegendRow, legend_variants
+from floorplan_engine.drawing.walls import BEARING_STYLE, PARTITION_STYLE, WallStyle, wall_fill
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import OpeningType, Plan
 from floorplan_engine.model.texts import Language, tr

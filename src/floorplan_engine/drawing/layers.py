@@ -1,4 +1,5 @@
-"""Document styling: layers, colours, line types, text and dimension styles.
+"""Document styling: layers, colours, line types, text and dimension styles, and text in the
+project style (`add_text`).
 
 The model is 1:1 in mm. Text heights and symbol sizes are given "on sheet" and multiplied
 by the sheet scale: at 1:50, 2.5 mm on the sheet is 125 mm in the model. The scale is a
@@ -15,10 +16,14 @@ from ezdxf.document import Drawing
 from ezdxf.entities.insert import Insert
 from ezdxf.entities.mtext import MText
 from ezdxf.entities.text import Text
+from ezdxf.enums import TextEntityAlignment
 from ezdxf.filemanagement import new as new_dxf
 from ezdxf.fonts import fonts
+from ezdxf.layouts.base import BaseLayout
 
+from floorplan_engine.drawing.callouts import readable_angle
 from floorplan_engine.drawing.ids import register_app
+from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet, sheet_scale
 
 DXF_VERSION = "R2018"
@@ -84,6 +89,35 @@ def wrap(text: str, width: float, height: float) -> list[str]:
         else:
             out.append(word)
     return out or [""]
+
+
+def add_text(
+    msp: BaseLayout,
+    text: str,
+    at: Vec,
+    height_mm: float,
+    layer: str,
+    angle: float = 0.0,
+    align: TextEntityAlignment = TextEntityAlignment.MIDDLE_CENTER,
+    color: int | None = None,
+    scale: float | None = None,
+) -> None:
+    """Text in the project style; color is a true color (0xRRGGBB) instead of the layer colour.
+
+    height_mm is the height on the sheet; scale is how many drawing units per sheet mm:
+    None means model space (current sheet scale), 1 means on the sheet itself.
+    """
+    if scale is None:
+        scale = sheet_scale()
+    attribs: dict[str, object] = {"layer": layer, "style": TEXT_STYLE}
+    if color is not None:
+        attribs["true_color"] = color
+    msp.add_text(
+        text,
+        height=height_mm * scale,
+        rotation=readable_angle(angle),
+        dxfattribs=attribs,
+    ).set_placement(at.as_tuple(), align=align)
 
 
 def text_descender(height: float = 1.0) -> float:

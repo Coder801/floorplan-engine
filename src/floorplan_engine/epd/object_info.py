@@ -1,0 +1,141 @@
+"""An object card for hints in the viewer (ObjectInfo): a title and "what: value" rows, with the
+card texts in the project language and the number formats the cards share.
+
+Cards are built by objects.py (rooms, walls, openings, elevations, ceilings, floor heating,
+furniture) and electrical_cards.py (points, lines, boxes, boards, panel devices).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from floorplan_engine.model.texts import Language
+
+TEXT: dict[str, dict[str, str]] = {
+    "group": {"ru": "Автомат (группа)", "uk": "Автомат (група)"},
+    "cable": {"ru": "Кабель", "uk": "Кабель"},
+    "assumed": {"ru": "{mark} — допущение", "uk": "{mark} — припущення"},
+    "from": {"ru": "Откуда", "uk": "Звідки"},
+    "to": {"ru": "Куда", "uk": "Куди"},
+    "route": {"ru": "Трасса", "uk": "Траса"},
+    "ceiling": {"ru": "по потолку", "uk": "по стелі"},
+    "floor": {"ru": "по полу, в стяжке", "uk": "по підлозі, у стяжці"},
+    "length": {"ru": "Длина", "uk": "Довжина"},
+    "size": {"ru": "Размер", "uk": "Розмір"},
+    "ceiling_lines": {"ru": "Линий через помещение", "uk": "Ліній через приміщення"},
+    "in_room": {"ru": "В этом помещении", "uk": "У цьому приміщенні"},
+    "from_wall": {"ru": "от стены {wall}", "uk": "від стіни {wall}"},
+    "from_edge_x": {"ru": "от левого края помещения", "uk": "від лівого краю приміщення"},
+    "from_edge_y": {"ru": "от нижнего края помещения", "uk": "від нижнього краю приміщення"},
+    "dim_spots": {"ru": "Мест на этом размере", "uk": "Місць на цьому розмірі"},
+    "parts": {
+        "ru": "{total} м: по плану {plan}, вертикаль {vert}, выпуски {ends}",
+        "uk": "{total} м: по плану {plan}, вертикаль {vert}, випуски {ends}",
+    },
+    "with_reserve": {"ru": "С запасом {pct} %", "uk": "З запасом {pct} %"},
+    "box": {"ru": "Коробка {label}", "uk": "Коробка {label}"},
+    "box_where": {"ru": "коробка {label}, {room}", "uk": "коробка {label}, {room}"},
+    "room": {"ru": "Помещение", "uk": "Приміщення"},
+    "lines": {"ru": "Линий", "uk": "Ліній"},
+    "box_lines": {"ru": "{n}: 1 от щита, {k} к точкам", "uk": "{n}: 1 від щита, {k} до точок"},
+    "box_height": {"ru": "Высота", "uk": "Висота"},
+    "box_size": {"ru": "Типоразмер", "uk": "Типорозмір"},
+    "below_ceiling": {"ru": "{mm} мм ниже потолка", "uk": "{mm} мм нижче стелі"},
+    "on_ceiling": {
+        "ru": "на потолке, к центру помещения",
+        "uk": "на стелі, ближче до центру приміщення",
+    },
+    "above_floor": {"ru": "{mm} мм от пола", "uk": "{mm} мм від підлоги"},
+    "wet": {"ru": "Влажное помещение", "uk": "Вологе приміщення"},
+    "ip44": {"ru": "коробка IP44", "uk": "коробка IP44"},
+    "wall": {"ru": "Стена", "uk": "Стіна"},
+    "offset": {"ru": "От начала стены", "uk": "Від початку стіни"},
+    "height": {"ru": "Высота", "uk": "Висота"},
+    "ceiling_point": {"ru": "на потолке", "uk": "на стелі"},
+    "posts": {"ru": "Постов", "uk": "Постів"},
+    "note": {"ru": "Примечание", "uk": "Примітка"},
+    "feed": {"ru": "Питание", "uk": "Живлення"},
+    "from_board": {"ru": "от щита {board}", "uk": "від щита {board}"},
+    "no_group": {
+        "ru": "группы нет — в расчёт проводки не входит",
+        "uk": "групи немає — до розрахунку проводки не входить",
+    },
+    "groups": {"ru": "Автоматы", "uk": "Автомати"},
+    "board_lines": {"ru": "Линий от щита", "uk": "Ліній від щита"},
+    "area": {"ru": "Площадь", "uk": "Площа"},
+    "ceiling_height": {"ru": "Высота потолка", "uk": "Висота стелі"},
+    "default": {"ru": "{h} мм (допущение)", "uk": "{h} мм (припущення)"},
+    "thickness": {"ru": "Толщина", "uk": "Товщина"},
+    "kind": {"ru": "Тип", "uk": "Тип"},
+    "bearing": {"ru": "несущая", "uk": "несуча"},
+    "partition": {"ru": "перегородка", "uk": "перегородка"},
+    "width": {"ru": "Ширина", "uk": "Ширина"},
+    "sill": {"ru": "Подоконник", "uk": "Підвіконня"},
+    "door": {"ru": "Дверь", "uk": "Двері"},
+    "window": {"ru": "Окно", "uk": "Вікно"},
+    "opening": {"ru": "Проём", "uk": "Проріз"},
+    "dimension": {"ru": "Размеры стены {wall}", "uk": "Розміри стіни {wall}"},
+    "about": {"ru": "Описание", "uk": "Опис"},
+    "points": {"ru": "Точки", "uk": "Точки"},
+    "splice": {"ru": "Соединение", "uk": "З'єднання"},
+    "label": {"ru": "Подпись точек", "uk": "Підпис точок"},
+    "led": {"ru": "LED-подсветка", "uk": "LED-підсвітка"},
+    "board": {"ru": "Щит {name}", "uk": "Щит {name}"},
+    "media": {"ru": "Слаботочный щит {name}", "uk": "Слабкострумовий щит {name}"},
+    "media_lines": {"ru": "Линий от щита", "uk": "Ліній від щита"},
+    "device": {"ru": "Аппарат", "uk": "Апарат"},
+    "load": {"ru": "Нагрузка", "uk": "Навантаження"},
+    "load_value": {"ru": "{p} кВт, {i} А", "uk": "{p} кВт, {i} А"},
+    "load_assumed": {
+        "ru": "{p} кВт, {i} А (мощность типовая — допущение)",
+        "uk": "{p} кВт, {i} А (потужність типова — припущення)",
+    },
+    "consumer": {"ru": "{title} ×{n}, {room}", "uk": "{title} ×{n}, {room}"},
+    "consumer_one": {"ru": "{title}, {room}", "uk": "{title}, {room}"},
+    "watts": {"ru": "{w} Вт", "uk": "{w} Вт"},
+    "more": {"ru": "ещё {n}", "uk": "ще {n}"},
+    "warning": {"ru": "Внимание", "uk": "Увага"},
+    "behind": {"ru": "За стеной", "uk": "За стіною"},
+    "points_on_wall": {"ru": "Точек", "uk": "Точок"},
+    "water_on_wall": {"ru": "Подводов воды и выпусков", "uk": "Підводів води і випусків"},
+}
+
+
+def text(key: str, language: Language, **values: object) -> str:
+    return TEXT[key][language].format(**values)
+
+
+@dataclass(frozen=True)
+class ObjectInfo:
+    title: str
+    rows: tuple[tuple[str, str], ...]
+    block: dict[str, object] | None = None  # socket block: its scheme and wall in a pinned hint
+    # Short card for the simple interface mode: where a line runs, without group, cable and
+    # lengths (wiring lines and boxes)
+    brief: ObjectInfo | None = None
+    # Junction box: where its cables come from and go to (box_card, decision 2026-11-17)
+    box: dict[str, object] | None = None
+    # Flush box of a chain point: its joints (box_card.splice_card, decision 2026-11-25)
+    splice: dict[str, object] | None = None
+
+    def as_dict(self) -> dict[str, object]:
+        out: dict[str, object] = {"title": self.title, "rows": [list(r) for r in self.rows]}
+        if self.block is not None:
+            out["block"] = self.block
+        if self.box is not None:
+            out["box"] = self.box
+        if self.splice is not None:
+            out["splice"] = self.splice
+        if self.brief is not None:
+            out["brief"] = self.brief.as_dict()
+        return out
+
+
+def mm(value: float) -> str:
+    """A size on a card: "1450 мм"."""
+    return f"{value:g} мм"
+
+
+def metres(length_mm: float) -> str:
+    """A length on a card, metres with one decimal and a comma: "12,5"."""
+    return f"{length_mm / 1000:.1f}".replace(".", ",")

@@ -34,10 +34,10 @@ from floorplan_engine.drawing.layers import (
     SURFACE_LINETYPE,
     TEXT_DIM_MM,
     TEXT_SMALL_MM,
+    add_text,
     text_width,
 )
 from floorplan_engine.drawing.pipe_paths import lay_out, surface_parts
-from floorplan_engine.drawing.plan import add_text
 from floorplan_engine.drawing.tables import CELL_PAD, TEXT_GAP, Column, Table, name_width
 from floorplan_engine.drawing.titleblock import LW_THICK, LW_THIN
 from floorplan_engine.drawing.wiring import _Labels, fillet

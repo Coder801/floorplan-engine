@@ -40,9 +40,9 @@ from floorplan_engine.drawing.layers import (
     TEXT_DIM_MM,
     TEXT_ROOM_MM,
     TEXT_SMALL_MM,
+    add_text,
     text_width,
 )
-from floorplan_engine.drawing.plan import add_text
 from floorplan_engine.drawing.symbols import SYMBOLS
 from floorplan_engine.drawing.tables import CELL_PAD, TEXT_GAP, Column, Table, name_width
 from floorplan_engine.drawing.titleblock import LW_THIN

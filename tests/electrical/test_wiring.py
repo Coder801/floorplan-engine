@@ -535,7 +535,7 @@ def test_ceiling_box_moves_only_inside_room() -> None:
 
 
 def test_wiring_handles_lane_follows_path() -> None:
-    from floorplan_engine.epd.objects import wiring_handles
+    from floorplan_engine.epd.highlights import wiring_handles
 
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)

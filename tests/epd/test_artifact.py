@@ -23,7 +23,8 @@ from floorplan_engine.epd.artifact import (
     read_artifact,
     render_page_png,
 )
-from floorplan_engine.epd.objects import ObjectInfo, describe_objects
+from floorplan_engine.epd.object_info import ObjectInfo
+from floorplan_engine.epd.objects import describe_objects
 from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.sheets.document import build_project_document
 from floorplan_engine.validation.issues import parse_model

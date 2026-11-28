@@ -139,7 +139,7 @@ classDiagram
     Studio ..> Plan : пустые графы sheet
 ```
 
-`Plan`, `Electrical`, `Studio` — `model/schema.py`; `Plumbing` — `model/plumbing.py`; `Intake`,
+`Plan`, `Electrical`, `Studio` — пакет `model/schema/`; `Plumbing` — `model/plumbing.py`; `Intake`,
 `Answers` — `model/intake.py`. Рядом лежат `wiring.yaml` (ручные правки трасс) и `variant.yaml`
 (вариант проводки из просмотра): модель они не меняют, их пишет не человек.
 

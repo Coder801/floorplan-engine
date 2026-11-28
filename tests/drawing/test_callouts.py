@@ -30,7 +30,9 @@ def _line(a: tuple[float, float], b: tuple[float, float], owner: str = "") -> Ob
     return Obstacle(shapely.LineString([a, b]), Kind.LINE, owner, owner)
 
 
-@pytest.mark.parametrize(("angle", "expected"), [(0, 0), (180, 0), (-90, 90), (270, 90)])
+@pytest.mark.parametrize(
+    ("angle", "expected"), [(0, 0), (90, 90), (180, 0), (-90, 90), (270, 90), (45, 45)]
+)
 def test_readable_angle(angle: float, expected: float) -> None:
     assert readable_angle(angle) == pytest.approx(expected)
 

@@ -39,7 +39,7 @@
 
 | Что | `ready` | `relay` |
 | --- | --- | --- |
-| Схема (`model/schema.py`) | `Electrical.smart: Smart = "none"`, `Variant.smart`; `Smart = Literal["none", "ready", "relay"]` | то же |
+| Схема (`model/schema/`) | `Electrical.smart: Smart = "none"`, `Variant.smart`; `Smart = Literal["none", "ready", "relay"]` | то же |
 | Ключ варианта (`Variant.key`) | не входит: трассы не меняются, меняются только кабель, подрозетники и щит | входит, `-relay`: линии света звездой меняют трассы, у набора свои правки трасс |
 | Проводка (`electrical/wiring.py`) | кабель к выключателю — с нолём: там, где сейчас к выключателю идёт кабель без N, марка меняется на кабель с N и PE (`3x1.5` одноклавишный, двухклавишный — по правилу `TWO_KEY_MARK` плюс N); при `light_wiring: chain` ноль у выключателя уже есть — ничего не меняется | свет: каждая зона (светильники одной клавиши, `switch_links.py`) — своей линией `3x1.5` от щита, коробок света нет, `light_wiring` на этом уровне не выбирается (шаг мастера прячется, как `led_supply` без LED); кнопки: от подрозетника каждого выключателя — слаботочный кабель в щит (марка — допущение, замечание на листе), как слаботочка: в стороне от силовых, в своей гофре; проходные — две кнопки одной зоны |
 | Подрозетники (`electrical/estimate/quantities.py`) | `socket_box.deep` вместо `socket_box` у выключателей и розеток (глубокий, 60 мм); `work.socket_box` — тот же | то же |
@@ -95,7 +95,7 @@
 Текст для `backend-developer` (шаг 1):
 
 > Добавь уровень умного дома `ready` как вариант проводки, по `docs/smart-home.md`. Поле
-> `smart: Literal["none", "ready", "relay"]` в `Electrical` и `Variant` (`model/schema.py`),
+> `smart: Literal["none", "ready", "relay"]` в `Electrical` и `Variant` (`model/schema/electrical.py`, `model/schema/variant.py`),
 > по умолчанию `none`; `relay` принимается схемой, но пока считается как `ready` с
 > предупреждением в отчёте «реле в щите: в разработке». `ready` в ключ варианта не входит.
 > Что меняется при `ready`: (1) кабель к каждому выключателю — с нолём и PE: найди в

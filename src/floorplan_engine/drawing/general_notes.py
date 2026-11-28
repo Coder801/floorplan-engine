@@ -12,8 +12,14 @@ from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
 
 from floorplan_engine.drawing.ids import tagged
-from floorplan_engine.drawing.layers import E_TEXT, TEXT_DIM_MM, TEXT_SMALL_MM, text_width, wrap
-from floorplan_engine.drawing.plan import add_text
+from floorplan_engine.drawing.layers import (
+    E_TEXT,
+    TEXT_DIM_MM,
+    TEXT_SMALL_MM,
+    add_text,
+    text_width,
+    wrap,
+)
 from floorplan_engine.model.geometry import Vec
 
 NOTES_WIDTHS_MM = (180.0, 150.0, 120.0, 100.0, 80.0)  # wrap widths, widest first, sheet mm

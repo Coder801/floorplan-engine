@@ -15,7 +15,7 @@ from shapely import unary_union
 from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 
-from floorplan_engine.drawing.plan import wall_pieces
+from floorplan_engine.drawing.walls import wall_pieces
 from floorplan_engine.model.geometry import Contour, Vec, room_geometries
 from floorplan_engine.model.schema import OpeningType, Plan
 

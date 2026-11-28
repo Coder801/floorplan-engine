@@ -9,20 +9,16 @@ from floorplan_engine.epd.report import (
     LOGO_MARK,
     LOGO_WORD,
     LOGO_WORD_WIDTH,
-    MIN_STROKE_MM,
     PANEL_BOX_MM,
     PARTS,
-    PLAN_BOX_MM,
-    estimate_blocks,
     group_lengths,
-    joined,
-    mono,
     parts_of,
-    plan_svg,
     report_filename,
     report_html,
     report_title,
 )
+from floorplan_engine.epd.report_estimate import estimate_blocks
+from floorplan_engine.epd.report_plan import PLAN_BOX_MM, plan_svg
 
 MANIFEST: dict[str, Any] = {"project": {"name": "Кв <1>", "language": "ru"}, "pages": []}
 
@@ -78,50 +74,6 @@ def test_parts_in_report_order_unknown_refused() -> None:
         parts_of(["photos"])
 
 
-@pytest.mark.parametrize(
-    ("colour", "out"),
-    [
-        ("#000000", "#000000"),
-        ("#f28e2b", "#000000"),  # a group colour
-        ("#ff7fdf", "#000000"),  # LED
-        ("#ffffff", "#ffffff"),  # label backing
-        ("#eef0f2", "#ffffff"),  # light wall fill
-        ("#ffffff80", "#ffffff"),
-    ],
-)
-def test_mono(colour: str, out: str) -> None:
-    assert mono(colour) == out
-
-
-def test_plan_cut_to_view_and_black_and_white() -> None:
-    items: list[dict[str, Any]] = [
-        {"k": "s", "c": "#e15759", "w": 0.5, "d": "M10 10L20 10"},
-        {"k": "f", "c": "#ffffff", "d": "M0 0L1 0L1 1Z"},
-    ]
-    svg = plan_svg(_page([100, 50, 300, 150], items))  # wider than tall: as it is
-    assert 'viewBox="0 0 200 100"' in svg
-    assert "translate(-100 -50)" in svg and "rotate" not in svg
-    assert 'stroke="#000000"' in svg and 'fill="#ffffff"' in svg
-    assert "#e15759" not in svg
-
-
-def test_tall_plan_lies_down_and_thin_lines_thickened() -> None:
-    items = [{"k": "s", "c": "#000000", "w": 0.01, "d": "M0 0L0 400"}]
-    svg = plan_svg(_page([0, 0, 297, 420], items))  # taller than wide: turned
-    assert 'viewBox="0 0 420 297"' in svg
-    assert "translate(0 297) rotate(-90)" in svg
-    box = PLAN_BOX_MM["portrait"]
-    scale = min(box[0] / 420, box[1] / 297)
-    assert f'stroke-width="{MIN_STROKE_MM / scale:.2f}"' in svg
-
-
-def test_wide_plan_never_turned() -> None:
-    for box in PLAN_BOX_MM.values():
-        assert "rotate" not in plan_svg(_page(), box)  # 420 × 297 sheet
-    tall = plan_svg(_page([0, 0, 100, 300]), PLAN_BOX_MM["landscape"])
-    assert "rotate(-90)" in tall
-
-
 def test_screen_column() -> None:
     assert "@media screen { body { max-width: 1024px;" in report_html(MANIFEST, None, [])
 
@@ -135,20 +87,6 @@ def test_brand_is_the_mark_and_wordmark() -> None:
 def test_page_orientation() -> None:
     assert "size: A4 portrait" in report_html(MANIFEST, None, [])
     assert "size: A4 landscape" in report_html(MANIFEST, None, [], "landscape")
-
-
-def test_blocks_by_heading() -> None:
-    blocks = estimate_blocks(ESTIMATE, "ru")
-    assert [b.section for b in blocks] == ["material_rough", "material_finish", "rough", "finish"]
-    assert blocks[0].title == "Черновые материалы"
-    assert [r["cells"][1] for r in blocks[0].rows] == ["Кабель ВВГнг 3×1,5"]
-    assert blocks[0].subtotal is not None and not blocks[0].listed
-    assert blocks[1].listed and blocks[1].subtotal is None
-
-
-def test_unknown_heading_skipped() -> None:
-    est = {**ESTIMATE, "rows": [_row("", "Прочее", "", "", "", "", section=True), _row("1", "x")]}
-    assert estimate_blocks(est, "ru") == []
 
 
 def test_only_chosen_sections() -> None:
@@ -328,26 +266,6 @@ def test_panel_alone_titles_the_report_and_without_panel_says_so() -> None:
         "<title>Кв &lt;1&gt; · Однолинейная схема щита</title>" in alone
     )
     assert "В сборке нет щита" in report_html(MANIFEST, None, ["panel"])
-
-
-def test_joined_pieces_become_one_line() -> None:
-    assert joined("M0 0L5 0M5 0L5 5M9 9L10 10") == "M0 0L5 0L5 5M9 9L10 10"
-    assert joined("M0 0L1 0L1 1ZM0 0L2 2") == "M0 0L1 0L1 1ZL2 2"
-
-
-def test_lighting_lines_dashed_labels_solid() -> None:
-    items = [
-        {"k": "s", "c": "#f28e2b", "w": 0.25, "l": "W-CABLE-LIGHT", "o": "wire:w1",
-         "d": "M0 0L10 0M10 0L10 10"},
-        {"k": "s", "c": "#f28e2b", "w": 0.25, "l": "W-CABLE-LIGHT", "o": "wire_len:w1",
-         "d": "M1 1L2 1"},
-        {"k": "s", "c": "#4e79a7", "w": 0.25, "l": "W-CABLE-SOCKET", "o": "wire:w2",
-         "d": "M0 5L10 5"},
-    ]  # fmt: skip
-    svg = plan_svg(_page(None, items))
-    paths = svg.split("<path")[1:]
-    assert 'd="M0 0L10 0L10 10"' in paths[0] and "stroke-dasharray" in paths[0]
-    assert "stroke-dasharray" not in paths[1] and "stroke-dasharray" not in paths[2]
 
 
 def test_plan_legend_grid() -> None:

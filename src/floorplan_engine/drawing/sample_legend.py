@@ -9,8 +9,13 @@ from functools import partial
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
 
-from floorplan_engine.drawing.layers import A_TEXT, TEXT_ROOM_MM, TEXT_SMALL_MM, text_width
-from floorplan_engine.drawing.plan import add_text
+from floorplan_engine.drawing.layers import (
+    A_TEXT,
+    TEXT_ROOM_MM,
+    TEXT_SMALL_MM,
+    add_text,
+    text_width,
+)
 from floorplan_engine.model.geometry import Vec
 
 LEGEND_ROW_MM = 6.0

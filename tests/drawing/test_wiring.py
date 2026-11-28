@@ -94,8 +94,7 @@ def test_label_box_covers_the_real_text_with_descender(along: Vec) -> None:
     placer puts side by side never overlap on the sheet."""
     from ezdxf import bbox
 
-    from floorplan_engine.drawing.layers import new_document
-    from floorplan_engine.drawing.plan import add_text
+    from floorplan_engine.drawing.layers import add_text, new_document
     from floorplan_engine.drawing.wiring import LENGTH_MM, _Labels
 
     labels = _Labels([])

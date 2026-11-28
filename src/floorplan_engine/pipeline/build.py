@@ -26,18 +26,18 @@ from floorplan_engine.electrical.wiring import box_wiring, estimate_wiring
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.electrical.work_scope import WORK_SCOPE_MD
 from floorplan_engine.epd.artifact import export_artifact
+from floorplan_engine.epd.electrical_cards import wire_titles
 from floorplan_engine.epd.heating_scene import heating_scene
-from floorplan_engine.epd.objects import (
-    describe_objects,
+from floorplan_engine.epd.highlights import (
     light_chains,
     line_chains,
     line_groups,
     plan_areas,
     plan_chains,
     plan_floor_rings,
-    wire_titles,
     wiring_handles,
 )
+from floorplan_engine.epd.objects import describe_objects
 from floorplan_engine.epd.overview import overview_data
 from floorplan_engine.epd.panel_data import panel_data
 from floorplan_engine.epd.plumbing import plumbing_objects, plumbing_scene, plumbing_tables

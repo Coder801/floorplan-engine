@@ -57,10 +57,10 @@ from floorplan_engine.drawing.layers import (
     M_FIX,
     MIN_TEXT_MM,
     W_BOX,
+    add_text,
     text_width,
 )
 from floorplan_engine.drawing.mounting import Turns, bend_label, rounded
-from floorplan_engine.drawing.plan import add_text
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM
 from floorplan_engine.electrical.bundles import Bundle
 from floorplan_engine.electrical.ceilings import (

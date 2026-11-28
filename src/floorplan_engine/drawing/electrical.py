@@ -27,11 +27,13 @@ from floorplan_engine.drawing.layers import (
     TEXT_DIM_MM,
     TEXT_SMALL_MM,
     W_TEXT,
+    add_text,
     text_width,
 )
-from floorplan_engine.drawing.plan import add_text, door_leaf, wall_pieces
+from floorplan_engine.drawing.openings import door_leaf
 from floorplan_engine.drawing.symbols import LEGEND_ORDER, SYMBOLS, SymbolSpec
 from floorplan_engine.drawing.tables import TEXT_GAP
+from floorplan_engine.drawing.walls import wall_pieces
 from floorplan_engine.electrical.anchors import (
     BOARD_DEPTH,
     Anchor,

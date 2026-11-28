@@ -18,7 +18,8 @@ from floorplan_engine.drawing.floor_heating import heating_table
 from floorplan_engine.drawing.heating_legend import heating_legend_rows
 from floorplan_engine.drawing.lighting import lighting_model, switch_rows, switch_table
 from floorplan_engine.drawing.mounting import bends_table, fixings_table
-from floorplan_engine.drawing.panel import ASSUMED, devices_table, panel_notes
+from floorplan_engine.drawing.panel_device import ASSUMED
+from floorplan_engine.drawing.panel_table import devices_table, panel_notes
 from floorplan_engine.drawing.schedules import (
     estimate_table,
     groups_table,

@@ -11,8 +11,13 @@ from ezdxf.layouts.base import BaseLayout
 from ezdxf.layouts.layout import Modelspace
 
 from floorplan_engine.drawing.ids import tagged
-from floorplan_engine.drawing.layers import F_FURN, LED_LINETYPE, TEXT_SMALL_MM, text_width
-from floorplan_engine.drawing.plan import add_text
+from floorplan_engine.drawing.layers import (
+    F_FURN,
+    LED_LINETYPE,
+    TEXT_SMALL_MM,
+    add_text,
+    text_width,
+)
 from floorplan_engine.drawing.titleblock import LW_THIN
 from floorplan_engine.model.furniture import Furniture, FurnitureItem
 from floorplan_engine.model.geometry import Vec

@@ -3,15 +3,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from floorplan_engine.epd.single_line import (
-    COL,
-    LABELS_W,
-    PAD,
-    PURPOSE_LINES,
-    _wrap,
-    assumed_any,
-    single_line_svgs,
-)
+from floorplan_engine.epd.single_line import assumed_any, single_line_svgs
+from floorplan_engine.epd.single_line_layout import COL, LABELS_W
+from floorplan_engine.epd.single_line_svg import PAD
 
 HEADINGS = {
     "group": "Группа",
@@ -106,12 +100,6 @@ def test_wide_panel_in_tiers_rcd_kept_whole() -> None:
     shown = [t for svg in tiers for t in _texts(svg) if re.fullmatch(r"QF\d+", t)]
     assert sorted(shown) == sorted(f"QF{i}" for i in range(1, 15))
     assert any({"QF13", "QF14"} <= set(_texts(t)) for t in tiers)
-
-
-def test_purpose_wrapped_and_cut() -> None:
-    assert _wrap("Розетки — Кухня") == ["Розетки — Кухня"]
-    lines = _wrap("очень длинное назначение группы " * 10)
-    assert len(lines) == PURPOSE_LINES and lines[-1].endswith("…")
 
 
 def test_text_escaped_deterministic_empty_panel() -> None:

@@ -12,8 +12,8 @@ from floorplan_engine.drawing.layers import (
     P_SYMB,
     SURFACE_LINETYPE,
     TEXT_SMALL_MM,
+    add_text,
 )
-from floorplan_engine.drawing.plan import add_text
 from floorplan_engine.drawing.plumbing import (
     COLORS,
     FIXTURE_R_MM,

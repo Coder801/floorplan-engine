@@ -23,9 +23,10 @@ from floorplan_engine.drawing.layers import (
     TEXT_DIM_MM,
     TEXT_ROOM_MM,
     TEXT_STYLE,
+    add_text,
     text_width,
 )
-from floorplan_engine.drawing.plan import RoomArea, add_text
+from floorplan_engine.drawing.plan import RoomArea
 from floorplan_engine.drawing.titleblock import LW_THICK, LW_THIN
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Plan

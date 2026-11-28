@@ -28,16 +28,15 @@ from openpyxl.worksheet.worksheet import Worksheet
 from floorplan_engine.electrical.estimate.files import XLSX_MONEY, XLSX_QTY
 from floorplan_engine.electrical.estimate.texts import parse_number, section_title
 from floorplan_engine.electrical.estimate.texts import text as estimate_text
-from floorplan_engine.epd.report import (
+from floorplan_engine.epd.report import report_filename
+from floorplan_engine.epd.report_common import (
     ESTIMATE_PARTS,
     WORK_SECTIONS,
-    EstimateBlock,
     Part,
-    estimate_blocks,
-    report_filename,
     report_language,
     text,
 )
+from floorplan_engine.epd.report_estimate import EstimateBlock, estimate_blocks
 from floorplan_engine.model.texts import Language
 
 XLSX_PARTS: tuple[Part, ...] = tuple(ESTIMATE_PARTS)

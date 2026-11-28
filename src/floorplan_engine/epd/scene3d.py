@@ -34,7 +34,7 @@ from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from floorplan_engine.drawing.plan import convex
+from floorplan_engine.drawing.walls import convex
 from floorplan_engine.electrical.anchors import Anchor, board_anchor, point_anchor
 from floorplan_engine.electrical.bundles import lanes as lane_offsets
 from floorplan_engine.electrical.bundles import offset_path, segments

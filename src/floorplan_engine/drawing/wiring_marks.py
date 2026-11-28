@@ -30,8 +30,7 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.drawing.callouts import reading
 from floorplan_engine.drawing.ids import tagged
-from floorplan_engine.drawing.layers import text_descender, text_width
-from floorplan_engine.drawing.plan import add_text
+from floorplan_engine.drawing.layers import add_text, text_descender, text_width
 from floorplan_engine.electrical.bundles import Bundle
 from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Vec

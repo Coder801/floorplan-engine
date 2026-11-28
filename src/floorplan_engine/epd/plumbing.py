@@ -15,7 +15,7 @@ from typing import Any
 from floorplan_engine.drawing.plumbing import COLORS, fixtures_table, pipes_table
 from floorplan_engine.drawing.schedules import estimate_table
 from floorplan_engine.electrical.pricing import Prices, price_notes
-from floorplan_engine.epd.objects import ObjectInfo
+from floorplan_engine.epd.object_info import ObjectInfo
 from floorplan_engine.epd.side import SideTable, from_table
 from floorplan_engine.model.plumbing import Plumbing
 from floorplan_engine.model.schema import Plan

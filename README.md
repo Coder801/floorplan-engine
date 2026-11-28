@@ -745,7 +745,7 @@ uv run python scripts/sticker_icons.py <папка иконок> <имена…>
 
 | Модуль | Назначение |
 | --- | --- |
-| `model/schema.py` | Модели pydantic |
+| `model/schema/` | Модели pydantic |
 | `model/geometry.py` | Контур, невязка, площадь, внешние углы стен |
 | `validation/validate.py` | Правила и сообщения |
 | `drawing/layers.py` | Слои, стили, DIMSTYLE |
