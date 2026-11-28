@@ -565,6 +565,80 @@ attachment`, имя «<проект> — Смета электрики.xlsx» (�
 выбирает заказчик`, `items.<ключ>: цена — число не меньше 0`, `date: ожидается строка`,
 `splice: ожидается одно из: wago, crimp`; файл тогда не меняется.
 
+## Просмотр: команда и доступ (`/api/studio`)
+
+Решение 2026-11-28. Экран «Команда и доступ»: студия выдаёт доступ сама, без админки. Маршруты —
+`service/api/studio_access.py`, правила и вид — `service/db/studio_access.py`; данные — те же
+таблицы, что меняет админка (`membership`, `project_member`, `invite`, `access_code`,
+`audit_event`), поэтому админка видит всё, и кто выдал — тоже (автор события в журнале —
+сотрудник студии). Есть только при входе (`SHTROBA_AUTH=on`), как `/api/admin/*`.
+
+Кто открывает: владелец или дизайнер фирмы (`studio.kind = studio`, роль в `membership` —
+`owner` или `designer`, `studio_access.manager`). Нет входа — `401`; монтажнику студии, клиенту,
+«Моему ремонту» и суперпользователю вне студии (у него админка) — `403` «доступом управляют
+владелец и дизайнер студии». Показывать ли экран, фронт узнаёт из `GET /api/auth/me`:
+`"user": {…, "access": true}` — по тому же правилу.
+
+Только своя студия: проект, участник, приглашение или код другой студии (и неизвестный или
+кривой id) — `404`. Нарушение правила — `409` с причиной по-русски (как в админке): одно
+пространство на человека, клиент — один проект, у студии остаётся владелец, роль владельца
+здесь не выдаётся, дизайнер не меняет и не убирает владельца, принятое приглашение не
+отзывается. Срок не из `7`, `30`, `90` и роль не из списка — `422` (проверка тела).
+
+Сроки (`access.ACCESS_DAYS`): доступ к проекту — 7, 30 или 90 дней или без срока (`null`);
+срок из приглашения начинается с его принятия, сама ссылка живёт 7 дней. Истёкший участник
+проекта проект не видит, но остаётся в списке (`state: "expired"`) — продлить или убрать.
+Сотрудники студии — без срока. Коды — на 7, 30 или 90 дней.
+
+### `GET /api/studio/access`
+
+```json
+{"studio": {"id": "…", "name": "Искра"},
+ "me": {"id": "…", "role": "owner"},
+ "members": [{"user": {"id": "…", "name": "Олег", "email": "o@x.io", "phone": null},
+              "role": "owner", "since": "2026-11-28T10:00:00+00:00"}],
+ "invites": [{"id": "…", "role": "client", "email": null,
+              "project": {"id": "…", "name": "Кв 12"}, "access_days": 30,
+              "created": "…", "expires": "…", "by": "Олег", "state": "active"}],
+ "projects": [{"id": "…", "name": "Кв 12", "slug": "kv12",
+               "members": [{"user": {"id": "…", "name": "Иван", "email": null, "phone": "+380…"},
+                            "role": "client", "since": "…", "expires": "…", "state": "active"}],
+               "codes": [{"id": "…", "label": "Иван", "role": "client_code", "created": "…",
+                          "expires": "…", "state": "active", "code": "ABCD-EF23"}]}]}
+```
+
+- `members` — сотрудники студии по времени прихода, `role` — `owner` | `designer` | `installer`.
+- `invites` — приглашения в студию (`project: null`) и в её проекты, новые сверху, последние 50;
+  `access_days` — срок участника после принятия (`null` — без срока или приглашение в студию);
+  `expires` — до когда действует ссылка; `by` — имя (или почта, телефон) пригласившего, `null` —
+  выдано командной строкой; `state` — `active` | `accepted` | `revoked` | `expired`.
+- `projects` — проекты студии по имени. `members` — участники проекта (`client` |
+  `installer`), `expires` — конец доступа (`null` — без срока), `state` — `active` | `expired`.
+  `codes` — коды доступа, новые сверху; `role` — `viewer` | `client_code`; `state` — `active` |
+  `revoked` | `expired`; `code` — сам код «XXXX-XXXX» только у действующего (как в админке),
+  иначе `null`.
+
+### Изменения
+
+| Метод | Путь | Тело | Ответ |
+| --- | --- | --- | --- |
+| POST | `/api/studio/invites` | `{role: "designer" \| "installer", email?}` | `{"url": "…/?invite=…"}` |
+| PATCH | `/api/studio/members/{user_id}` | `{role: "designer" \| "installer"}` | экран, как `GET` |
+| DELETE | `/api/studio/members/{user_id}` | — | экран |
+| DELETE | `/api/studio/invites/{invite_id}` | — | экран |
+| POST | `/api/studio/projects/{project_id}/invites` | `{role: "client" \| "installer", email?, access_days: 7 \| 30 \| 90 \| null}` | `{"url": "…"}` |
+| PATCH | `/api/studio/projects/{project_id}/members/{user_id}` | `{access_days: 7 \| 30 \| 90 \| null}` | экран |
+| DELETE | `/api/studio/projects/{project_id}/members/{user_id}` | — | экран |
+| POST | `/api/studio/projects/{project_id}/codes` | `{label, role: "viewer" \| "client_code", days: 7 \| 30 \| 90}` | `{"code": "XXXX-XXXX"}` |
+| DELETE | `/api/studio/projects/{project_id}/codes/{code_id}` | — | экран |
+
+`PATCH …/members/{user_id}` со сроком ставит `expires_at` = сейчас + дни (продлевает и
+истёкший), `null` снимает срок. Ссылка приглашения — та же, что в админке:
+`<SHTROBA_PUBLIC_URL>/?invite=<токен>`. Журнал (`audit_event`, автор — сотрудник студии):
+`invite` (с `access_days`, если задан), `admin_member_role`, `admin_member_remove`,
+`admin_invite_revoke`, `code_issue`, `code_revoke` — те же имена, что у админки;
+смена срока — `member_term` (`{user, access_days}`).
+
 ## Просмотр: отзывы о сервисе (`/api/feedback`)
 
 Решение 2026-11-12. «Оставить отзыв» — о самом сервисе (ошибка, идея, другое), не о задаче
