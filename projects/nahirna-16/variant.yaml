@@ -9,6 +9,6 @@ led_supply: room
 plaster: before
 rough_light: false
 panel_labels: true
-insulation_test: true
+insulation_test: false
 protection_test: false
 loop_conduit: separate

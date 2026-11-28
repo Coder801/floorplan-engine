@@ -1,6 +1,6 @@
 ﻿section;key;name;unit;qty;price;total
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;220,3;45,00;9913,50
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;303,3;70,00;21231,00
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;220,7;45,00;9931,50
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;305,6;70,00;21392,00
 material_rough;cable.3x4;Кабель ВВГнг 3×4;м;15,6;;
 material_rough;cable.4x1.5;Кабель ВВГнг 4×1,5;м;135;;
 material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;15,4;;
@@ -8,30 +8,30 @@ material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу кріз
 material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,3;46,25;13,88
 material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;0,7;80,00;56,00
 material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1;434,00;434,00
-material_rough;socket_box;Підрозетник;шт;69;20,00;1380,00
+material_rough;socket_box;Підрозетник;шт;72;20,00;1440,00
 material_rough;junction_box.80;Коробка розподільча 80×80;шт;2;60,00;120,00
 material_rough;junction_box.100x100;Коробка розподільча 100×100;шт;3;60,00;180,00
 material_rough;junction_box_ip.100x100;Коробка розподільча IP44 100×100;шт;2;120,00;240,00
 material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;1;60,00;60,00
 material_rough;crimp;Гільза і термоусадка (опресування);шт;24;8,00;192,00
-material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;1308;;
+material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;1311;;
 material_rough;board_enclosure;Корпус щита вбудований, 5 рядів, 60 мод.;шт;1;6000,00;6000,00
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1;;
 material_finish;relay.63 А;Реле напруги, 63 А;шт;1;;
 material_finish;breaker.C10;Автомат 1P C10;шт;7;;
-material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;2;;
+material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;3;;
 material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;3;;
 material_finish;breaker.C16;Автомат 1P C16;шт;8;;
 material_finish;breaker.C20;Автомат 1P C20;шт;1;;
 material_finish;busbar.1P;Шина гребінчаста 1P, 1 м;шт;1;;
 material_finish;busbar.2P;Шина гребінчаста 2P, 1 м;шт;1;;
-material_finish;socket;Розетка із заземленням;шт;48;;
-material_finish;switch1;Вимикач одноклавішний;шт;10;;
+material_finish;socket;Розетка із заземленням;шт;50;;
+material_finish;switch1;Вимикач одноклавішний;шт;11;;
 material_finish;switch2;Вимикач двоклавішний;шт;7;;
 material_finish;pass_switch;Вимикач прохідний;шт;3;;
 material_finish;data;Розетка інтернет;шт;1;;
-material_finish;frame.1;Рамка 1-постова;шт;31;;
-material_finish;frame.2;Рамка 2-постова;шт;14;;
+material_finish;frame.1;Рамка 1-постова;шт;30;;
+material_finish;frame.2;Рамка 2-постова;шт;16;;
 material_finish;frame.3;Рамка 3-постова;шт;2;;
 material_finish;frame.4;Рамка 4-постова;шт;1;;
 material_finish;light;Світильник стельовий;шт;3;;
@@ -39,18 +39,18 @@ material_finish;downlight;Світильник точковий;шт;31;;
 material_finish;pendant;Світильник підвісний;шт;3;;
 material_finish;sconce;Бра;шт;11;;
 material_finish;led_output;Вивід для підсвітки;шт;8;;
-material_finish;outlet;Вивід кабелю до техніки;шт;7;;
+material_finish;outlet;Вивід кабелю до техніки;шт;5;;
 material_finish;thermostat;Регулятор теплої підлоги;шт;2;;
-material_finish;led_strip;LED-підсвітка;м;6,35;;
+material_finish;fan;Вивід під вентиляцію / витяжку;шт;2;;
+material_finish;led_strip;LED-підсвітка;м;5,63;;
 material_finish;led_psu;Блок живлення LED 12 В;шт;8;;
-rough;work.cable;Прокладання кабелю;м;599,7;45,00;26986,50
+rough;work.cable;Прокладання кабелю;м;602;45,00;27090,00
 rough;work.cable_pass;Кабельний прохід;шт;12;300,00;3600,00
-rough;work.socket_box;Свердління і встановлення підрозетника;шт;69;115,00;7935,00
+rough;work.socket_box;Свердління і встановлення підрозетника;шт;72;115,00;8280,00
 rough;work.junction_box;Монтаж коробки з опресуванням;шт;8;450,00;3600,00
-rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;13;75,00;975,00
+rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;14;75,00;1050,00
 rough;work.board_install;Встановлення щита;шт;1;2500,00;2500,00
-rough;work.insulation_test;Вимірювання опору ізоляції з протоколом;гр.;18;150,00;2700,00
-finish;work.board_module;Збирання щита;мод.;31;120,00;3720,00
+finish;work.board_module;Збирання щита;мод.;33;120,00;3960,00
 finish;work.panel_labels;Маркування апаратів щита наліпками;щит;1;;
-finish;work.mechanism;Встановлення механізмів;шт;69;;
+finish;work.mechanism;Встановлення механізмів;шт;72;;
 finish;work.led_psu;Встановлення і підключення блока живлення LED біля стрічки;шт;8;;

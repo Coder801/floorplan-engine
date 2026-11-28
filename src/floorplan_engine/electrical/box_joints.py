@@ -10,8 +10,9 @@ Core colours (the user's decision, 2026-11-28), in this order in a cable:
 What each cable of a box carries (decision 2026-11-28):
 - the feed in, a feed on to the next box, a socket, an appliance output: L, N, PE straight
   through;
-- a light or a LED output: brown — the switched phase from its switch (its key), blue N,
-  yellow-green PE;
+- a light or a LED output, and a fan output a switch names in `controls`: brown — the switched
+  phase from its switch (its key), blue N, yellow-green PE (a fan no switch names takes L
+  straight through, as an appliance output);
 - a one-key switch on 3x1.5: brown — the phase to the switch, blue — the switched phase back to
   the box, its ends marked with brown heat shrink (remark "brown"), yellow-green PE (joined to
   the common PE in the box);
@@ -217,6 +218,14 @@ class _Joints:
     def all(self) -> dict[str, BoxWires | None]:
         return {b.id: self.box(b) for b in self.wiring.boxes}
 
+    def switched(self, pid: str) -> bool:
+        """A cable to it carries a switched phase: a light or a LED output, or a fan output that
+        a switch turns on."""
+        p = self.by_id.get(pid)
+        if p is None:
+            return False
+        return p.type in LAMP_TYPES or (p.type is PointType.FAN and bool(self.controllers(pid)))
+
     def controllers(self, lamp: str) -> list[str]:
         """Switches whose links take the light, by point order."""
         found = [s for s, (targets, _) in self.links.items() if lamp in targets]
@@ -275,7 +284,7 @@ class _Box:
             p = j.by_id.get(r.target)
             if p is not None and p.type in SWITCH_TYPES:
                 self.switch_cores(r, p)
-            elif p is not None and p.type in LAMP_TYPES:
+            elif p is not None and j.switched(p.id):
                 drv = self.drivers.get(r.id)
                 self.core_list(r.id, r.mark, [("SW", drv[1] if drv else None), ("N", None)], p.id)
             else:  # the next box, a socket, an appliance output: L, N, PE straight through
@@ -285,9 +294,7 @@ class _Box:
     def assign_lamps(self, here: set[str]) -> None:
         """Which switch key drives each light cable of the box (module docstring)."""
         j = self.j
-        lamp_runs = [
-            r for r in self.outs if r.target in j.by_id and j.by_id[r.target].type in LAMP_TYPES
-        ]
+        lamp_runs = [r for r in self.outs if j.switched(r.target)]
         lamp_runs.sort(key=lambda r: j.pos(r.target))
         for r in lamp_runs:
             self.lamps |= j.chain(r.target)

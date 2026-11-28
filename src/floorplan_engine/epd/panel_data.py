@@ -266,7 +266,7 @@ def _reserve_kind(lines: Sequence[PanelGroup], model: Electrical) -> str:
     if any(p.type in LIGHT for p in points):
         return "light"
     outlets = bool(points) and all(
-        p.type in (PointType.OUTLET, PointType.THERMOSTAT) for p in points
+        p.type in (PointType.OUTLET, PointType.FAN, PointType.THERMOSTAT) for p in points
     )
     if any(g.kind is Kind.HEAVY for g in lines) or (
         outlets and sum(ld.power for ld in loads) >= HEAVY_OUTLETS_W

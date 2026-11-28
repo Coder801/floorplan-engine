@@ -116,3 +116,19 @@ def test_joints_split_rows_and_add_a_column() -> None:
     assert [row[-1] for row in table.rows] == [r.splice for r in rows]
     plain = points_table(plan, _elec())
     assert plain is not None and len(plain.columns) == 4
+
+
+def test_fan_is_named_in_the_points_table() -> None:
+    elec, _ = parse_model(
+        Electrical,
+        {
+            "points": [
+                {"id": "f1", "type": "fan", "room": "r", "wall": "w1", "offset": 500,
+                 "height": 2400, "note": "витяжка"}
+            ]
+        },
+        "e.yaml",
+    )  # fmt: skip
+    assert elec is not None
+    assert point_name(elec.points[0], "ru") == "Вывод под вентиляцию: витяжка"
+    assert block_name(elec.points[0], "uk") == "Вивід під вентиляцію"

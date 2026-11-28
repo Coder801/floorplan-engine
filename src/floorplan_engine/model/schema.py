@@ -218,6 +218,9 @@ class PointType(StrEnum):
     TV = "tv"  # TV socket
     LED_OUTPUT = "led_output"  # lighting output (LED only)
     OUTLET = "outlet"  # power cable output without a plug: the hob (other appliances are sockets)
+    # Cable output to a ventilation fan or a hood (decision 2026-11-28): usually on the light line
+    # of its room, a switch may name it in controls
+    FAN = "fan"
     # Floor heating controller on a wall: a line of its own, not a switch and not an output
     THERMOSTAT = "thermostat"
 
@@ -233,6 +236,8 @@ LIGHT_TYPES = frozenset(
     }
 )
 SWITCH_TYPES = frozenset({PointType.SWITCH, PointType.PASS_SWITCH})
+# What a switch may turn on (controls): lights, LED outputs and a fan output
+SWITCHED_TYPES = LIGHT_TYPES | {PointType.FAN}
 
 # What may hang on the ceiling and what may only hang there
 CEILING_TYPES = frozenset({PointType.LIGHT, PointType.DOWNLIGHT, PointType.PENDANT})
@@ -255,7 +260,8 @@ class ElectricalPoint(StrictModel):
     note: str | None = None
     controls: list[str] = Field(
         default_factory=list,
-        description="У выключателя: id светильников, выводов LED и лент, которые он включает — "
+        description="У выключателя: id светильников, выводов LED, выводов под вентиляцию и лент, "
+        "которые он включает — "
         "только из источника; нет — связь по группе и помещению (допущение, лист «Освещение»)",
     )
     power: float | None = Field(

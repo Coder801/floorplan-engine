@@ -38,6 +38,8 @@ from floorplan_engine.electrical.anchors import (
     DATA_LEN,
     DATA_TRI,
     DOWNLIGHT_R,
+    FAN_R,
+    FAN_STUB,
     LED_OUTPUT_R,
     LIGHT_R,
     OUTLET_DEPTH,
@@ -68,6 +70,7 @@ BLOCK_TV = "E_TV"
 BLOCK_LED_OUTPUT = "E_LED_OUTPUT"
 BLOCK_OUTLET = "E_OUTLET"
 BLOCK_THERMOSTAT = "E_THERMOSTAT"
+BLOCK_FAN = "E_FAN"
 BLOCK_BOARD = "E_BOARD"
 
 _BYBLOCK = {"layer": "0", "color": 0}
@@ -101,6 +104,9 @@ SYMBOLS: dict[str, SymbolSpec] = {
         (PointType.OUTLET, BLOCK_OUTLET, E_SOCKET),
         # With the power points for now; a floor heating sheet of its own is the next step
         (PointType.THERMOSTAT, BLOCK_THERMOSTAT, E_SOCKET),
+        # With the lights: it is fed from the light line and a switch may turn it on, so it is on
+        # the "Lighting" sheet too
+        (PointType.FAN, BLOCK_FAN, E_LIGHT),
         ("board", BLOCK_BOARD, E_BOARD),
         ("media", BLOCK_BOARD, E_DATA),  # low-voltage cabinet: the panel symbol, low layer
     )
@@ -118,6 +124,7 @@ LEGEND_ORDER: tuple[str, ...] = (
     PointType.SCONCE,
     PointType.LED_OUTPUT,
     PointType.OUTLET,
+    PointType.FAN,
     PointType.THERMOSTAT,
     PointType.DATA,
     PointType.TV,
@@ -263,6 +270,21 @@ def _thermostat(blk: BlockLayout) -> None:
     ).set_placement((0.0, WALL_GAP + half), align=TextEntityAlignment.MIDDLE_CENTER)
 
 
+def _fan(blk: BlockLayout) -> None:
+    """Fan or hood output: a stub from the wall and a circle with two filled blades (a bow tie
+    through the centre), so it does not read as a cable output to an appliance."""
+    cy = WALL_GAP + FAN_STUB + FAN_R
+    blk.add_line((0.0, WALL_GAP), (0.0, cy - FAN_R), dxfattribs=_BYBLOCK)
+    blk.add_circle((0.0, cy), FAN_R, dxfattribs=_BYBLOCK)
+    k, w = FAN_R * 0.75, FAN_R * 0.4
+    for side in (-1.0, 1.0):
+        blade = [(0.0, cy), (side * k, cy - w), (side * k, cy + w)]
+        blk.add_lwpolyline(blade, close=True, dxfattribs=_BYBLOCK)
+        hatch = blk.add_hatch(color=0, dxfattribs={"layer": "0"})
+        hatch.set_solid_fill(color=0)
+        hatch.paths.add_polyline_path(blade, is_closed=True)
+
+
 def _board(blk: BlockLayout) -> None:
     """Unit 1×1 rectangle (scaled by the insert), the half towards the room is filled."""
     blk.add_lwpolyline([(-0.5, 0), (0.5, 0), (0.5, 1), (-0.5, 1)], close=True, dxfattribs=_BYBLOCK)
@@ -285,6 +307,7 @@ _BUILDERS: dict[str, Callable[[BlockLayout], None]] = {
     BLOCK_LED_OUTPUT: _led_output,
     BLOCK_OUTLET: _outlet,
     BLOCK_THERMOSTAT: _thermostat,
+    BLOCK_FAN: _fan,
     BLOCK_BOARD: _board,
 }
 

@@ -8,7 +8,9 @@ links (E-LINK, dashed lines at right angles: switch → nearest light → next o
 differs from a cable by its dashes and layer; decision 2026-11-03: no arcs; decision 2026-11-11:
 right angles instead of slanted segments, each leg along the plan axes, the elbow inside the
 rooms, from a wall switch the first leg goes away from its wall), point numbers as on the
-electrical sheet, only for lights and switches (L-TEXT), and the "Switches" table.
+electrical sheet, only for lights, fan outputs and switches (L-TEXT), and the "Switches" table.
+A fan output (`fan`) is drawn on E-LIGHT: it is fed from the light line and a switch may name it
+in `controls`; the assumed links (no controls) take lights only.
 """
 
 from __future__ import annotations
@@ -37,8 +39,8 @@ from floorplan_engine.electrical.point_numbers import number_points, point_name,
 from floorplan_engine.electrical.switch_links import switch_links
 from floorplan_engine.model.geometry import Contour, Vec, room_geometries
 from floorplan_engine.model.schema import (
-    LIGHT_TYPES,
     SWITCH_TYPES,
+    SWITCHED_TYPES,
     Electrical,
     ElectricalPoint,
     Plan,
@@ -66,7 +68,8 @@ def text(key: str, language: Language, **kw: object) -> str:
 
 
 def is_lighting(p: ElectricalPoint) -> bool:
-    return p.type in LIGHT_TYPES or p.type in SWITCH_TYPES
+    """On the "Lighting" sheet: lights, switches and fan outputs (a switch may turn a fan on)."""
+    return p.type in SWITCHED_TYPES or p.type in SWITCH_TYPES
 
 
 def lighting_model(elec: Electrical) -> Electrical:

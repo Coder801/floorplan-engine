@@ -194,3 +194,16 @@ def test_floor_heating_purpose_from_thermostats() -> None:
     )
     one = [ElectricalPoint.model_validate(_pt("t1", "thermostat", "QF5", note="зона 2,5 м²"))]
     assert composed_purpose(one, {"t1": "Лоджія"}, "uk") == "Тепла підлога: зона 2,5 м² — Лоджія"
+
+
+def test_fan_purpose() -> None:
+    """A fan output on the light line names ventilation; alone with a note, the note."""
+    pts = [
+        ElectricalPoint.model_validate(_pt("l1", "sconce", "QF1")),
+        ElectricalPoint.model_validate(_pt("f1", "fan", "QF1")),
+    ]
+    assert composed_purpose(pts, {"l1": "Санузел", "f1": "Санузел"}, "ru") == (
+        "Освещение, вентиляция — Санузел"
+    )
+    one = [ElectricalPoint.model_validate(_pt("f1", "fan", "QF1", note="витяжка"))]
+    assert composed_purpose(one, {"f1": "Кухня"}, "uk") == "Вентиляція: витяжка — Кухня"

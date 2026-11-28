@@ -16,7 +16,7 @@ from floorplan_engine.electrical.wiring_model import line_starts
 from floorplan_engine.model.scale import sheet
 from floorplan_engine.model.schema import Electrical
 from floorplan_engine.validation.plan import validate_plan
-from tests.conftest import make_plan
+from tests.conftest import make_plan, room_wiring
 from tests.electrical.conftest import (
     DOOR,
     RECT,
@@ -335,6 +335,14 @@ def test_fan_of_a_lighting_line_is_fed_from_its_switch() -> None:
     lit = {r.target: r.source for r in w.runs if r.group == "QF1"}
     assert lit["k1"] == "board" and lit["f1"] == "k1"
     assert list(lit.values()).count("board") == 1
+
+
+def test_group_of_fans_only_goes_from_the_panel_without_boxes() -> None:
+    """A group made only of fan outputs is a direct one, as one of appliance outputs."""
+    fans = [wall_point(f"f{k}", "fan", "w3", 800 + 1500 * k, 2400, "QF5") for k in range(2)]
+    wiring, _ = room_wiring(fans)
+    assert not wiring.boxes
+    assert {(r.source, r.target) for r in wiring.runs} == {("board", "f0"), ("board", "f1")}
 
 
 def test_loop_sockets_of_one_frame_are_joined_in_the_wall() -> None:

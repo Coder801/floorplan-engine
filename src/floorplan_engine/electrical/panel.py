@@ -830,7 +830,8 @@ def _both(key: str, **kw_: object) -> dict[str, str]:
     return {lang: text(key, lang, **kw_) for lang in ("ru", "uk")}
 
 
-_OUTPUT_TYPES = frozenset({PointType.OUTLET, PointType.THERMOSTAT})  # an appliance, not sockets
+# An appliance, not sockets
+_OUTPUT_TYPES = frozenset({PointType.OUTLET, PointType.FAN, PointType.THERMOSTAT})
 
 
 def line_purpose(group: PanelGroup, points: dict[str, ElectricalPoint]) -> LinePurpose:

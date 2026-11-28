@@ -145,6 +145,7 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
     "outlet": ("material_finish", "шт", "", ""),
     # A finish material (no price, LISTED_SECTIONS); its work comes with the floor heating section
     "thermostat": ("material_finish", "шт", "", ""),
+    "fan": ("material_finish", "шт", "", ""),
     "led_strip": ("material_finish", "м", "", ""),
     # Floor heating (floor_heating.py, decision 2026-11-14): by zones, priced by the studio list
     "heating_cable": (
@@ -371,6 +372,7 @@ FIXTURES = {
     "led_output": "symbol_led_output",
     "outlet": "symbol_outlet",
     "thermostat": "symbol_thermostat",
+    "fan": "symbol_fan",
     "led_strip": "legend_led_strip",
 }
 

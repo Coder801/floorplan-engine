@@ -20,9 +20,10 @@ DEEP_BOX_MM and more. Junction boxes are always crimped.
 
 What is joined at a switch: N and PE — the cable in + the cables out, the switch does not take
 them; the phase (L) — in + one tap per device + the feeds on (to another switch or an output);
-the switched wire to the lights and the travellers to the second pass switch go from the device
-terminals, no joint; the second pass switch gets the travellers, not the phase. Lights are
-joined at their own outputs, not in flush boxes: they are not counted.
+the switched wire to the lights (and to a fan output the switch turns on) and the travellers to
+the second pass switch go from the device terminals, no joint; the second pass switch gets the
+travellers, not the phase. Lights are joined at their own outputs, not in flush boxes: they are
+not counted.
 """
 
 from __future__ import annotations
@@ -130,6 +131,7 @@ def back_box_joints(wiring: Wiring, elec: Electrical) -> dict[str, FlushBoxJoint
             feeds = tuple(
                 r.id for r in mine
                 if r.target in by_id and by_id[r.target].type not in LAMP_TYPES
+                and r.target not in lights.get(p.id, set())  # its switched wire: a terminal
                 and not travellers(p.id, r.target)
             )  # fmt: skip
             phase = 1 + p.count + len(feeds)

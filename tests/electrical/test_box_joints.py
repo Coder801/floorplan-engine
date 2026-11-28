@@ -287,3 +287,27 @@ def test_many_switches_on_one_light_the_one_from_this_box_takes_it() -> None:
     assert w is not None
     assert _joint(w, "SW").switch == "k2"
     assert w.warnings == (BoxWarning("many_switches", point="l1"),)
+
+
+def test_fan_a_switch_turns_on_takes_the_switched_phase() -> None:
+    """A fan output in a switch's controls is wired as a light: brown — the switched phase; a fan
+    no switch names takes L straight through, as an appliance output, with no warning."""
+    fan = _pt("f1", "fan", 1500, 2400, "QF1", note="витяжка")
+    wiring, elec = room_wiring(
+        [_lamp("l1", 1500), _pt("k1", "switch", 2500, 900, "QF1", controls=["l1", "f1"]), fan]
+    )
+    w = _only(wiring, elec)
+    assert dict(w.cores)[_run_to(wiring, "f1").id] == (
+        Core("brown", "SW", 1),
+        Core("blue", "N"),
+        Core("yellow_green", "PE"),
+    )
+    assert End(_run_to(wiring, "f1").id, "brown") in _joint(w, "SW").ends
+    assert w.warnings == ()
+    wiring, elec = room_wiring(
+        [_lamp("l1", 1500), _pt("k1", "switch", 2500, 900, "QF1", controls=["l1"]), fan]
+    )
+    w = _only(wiring, elec)
+    assert dict(w.cores)[_run_to(wiring, "f1").id] == L3
+    assert End(_run_to(wiring, "f1").id, "brown") in _joint(w, "L").ends
+    assert w.warnings == ()

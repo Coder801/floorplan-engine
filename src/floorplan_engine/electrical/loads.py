@@ -46,7 +46,14 @@ from floorplan_engine.electrical.groups import (
 )
 from floorplan_engine.electrical.master import master_on
 from floorplan_engine.electrical.panel_text import text
-from floorplan_engine.model.schema import Electrical, ElectricalPoint, PanelScheme, Plan, PointType
+from floorplan_engine.model.schema import (
+    SWITCH_TYPES,
+    Electrical,
+    ElectricalPoint,
+    PanelScheme,
+    Plan,
+    PointType,
+)
 from floorplan_engine.model.texts import Language, tr
 from floorplan_engine.model.zones import point_places
 
@@ -59,6 +66,7 @@ HEAVY_W = 2000.0  # from this power a load is heavy and gets its own line
 THREE_PHASE_W = 5000.0  # from this power one appliance goes on three phases, if the flat has them
 SOCKET_POST_W = 100.0  # design power of a socket post without a note (assumption)
 OUTLET_W = 1000.0  # appliance output without a note (assumption)
+FAN_W = 200.0  # fan or hood output without a note: as a hood by note in NOTE_W (assumption)
 FLOOR_HEATING_W = 1500.0  # floor heating zone behind its controller (assumption)
 FLOOR_HEATING_NOTE = r"\bтп\b|тепл\w* підлог|тепл\w* пол"  # floor heating by the point note
 RCD_30 = "30 мА"  # leakage protection the code sets by scheme
@@ -78,6 +86,7 @@ TYPE_W: dict[PointType, float] = {
     PointType.SCONCE: 40.0,
     PointType.DOWNLIGHT: 10.0,
     PointType.LED_OUTPUT: 50.0,
+    PointType.FAN: FAN_W,
 }
 # Appliances with water, by the point note: in standard such a group gets its own RCBO wherever
 # the appliance stands (WATER); the same patterns name their typical power in NOTE_W
@@ -103,7 +112,7 @@ NOTE_W: tuple[tuple[re.Pattern[str], float], ...] = tuple(
         (r"мікрохвил|микроволн|\bсвч\b", 1200.0),
         (r"рушникосуш|полотенцесуш", 300.0),
         (r"холодил", 300.0),
-        (r"витяж|вытяж", 200.0),
+        (r"витяж|вытяж", FAN_W),
         (r"\btv\b|телевіз|телевиз", 300.0),
         (r"котел|котёл|котл", 200.0),
         (r"насос", 500.0),
@@ -280,7 +289,11 @@ class PanelGroup:
 
 def point_load(p: ElectricalPoint, room: str, language: Language) -> Load | None:
     """Load for a point at a place (zone or room name); None for a switch without a note and
-    for low-voltage."""
+    for low-voltage. A switch with `controls` only switches what it names (a hood switch noted
+    "витяжка" is not a second hood); a noted switch without it is an old-style load
+    ("регулятор ТП")."""
+    if p.type in SWITCH_TYPES and p.controls:
+        return None
     note_w = next((w for rx, w in NOTE_W if p.note and rx.search(p.note)), None)
     title = p.note[0].upper() + p.note[1:] if p.note else tr(f"symbol_{p.type.value}", language)
     if p.power is not None:
@@ -358,7 +371,7 @@ def assumed_mark(elec: Electrical, group: str, points: Sequence[ElectricalPoint]
 
 
 MINOR_W = 200.0  # W: a fan or a hood on a lighting line does not make it a socket line
-_MINOR_TYPES = frozenset({PointType.OUTLET, PointType.SWITCH, PointType.PASS_SWITCH})
+_MINOR_TYPES = frozenset({PointType.OUTLET, PointType.FAN, PointType.SWITCH, PointType.PASS_SWITCH})
 
 
 def lighting_line(points: Sequence[ElectricalPoint]) -> bool:
@@ -424,7 +437,8 @@ def split_loads(loads: Sequence[Load], capacity: float) -> list[list[Load]]:
 def _wet_group(points: Sequence[ElectricalPoint], wet_rooms: set[str]) -> bool:
     """Sockets or outputs in a wet room: the group needs an RCD."""
     return any(
-        p.room in wet_rooms and p.type in (PointType.SOCKET, PointType.OUTLET) for p in points
+        p.room in wet_rooms and p.type in (PointType.SOCKET, PointType.OUTLET, PointType.FAN)
+        for p in points
     )
 
 

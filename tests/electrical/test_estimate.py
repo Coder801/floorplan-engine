@@ -498,6 +498,27 @@ def test_thermostat_is_one_row_by_point() -> None:
     )
 
 
+def test_fan_is_one_row_by_point() -> None:
+    """A fan output (`fan`, decision 2026-11-28): a finish material by point, as an appliance
+    output, in the "devices" stage; a fan on the light line gets no line of its own."""
+    plan = make_plan(RECT, [DOOR])
+    _, contours = validate_plan(plan)
+    fan = _pt("f1", "fan", 2000, 2400, "QF1", note="витяжка")
+    elec = Electrical.model_validate({**ELEC, "points": [*ELEC["points"], fan]})
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    assert quantities(wiring, elec)["fan"] == 1
+    est = build_estimate(wiring, elec, studio_prices(), "ru")
+    row = next(ln for ln in est.lines if ln.key == "fan")
+    assert (row.name, row.qty, row.price, row.section) == (
+        "Вывод под вентиляцию / вытяжку",
+        1,
+        None,
+        "material_finish",
+    )
+    assert next(r for r in wiring.runs if r.target == "f1").source != "board"
+
+
 @pytest.mark.usefixtures("heating_released")
 def test_floor_heating_rows_by_zone_without_prices() -> None:
     """Floor heating (decision 2026-11-14): a section per zone by its length, a sensor and its

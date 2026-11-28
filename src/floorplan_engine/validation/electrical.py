@@ -26,7 +26,7 @@ from floorplan_engine.model.geometry import (
     point_in_polygon,
 )
 from floorplan_engine.model.schema import (
-    LIGHT_TYPES,
+    SWITCHED_TYPES,
     Board,
     Electrical,
     ElectricalPoint,
@@ -62,14 +62,15 @@ def _check_height(value: float | None, path: str, file: str) -> list[Issue]:
 
 
 def _check_controls(elec: Electrical, file: str) -> list[Issue]:
-    """A switch's controls refers to a light, an LED output or a strip of the project."""
-    lights = {p.id for p in elec.points if p.type in LIGHT_TYPES}
+    """A switch's controls refers to a light, an LED output, a fan output or a strip of the
+    project."""
+    lights = {p.id for p in elec.points if p.type in SWITCHED_TYPES}
     lights |= {s.id for s in elec.led_strips}
     return [
         Issue(
             file,
             f"points[{k}].controls[{j}]",
-            f"«{ref}» — не светильник, не вывод LED и не лента проекта",
+            f"«{ref}» — не светильник, не вывод LED, не вывод под вентиляцию и не лента проекта",
         )
         for k, pt in enumerate(elec.points)
         for j, ref in enumerate(pt.controls)

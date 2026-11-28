@@ -127,3 +127,26 @@ def test_labels_for_the_table_and_the_card() -> None:
     assert splice_label(fb, "crimp", "ru") == "гильзы ×2"
     assert splice_label(fb, "crimp", "uk") == "гільзи ×2"
     assert deep_label("ru") == "глуб. ≥60" and deep_label("uk") == "глиб. ≥60"
+
+
+def test_fan_a_switch_turns_on_comes_from_its_terminal() -> None:
+    """Light in a chain: a fan output in a switch's controls is fed from that switch (not the
+    nearest one), by its switched wire from the device terminal: no phase tap for it in the flush
+    box. A fan no switch names is tapped from the phase of the nearest switch, as an output."""
+    lamp = {"id": "l1", "room": "r", "type": "light", "ceiling": [1500, 2000], "group": "QF1"}
+    fan = _pt("f1", "fan", 600, 2400, "QF1")
+
+    def chain(controls: list[str]) -> tuple[set[tuple[str, str]], dict[str, FlushBoxJoints]]:
+        points = [lamp, _pt("k1", "switch", 500, 900, "QF1"), fan]
+        points.append(_pt("k2", "switch", 2500, 900, "QF1", controls=controls))
+        wiring, elec = room_wiring(points, light_wiring="chain")
+        return {(r.source, r.target) for r in wiring.runs}, back_box_joints(wiring, elec)
+
+    runs, joints = chain(["l1", "f1"])
+    assert ("k2", "f1") in runs
+    phase = joints["k2"].joints[0]
+    assert (phase.conductor, phase.wires, phase.taps) == ("L", 3, 1)  # in, device, feed to k1
+    assert len(phase.outs) == 1
+    runs, joints = chain(["l1"])
+    assert ("k1", "f1") in runs  # the nearest switch
+    assert joints["k1"].joints[0].conductor == "L"

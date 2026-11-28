@@ -102,3 +102,34 @@ def test_right_angle_path_keeps_elbow_inside() -> None:
     room = Polygon([(0, 0), (2000, 0), (2000, 1000), (1000, 1000), (1000, 2000), (0, 2000)])
     path = right_angle_path([Vec(1500, 500), Vec(500, 1500)], room)
     assert [v.as_tuple() for v in path] == [(1500, 500), (500, 500), (500, 1500)]
+
+
+def test_switch_may_turn_on_a_fan() -> None:
+    """Decision 2026-11-28: a fan output (`fan`) may be in controls, the "Switches" table names
+    its number; a socket may not. The assumed link (no controls) takes lights only."""
+    from floorplan_engine.drawing.lighting import lighting_model
+    from floorplan_engine.electrical.point_numbers import number_points
+
+    plan = make_plan(WALLS)
+    _, contours = validate_plan(plan)
+    fan: dict[str, object] = {"id": "f1", "type": "fan", "offset": 1500, **SW, "height": 2400}
+    socket: dict[str, object] = {"id": "x1", "type": "socket", "offset": 2500, **SW, "height": 300}
+    points: list[dict[str, object]] = [
+        {"id": "s1", "type": "switch", "offset": 500, "controls": ["l1", "f1"], **SW},
+        {"id": "l1", "ceiling": [1000, 1000], **CEIL},
+        fan,
+        socket,
+    ]
+    elec = _elec(points)
+    assert validate_electrical(elec, plan, contours) == []
+    numbers = number_points(plan, elec)
+    (row,) = switch_rows(plan, elec)
+    assert row.point_ids == ("s1", "l1", "f1") and not row.controls.endswith("*")
+    assert str(numbers["f1"]) in row.controls
+    assert [p.id for p in lighting_model(elec).points] == ["s1", "l1", "f1"]
+    bad = _elec([{**points[0], "controls": ["x1"]}, *points[1:]])
+    (issue,) = validate_electrical(bad, plan, contours)
+    assert issue.path == "points[0].controls[0]" and "вентиляцию" in issue.message
+    assumed = _elec([{**points[0], "controls": []}, *points[1:]])
+    (row,) = switch_rows(plan, assumed)
+    assert row.point_ids == ("s1", "l1")  # never linked to a fan by code

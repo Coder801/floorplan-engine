@@ -85,9 +85,10 @@ from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Cable, Electrical, ElectricalPoint, PointType, Room
 
 HEAVY_SECTION = 4.0  # mm²: from this cross-section a line goes from the panel without boxes
-# A group made only of these goes from the panel to each point without boxes: appliance outputs
-# and floor heating controllers
-DIRECT_TYPES = frozenset({PointType.OUTLET, PointType.THERMOSTAT})
+# A group made only of these goes from the panel to each point without boxes: appliance and fan
+# outputs and floor heating controllers
+DIRECT_TYPES = frozenset({PointType.OUTLET, PointType.FAN, PointType.THERMOSTAT})
+TAPPED_TYPES = frozenset({PointType.OUTLET, PointType.FAN})  # fed from a switch box of a chain
 BOX_LINES_MAX = BOX_BRANCHES + 1  # lines in a 150×110 box: no more feeds from a full one
 
 LampSet = tuple[object, ...]
@@ -423,11 +424,12 @@ class _Group:
             for ln in chained
             if ln.mark == self.mark and ln.source in heads and by_id[ln.target].type in SWITCH_TYPES
         ]
-        for p in [p for p in pts if p.type is PointType.OUTLET and taps]:
+        for p in [p for p in pts if p.type in TAPPED_TYPES and taps]:
             node = ctx.anchors[p.id].node
-            tap = min(
+            tap = min(  # the switch that turns it on first (controls: a fan), then the nearest
                 taps,
                 key=lambda t: (
+                    p.id not in self.on.get(t.id, ()),
                     t.room != p.room,
                     (ctx.anchors[t.id].node - node).length(),
                     t.id,

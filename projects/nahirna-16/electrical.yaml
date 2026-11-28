@@ -12,7 +12,7 @@ points:
   - { id: bath_socket_2, room: bath, wall: w2, offset: 340, type: socket, height: 1150, note: "вологостійка", group: QF13 }  # 280 от облицовки
   - { id: bath_switch_1, room: bath, wall: w2, offset: 340, type: switch, keys: 2, height: 1150, group: QF6 }
   - { id: bath_led_2, room: bath, wall: w5, offset: 120, type: led_output, height: 1790, group: QF6 }
-  - { id: bath_hood, room: bath, wall: w6, offset: 1450, type: outlet, height: 2800, note: "витяжка", group: QF6 }  # 330 от правой, 380 от верхней стены
+  - { id: bath_hood, room: bath, wall: w6, offset: 1450, type: fan, height: 2800, note: "витяжка", group: QF6 }  # 330 от правой, 380 от верхней стены
   - { id: bath_towel, room: bath, wall: w7, offset: 2150, type: outlet, height: 900, note: "рушникосушка", group: QF13 }  # с розетками санузла, не своей линией (правило 2026-11-15)
   - { id: bath_floor_reg, room: bath, wall: w9, offset: 310, type: thermostat, height: 1500, note: "регулятор ТП", group: QF17 }
   - { id: bath_light_1, room: bath, ceiling: [1130, 2340], type: light, note: "люстра стельова", group: QF6 }
@@ -20,10 +20,13 @@ points:
 
   # --- Санвузол 2 (пральня)
   - { id: bath2_led_1, room: bath2, wall: w1, offset: 620, type: led_output, height: 100, note: "LED цоколя", group: QF7 }  # 530 от левой стены, в мебели
-  - { id: bath2_socket_1, room: bath2, wall: w2, offset: 1060, type: socket, height: 300, group: QF14 }
-  - { id: bath2_socket_2, room: bath2, wall: w2, offset: 1060, type: socket, height: 1100, group: QF14 }
-  - { id: bath2_hood, room: bath2, wall: w2, offset: 1320, type: outlet, height: 2800, note: "витяжка", group: QF7 }  # 485 от правой, 300 от верхней
-  - { id: bath2_switch_1, room: bath2, wall: w3, offset: 880, type: switch, keys: 2, height: 900, group: QF7 }
+  # Правки замовника 2026-11-28: розетки № 12, 13 зі стіни w2 прибрано; дві — під пральну машину на лівій стіні
+  # (h 600, 300 від стіни w2), дві — під праски в пості вимикачів при вході: 2 розетки, вимикач витяжки, 2-клавішний (світло + підсвітка)
+  - { id: bath2_socket_washer, room: bath2, wall: w1, offset: 2450, type: socket, height: 600, count: 2, note: "пральна машина", group: QF19 }  # 300 від стіни w2
+  - { id: bath2_hood, room: bath2, wall: w2, offset: 1320, type: fan, height: 2800, note: "витяжка", group: QF7 }  # 485 от правой, 300 от верхней
+  - { id: bath2_switch_1, room: bath2, wall: w3, offset: 880, type: switch, keys: 2, height: 900, group: QF7 }  # основне світло і підсвітка
+  - { id: bath2_switch_hood, room: bath2, wall: w3, offset: 880, type: switch, height: 900, note: "витяжка", controls: [bath2_hood], group: QF7 }
+  - { id: bath2_socket_iron, room: bath2, wall: w3, offset: 880, type: socket, height: 900, count: 2, note: "праски", group: QF14 }
   - { id: bath2_socket_3, room: bath2, wall: w3, offset: 1950, type: socket, height: 300, group: QF14 }
   - { id: bath2_socket_4, room: bath2, wall: w4, offset: 270, type: socket, height: 300, count: 2, group: QF14 }
   - { id: bath2_light_1, room: bath2, ceiling: [970, 1420], type: light, note: "люстра стельова", group: QF7 }
@@ -163,7 +166,7 @@ cables:
   # QF6 — світло і витяжка: санвузол
   - { id: cable_6, from: board, to: [bath_led_1, bath_switch_1, bath_led_2, bath_hood, bath_light_1, bath_light_2], group: QF6, cable: "3x1.5", route: ceiling }
   # QF7 — світло і витяжка: санвузол 2 (пральня)
-  - { id: cable_7, from: board, to: [bath2_led_1, bath2_hood, bath2_switch_1, bath2_light_1], group: QF7, cable: "3x1.5", route: ceiling }
+  - { id: cable_7, from: board, to: [bath2_led_1, bath2_hood, bath2_switch_1, bath2_switch_hood, bath2_light_1], group: QF7, cable: "3x1.5", route: ceiling }
   # QF8 — розетки: кухня
   - { id: cable_8, from: board, to: [kitchen_socket_1, kitchen_socket_2, kitchen_socket_3, kitchen_socket_4, kitchen_socket_5, kitchen_socket_6, kitchen_socket_7], group: QF8, cable: "3x2.5", route: ceiling }
   # QF9 — розетки: вітальня, коридор, передпокій
@@ -177,7 +180,7 @@ cables:
   # QF13 — розетки і рушникосушка: санвузол (через ПЗВ)
   - { id: cable_13, from: board, to: [bath_socket_1, bath_socket_2, bath_towel], group: QF13, cable: "3x2.5", route: ceiling }
   # QF14 — розетки: санвузол 2, пральня (через ПЗВ)
-  - { id: cable_14, from: board, to: [bath2_socket_1, bath2_socket_2, bath2_socket_3, bath2_socket_4], group: QF14, cable: "3x2.5", route: ceiling }
+  - { id: cable_14, from: board, to: [bath2_socket_iron, bath2_socket_3, bath2_socket_4], group: QF14, cable: "3x2.5", route: ceiling }
   # QF15 — кондиціонер кухні
   - { id: cable_15, from: board, to: [kitchen_ac], group: QF15, cable: "3x2.5", route: ceiling }
   # QF16 — кондиціонер спальні
@@ -186,10 +189,11 @@ cables:
   - { id: cable_17, from: board, to: [bath_floor_reg, entry_floor_reg], group: QF17, cable: "3x2.5", route: ceiling, direct: true }  # окрема лінія на кожен регулятор, без коробок
   # QF18 — варильна поверхня на 2 секції (3,7 кВт, одна фаза: 16,1 А → C20, 3x4)
   - { id: cable_18, from: board, to: [kitchen_hob], group: QF18, cable: "3x4", route: ceiling }
+  # QF19 — пральна машина, окрема лінія через ПЗВ (правки замовника 2026-11-28: розетки мокрої зони — на дві групи)
+  - { id: cable_19, from: board, to: [bath2_socket_washer], group: QF19, cable: "3x2.5", route: ceiling }
 led_strips:
   - { id: bath_led_strip_1, room: bath, wall: w5, start: 0, end: 920 }
   - { id: bath2_led_strip_1, room: bath2, wall: w1, start: 550, end: 2050 }
-  - { id: bath2_led_strip_2, room: bath2, wall: w2, start: 1110, end: 1830 }  # на плане идёт поперёк стены
   - { id: study_led_strip_1, room: study, wall: w2, start: 1430, end: 3050 }
   - { id: living_led_strip_1, room: living, wall: w3, start: 600, end: 1980 }
   - { id: bedroom_led_strip_1, room: bedroom, wall: w4, start: 2630, end: 2840 }

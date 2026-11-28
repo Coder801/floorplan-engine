@@ -17,8 +17,8 @@ from floorplan_engine.drawing.electrical import (
 )
 from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.drawing.lighting import lighting_model
-from floorplan_engine.drawing.symbols import BLOCK_THERMOSTAT, SYMBOLS
-from floorplan_engine.electrical.anchors import THERMOSTAT_SIDE, WALL_GAP
+from floorplan_engine.drawing.symbols import BLOCK_FAN, BLOCK_THERMOSTAT, SYMBOLS
+from floorplan_engine.electrical.anchors import FAN_DEPTH, THERMOSTAT_SIDE, WALL_GAP
 from floorplan_engine.electrical.colors import FAMILIES, rgb
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import SCALES
@@ -427,6 +427,39 @@ def test_thermostat_has_its_own_symbol_on_the_power_sheet(tmp_path: Path) -> Non
     assert SYMBOLS["thermostat"].depth == pytest.approx(WALL_GAP + THERMOSTAT_SIDE)
     legends = [i for lay in sheet_layouts(doc) for i in lay.query("INSERT")]
     assert ("legend", "thermostat") in {object_id(i) for i in legends}
+
+
+def test_fan_has_its_own_symbol_on_the_lighting_layer(tmp_path: Path) -> None:
+    """A fan output (decision 2026-11-28): a stub and a circle with two filled blades, on the
+    lights layer (so it is on the "Lighting" sheet too), in the legend after the outputs."""
+    plan = make_plan([{"length": 3000}, {"length": 4000}, {"length": 3000}, {"length": 4000}])
+    _, contours = validate_plan(plan)
+    wall = {"room": "r", "wall": "w2", "group": "QF2"}
+    elec, _ = _rect_plan_elec(
+        {
+            "points": [
+                {"id": "o1", "type": "outlet", "offset": 600, "height": 900, **wall},
+                {"id": "f1", "type": "fan", "offset": 1000, "height": 2400, **wall},
+                {"id": "k1", "type": "switch", "offset": 2000, "height": 900, **wall,
+                 "controls": ["l1", "f1"]},
+                {"id": "l1", "room": "r", "type": "light", "ceiling": [1500, 2000], "group": "QF2"},
+            ]
+        }
+    )  # fmt: skip
+    assert not validate_electrical(elec, plan, contours)
+    assert [r.tag for r in legend_rows(elec)[1:]] == ["switch", "light", "outlet", "fan"]
+    assert legend_rows(elec)[4].text == "Вывод под вентиляцию / вытяжку"
+    assert legend_rows(elec, "uk")[4].text == "Вивід під вентиляцію / витяжку"
+    assert [r.tag for r in legend_rows(lighting_model(elec))[1:]] == ["switch", "light", "fan"]
+    doc = _save(build_project_document(plan, contours, elec), tmp_path / "project.dxf")
+    (ref,) = [i for i in doc.modelspace().query("INSERT") if i.dxf.name == BLOCK_FAN]
+    assert ref.dxf.layer == "E-LIGHT" and object_id(ref) == ("point", "f1")
+    block = doc.blocks[BLOCK_FAN]
+    assert len(block.query("CIRCLE")) == 1 and len(block.query("LINE")) == 1
+    assert len(block.query("HATCH")) == 2 and not block.query("TEXT")
+    assert SYMBOLS["fan"].depth == pytest.approx(FAN_DEPTH)
+    legends = [i for lay in sheet_layouts(doc) for i in lay.query("INSERT")]
+    assert ("legend", "fan") in {object_id(i) for i in legends}
 
 
 def test_point_label_gives_numbers_and_height_per_height() -> None:

@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from floorplan_engine.electrical.loads import (
+    FAN_W,
     FLOOR_HEATING_W,
     POST_SHARE,
     SOCKET_POST_W,
@@ -253,3 +254,29 @@ def test_standard_shared_rcd_keys_by_zone_water_and_wet() -> None:
     premium = _groups(points, "premium")
     assert all(shared_rcd_key("premium", v) is None for v in premium.values())
     assert all(v.rcd == "30 мА" for v in premium.values())
+
+
+def test_fan_output_loads_as_a_hood_and_keeps_the_line_lighting() -> None:
+    """A fan output (`fan`, decision 2026-11-28) takes the load an `outlet` with "витяжка" had:
+    200 W without a note, by NOTE_W with one ("вентилятор" — 50 W); on a light line it stays
+    lighting (light cable and breaker)."""
+    bare = point_load(_point("fan"), "Санузел", "ru")
+    assert bare is not None and (bare.power, bare.assumed, bare.heavy) == (FAN_W, True, False)
+    assert bare.title == "Вывод под вентиляцию / вытяжку"
+    hood = point_load(_point("outlet", "витяжка"), "Санузел", "ru")
+    assert hood is not None and hood.power == FAN_W  # the same as before the type
+    small = point_load(_point("fan", "вентилятор"), "Санузел", "ru")
+    assert small is not None and small.power == 50.0
+    lamp = {"id": "l1", "room": "r", "type": "light", "ceiling": [500, 500], "group": "QF1"}
+    fan = {**_point("fan").model_dump(mode="json", exclude_none=True), "group": "QF1"}
+    elec = Electrical.model_validate({"points": [lamp, fan]})
+    assert group_kind(elec, "QF1") is Kind.LIGHT
+    assert assumed_mark(elec, "QF1", elec.points) == "3x1.5"
+
+
+def test_switch_that_controls_a_point_is_not_a_load() -> None:
+    """A hood switch noted "витяжка" names what it switches: the hood is counted once, at the
+    output; a noted switch without `controls` is still an old-style load."""
+    hood_switch = _point("switch", "витяжка").model_copy(update={"controls": ["f1"]})
+    assert point_load(hood_switch, "Пральня", "uk") is None
+    assert point_load(_point("switch", "витяжка"), "Пральня", "uk") is not None
