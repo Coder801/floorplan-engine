@@ -37,7 +37,7 @@ npm run build    # dist/ с base /admin/
 | `src/components/icons.tsx` | иконки Tabler (MIT, контурные): пути вписаны в код, как в `web/src/ui/Icon`; новую — копировать `d` из Tabler |
 | `src/shared/place.ts` | куда встаёт подсказка и вопрос подтверждения: `position: fixed` у кнопки, внутри экрана |
 | `src/components/dialogs.tsx` | выбор человека из базы с ролью, одноразовый код или ссылка, выдача кода и приглашения |
-| `src/shared/api.ts`, `types.ts` | запросы `/api/admin/*` и ответы — в согласии с `service/db/admin.py` |
+| `src/shared/api.ts`, `types.ts` | запросы `/api/admin/*` и ответы — в согласии с `service/db/admin/` |
 | `src/shared/route.ts` | адрес экрана в hash |
 | `src/shared/text.ts`, `format.ts` | надписи (пока русские) и даты |
 | `src/shared/global.scss`, `components/ui.module.scss` | темы — как у просмотра (держать в согласии с `web/src/shared/styles/_tokens.scss`), общие стили |

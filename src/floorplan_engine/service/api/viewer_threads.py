@@ -5,7 +5,7 @@ db/threads.py; here — who sees and writes what, and the HTTP errors: a thread 
 or of another side is 404, a state that does not allow the action is 409 (ThreadError), the right
 (`answer`, `review`) is checked by auth.check (403).
 
-Who sees (request.state.role → viewer_db.side_of): the client side (client, client_code, viewer)
+Who sees (request.state.role → viewer_common.side_of): the client side (client, client_code, viewer)
 the threads of the client questions and the panel settings, the installer those of the installer
 questions, the studio (owner, designer, superuser; support and a guest read only) all of them.
 
@@ -34,7 +34,13 @@ from sqlalchemy.orm import Session
 
 from floorplan_engine.pipeline import MAX_ANSWER_TEXT
 from floorplan_engine.service.api.auth import Auth
-from floorplan_engine.service.api.viewer_db import Side, answer_note, request_side, sees, side_of
+from floorplan_engine.service.api.viewer_common import (
+    Side,
+    answer_note,
+    request_side,
+    sees,
+    side_of,
+)
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import notes as nt
 from floorplan_engine.service.db import questions as qs

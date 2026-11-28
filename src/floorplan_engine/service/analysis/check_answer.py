@@ -4,7 +4,7 @@ does, patches the stage YAML by it. The rules are in analyzer_prompt.md, «Пр�
 
 No database here: the service (service/answer_check.py) gathers the input (CheckInput), this
 module makes the prompt, parses the envelope (parse_verdict) and makes the backends — the same
-ones as the analyzer (llm_analyzer: `claude -p` by subscription or the API by key), with their own
+ones as the analyzer (llm_backends: `claude -p` by subscription or the API by key), with their own
 JSON schema and without the sources. The core checks what comes back, as after a round.
 
 The edit by a note on a sheet (docs/notes-mode.md, «Правка ИИ») is a second task of the same
@@ -25,7 +25,7 @@ import yaml
 
 from floorplan_engine.model.furniture import FURNITURE_FILE
 from floorplan_engine.model.plumbing import PLUMBING_FILE
-from floorplan_engine.service.analysis.llm_analyzer import (
+from floorplan_engine.service.analysis.llm_backends import (
     DEFAULT_EFFORT,
     DEFAULT_MODEL,
     ApiBackend,

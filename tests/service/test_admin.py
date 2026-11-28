@@ -1,4 +1,4 @@
-"""Platform admin (service/db/admin.py, service/api/admin.py): only an active superuser gets in;
+"""Platform admin (service/db/admin/, service/api/admin.py): only an active superuser gets in;
 changes keep the access rules (one workspace, one client project, a studio keeps an owner) and
 land in the audit log."""
 

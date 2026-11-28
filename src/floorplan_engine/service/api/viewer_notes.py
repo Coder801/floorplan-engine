@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 from floorplan_engine.pipeline import ARTIFACT_FILE
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.api.auth import Auth
-from floorplan_engine.service.api.viewer_db import request_side
+from floorplan_engine.service.api.viewer_common import request_side
 from floorplan_engine.service.api.viewer_threads import Caller, body_text, thread_json
 from floorplan_engine.service.db import notes as nt
 from floorplan_engine.service.db import repositories as repo

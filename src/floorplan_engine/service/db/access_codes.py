@@ -8,7 +8,7 @@ A code is CODE_LENGTH characters from CODE_ALPHABET (no 0/O and 1/I, so they are
 by ear or in chat), shown as "XXXX-XXXX"; it is valid for CODE_DAYS, can be used any number of
 times and can be revoked by the studio. The database (`access_code`) finds a code by its sha256
 and also keeps the code itself, so the admin can copy it from the list (decision 2026-11-23;
-codes issued before have none). Functions do not commit, like access.py.
+codes issued before have none). Functions do not commit, like access/.
 """
 
 from __future__ import annotations

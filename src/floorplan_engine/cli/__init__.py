@@ -137,7 +137,7 @@ def _viewer_app(root: Path) -> FastAPI:
         typer.echo(f"Проверка ответов ИИ выключена: нет {ANSWER_CHECK_ENV}", err=True)
         return create_viewer(root, auth, store, check_thread=None)
     from floorplan_engine.service.analysis.check_answer import NOTE_SCHEMA, make_check_backend
-    from floorplan_engine.service.analysis.llm_analyzer import DEFAULT_MODEL
+    from floorplan_engine.service.analysis.llm_backends import DEFAULT_MODEL
     from floorplan_engine.service.answer_check import AnswerChecks
 
     model = os.environ.get(f"{ANSWER_CHECK_ENV}_MODEL") or DEFAULT_MODEL

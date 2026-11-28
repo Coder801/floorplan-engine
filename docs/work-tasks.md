@@ -227,7 +227,7 @@ stateDiagram-v2
 
 ## Права
 
-Новые действия в `service/db/access.py`:
+Новые действия в `service/db/access/core.py`:
 
 | Действие | Кто | Что |
 | --- | --- | --- |
@@ -320,7 +320,7 @@ stateDiagram-v2
 `pipeline/work_plan.py`, ключ `work_plan` манифеста; сервис — таблицы и миграция `0013`
 (`docs/database.md`), правила — `service/db/work.py` и `work_records.py`, API —
 `service/api/work.py` (контракт — `docs/service-api.md`, «Монтаж по задачам»), права —
-`work_do`, `work_accept`, `work_manage` в `service/db/access.py`, ключи фото —
+`work_do`, `work_accept`, `work_manage` в `service/db/access/core.py`, ключи фото —
 `objects.work_photo_key`. Отличия от проекта выше:
 
 - `FORMAT_VERSION` не повышен: ключ необязательный (см. выше).

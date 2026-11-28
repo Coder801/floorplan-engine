@@ -1,4 +1,4 @@
-"""Access and login (service/db/access.py) on in-memory SQLite: who sees which project, a client
+"""Access and login (service/db/access/) on in-memory SQLite: who sees which project, a client
 has one project, installers are independent, a developer has no access to other people's
 projects, sessions, invites, support."""
 

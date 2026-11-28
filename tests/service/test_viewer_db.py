@@ -15,7 +15,6 @@ from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import COOKIE, Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
-from floorplan_engine.service.api.viewer_db import answer_note
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import questions
 from floorplan_engine.service.db import repositories as repo
@@ -59,15 +58,6 @@ def setup(auth: Auth, tmp_path: Path) -> tuple[TestClient, LocalObjectStore, dic
         acc.accept_invite(db, client, invite)
     (tmp_path / "market").mkdir()
     return TestClient(create_viewer(tmp_path / "market", auth, store)), store, tokens
-
-
-def test_answer_note_names_the_code() -> None:
-    """An answer made with a client code is signed with the code's label."""
-    kv = uuid.uuid4()
-    named = acc.Principal(None, code_project=kv, code_role="client_code", code_label="Иван")
-    assert answer_note(named).by == "код: Иван"
-    assert answer_note(acc.Principal(None, code_project=kv)).by == "код доступа"
-    assert answer_note(acc.VISITOR).by is None
 
 
 def test_needs_login(auth: Auth, tmp_path: Path) -> None:

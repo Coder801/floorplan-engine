@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from floorplan_engine.service.analysis import check_answer as ca
-from floorplan_engine.service.analysis.llm_analyzer import PROMPT, ApiBackend, Reply, Usage
+from floorplan_engine.service.analysis.llm_backends import PROMPT, ApiBackend, Reply, Usage
 
 
 def _input(**over: Any) -> ca.CheckInput:

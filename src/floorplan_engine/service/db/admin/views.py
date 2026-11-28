@@ -1,12 +1,5 @@
-"""Platform admin (decision 2026-11-03, docs/database.md, "Admin"): what the superuser sees and
-changes — studios (with their price list and profile, read-only), users, clients, projects,
-members, invites, access codes, support, the audit log.
-
-Changes go through the same rules as everywhere (access.py, access_codes.py): one workspace per
-person, a client has one project, a studio keeps an owner. Every change is in the audit log with
-the admin as its author. Functions take an open Session and do not commit, like access.py; views
-return plain data for the API (api/admin.py).
-"""
+"""What the platform superuser sees: studios (with their price list and profile, read-only),
+users, clients, projects with members, codes, invites and support, the audit log."""
 
 from __future__ import annotations
 
@@ -17,18 +10,7 @@ from typing import Any
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
-from floorplan_engine.service.db.access import (
-    PROJECT_ROLES,
-    STUDIO_ROLES,
-    AccessError,
-    audit,
-    aware,
-    client_projects,
-    end_all_sessions,
-    now,
-    studio_folder,
-    user_space,
-)
+from floorplan_engine.service.db.access import aware, now, studio_folder, user_space
 from floorplan_engine.service.db.access_codes import format_code
 from floorplan_engine.service.db.models import (
     AccessCode,
@@ -46,7 +28,7 @@ from floorplan_engine.service.db.models import (
     SupportGrant,
     UserSession,
 )
-from floorplan_engine.service.db.services import SERVICES, normalize, unknown
+from floorplan_engine.service.db.services import normalize
 
 EVENTS_LIMIT = 200
 
@@ -91,9 +73,6 @@ def get(session: Session, model: type[Any], id_: str) -> Any:
     if row is None:
         raise LookupError(f"{model.__tablename__} {id_} не найден")
     return row
-
-
-# --- Views -----------------------------------------------------------------------------
 
 
 def user_brief(user: AppUser) -> dict[str, Any]:
@@ -448,190 +427,3 @@ def _payload_id(payload: dict[str, Any], *keys: str) -> uuid.UUID | None:
             except ValueError:
                 continue
     return None
-
-
-# --- Changes ---------------------------------------------------------------------------
-
-
-def set_active(session: Session, admin: AppUser, user: AppUser, active: bool) -> None:
-    """Block or unblock a user; blocking ends their sessions. The admin does not block
-    themselves."""
-    if user.id == admin.id and not active:
-        raise AccessError("себя не блокируют")
-    user.is_active = active
-    if not active:
-        end_all_sessions(session, user)
-    session.flush()
-    audit(
-        session,
-        "admin_block" if not active else "admin_unblock",
-        user=admin,
-        payload={"user": str(user.id)},
-    )
-
-
-def end_sessions(session: Session, admin: AppUser, user: AppUser) -> None:
-    end_all_sessions(session, user)
-    audit(session, "admin_logout", user=admin, payload={"user": str(user.id)})
-
-
-def _owners(session: Session, studio: Studio) -> int:
-    return int(
-        session.scalar(
-            select(func.count()).where(
-                Membership.studio_id == studio.id, Membership.role == "owner"
-            )
-        )
-        or 0
-    )
-
-
-def add_studio_member(
-    session: Session, admin: AppUser, studio: Studio, user: AppUser, role: str
-) -> None:
-    """A person into a firm: owner, designer or installer. One workspace per person; a flat owner
-    (client account) is not a firm employee; "Мой ремонт" has only its owner."""
-    if role not in STUDIO_ROLES:
-        raise AccessError(f"роль в студии — одна из: {', '.join(sorted(STUDIO_ROLES))}")
-    if studio.kind != "studio":
-        raise AccessError("сотрудники бывают только у фирмы")
-    if user.account_type == "client":
-        raise AccessError("хозяин квартиры не бывает сотрудником фирмы")
-    space = user_space(session, user)
-    if space is not None:
-        raise AccessError(f"{user.email or user.phone or user.name} уже в «{space.name}»")
-    user.account_type = "pro"
-    session.add(Membership(studio_id=studio.id, user_id=user.id, role=role))
-    session.flush()
-    audit(
-        session,
-        "admin_member_add",
-        user=admin,
-        payload={"studio": str(studio.id), "user": str(user.id), "role": role},
-    )
-
-
-def _membership(session: Session, studio: Studio, user: AppUser) -> Membership:
-    row = session.get(Membership, (studio.id, user.id))
-    if row is None:
-        raise AccessError("этого человека в студии нет")
-    return row
-
-
-def set_studio_role(
-    session: Session, admin: AppUser, studio: Studio, user: AppUser, role: str
-) -> None:
-    """Change a firm role; the last owner stays an owner."""
-    if role not in STUDIO_ROLES:
-        raise AccessError(f"роль в студии — одна из: {', '.join(sorted(STUDIO_ROLES))}")
-    row = _membership(session, studio, user)
-    if studio.kind != "studio" and role != "owner":
-        raise AccessError("в «Моём ремонте» только владелец")
-    if row.role == "owner" and role != "owner" and _owners(session, studio) <= 1:
-        raise AccessError("у студии должен остаться владелец")
-    row.role = role
-    session.flush()
-    audit(
-        session,
-        "admin_member_role",
-        user=admin,
-        payload={"studio": str(studio.id), "user": str(user.id), "role": role},
-    )
-
-
-def remove_studio_member(session: Session, admin: AppUser, studio: Studio, user: AppUser) -> None:
-    """Take a person out of a firm; the last owner stays."""
-    row = _membership(session, studio, user)
-    if row.role == "owner" and _owners(session, studio) <= 1:
-        raise AccessError("у студии должен остаться владелец")
-    session.delete(row)
-    session.flush()
-    audit(
-        session,
-        "admin_member_remove",
-        user=admin,
-        payload={"studio": str(studio.id), "user": str(user.id)},
-    )
-
-
-def add_project_member(
-    session: Session, admin: AppUser, project: Project, user: AppUser, role: str
-) -> None:
-    """A person into one project: client (flat owner, one project) or an outside installer."""
-    if role not in PROJECT_ROLES:
-        raise AccessError(f"роль в проекте — одна из: {', '.join(sorted(PROJECT_ROLES))}")
-    if session.get(ProjectMember, (project.id, user.id)) is not None:
-        raise AccessError("этот человек уже в проекте")
-    space = user_space(session, user)
-    if space is not None and space.id == project.studio_id:
-        raise AccessError(f"{user.email or user.phone or user.name} — в студии проекта")
-    if role == "client":
-        if user.account_type == "pro":
-            raise AccessError("клиент — учётка хозяина квартиры, а это студия или монтажник")
-        if client_projects(session, user) >= 1:
-            raise AccessError("у хозяина квартиры уже есть проект")
-        user.account_type = "client"
-    elif user.account_type == "client":
-        raise AccessError("монтажник — учётка студии, а это хозяин квартиры")
-    else:
-        user.account_type = "pro"
-    session.add(
-        ProjectMember(project_id=project.id, user_id=user.id, role=role, invited_by=admin.id)
-    )
-    session.flush()
-    audit(
-        session,
-        "admin_member_add",
-        user=admin,
-        project=project,
-        payload={"user": str(user.id), "role": role},
-    )
-
-
-def remove_project_member(
-    session: Session, admin: AppUser, project: Project, user: AppUser
-) -> None:
-    row = session.get(ProjectMember, (project.id, user.id))
-    if row is None:
-        raise AccessError("этого человека в проекте нет")
-    session.delete(row)
-    session.flush()
-    audit(
-        session, "admin_member_remove", user=admin, project=project, payload={"user": str(user.id)}
-    )
-
-
-def set_services(session: Session, admin: AppUser, project: Project, services: list[str]) -> None:
-    """Enabled services of a project (decision 2026-11-23): keys of the catalog, an empty list
-    is allowed (nothing on). Stored in catalog order without repeats."""
-    bad = unknown(services)
-    if bad:
-        raise AccessError(
-            f"services: неизвестный сервис {', '.join(bad)}; допустимы: {', '.join(SERVICES)}"
-        )
-    chosen = normalize(services)
-    project.services = chosen
-    session.flush()
-    audit(
-        session,
-        "admin_project_services",
-        user=admin,
-        project=project,
-        payload={"services": chosen},
-    )
-
-
-def revoke_invite(session: Session, admin: AppUser, invite: Invite) -> None:
-    if invite.accepted_at is not None:
-        raise AccessError("приглашение уже принято — уберите человека из участников")
-    if invite.revoked_at is None:
-        invite.revoked_at = now()
-        session.flush()
-        project = session.get(Project, invite.project_id) if invite.project_id else None
-        audit(
-            session,
-            "admin_invite_revoke",
-            user=admin,
-            project=project,
-            payload={"invite": str(invite.id)},
-        )

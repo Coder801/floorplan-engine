@@ -37,7 +37,8 @@ def analyze(
     ] = None,
 ) -> None:
     """LLM-анализ папки проекта: source/ → intake.yaml и YAML этапов (затем — build)."""
-    from floorplan_engine.service.analysis.llm_analyzer import AnalyzerError, make_analyzer
+    from floorplan_engine.service.analysis.llm_analyzer import make_analyzer
+    from floorplan_engine.service.analysis.llm_backends import AnalyzerError
 
     only = tuple(s.strip() for s in (stages or "").split(",") if s.strip())
     with exit_on(ValueError):

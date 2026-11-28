@@ -1,4 +1,4 @@
-"""Alembic environment: tables come from service/db/models.py, the URL from DATABASE_URL."""
+"""Alembic environment: tables come from service/db/models/, the URL from DATABASE_URL."""
 
 from __future__ import annotations
 

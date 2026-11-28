@@ -27,7 +27,7 @@ GET /api/prices                         studio price page, read only: works, pri
 GET /api/auth/me                        who is logged in ({"auth": false} means login is off)
 
 Login (service/api/auth.py) is turned on by SHTROBA_AUTH=on: then the project list holds only
-what the caller can see, and project requests are checked against their role (db/access.py).
+what the caller can see, and project requests are checked against their role (db/access/).
 
 The viewer page is a separate project, web/ (React + TypeScript, decision 2026-10-27): it calls
 this API at /api through a proxy (Vite in development, a reverse proxy in deployment). This is
@@ -68,15 +68,13 @@ from floorplan_engine.pipeline import (
 )
 from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.api.report import result_page, result_pdf, result_xlsx
-from floorplan_engine.service.api.viewer_db import (
+from floorplan_engine.service.api.viewer_common import (
     Side,
     answer_body,
     answer_note,
     check_manifest,
     client_side,
-    install_db_routes,
     installer_side,
-    project_finder,
     question_counts,
     refused_answer,
     request_side,
@@ -84,6 +82,7 @@ from floorplan_engine.service.api.viewer_db import (
     shown,
     wizard_body,
 )
+from floorplan_engine.service.api.viewer_db import install_db_routes, project_finder
 from floorplan_engine.service.api.viewer_notes import NoteIndex, install_note_routes
 from floorplan_engine.service.api.viewer_revisions import install_revision_routes
 from floorplan_engine.service.api.viewer_threads import ThreadCheck, install_thread_routes, no_check

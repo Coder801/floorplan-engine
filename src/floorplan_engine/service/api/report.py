@@ -47,7 +47,7 @@ from floorplan_engine.service.api.pdf import render_pdf
 def result_page(
     zf: zipfile.ZipFile, manifest: dict[str, Any], parts: str | None, orientation: str
 ) -> HTMLResponse:
-    """The report of an open .epd (its manifest already checked, viewer_db.check_manifest)."""
+    """The report of an open .epd (its manifest already checked, viewer_common.check_manifest)."""
     return HTMLResponse(_report(zf, manifest, _parts(parts), _orientation(orientation)))
 
 

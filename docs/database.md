@@ -13,7 +13,7 @@ export DATABASE_URL=postgresql+psycopg://floorplan_engine:floorplan_engine@local
 uv run alembic upgrade head          # создать или обновить таблицы
 ```
 
-Новая миграция после правки `src/floorplan_engine/service/db/models.py`:
+Новая миграция после правки таблиц в `src/floorplan_engine/service/db/models/`:
 
 ```bash
 uv run alembic revision --autogenerate -m "что изменилось"
@@ -25,7 +25,7 @@ uv run alembic revision --autogenerate -m "что изменилось"
 
 | Модуль | Что в нём |
 | --- | --- |
-| `service/db/models.py` | Таблицы (SQLAlchemy 2). JSON — `jsonb` в Postgres, текст в SQLite |
+| `service/db/models/` | Таблицы (SQLAlchemy 2) по темам: `accounts.py` — студии, пользователи, вход; `projects.py` — проекты, доступ к проекту, журнал, исходники и выжимки; `versions.py` — версии модели и редакции, вопросы, ответы, треды и заметки, сборки, прайсы, расход LLM; `work.py` — монтаж по задачам; `feedback.py` — отзывы; общая база и помощники колонок — `base.py`. Все — на одном `Base.metadata`, импорт — из пакета (`db.models`). JSON — `jsonb` |
 | `service/db/session.py` | Подключение: `DATABASE_URL`, `make_engine`, `make_sessions`. База — только Postgres (решение 2026-11-01): схему строят миграции, `create_tables` и SQLite убраны |
 | `tests/service/conftest.py` | Тесты базы — на Postgres из `docker-compose.yml`, своя база `floorplan_engine_test` (`TEST_DATABASE_URL`, имя обязано кончаться на `_test` — она пересоздаётся): миграции вверх, вниз до нуля и снова вверх, после теста таблицы очищаются; `test_db.test_migrations_match_models` сверяет схему миграций с моделями. Postgres не запущен — пропуск, `TEST_REQUIRE_DB=1` — ошибка |
 | `service/db/repositories.py` | Проекты, источники (без повторов по sha256), кэш выжимок по версии алгоритма, версии модели (новая версия — сразу в таблицы вопросов, `questions.ingest`), расход LLM. Функции не делают commit — транзакцией управляет вызывающий |
@@ -789,16 +789,16 @@ erDiagram
 
 | Модуль | Что в нём |
 | --- | --- |
-| `service/db/access.py` | Правила: роль в проекте (`project_role`), видимые проекты (`visible_projects`), права (`can`), пользователи OAuth, тип учётки, сессии, приглашения, доступ поддержки, журнал |
+| `service/db/access/` | Правила (импорт — из пакета, `access as acc`): `core.py` — роль в проекте (`project_role`), видимые проекты (`visible_projects`), права (`can`); `accounts.py` — пользователи OAuth, тип учётки, сессии; `folders.py` — папки студий и новые проекты; `invites.py` — приглашения, доступ поддержки; `audit.py` — журнал |
 | `service/db/email_codes.py` | Код на почту: выдать (`issue_code`, частота), проверить (`check_code`, срок, попытки) |
 | `service/db/access_codes.py` | Код доступа к проекту: выдать (`issue_code`), вход (`use_code`), проверка на каждом запросе (`active_code`), список и отзыв (`list_codes`, `revoke_code`) |
 | `service/db/telegram_login.py`, `service/api/telegram.py` | Вход через Telegram: билеты (`issue_ticket`, `bind_chat`, `confirm_phone`, `claim_ticket`, номер — `normalize_phone`); бот — клиент Bot API, разбор обновлений (`handle_update`), вебхук или опрос |
-| `service/db/admin.py`, `service/api/admin.py` | Админка платформы: виды (студии с прайсом и профилем, пользователи, клиенты, проекты, журнал) и изменения (участники, роли, приглашения, коды, поддержка, блокировка, сервисы проекта) по правилам `access.py`; API `/api/admin/*` — только действующий суперпользователь (иначе 403), нарушение правила — 409 с причиной |
+| `service/db/admin/`, `service/api/admin.py` | Админка платформы: виды (`views.py`: студии с прайсом и профилем, пользователи, клиенты, проекты, журнал) и изменения (`changes.py`: участники, роли, приглашения, коды, поддержка, блокировка, сервисы проекта) по правилам `access`; API `/api/admin/*` — только действующий суперпользователь (иначе 403), нарушение правила — 409 с причиной |
 | `service/db/studio_access.py`, `service/api/studio_access.py` | «Команда и доступ» студии (решение 2026-11-28): кто управляет (`manager`: владелец или дизайнер фирмы), сотрудники и их роли, приглашения в студию и в проект со сроком, сроки участников (`set_term`), коды, отзыв; вид экрана (`view`); API `/api/studio/*` — только свои студия и проекты (чужой id — 404), нарушение правила — 409, срок не из 7/30/90 — 422 |
 | `service/api/mail.py` | Письмо с кодом на языке страницы: SMTP или лог (локально) |
 | `service/db/services.py` | Сервисы проекта (решение 2026-11-23): каталог `SERVICES` (`electrical`, `plumbing`, `demolition`), `normalize` — включённые в порядке каталога (`None` — все), `unknown` — ключи не из каталога; задачи плана работ по ним отбирает `work.service_tasks` |
 | `service/db/feedback.py`, `service/api/feedback.py` | Отзывы о сервисе: создание (`create`: вид, текст, контекст `clean_context`, фото, частота `check_rate`), список для админки с фильтрами и счётчиками (`listing`), отметка и заметка (`update`, в журнал); маршруты `POST /api/feedback` и `/api/admin/feedback…`, только в режиме базы; письмо о новом отзыве на `FEEDBACK_NOTIFY_EMAIL` |
-| `service/api/auth.py` | Веб: настройки из окружения (`AuthConfig.from_env`), Google через Authlib, код на почту (`/api/auth/email/start`, `/verify`), код доступа (`/api/auth/code`, подбор — `CodeLimiter`), маршруты `/api/auth/*` и `/api/invites/*`, проверка доступа к `/api/projects/{имя}/…` (нет входа — 401, чужой проект — 404, нет права — 403) |
+| `service/api/auth.py`, `auth_config.py`, `login.py` | Веб: настройки из окружения (`auth_config.AuthConfig.from_env`, подбор кода — `CodeLimiter`), маршруты `/api/auth/*` и `/api/invites/*` (`login.py`: Google через Authlib, код на почту `/api/auth/email/start`, `/verify`, Telegram, код доступа `/api/auth/code`), сессия, cookie и проверка доступа к `/api/projects/{имя}/…` (`auth.Auth`: нет входа — 401, чужой проект — 404, нет права — 403) |
 | `web/src/pages/Gate`, `widgets/TelegramLogin`, `widgets/EmailLogin`, `widgets/CodeLogin`, `shared/auth.ts` | Экран входа (Telegram, Google, код на почту, код доступа к проекту), выбор «кто вы», принятие приглашения, «Выйти» |
 
 Пока проекты живут в папках, строка `project` связана с папкой по `slug`:

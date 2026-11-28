@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from floorplan_engine.model.intake import ANSWERS_FILE, INTAKE_FILE
-from floorplan_engine.service.analysis.llm_analyzer import AnalyzerError, Reply, Usage
+from floorplan_engine.service.analysis.llm_backends import AnalyzerError, Reply, Usage
 from floorplan_engine.service.answer_check import LOCK_CLASS, AnswerChecks, next_checking
 from floorplan_engine.service.db import notes, questions, threads
 from floorplan_engine.service.db import repositories as repo

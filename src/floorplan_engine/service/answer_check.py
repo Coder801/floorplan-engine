@@ -51,7 +51,7 @@ from floorplan_engine.model.intake import ANSWERS_FILE, AnswerNote, TextAnswer
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.analysis import check_answer as ca
-from floorplan_engine.service.analysis.llm_analyzer import Backend, Reply
+from floorplan_engine.service.analysis.llm_backends import Backend, Reply
 from floorplan_engine.service.db import notes, questions, threads
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
