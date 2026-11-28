@@ -1,21 +1,25 @@
 ﻿section;key;name;unit;qty;price;total
 material_rough;cable.2x4;Кабель ВВГнг 2×4;м;58,2;;
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;224,9;45;10120,50
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;362,5;70;25375,00
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;221,1;45,00;9949,50
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;355,2;70,00;24864,00
 material_rough;cable.3x6;Кабель ВВГнг 3×6;м;11,5;;
 material_rough;cable.4x1.5;Кабель ВВГнг 4×1,5;м;61;;
-material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;46,1;;
-material_rough;conduit.20;Гофротруба ПВХ Ø20;м;317,3;;
-material_rough;conduit.25;Гофротруба ПВХ Ø25;м;68,8;;
-material_rough;conduit.32;Гофротруба ПВХ Ø32;м;141,6;;
-material_rough;conduit_joint.20;Муфта з'єднувальна для гофри Ø20;шт;6;;
+material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;46,4;;
+material_rough;conduit.20;Гофротруба ПВХ Ø20;м;353,4;;
+material_rough;conduit.25;Гофротруба ПВХ Ø25;м;70,1;;
+material_rough;conduit.32;Гофротруба ПВХ Ø32;м;119,9;;
+material_rough;conduit_joint.20;Муфта з'єднувальна для гофри Ø20;шт;7;;
 material_rough;conduit_joint.25;Муфта з'єднувальна для гофри Ø25;шт;2;;
 material_rough;conduit_joint.32;Муфта з'єднувальна для гофри Ø32;шт;3;;
-material_rough;socket_box;Підрозетник;шт;81;20;1620,00
-material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;432;;
-material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;116;;
-material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;297;;
-material_rough;board_enclosure;Корпус щита вбудований, 5 рядів, 60 мод.;шт;1;6000;6000,00
+material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;1,2;34,57;41,48
+material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,3;46,25;13,88
+material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,2;80,00;96,00
+material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1;434,00;434,00
+material_rough;socket_box;Підрозетник;шт;81;20,00;1620,00
+material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;498;;
+material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;118;;
+material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;245;;
+material_rough;board_enclosure;Корпус щита вбудований, 5 рядів, 60 мод.;шт;1;6000,00;6000,00
 material_rough;dc_enclosure;Корпус щита АКБ Hager Golf VS112PD, 12 мод.;шт;1;;
 material_rough;led_enclosure;Корпус щита блоків живлення LED Hager Golf VS212PD, 24 мод.;шт;1;;
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1;;
@@ -52,16 +56,15 @@ material_finish;led_output;Вивід для підсвітки;шт;5;;
 material_finish;outlet;Вивід кабелю до техніки;шт;8;;
 material_finish;thermostat;Регулятор теплої підлоги;шт;4;;
 material_finish;led_strip;LED-підсвітка;м;4,42;;
-rough;work.cable;Прокладання кабелю;м;664,6;45;29907,00
-rough;work.conduit;Укладання кабелю в гофротрубу;м;664,6;;
-rough;work.chase;Штроба вузька, 1–2 кабелі;м;49,9;200;9980,00
-rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;51,3;300;15390,00
-rough;work.wall_hole;Свердління проходу крізь стіну;шт;9;150;1350,00
-rough;work.wall_hole_large;Свердління великого проходу крізь стіну (коронкою);шт;2;375;750,00
-rough;work.socket_box;Свердління і встановлення підрозетника;шт;81;115;9315,00
-rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;18;75;1350,00
-rough;work.board_install;Встановлення щита;шт;2;2500;5000,00
-finish;work.board_module;Збирання щита;мод.;60;120;7200,00
+rough;work.cable;Прокладання кабелю;м;655,2;45,00;29484,00
+rough;work.conduit;Укладання кабелю в гофротрубу;м;655,2;;
+rough;work.chase;Штроба вузька, 1–2 кабелі;м;48,1;200,00;9620,00
+rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;51,5;300,00;15450,00
+rough;work.cable_pass;Кабельний прохід;шт;11;300,00;3300,00
+rough;work.socket_box;Свердління і встановлення підрозетника;шт;81;115,00;9315,00
+rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;18;75,00;1350,00
+rough;work.board_install;Встановлення щита;шт;2;2500,00;5000,00
+finish;work.board_module;Збирання щита;мод.;60;120,00;7200,00
 finish;work.panel_labels;Маркування апаратів щита наліпками;щит;1;;
 finish;work.mechanism;Встановлення механізмів;шт;81;;
 finish;work.led_psu_din;Встановлення і підключення блока живлення LED у щиті;шт;5;;

@@ -1,4 +1,4 @@
-"""Plan drawing: walls, openings, dimensions, room names and areas, wall codes.
+"""Plan drawing: walls, openings, dimensions, room names and areas.
 
 The walls of all rooms are first merged into one silhouette: a partition shared by two rooms
 is drawn once, and where a partition meets an exterior wall there are no inner lines.
@@ -7,11 +7,11 @@ Fill (feedback 2026-11-17): load-bearing walls are graphite with dense white dia
 partitions (and walls not marked load-bearing) are light grey with a sparse diamond net; both
 are in the plan legend (`plan_legend`). Where a load-bearing wall meets a partition, a material
 boundary line remains.
-Every wall gets its code ("2.C", model/wall_names.py) inside the room along the wall, on a spot
-free of dimensions, labels and door swings: the same code as on the elevations and in the viewer.
+Wall codes ("2.C", model/wall_names.py) are not drawn on the plan (decision 2026-11-28: a
+technical drawing has none there); they stay on the elevations, ceilings and in the viewer.
 The sill height sits inside its window, along it, on a white background; a window too small
-for it gets the label in the room by the window. Labels (room names, sills, dimension numbers,
-wall codes) do not sit on each other or on the linework; one with no free spot nearby goes on a
+for it gets the label in the room by the window. Labels (room names, sills, dimension numbers)
+do not sit on each other or on the linework; one with no free spot nearby goes on a
 45° leader (`draw_plan`, `callouts`).
 """
 
@@ -81,7 +81,6 @@ from floorplan_engine.model.schema import Opening, OpeningType, Plan, Room
 
 __all__ = ["readable_angle"]  # plan texts and their tests take it from here
 from floorplan_engine.model.texts import Language, tr
-from floorplan_engine.model.wall_names import wall_codes
 from floorplan_engine.model.zones import Floor, plan_floors
 
 # Hatch scale at 1:50; at another sheet scale it is proportional, so the step on paper
@@ -106,8 +105,6 @@ BEARING_STYLE = WallStyle(0x5B6670, "ANSI31", WHITE, HATCH_SCALE_BEARING)
 PARTITION_STYLE = WallStyle(0xEEF0F2, "ANSI37", 0x5B6670, HATCH_SCALE_PARTITION)
 GRID = 0.1  # wall coordinate grid, mm: shared faces of neighbouring rooms match exactly
 MIN_AREA = 1.0  # mm²: smaller pieces are noise and are not hatched
-CODE_INSETS_MM = (3.0, 13.0, 18.0, 23.0)  # wall code from the inner face, sheet mm (dims at 8)
-CODE_ALONG = (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9)  # spots along the wall, middle first
 SILL_DEPTHS = (1.2, 2.4, 3.6)  # sill label centre from the inner face, in text heights
 SILL_ALONG_MM = (0.0, 2.0, -2.0, 4.0, -4.0, 6.0, -6.0)  # and along the window from its middle
 SILL_PAD_MM = 0.4  # white background past the sill text inside the window, sheet mm
@@ -615,9 +612,8 @@ def draw_plan(msp: Modelspace, plan: Plan, contours: dict[str, Contour]) -> dict
     linework known (walls, openings, door leaves, every dimension and extension line), labels
     are placed one by one, each off the linework and the labels before it, the most tied first:
     room names wider than their floor (by the label point), dimension numbers (larger rooms
-    first), sills, the other room names (anywhere in their floor), wall codes (the smallest,
-    they move most easily). Dimension numbers, sills and codes with no
-    free spot nearby go on a 45° leader (`callouts`).
+    first), sills, the other room names (anywhere in their floor). Dimension numbers and sills
+    with no free spot nearby go on a 45° leader (`callouts`).
 
     Returns the area outlines by floor key (`zones.plan_floors`: a room, or each zone of an
     open-plan room), in schedule order: the room schedule fields refer to them.
@@ -655,9 +651,6 @@ def draw_plan(msp: Modelspace, plan: Plan, contours: dict[str, Contour]) -> dict
     for f in floors:
         if f.key not in wide:
             _draw_room_label_at(msp, board, f, areas[f.key])
-    codes = wall_codes(plan, contours)
-    for g in geoms:
-        draw_wall_codes(msp, g, codes, board)
     return areas
 
 
@@ -665,9 +658,9 @@ def _board(
     geoms: Sequence[RoomGeometry], pieces: Sequence[WallPiece], dims: Sequence[Dim]
 ) -> Board:
     """Obstacles for plan labels: walls, openings in them, door leaves and arcs, every dimension
-    line, extension line and tick; door swings as zones (only wall codes and room names keep off
-    them). The frame is the extent of all that plus a margin: a moved label stays inside, so the
-    view does not grow."""
+    line, extension line and tick; door swings as zones (only room names keep off them). The
+    frame is the extent of all that plus a margin: a moved label stays inside, so the view does
+    not grow."""
     # Walls a hair thinner: a leader starting at a wall face may run along the next wall's face
     inset = -sheet(WALL_INSET_MM)
     fixed = [
@@ -694,35 +687,6 @@ def door_swing(g: RoomGeometry, op: Opening) -> BaseGeometry:
     hinge, edge, way = door_leaf(g, g.contour.segment(op.wall), op)
     reach = way * op.width
     return Polygon([_xy(hinge), _xy(edge), _xy(edge + reach), _xy(hinge + reach)])
-
-
-def draw_wall_codes(
-    msp: Modelspace,
-    g: RoomGeometry,
-    codes: dict[tuple[str, str], str],
-    board: Board,
-) -> None:
-    """Code of every wall inside the room along it: the first spot (middle first, close to the
-    face first) that is inside the room and off linework, labels and door swings; else on a 45°
-    leader from the middle of the wall, preferably inside the room; with no spot at all, the
-    middle by the face. Placed codes become obstacles for the next labels."""
-    room = Polygon([_xy(v) for v in g.contour.vertices])
-    for seg in g.contour.segments:
-        code = codes[(g.room.id, seg.id)]
-        d, up = reading(seg.direction)
-        width = sheet(text_width(code, TEXT_DIM_MM))
-        anchor = seg.point_at(seg.length / 2)
-        label = Label(width, sheet(TEXT_DIM_MM), d, up, anchor, f"wall:{g.room.id}.{seg.id}")
-        spots = [
-            Candidate(seg.point_at(seg.length * k) + seg.inward * sheet(inset))
-            for inset in CODE_INSETS_MM
-            for k in CODE_ALONG
-        ]
-        spot = board.place(label, spots, zones=True, within=room, prefer=room)
-        with tagged(msp, "wall", f"{g.room.id}.{seg.id}"):
-            angle = math.degrees(math.atan2(d.y, d.x))
-            add_text(msp, code, spot.centre, TEXT_DIM_MM, A_TEXT.name, angle)
-            _draw_leader(msp, spot, A_TEXT.name)
 
 
 def plan_stamp(

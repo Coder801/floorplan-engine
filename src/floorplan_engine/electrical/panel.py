@@ -77,7 +77,15 @@ from floorplan_engine.electrical.loads import (
     shared_rcd_key,
 )
 from floorplan_engine.electrical.master import CONTACTOR_A, CONTROL_A, CONTROL_ID
-from floorplan_engine.electrical.panel_text import KIND_NAME, SHORT_NAME, amps, kw, text
+from floorplan_engine.electrical.panel_text import (
+    ABOUT,
+    FULL_NAME,
+    KIND_NAME,
+    SHORT_NAME,
+    amps,
+    kw,
+    text,
+)
 from floorplan_engine.electrical.phases import (
     PHASES,
     UNBALANCE,
@@ -689,9 +697,28 @@ def row_kind(d: Device) -> str:
     return "double" if d.kind is DeviceKind.DIFF else "single"
 
 
+def rcd_blocks(devices: Sequence[Device]) -> list[list[Device]]:
+    """Devices in order as blocks: a shared RCD with the breakers right behind it that it feeds
+    is one block, any other device a block of its own."""
+    out: list[list[Device]] = []
+    feeds: tuple[str, ...] = ()
+    for d in devices:
+        if d.kind is DeviceKind.RCD:
+            out.append([d])
+            feeds = d.feeds
+        elif feeds and d.kind is DeviceKind.BREAKER and d.group in feeds:
+            out[-1].append(d)
+        else:
+            out.append([d])
+            feeds = ()
+    return out
+
+
 def panel_rows(devices: Sequence[Device], per_row: int) -> list[list[Device]] | None:
     """Devices by enclosure rail: shared, breakers, RCBOs, each kind from its own rail, in order
-    within a kind (main first, then backup); a device is never split between rails.
+    within a kind (main first, then backup); a device is never split between rails. A shared RCD
+    and its breakers (rcd_blocks) stay on one rail: a block that does not fit the rest of a rail
+    starts a new one; only a block wider than a rail is split, device by device.
     None if a device is wider than a rail."""
     rows: list[list[Device]] = []
     for kind in ("common", "single", "double"):
@@ -699,14 +726,19 @@ def panel_rows(devices: Sequence[Device], per_row: int) -> list[list[Device]] | 
         if kind == "common":
             devs.sort(key=lambda d: COMMON_KINDS.index(d.kind))
         used = per_row + 1
-        for d in devs:
-            if d.modules > per_row:
-                return None
-            if used + d.modules > per_row:
+        for block in rcd_blocks(devs):
+            width = sum(d.modules for d in block)
+            if width <= per_row and used + width > per_row:
                 rows.append([])
                 used = 0
-            rows[-1].append(d)
-            used += d.modules
+            for d in block:
+                if d.modules > per_row:
+                    return None
+                if used + d.modules > per_row:
+                    rows.append([])
+                    used = 0
+                rows[-1].append(d)
+                used += d.modules
     return rows
 
 
@@ -801,7 +833,7 @@ def _both(key: str, **kw_: object) -> dict[str, str]:
 _OUTPUT_TYPES = frozenset({PointType.OUTLET, PointType.THERMOSTAT})  # an appliance, not sockets
 
 
-def _purpose(group: PanelGroup, points: dict[str, ElectricalPoint]) -> LinePurpose:
+def line_purpose(group: PanelGroup, points: dict[str, ElectricalPoint]) -> LinePurpose:
     """Light, an appliance (heavy, only outputs, or one named point: "холодильник") or sockets."""
     if group.kind is Kind.LIGHT:
         return "light"
@@ -816,7 +848,7 @@ def line_classes(plan: Plan, elec: Electrical) -> dict[str, LineClass]:
     panel = build_panel(plan, elec)
     points = {p.id: p for p in elec.points}
     groups = panel.groups if panel is not None else ()
-    return {g.group: LineClass(_purpose(g, points), g.rcd is not None) for g in groups}
+    return {g.group: LineClass(line_purpose(g, points), g.rcd is not None) for g in groups}
 
 
 def weak_spots(panel: BoardPanel, relay: bool, npe: bool | None = True) -> list[Warning]:
@@ -939,6 +971,25 @@ def device_name(d: Device, language: Language, short: bool = False) -> str:
     if kind is None:
         return f"{d.title}, {d.label}"
     return f"{kind[language]} {d.label.removesuffix(f' {d.poles}P')}"
+
+
+def device_full_name(d: Device, language: Language) -> str:
+    """Name without abbreviations, with poles and without the rating, for people outside the
+    trade: "Автоматический выключатель 1P", "УЗО (устройство защитного отключения) 2P"."""
+    return (FULL_NAME.get((d.kind, d.poles)) or FULL_NAME[d.kind])[language]
+
+
+def device_about(d: Device, language: Language) -> str:
+    """What the device does, one phrase: "отключает линию при перегрузке и коротком замыкании"."""
+    return ABOUT[d.kind][language]
+
+
+def rcd_purpose(d: Device, language: Language) -> str:
+    """Purpose of a shared RCD in the device table: its title and the groups it protects
+    ("УЗО розеток: спальная зона — защищает QF8, QF9, QF12"); any other device — its title."""
+    if d.kind is not DeviceKind.RCD or not d.feeds:
+        return d.title
+    return text("rcd_feeds", language, title=d.title, groups=", ".join(d.feeds))
 
 
 def ceil_div(a: int, b: int) -> int:

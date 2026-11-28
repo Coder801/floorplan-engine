@@ -9,6 +9,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 from floorplan_engine.electrical import box_spots as box_spots_module
 from floorplan_engine.electrical import boxes as boxes_module
+from floorplan_engine.electrical import wiring_routes as wiring_routes_module
 from floorplan_engine.electrical.boxes import BOX_CLEARANCE, BOX_SIZE_MM, box_square
 from floorplan_engine.electrical.bundles import lane_paths
 from floorplan_engine.electrical.wiring_model import Wiring
@@ -139,13 +140,15 @@ def _touching(wiring: Wiring) -> list[str]:
 
 
 def test_box_is_moved_off_a_line_that_passes_by(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Decision 2026-11-17: a box does not stand on lines that do not go into it."""
+    """Decision 2026-11-17: a box does not stand on lines that do not go into it. Without the
+    choice among equal routes (route_ties), which already takes the QF2 line round the box."""
     plan = make_plan(RECT, [DOOR])
     elec = _passing_run_elec()
-    monkeypatch.setattr(box_spots_module, "BOX_CLEAR_ROUNDS", 0)
-    before = wiring_of(plan, elec)
+    monkeypatch.setattr(wiring_routes_module, "_ties_of", lambda *a: None)
+    with monkeypatch.context() as m:
+        m.setattr(box_spots_module, "BOX_CLEAR_ROUNDS", 0)
+        before = wiring_of(plan, elec)
     assert _touching(before) == ["box_1"]  # the spot by the old rule is on the QF2 line
-    monkeypatch.undo()
     after = wiring_of(plan, elec)
     assert _touching(after) == [] and after.box_notes == ()
     assert after.boxes[0].anchor.pos != before.boxes[0].anchor.pos
@@ -156,6 +159,17 @@ def test_box_is_moved_off_a_line_that_passes_by(monkeypatch: pytest.MonkeyPatch)
     assert after == wiring_of(plan, elec)  # deterministic
 
 
+def test_line_of_another_group_goes_round_a_box_at_equal_cost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Decision 2026-11-28: of equal routes the QF2 line takes the one not over the QF1 box, so
+    the box keeps its spot by the rule."""
+    plan = make_plan(RECT, [DOOR])
+    monkeypatch.setattr(box_spots_module, "BOX_CLEAR_ROUNDS", 0)
+    w = wiring_of(plan, _passing_run_elec())
+    assert _touching(w) == [] and w.box_notes == ()
+
+
 def test_box_without_a_free_spot_stays_with_a_warning(monkeypatch: pytest.MonkeyPatch) -> None:
     plan = make_plan(RECT, [DOOR])
     place = boxes_module.place_ceiling_box
@@ -164,6 +178,7 @@ def test_box_without_a_free_spot_stays_with_a_warning(monkeypatch: pytest.Monkey
         return None if len(args) > 5 and args[5] is not None else place(*args, **kw)
 
     monkeypatch.setattr(box_spots_module, "place_ceiling_box", nowhere)
+    monkeypatch.setattr(wiring_routes_module, "_ties_of", lambda *a: None)  # line over the box
     w = wiring_of(plan, _passing_run_elec())
     assert _touching(w) == ["box_1"]
     assert len(w.box_notes) == 1

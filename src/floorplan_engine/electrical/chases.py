@@ -52,15 +52,27 @@ def wall_chases(
     boxes: Sequence[JunctionBox],
     media: Board | None = None,
     entries: Mapping[str, float] | None = None,
+    ceiling: float | None = None,
 ) -> tuple[Chase, ...]:
     """Wall chases: shared by drops close together (CHASE_SHARE), up to CHASE_CABLES cables. A
     drop beside an opening (Run.end_drop, start_drop) is at its own spot and turns along the
     wall to the point (Chase.bend); any other goes to the point's frame entry (entries,
-    frames.py: the side of the block), without one above the point."""
+    frames.py: the side of the block), without one above the point. A line between two points
+    on one vertical (Run.jump_mm, decision 2026-11-28) lies in the chase from the route plane
+    (ceiling height `ceiling`) to the farther of them: one more cable there, the chase as long as
+    that, so where the drop to that point already makes it, it is not counted twice."""
     entries = entries or {}
     by_id = {p.id: p for p in points}
     drops: dict[ChaseKey, list[_Drop]] = defaultdict(list)
     for r in runs:
+        if r.jump_mm > 0 and ceiling is not None:
+            far = _jump_drop(r, by_id, ceiling)
+            if far is not None:
+                pt, up = far
+                assert pt.wall is not None and pt.offset is not None
+                drops[(pt.room, pt.wall, r.route, r.lay)].append(
+                    (entries.get(pt.id, pt.offset), up, pt.id, None)
+                )
         # In a daisy chain the line also leaves a point: a second cable in its chase
         for end, rise, at in (
             (r.target, r.rise_end_mm, r.end_drop),
@@ -103,6 +115,23 @@ def wall_chases(
             cables = min(CHASE_CABLES, n - k * CHASE_CABLES)
             out.append(Chase("box", b.room, "", 0.0, b.rise_mm, cables, (), b.route))
     return tuple(out)
+
+
+def _jump_drop(
+    r: Run, by_id: Mapping[str, ElectricalPoint], ceiling: float
+) -> tuple[ElectricalPoint, float] | None:
+    """The end of a line on one vertical farther from its route plane and the way to it from the
+    plane, mm: the chase the line lies in reaches that far."""
+    ends = [by_id.get(r.source), by_id.get(r.target)]
+    found = [
+        (p.height if r.route == "floor" else ceiling - p.height, p.id, p)
+        for p in ends
+        if p is not None and p.height is not None and p.wall is not None and p.offset is not None
+    ]
+    if not found:
+        return None
+    rise, _, p = max(found, key=lambda f: (f[0], f[1]))
+    return p, max(rise, 0.0)
 
 
 def source_rises(runs: Sequence[Run], source: str) -> list[list[Run]]:

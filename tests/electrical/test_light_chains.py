@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from floorplan_engine.electrical.light_chains import PASS_MARK, TWO_KEY_MARK
-from floorplan_engine.electrical.wiring_context import END_ALLOWANCE, LIGHT_LOOP
+from floorplan_engine.electrical.wiring_context import END_ALLOWANCE, LIGHT_LOOP, VERTICAL_JUMP_MAX
 from floorplan_engine.model.schema import Electrical
 from tests.conftest import make_plan
 from tests.electrical.conftest import (
@@ -11,6 +11,7 @@ from tests.electrical.conftest import (
     RECT,
     base_elec,
     chain_wiring,
+    vertical_pair,
     wall_point,
     wiring_of,
 )
@@ -88,3 +89,23 @@ def test_light_chain_brings_one_cable_into_the_room() -> None:
     premium = wiring_of(plan, Electrical.model_validate({**data, "mode": "proper"}))
     own = {r.target: r.source for r in premium.runs if r.target in switches}
     assert set(own.values()) == {"board"}  # a breaker per line: a panel line per switch
+
+
+def test_switch_and_sconce_on_one_vertical_join_up_the_wall() -> None:
+    """Decision 2026-11-28: the cable goes 800 mm up the wall in the chase of the switch, not to
+    the ceiling and back; the chase is the drop to the switch, not longer."""
+    plan, _, elec = vertical_pair()
+    w = wiring_of(plan, elec)
+    jumper = next(r for r in w.runs if (r.source, r.target) == ("k2", "sc"))
+    assert (jumper.rise_start_mm, jumper.rise_end_mm, jumper.jump_mm) == (0, 0, 800)
+    assert jumper.vertical_mm == 800 and jumper.plan_mm < VERTICAL_JUMP_MAX
+    chase = next(c for c in w.chases if "sc" in c.targets)
+    assert "k2" in chase.targets and chase.length_mm == w.ceiling_height - 900
+    assert sum(1 for c in w.chases if c.kind == "point") == 1
+
+
+def test_points_farther_apart_sideways_go_via_the_ceiling() -> None:
+    plan, _, elec = vertical_pair(sconce_offset=1500 + VERTICAL_JUMP_MAX + 50)
+    w = wiring_of(plan, elec)
+    link = next(r for r in w.runs if (r.source, r.target) == ("k2", "sc"))
+    assert link.jump_mm == 0 and link.rise_start_mm == w.ceiling_height - 900

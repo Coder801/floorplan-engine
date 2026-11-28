@@ -1,6 +1,6 @@
 {
   "project": "Квартира 71 м²",
-  "answers_digest": "af3fe5902cf87a55",
+  "answers_digest": "14b505feea6ac68b",
   "stages": [
     {
       "stage": "plan",
@@ -18,13 +18,11 @@
     },
     {
       "stage": "electrical",
-      "status": "questions",
+      "status": "ready",
       "builds": true,
       "reason": "",
-      "weight": 3,
-      "questions": [
-        "q6"
-      ]
+      "weight": 0,
+      "questions": []
     },
     {
       "stage": "plumbing",
@@ -123,7 +121,7 @@
       "options": [],
       "option_labels": {},
       "severity": "major",
-      "state": "open"
+      "state": "answered"
     },
     {
       "id": "q7",
@@ -199,7 +197,7 @@
       "id": "panel_input",
       "stage": "panel",
       "audience": "studio",
-      "text": "Вступний автомат за техумовами? Зараз 63 А (припущення); розрахунковий струм квартири 40,3 А",
+      "text": "Вступний автомат за техумовами? Зараз 63 А (припущення); розрахунковий струм квартири 44,2 А",
       "target": "panel.input",
       "also": [],
       "answer": "value",
@@ -252,13 +250,13 @@
     },
     {
       "file": "electrical.yaml",
-      "path": "points[67]",
+      "path": "points[68]",
       "severity": "warning",
       "message": "тёплый пол «auto_entry_floor_reg» (зона по регулятору): в floor_heating зоны нет — построена кодом: Кухня-вітальня, коридор, передпокій* (допущение: помещение по подписи или месту регулятора); уточните по дизайну или задайте heating_rooms"
     },
     {
       "file": "electrical.yaml",
-      "path": "points[67]",
+      "path": "points[68]",
       "severity": "warning",
       "message": "тёплый пол «auto_entry_floor_reg» (зона по регулятору): одной змейкой покрыта не вся зона: 2 из 3 участков — разбейте зону на две записи floor_heating или поправьте exclude"
     },

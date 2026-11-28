@@ -427,3 +427,27 @@ def test_thermostat_has_its_own_symbol_on_the_power_sheet(tmp_path: Path) -> Non
     assert SYMBOLS["thermostat"].depth == pytest.approx(WALL_GAP + THERMOSTAT_SIDE)
     legends = [i for lay in sheet_layouts(doc) for i in lay.query("INSERT")]
     assert ("legend", "thermostat") in {object_id(i) for i in legends}
+
+
+def test_point_label_gives_numbers_and_height_per_height() -> None:
+    """Wall points: numbers and "h=" from the finished floor, one line per height; ceiling: no
+    height (decision 2026-11-28)."""
+    from floorplan_engine.drawing.electrical import point_label
+    from floorplan_engine.model.schema import ElectricalPoint
+
+    def pt(pid: str, height: float | None) -> ElectricalPoint:
+        where: dict[str, object] = (
+            {"wall": "w1", "offset": 100, "height": height}
+            if height is not None
+            else {"ceiling": [500, 500]}
+        )
+        kind = "socket" if height is not None else "light"
+        return ElectricalPoint.model_validate({"id": pid, "room": "r", "type": kind, **where})
+
+    numbers = {"a": 1, "b": 2, "c": 3, "d": 4}
+    assert point_label([pt("a", 300), pt("b", 300)], numbers) == ["1, 2 h=300"]
+    assert point_label([pt("a", 300), pt("b", 300), pt("c", 1100)], numbers) == [
+        "1, 2 h=300",
+        "3 h=1100",
+    ]
+    assert point_label([pt("d", None)], numbers) == ["4"]

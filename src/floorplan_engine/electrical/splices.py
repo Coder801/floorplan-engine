@@ -108,7 +108,7 @@ def back_box_joints(wiring: Wiring, elec: Electrical) -> dict[str, FlushBoxJoint
     lights = {lk.switch: set(lk.targets) for lk in switch_links(elec)}
 
     def travellers(a: str, b: str) -> bool:
-        """Two pass switches of one set (light_chains._pass_sets): the cable between them carries
+        """Two pass switches of one set (light_chains.pass_sets): the cable between them carries
         the travellers, not the phase."""
         pa, pb = by_id.get(a), by_id.get(b)
         return (

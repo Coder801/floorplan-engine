@@ -252,7 +252,8 @@ def _wires(
     rooms: dict[str, str],
     points: Mapping[str, ElectricalPoint],
 ) -> dict[str, Any]:
-    """Routes in 3D: rise from the source, plan path in the ceiling or floor plane, drop; a drop
+    """Routes in 3D: rise from the source, plan path in the ceiling or floor plane, drop (between
+    two points on one vertical, Run.jump_mm, straight along the wall from one to the other); a drop
     beside an opening (Run.end_drop, start_drop) turns along the wall to its point at the point
     height; any other drop to a mechanism goes to its frame entry (Wiring.entries, the side of
     the block) and stops at the box top (bottom). A line's room is the room of its target (point
@@ -310,6 +311,11 @@ def _wires(
             pts += [_xyz(plan[-1], last[2]), _xyz(last[1], last[2])]
         else:
             pts.append(_xyz(plan[-1], max(z1, 0.0)))
+        if r.jump_mm > 0:  # on one vertical (decision 2026-11-28): straight along the wall
+            hs = [points[e].height if e in points else None for e in (r.source, r.target)]
+            if hs[0] is not None and hs[1] is not None:
+                a, b = _face(ends[r.source]), _face(ends[r.target])
+                pts = [_xyz(a, hs[0]), _xyz(a, hs[1]), _xyz(b, hs[1])]  # up, then sideways
         clean = [p for k, p in enumerate(pts) if k == 0 or p != pts[k - 1]]
         out[r.id] = {
             "group": r.group,

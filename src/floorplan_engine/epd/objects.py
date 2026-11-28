@@ -22,6 +22,7 @@ from floorplan_engine.drawing.furniture import furniture_label
 from floorplan_engine.drawing.plan import wall_areas, wall_pieces
 from floorplan_engine.drawing.wiring import lay_out
 from floorplan_engine.electrical.anchors import symbol_key
+from floorplan_engine.electrical.box_joints import box_joints
 from floorplan_engine.electrical.boxes import BOX_CLEARANCE, BOX_TITLES, box_wall
 from floorplan_engine.electrical.ceilings import (
     CeilingView,
@@ -510,6 +511,8 @@ def _electrical(
         )
 
     if wiring is not None:
+        # Joints by core in the boxes (box_joints, decision 2026-11-28): the same as the estimate
+        box_wires = box_joints(wiring, elec, numbers)
         for run in wiring.runs:
             out[f"wire:{run.id}"] = _run_info(run, short, where, lang)
         for b in wiring.boxes:
@@ -531,7 +534,7 @@ def _electrical(
                 rows.append((text("wet", lang), text("ip44", lang)))
             title = text("box", lang, label=b.label)
             brief = ObjectInfo(title, (rows[1], rows[4]))  # room and height
-            card = box_card(b, wiring, numbers, points, short)
+            card = box_card(b, wiring, numbers, points, short, box_wires.get(b.id))
             out[f"box:{b.id}"] = ObjectInfo(title, tuple(rows), brief=brief, box=card)
 
     if elec.board is not None:

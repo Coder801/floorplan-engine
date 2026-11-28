@@ -1,11 +1,14 @@
-"""Junction box card: the cable in and the cables out, in the order the viewer draws them; the
-joints card of a flush box (splice_card)."""
+"""Junction box card: the cable in and the cables out, in the order the viewer draws them, the
+joints by core (wires); the joints card of a flush box (splice_card)."""
 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 from floorplan_engine.electrical.anchors import Anchor
+from floorplan_engine.electrical.box_joints import box_joints
+from floorplan_engine.electrical.point_numbers import number_points
 from floorplan_engine.electrical.splices import back_box_joints
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
@@ -50,6 +53,7 @@ def test_box_card_cable_in_and_out_boxes_then_points_by_number() -> None:
     names = {"board": "ЩР", "box_2": "К2", "box_10": "К10", "p_late": "Вимикач, Коридор"}
     card = box_card(boxes[0], wiring, numbers, points, lambda e: names.get(e, e))
     assert card["label"] == "К1" and card["size"] == "100×100"
+    assert card["mm"] == [100, 100] and "round" not in card
     assert card["in"] == {
         "key": "wire:wire_1",
         "from": "ЩР",
@@ -190,3 +194,82 @@ def test_point_card_carries_splice_and_its_row() -> None:
             assert rows["Соединение"] == f"гильзы ×{n}, глуб. ≥60"
         else:
             assert "splice" not in data and "Соединение" not in rows
+
+
+def test_box_card_every_box_is_square_cornered() -> None:
+    """Every box is square-cornered (decision 2026-11-28): the small one is 80×80, 150×110 keeps
+    its proportions."""
+    wiring = Wiring(2700.0, False, (), ())
+    small = replace(_box(1), size="80")
+    wide = replace(_box(2), size="150x110")
+    card = box_card(small, wiring, {}, {}, lambda e: e)
+    assert card["mm"] == [80, 80] and card["size"] == "80×80" and "round" not in card
+    card = box_card(wide, wiring, {}, {}, lambda e: e)
+    assert card["mm"] == [150, 110]
+
+
+def test_box_card_wires_by_core_in_its_epd_json() -> None:
+    """The box card carries "wires" (box_joints, decision 2026-11-28): cores by cable key, joints
+    L, N, PE, SW with the switch key and the assumption, spare cores and warnings; a box without
+    the calculation — null; the first test's box with no wires argument — null."""
+    plan = make_plan(RECT, [{"wall": "w2", "type": "door", "offset": 1000, "width": 900}])
+    _, contours = validate_plan(plan)
+    elec = Electrical.model_validate(
+        {
+            "points": [
+                {"id": "l1", "room": "r", "type": "downlight", "ceiling": [1500, 2000],
+                 "group": "QF1"},
+                wall_point("k1", "switch", 2500, 900, "QF1", controls=["l1"]),
+            ],
+            "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1700},
+        }
+    )  # fmt: skip
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None and len(wiring.boxes) == 1
+    b = wiring.boxes[0]
+    data = json.loads(
+        json.dumps(describe_objects(plan, contours, elec, wiring)[f"box:{b.id}"].as_dict())
+    )
+    numbers = number_points(plan, elec)
+    out = {c["to_key"]: c for c in data["box"]["out"]}
+    assert out["point:k1"]["to"] == "Выключатель, Комната"
+    wires = data["box"]["wires"]
+    key = {r.target: f"wire:{r.id}" for r in wiring.runs}
+    assert wires["cores"][key["k1"]] == [
+        {"color": "brown", "role": "L"},
+        {"color": "blue", "role": "SW", "key": 1, "remark": "brown"},
+        {"color": "yellow_green", "role": "PE"},
+    ]
+    assert wires["cores"][key[b.id]][1] == {"color": "blue", "role": "N"}
+    assert [j["role"] for j in wires["joints"]] == ["L", "N", "PE", "SW"]
+    assert wires["joints"][0] == {
+        "role": "L",
+        "ends": [{"cable": key[b.id], "color": "brown"}, {"cable": key["k1"], "color": "brown"}],
+    }
+    assert wires["joints"][3] == {
+        "role": "SW",
+        "key": 1,
+        "switch": "point:k1",
+        "assumed": False,
+        "label": "Выключатель, Комната",  # as out[].to
+        "number": numbers["k1"],
+        "ends": [{"cable": key["k1"], "color": "blue"}, {"cable": key["l1"], "color": "brown"}],
+    }
+    assert wires["spare"] == [] and wires["warnings"] == []
+    assert box_card(b, wiring, {}, {}, str)["wires"] is None  # no calculation given
+
+
+def test_box_card_wires_spare_and_warnings() -> None:
+    """A light with no switch: its brown and the phase in are spare, the warning names the light."""
+    wiring, elec = room_wiring(
+        [{"id": "l1", "room": "r", "type": "downlight", "ceiling": [1500, 2000], "group": "QF1"}]
+    )
+    b = wiring.boxes[0]
+    wires = box_card(b, wiring, {}, {}, str, box_joints(wiring, elec)[b.id])["wires"]
+    assert isinstance(wires, dict)
+    assert wires["warnings"] == [{"code": "unswitched", "point": "point:l1", "label": "l1"}]
+    named = box_card(
+        b, wiring, {"l1": 4}, {}, lambda e: "Світильник", box_joints(wiring, elec)[b.id]
+    )
+    assert named["wires"]["warnings"][0]["number"] == 4  # type: ignore[index]
+    assert {e["color"] for e in wires["spare"]} == {"brown"} and len(wires["spare"]) == 2

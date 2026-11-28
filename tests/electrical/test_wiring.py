@@ -724,6 +724,19 @@ def test_a_full_chase_does_not_split_a_chain_pair() -> None:
     assert chases[("s4",)] == 2  # in and out together
 
 
+def test_a_line_down_one_vertical_makes_the_chase_reach_the_lower_point() -> None:
+    """Decision 2026-11-28: the cable comes down the wall to the sconce at 1700, then on down to
+    the switch at 900 (Run.jump_mm): one chase from the ceiling to the switch, two cables in it;
+    the jump adds no second chase and no length on top of the drop."""
+    sconce = ElectricalPoint.model_validate(wall_point("sc", "sconce", "w1", 1000, 1700, "QF1"))
+    switch = ElectricalPoint.model_validate(wall_point("k", "switch", "w1", 1040, 900, "QF1"))
+    feed = Run("a", "QF1", "3x1.5", False, "board", "sc", (), 0.0, 0.0, 1000.0, 0.0)
+    jump = Run("b", "QF1", "3x1.5", False, "sc", "k", (), 40.0, 0.0, 0.0, 0.0, jump_mm=800.0)
+    chases = wall_chases([feed, jump], [sconce, switch], None, [], ceiling=2700.0)
+    assert [(c.length_mm, c.cables, c.targets) for c in chases] == [(1800.0, 2, ("sc", "k"))]
+    assert jump.vertical_mm == 800 and jump.length_mm == 840
+
+
 def test_any_angle_and_conduit_follow_their_own_option() -> None:
     plan = make_plan(walls=RECT)
     assert four_sockets(mode="economy").shortest_path
@@ -782,3 +795,13 @@ def test_shared_loop_pulls_the_cable_out_through_the_block(plaster: str) -> None
             a.length_mm - b.length_mm for a, b in zip(shared.runs, separate.runs, strict=True)
         )
         assert added == pytest.approx(2 * POST_PITCH_MM)  # one 3-post block passes the loop on
+
+
+def test_split_weighted_by_lines() -> None:
+    from floorplan_engine.electrical.boxes import split_weighted
+
+    pts = [Vec(100, 500), Vec(200, 500), Vec(5000, 500), Vec(5100, 500)]
+    zones = split_weighted(pts, [4, 3, 1, 1], 7)
+    assert sorted(sorted(z) for z in zones) == [[0, 1], [2, 3]]
+    assert split_weighted(pts, [1, 1, 1, 1], 7) == [[0, 1, 2, 3]]
+    assert split_weighted(pts[:1], [9], 7) == [[0]]  # too heavy: the caller splits it

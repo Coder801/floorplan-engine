@@ -27,16 +27,20 @@ from floorplan_engine.electrical.panel import (
     busbar_runs,
     busbars,
     choose_enclosure,
+    device_about,
+    device_full_name,
     device_name,
     din_rows,
     line_classes,
     panel_rows,
     panel_title,
+    rcd_blocks,
+    rcd_purpose,
     reserve_groups,
     shared_rcd_rating,
 )
 from floorplan_engine.electrical.panel_questions import panel_questions
-from floorplan_engine.electrical.panel_text import TEXT
+from floorplan_engine.electrical.panel_text import ABOUT, FULL_NAME, TEXT
 from floorplan_engine.epd.panel_data import panel_data, reserve_data
 from floorplan_engine.model.intake import Stage
 from floorplan_engine.model.panel_catalog import ENCLOSURES, DeviceKind
@@ -358,6 +362,12 @@ def test_panel_data_carries_catalog_models_and_texts() -> None:
     assert data["groups"]["QF1"]["color"] == "#4e79a7"  # type: ignore[index]
     assert "автомат на групу, резерв: інвертор*" in data["texts"]["title"]  # type: ignore[index]
     assert data["earthing"] == "TN-C-S" and data["npe_relay"] is None
+    # Full name and what it does, in the project language (decision 2026-11-28)
+    assert qf1["name"] == "Диференційний автомат 1P+N"
+    assert qf1["about"] == "автомат і захист від витоку струму в одному корпусі"
+    assert all(d["name"] and d["about"] for d in devices)
+    dc = cast(dict[str, Any], data["dc"])
+    assert dc["devices"][0]["name"].startswith("Автоматичний вимикач акумулятора")
     tn_s = panel_data(panel, {}, "ЩР", "uk", earthing="TN-S", npe_relay=True)
     assert tn_s["earthing"] == "TN-S" and tn_s["npe_relay"] is True
 
@@ -446,6 +456,81 @@ def test_panel_rows_by_kind_never_wider_than_rail() -> None:
     assert [len(r) for r in rows] == [2, 12, 1, 3]  # breakers 12 + 1, RCBOs separately
     assert all(sum(d.modules for d in r) <= 12 for r in rows)
     assert panel_rows([Device("KM1", DeviceKind.ATS, "АВР", "")], 3) is None  # wider than a rail
+
+
+def _rcd(rid: str, *groups: str) -> Device:
+    return Device(rid, DeviceKind.RCD, "40 А 30 мА", "УЗО розеток", feeds=groups)
+
+
+def _under(*groups: str) -> list[Device]:
+    return [Device(g, DeviceKind.BREAKER, "C16", "", group=g) for g in groups]
+
+
+def test_rcd_blocks_join_an_rcd_with_its_breakers() -> None:
+    devices = [*_breakers(2), _rcd("QD1", "QF5", "QF6"), *_under("QF5", "QF6", "QF7")]
+    blocks = [[d.id for d in b] for b in rcd_blocks(devices)]
+    assert blocks == [["QF1"], ["QF2"], ["QD1", "QF5", "QF6"], ["QF7"]]
+
+
+def test_panel_rows_never_split_an_rcd_block_that_fits_a_rail() -> None:
+    """An RCD and its breakers (5 modules) do not fit the 2 modules left after ten breakers:
+    the block starts a new rail instead of leaving its RCD alone at the end (2026-11-28)."""
+    block = [_rcd("QD1", "QF20", "QF21", "QF22"), *_under("QF20", "QF21", "QF22")]
+    rows = panel_rows([*_breakers(10), *block, *_breakers(2)], 12)
+    assert rows is not None
+    assert [[d.id for d in r] for r in rows] == [
+        [f"QF{k}" for k in range(1, 11)],
+        ["QD1", "QF20", "QF21", "QF22", "QF1", "QF2"],
+    ]
+    # A block wider than a rail is split device by device, as before
+    wide = [
+        _rcd("QD1", *(f"QF{k}" for k in range(20, 32))),
+        *_under(*(f"QF{k}" for k in range(20, 32))),
+    ]
+    rows = panel_rows([*_breakers(3), *wide], 12)
+    assert rows is not None
+    assert [sum(d.modules for d in r) for r in rows] == [12, 5]
+    assert rows[0][3].id == "QD1"  # the wide block starts right after the breakers
+
+
+def test_busbar_runs_of_an_rcd_block_moved_to_a_new_rail() -> None:
+    """The block on a rail of its own: the RCD is wired from the bus (alone, no comb), its
+    breakers on their own piece; the breakers before it keep theirs."""
+    block = [_rcd("QD1", "QF20", "QF21", "QF22"), *_under("QF20", "QF21", "QF22")]
+    devices = [*_breakers(10), *block]
+    rows = panel_rows(devices, 12)
+    assert rows is not None
+    panel = _rails(*rows)
+    assert busbar_runs(panel) == [(1, 10), (1, 3)]
+
+
+def test_every_device_kind_has_a_full_name_and_what_it_does() -> None:
+    """Decision 2026-11-28: the viewer explains each device without the trade abbreviations."""
+    for kind in DeviceKind:
+        assert set(FULL_NAME[kind]) == set(ABOUT[kind]) == {"ru", "uk"}, kind
+    for key, names in FULL_NAME.items():
+        for name in names.values():
+            assert not re.search(r"\b(АВ|АВДТ|БП|БЖ|УЗИП|ПЗІП|АВР)\b", name), (key, name)
+            assert not re.search(r"\b[BCD]\d+\b|\d+ А", name), (key, name)  # no rating
+    breaker = Device("QF1", DeviceKind.BREAKER, "C16", "", group="QF1")
+    assert device_full_name(breaker, "ru") == "Автоматический выключатель 1P"
+    assert device_full_name(replace(breaker, poles=3), "uk") == "Автоматичний вимикач 3P"
+    diff = Device("QF2", DeviceKind.DIFF, "C16 30 мА 4P", "", group="QF2", poles=4)
+    assert device_full_name(diff, "ru") == "Дифференциальный автомат 3P+N"
+    rcd = _rcd("QD1", "QF8", "QF9")
+    assert device_full_name(rcd, "ru") == "УЗО (устройство защитного отключения) 2P"
+    assert device_about(rcd, "ru").startswith("отключает свои группы при утечке тока")
+    assert device_about(breaker, "ru") == "отключает линию при перегрузке и коротком замыкании"
+
+
+def test_rcd_purpose_names_the_groups_it_protects() -> None:
+    rcd = Device(
+        "QD2", DeviceKind.RCD, "40 А 30 мА", "УЗО розеток: спальная зона", feeds=("QF8", "QF9")
+    )
+    assert rcd_purpose(rcd, "ru") == "УЗО розеток: спальная зона — защищает QF8, QF9"
+    assert rcd_purpose(replace(rcd, title="ПЗВ розеток"), "uk") == "ПЗВ розеток — захищає QF8, QF9"
+    relay = Device("KV1", DeviceKind.RELAY, "63 А", "Реле напряжения")
+    assert rcd_purpose(relay, "ru") == "Реле напряжения"
 
 
 def test_smallest_enclosure_that_fits() -> None:

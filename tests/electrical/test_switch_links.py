@@ -63,3 +63,29 @@ def test_no_group_no_link() -> None:
         ]
     )
     assert switch_links(elec) == []  # no link is invented
+
+
+def test_switch_outside_takes_lights_of_rooms_without_a_switch() -> None:
+    # A switch by the door outside: the group's lights where the group has no switch of its own
+    elec = _elec(
+        [
+            {"id": "s_out", "type": "switch", "offset": 500, **SW},
+            {"id": "s_bath", "type": "switch", "offset": 500, **{**SW, "room": "bath"}},
+            {"id": "l_store", "ceiling": [500, 500], **{**CEIL, "room": "store"}},
+            {"id": "l_bath", "ceiling": [500, 500], **{**CEIL, "room": "bath"}},
+        ]
+    )
+    links = _links(elec)
+    assert links["s_out"] == (("l_store",), True)
+    assert links["s_bath"] == (("l_bath",), True)
+
+
+def test_switch_outside_with_every_light_switched_gets_nothing() -> None:
+    elec = _elec(
+        [
+            {"id": "s_out", "type": "switch", "offset": 500, **SW},
+            {"id": "s_bath", "type": "switch", "offset": 500, **{**SW, "room": "bath"}},
+            {"id": "l_bath", "ceiling": [500, 500], **{**CEIL, "room": "bath"}},
+        ]
+    )
+    assert "s_out" not in _links(elec)

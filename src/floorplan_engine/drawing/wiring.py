@@ -18,6 +18,8 @@ at the panel "↓h1,7". Bundles are computed separately for ceiling and floor. A
 round with the radius the cable takes, as on the ceiling views (decision 2026-11-17,
 mounting.lane_turns: the inner cable of a bundle at its radius, the others concentric); a turn
 of a cable without sizes (low voltage) gets a small FILLET_MM.
+Each line from the panel (and a leg whose cable differs from it) is marked with its group and
+cable "QF3 3×1,5" beside it (wiring_marks.py), every group at least once.
 A label is never placed over other routes, boxes, points or other labels: the bundle itself,
 then both sides, at several spots along the piece are tried; if nothing fits there is no
 label (the length is in the table and the log). Lengths come from the original route
@@ -48,6 +50,7 @@ from floorplan_engine.drawing.layers import (
 )
 from floorplan_engine.drawing.mounting import lane_turns, rounded
 from floorplan_engine.drawing.plan import add_text
+from floorplan_engine.drawing.wiring_marks import draw_marks
 from floorplan_engine.electrical.anchors import SYMBOL_DEPTH, symbol_key
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_center, box_square
 from floorplan_engine.electrical.bundles import Bundle, lane_paths
@@ -69,7 +72,7 @@ from floorplan_engine.model.texts import CABLE_PASS_WORDS, Language, plural, tr
 FILLET_MM = 1.5  # corner radius on the sheet of a cable without sizes (low voltage)
 LENGTH_MM = 1.8  # length label height on the sheet
 # Label notation (decision 2026-10-24): piece length "L1,4 ×3", vertical drop "↓h1,9",
-# like the point height "h300" on the electrical sheet; bare digits were unreadable
+# like the point height "h=300" on the electrical sheet; bare digits were unreadable
 LENGTH = "L"
 VERT = "h"
 LENGTH_OFFSET_MM = 1.2  # a label beside a line: from the line (bundle edge) to the label
@@ -83,8 +86,11 @@ POINT_CLEAR_MM = 2.5  # no labels around a connection point
 
 def draw_wiring(
     msp: Modelspace, wiring: Wiring, elec: Electrical, classes: dict[str, LineClass]
-) -> None:
-    """classes: what each group is (panel.line_classes), it gives the cable layer."""
+) -> list[str]:
+    """classes: what each group is (panel.line_classes), it gives the cable layer. Labels go
+    by priority, each taking its spot from the next: drops at the points, the rise at the panel,
+    line marks "QF3 3×1,5" (wiring_marks), bundle lengths. Returns the groups no line mark found
+    room for (none on a sheet with any space)."""
     colors = group_colors(elec)
     layers = [cable_layer(r, classes) for r in wiring.runs]
     paths, plane_bundles = lay_out(wiring)
@@ -94,9 +100,11 @@ def draw_wiring(
         labels.block(Point(_box_center(b, size).as_tuple()).buffer(size))
     walls = {p.id: sheet(SYMBOL_DEPTH[symbol_key(p)]) for p in elec.points if p.wall is not None}
     _draw_runs(msp, wiring, paths, layers, labels, colors, walls)
-    _draw_bundle_lengths(msp, wiring, plane_bundles, layers, labels, colors)
     _draw_board_rises(msp, wiring, paths, labels)
+    missing = draw_marks(msp, wiring, paths, plane_bundles, layers, labels, colors)
+    _draw_bundle_lengths(msp, wiring, plane_bundles, layers, labels, colors)
     _draw_boxes(msp, wiring)
+    return missing
 
 
 def lay_out(wiring: Wiring) -> tuple[list[list[Vec]], list[Bundle]]:
@@ -340,13 +348,26 @@ class _Labels:
                 return False
         return True
 
-    def place(self, text: str, candidates: Iterable[tuple[Vec, Vec]]) -> Label | None:
-        """The first free spot of (centre, text direction); it is taken."""
-        return self._try(text, candidates)
+    def place(
+        self,
+        text: str,
+        candidates: Iterable[tuple[Vec, Vec]],
+        inside: BaseGeometry | None = None,
+    ) -> Label | None:
+        """The first free spot of (centre, text direction); it is taken. inside: the label must
+        lie within it (line marks: the rooms, off the walls)."""
+        return self._try(text, candidates, inside)
 
-    def _try(self, text: str, candidates: Iterable[tuple[Vec, Vec]]) -> Label | None:
+    def _try(
+        self,
+        text: str,
+        candidates: Iterable[tuple[Vec, Vec]],
+        inside: BaseGeometry | None = None,
+    ) -> Label | None:
         for center, along in candidates:
             rect = self._rect(text, center, along)
+            if inside is not None and not inside.contains(rect):
+                continue
             if self._free(rect):
                 self.taken.append(rect)
                 return text, center, math.degrees(math.atan2(along.y, along.x))

@@ -1,5 +1,5 @@
-"""Free spots for plan labels and 45° leaders (plan sheet: dimension numbers, wall codes, sill
-labels, room names).
+"""Free spots for plan labels and 45° leaders (plan sheet: dimension numbers, sill labels,
+room names).
 
 A label is a rectangle in its reading frame: d along the text, up across it (the text never
 reads upside down, `reading`). Obstacles lie on a `Board`: linework (dimension and extension
@@ -229,7 +229,7 @@ class Board:
                         ),
                     )[0]
         # only a label the anchor is under or touches: a label merely near it stays a hard
-        # obstacle (a leader across a sill label beside the wall code reads as pointing at it)
+        # obstacle (a leader across a sill label beside a dimension number reads as pointing at it)
         at = Point(label.anchor.as_tuple()).buffer(sheet(ANCHOR_TOUCH_MM))
         cover = [o.geom for o in self._near(at) if o.kind is Kind.LABEL]
         if cover:

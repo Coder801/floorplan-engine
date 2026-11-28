@@ -256,7 +256,7 @@ def _wiring(
     wall_dirs = {k: a.wall_dir for k, a in ctx.anchors.items() if a.wall_dir is not None}
     entry = entries(elec.points, runs, wall_dirs)
     drops = with_conduit(
-        wall_chases(runs, elec.points, elec.board, boxes, elec.media, entry),
+        wall_chases(runs, elec.points, elec.board, boxes, elec.media, entry, ctx.ceiling),
         elec.conduit_level,
         elec.loop_conduit,
     )

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
+from floorplan_engine.electrical.box_joints import box_joints
 from floorplan_engine.electrical.estimate.items import LINES
-from floorplan_engine.electrical.estimate.quantities import quantities
+from floorplan_engine.electrical.estimate.quantities import box_crimps, quantities
 from floorplan_engine.electrical.led_supply import (
     LED_V,
     STRIP_DEFAULT_M,
@@ -35,7 +37,10 @@ def test_quantities_from_model() -> None:
     boxes = len(wiring.boxes)
     assert sum(v for k, v in q.items() if k.startswith("junction_box.")) == boxes
     assert all(f"junction_box.{b.size}" in q for b in wiring.boxes)  # by size
-    assert q["crimp"] == 3 * boxes + 2  # two-key switch from a box
+    # A sleeve per joint (box_joints): L, N, PE in both boxes and key 1 of the two-key switch,
+    # whose key 2 has no light (spare_key)
+    assert boxes == 2 and q["crimp"] == 3 + 3 + 1
+    assert q["crimp"] == sum(w.sleeves for w in box_joints(wiring, elec).values() if w)
     assert q["breaker"] == 2
     narrow, wide = wiring.chase_length(wide=False), wiring.chase_length(wide=True)
     assert narrow + wide == pytest.approx(wiring.chase_mm)
@@ -203,10 +208,10 @@ def test_floor_heating_is_not_in_the_estimate_until_its_release() -> None:
 
 
 def test_boxes_keep_crimps_and_no_splice_work() -> None:
-    """Through junction boxes nothing changes: crimps as before, no splice work."""
+    """Through junction boxes: crimps by the box joints, no splice work."""
     wiring, elec = _wiring()
     q = quantities(wiring, elec)
-    assert q["crimp"] == 3 * len(wiring.boxes) + 2
+    assert q["crimp"] == 7
     assert back_box_joints(wiring, elec) == {}
     assert "work.splice" not in q
 
@@ -238,3 +243,13 @@ def test_crimp_splice_leaves_box_crimps_as_they_are() -> None:
     q = quantities(wiring, elec, "crimp")
     assert q["crimp"] == 3 * len(wiring.boxes) == quantities(wiring, elec, "wago")["crimp"]
     assert q["work.junction_box"] == len(wiring.boxes) and q["work.splice_crimp"] == 1
+
+
+def test_box_crimps_without_a_joint_calculation_fall_back_to_lines() -> None:
+    """A box whose cable type has no known cores (box_joints gives None): L, N, PE and one per
+    key of each switch it feeds, as before the joints by core."""
+    wiring, elec = _wiring()
+    odd = tuple(replace(r, mark="ВВГ") if r.group == "QF1" else r for r in wiring.runs)
+    wiring = replace(wiring, runs=odd)
+    assert sorted(w is None for w in box_joints(wiring, elec).values()) == [False, True]
+    assert box_crimps(wiring, elec) == (3 + 2) + 3

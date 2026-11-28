@@ -4,8 +4,11 @@ specification: the estimate without prices is the bill of quantities:
 
 - cable by type, with a RESERVE margin; laying work by actual length;
 - flush boxes and devices by wall device posts, frames by blocks;
-- junction boxes (IP44 in wet rooms, a separate item); crimp connections: L, N, PE in every
-  box plus one per key of each switch it feeds;
+- junction boxes (IP44 in wet rooms, a separate item); crimp sleeves in them — one per joint
+  of two wires or more by box_joints.box_joints (decision 2026-11-28, the same joints as the
+  box card in the viewer): L, N, PE, a switched wire per switch key that drives a light of the
+  box, the travellers of a pass switch pair; a box without that calculation (box_joints gives
+  None: a cable type of unknown cores) — L, N, PE plus one per key of each switch it feeds;
 - joints in flush boxes (decisions 2026-11-25, splices.back_box_joints): only in the switch
   flush boxes of light in a chain (light_wiring chain) — a switch has no N and PE terminals, so
   N and PE pass on there, and the phase when the switch feeds another switch or an output. One
@@ -56,6 +59,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 
+from floorplan_engine.electrical.box_joints import box_joints
 from floorplan_engine.electrical.boxes import BOX_ORDER
 from floorplan_engine.electrical.estimate.items import CHASE_KEYS, FIXTURES, WALL_MATERIALS
 from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEASED
@@ -136,6 +140,23 @@ def conduit_lengths(wiring: Wiring, conduit: Conduit) -> dict[int, float]:
     return out
 
 
+def box_crimps(wiring: Wiring, elec: Electrical) -> int:
+    """Crimp sleeves in junction boxes: a sleeve per joint (box_joints, decision 2026-11-28);
+    a box without the calculation — L, N, PE and one per key of each switch it feeds."""
+    by_id = {p.id: p for p in elec.points}
+    n = 0
+    for bid, w in box_joints(wiring, elec).items():
+        if w is not None:
+            n += w.sleeves
+            continue
+        n += 3 + sum(
+            by_id[r.target].keys
+            for r in wiring.runs
+            if r.source == bid and r.target in by_id and by_id[r.target].type in SWITCH_TYPES
+        )
+    return n
+
+
 def quantities(
     wiring: Wiring, elec: Electrical, splice: Splice = DEFAULT_SPLICE
 ) -> dict[str, float]:
@@ -161,14 +182,7 @@ def quantities(
     for b in sorted(wiring.boxes, key=lambda b: BOX_ORDER.index(b.size)):
         key = f"{'junction_box_ip' if b.wet else 'junction_box'}.{b.size}"
         q[key] = q.get(key, 0) + 1
-    by_id = {p.id: p for p in elec.points}
-    box_ids = {b.id for b in wiring.boxes}
-    keys = sum(  # a switch fed from a flush box is spliced there with clamps, not crimped
-        by_id[r.target].keys
-        for r in wiring.runs
-        if r.source in box_ids and r.target in by_id and by_id[r.target].type in SWITCH_TYPES
-    )
-    q["crimp"] = 3 * len(wiring.boxes) + keys
+    q["crimp"] = box_crimps(wiring, elec)
     # Switch flush boxes of a light chain (splices.py): the work only, by the studio's method;
     # the clamps or sleeves there are not itemised (decision 2026-11-25), the note says which
     joints = back_box_joints(wiring, elec)

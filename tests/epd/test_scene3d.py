@@ -16,7 +16,7 @@ from floorplan_engine.model.geometry import DOOR_TOP_MM, WINDOW_SILL_MM
 from floorplan_engine.model.schema import Electrical
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan
-from tests.electrical.conftest import DOOR, RECT, base_elec, two_rooms_with_door
+from tests.electrical.conftest import DOOR, RECT, base_elec, two_rooms_with_door, vertical_pair
 
 WINDOW = {"wall": "w3", "type": "window", "offset": 1000, "width": 1200}
 
@@ -228,3 +228,13 @@ def test_wire_to_a_socket_under_a_window_turns_beside_it() -> None:
     assert foot[:2] != socket[:2] and top[:2] == foot[:2]
     along = abs(foot[0] - socket[0]) + abs(foot[1] - socket[1])
     assert along == pytest.approx(300, abs=1)
+
+
+def test_line_on_one_vertical_runs_up_the_wall_not_on_the_ceiling() -> None:
+    plan, contours, elec = vertical_pair()
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    jumper = next(r for r in wiring.runs if r.jump_mm > 0)
+    pts = build_scene(plan, contours, elec, wiring)["wires"][jumper.id]["pts"]
+    assert pts[0][2] == pytest.approx(900) and pts[-1][2] == pytest.approx(1700)
+    assert max(p[2] for p in pts) == pytest.approx(1700)  # never up to the ceiling

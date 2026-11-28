@@ -427,3 +427,13 @@ def test_plan_fixings_do_not_crowd_at_a_branch() -> None:
     assert [f.first for f in line] == [
         k == 0 or set(line[k - 1].runs) != set(f.runs) for k, f in enumerate(line)
     ]
+
+
+def test_piece_up_the_wall_between_two_points_is_fixed() -> None:
+    """Decision 2026-11-28: a line on one vertical (Run.jump_mm) has fixings along the wall."""
+    run = _run([Vec(0, 0), Vec(50, 0)], jump_mm=800.0)
+    wall = [f for f in run_fixings(run, "none") if f.surface == "wall"]
+    assert wall and max(f.at for f in wall) < 800
+    assert not [
+        f for f in run_fixings(_run([Vec(0, 0), Vec(50, 0)]), "none") if f.surface == "wall"
+    ]

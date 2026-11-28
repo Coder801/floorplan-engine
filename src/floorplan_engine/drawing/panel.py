@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import groupby
 
 from ezdxf.colors import RGB
 from ezdxf.enums import TextEntityAlignment
@@ -30,6 +31,7 @@ from floorplan_engine.electrical.panel import (
     device_name,
     din_rows,
     panel_title,
+    rcd_purpose,
 )
 from floorplan_engine.electrical.panel_text import DEVICE_LEGEND, amps, kw
 from floorplan_engine.electrical.panel_text import text as panel_text
@@ -38,7 +40,7 @@ from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.model.texts import Language
 
 # Heights in modules
-HEAD = 1.2  # designation strip and busbar
+HEAD = 2.0  # RCD block caption, designation strip and busbar
 BODY = 5.0  # device
 GUTTER = 6.5  # wires and labels under the rail
 PAD = 1.2  # from the enclosure wall to the rail
@@ -284,6 +286,7 @@ def draw_panel_front(
             true_color=GREY,
         )
     places: dict[str, tuple[float, float]] = {}  # device id → (centre x, top)
+    rcds = {g: d for d in panel.devices if d.kind is DeviceKind.RCD for g in d.feeds}
     for r, row in enumerate(fit.rows):
         top = box_top - (PAD + r * ROW) * m
         dev_top = top - HEAD * m
@@ -298,13 +301,13 @@ def draw_panel_front(
             0xC8C8C8,
         )
         x = x0 + PAD * m
-        segments: list[tuple[float, float, bool, bool]] = []
+        segments: list[_Segment] = []
         for d in row:
             w = d.modules * m
             with tagged(layout, "device", d.key.partition(":")[2]):
                 color = color_of(d.group, colors) or DARK
                 draw_device(layout, d, x, dev_top, m, color)
-                _text(layout, d.id, Vec(x + w / 2, top - 0.4 * m), th)
+                _text(layout, d.id, Vec(x + w / 2, dev_top + 0.8 * m), th)
                 g = groups.get(d.group or "")
                 if g is not None:
                     _gutter_labels(layout, g, x + w / 2, dev_top - BODY * m, m, color)
@@ -318,43 +321,11 @@ def draw_panel_front(
                     )
                     _text(layout, text("pe", language), Vec(x + w / 2, pe - 0.5 * m), th)
             places[d.id] = (x + w / 2, dev_top)
-            # A contactor itself hangs on its bus; the groups behind it on a busbar of their own
-            segments.append((x, x + w, d.reserve, d.master and d.kind is not DeviceKind.CONTACTOR))
+            under = rcds.get(d.group or "") if d.kind is DeviceKind.BREAKER else None
+            segments.append(_Segment(d, x, x + w, under))
             x += w
-        # Busbar above the devices: main and backup as separate pieces, each split again by the
-        # master switch contactor
-        bus_y = dev_top + 0.25 * m
-        for reserve, master in ((False, False), (False, True), (True, False), (True, True)):
-            xs = [(a, b) for a, b, rv, ms in segments if rv is reserve and ms is master]
-            if not xs:
-                continue
-            a, b = xs[0][0] + 0.3 * m, xs[-1][1] - 0.3 * m
-            color = MASTER if master else RESERVE if reserve else BUS
-            _line(layout, [Vec(a, bus_y), Vec(b, bus_y)], color, LW_DEV)
-            if not (reserve or master):
-                continue
-            y0 = dev_top - BODY * m - 0.3 * m
-            pad = 0.25 * m if master and reserve else 0.5 * m  # inside the backup frame
-            layout.add_lwpolyline(
-                [
-                    (a - pad, y0),
-                    (b + pad, y0),
-                    (b + pad, top + 0.1 * m),
-                    (a - pad, top + 0.1 * m),
-                ],
-                close=True,
-                dxfattribs={"layer": E_PANEL.name, "true_color": color},
-            )
-            label = text("master" if master else "reserve", language)
-            align = TextEntityAlignment.MIDDLE_LEFT if master else TextEntityAlignment.MIDDLE_RIGHT
-            _text(
-                layout,
-                label,
-                Vec(a if master else b, y0 - 0.5 * m),
-                th * 0.9,
-                color=color,
-                align=align,
-            )
+        _draw_busbars(layout, segments, top, dev_top, m, th, language)
+        _draw_rcd_blocks(layout, segments, top, m, th)
     # Supply from above into the main breaker
     if "QS1" in places:
         cx, top = places["QS1"]
@@ -371,6 +342,113 @@ def draw_panel_front(
             )
     if fit.external:
         _draw_external(layout, panel, places, x1, box_top, m, th, language)
+
+
+@dataclass(frozen=True)
+class _Segment:
+    """A device on its rail, sheet mm: from a to b; under — the shared RCD that feeds it."""
+
+    device: Device
+    a: float
+    b: float
+    under: Device | None = None
+
+    @property
+    def block(self) -> Device | None:
+        """The shared RCD of its block: the RCD itself or the RCD of a breaker under it."""
+        return self.device if self.device.kind is DeviceKind.RCD else self.under
+
+    @property
+    def bus(self) -> tuple[bool, bool, str | None]:
+        """Which busbar piece the device hangs on: backup or main, behind the master switch
+        contactor or not (a contactor itself hangs on its bus), the output of a shared RCD."""
+        d = self.device
+        master = d.master and d.kind is not DeviceKind.CONTACTOR
+        return d.reserve, master, self.under.id if self.under is not None else None
+
+
+def _draw_busbars(
+    layout: BaseLayout,
+    segments: Sequence[_Segment],
+    top: float,
+    dev_top: float,
+    m: float,
+    th: float,
+    language: Language,
+) -> None:
+    """Busbar above the devices of a rail: main and backup as separate pieces, each split again
+    by the master switch contactor; the breakers under a shared RCD on a short piece of their
+    own, fed by a jumper from the RCD output, and the bus of the rail breaks under them."""
+    bus_y = dev_top + 0.25 * m
+    for (reserve, master, rcd), run in groupby(enumerate(segments), key=lambda s: s[1].bus):
+        items = list(run)
+        first, last = items[0][1], items[-1][1]
+        a, b = first.a + 0.3 * m, last.b - 0.3 * m
+        color = MASTER if master else RESERVE if reserve else BUS
+        nxt = items[-1][0] + 1
+        if rcd is None and nxt < len(segments) and segments[nxt].under is last.device:
+            b = last.a + 0.7 * m  # the bus feeds the RCD input and ends there
+        if rcd is None:
+            _line(layout, [Vec(a, bus_y), Vec(b, bus_y)], color, LW_DEV)
+            continue
+        prev = items[0][0] - 1
+        with tagged(layout, "device", rcd):
+            if prev >= 0 and segments[prev].device is first.under:
+                a = segments[prev].b - 0.5 * m  # jumper from the RCD output onto its piece
+                _line(layout, [Vec(a, dev_top), Vec(a, bus_y)], color, LW_DEV)
+            _line(layout, [Vec(a, bus_y), Vec(b, bus_y)], color, LW_DEV)
+    # Frames of the backup bus and of the groups behind the master switch
+    for reserve, master in ((False, True), (True, False), (True, True)):
+        xs = [s for s in segments if s.bus[:2] == (reserve, master)]
+        if not xs:
+            continue
+        a, b = xs[0].a + 0.3 * m, xs[-1].b - 0.3 * m
+        color = MASTER if master else RESERVE
+        y0 = dev_top - BODY * m - 0.3 * m
+        pad = 0.25 * m if master and reserve else 0.5 * m  # inside the backup frame
+        layout.add_lwpolyline(
+            [
+                (a - pad, y0),
+                (b + pad, y0),
+                (b + pad, top + 0.1 * m),
+                (a - pad, top + 0.1 * m),
+            ],
+            close=True,
+            dxfattribs={"layer": E_PANEL.name, "true_color": color},
+        )
+        label = text("master" if master else "reserve", language)
+        align = TextEntityAlignment.MIDDLE_LEFT if master else TextEntityAlignment.MIDDLE_RIGHT
+        _text(
+            layout,
+            label,
+            Vec(a if master else b, y0 - 0.5 * m),
+            th * 0.9,
+            color=color,
+            align=align,
+        )
+
+
+def _draw_rcd_blocks(
+    layout: BaseLayout, segments: Sequence[_Segment], top: float, m: float, th: float
+) -> None:
+    """A bracket over each shared RCD block of a rail (the RCD and the breakers it feeds) with
+    "QD1 · УЗО розеток: спальная зона" above it: which breakers the RCD protects."""
+    for rcd, run in groupby(segments, key=lambda s: s.block):
+        if rcd is None:
+            continue
+        items = list(run)
+        a, b = items[0].a + 0.15 * m, items[-1].b - 0.15 * m
+        y = top - 0.75 * m
+        h = th * 0.85
+        with tagged(layout, "device", rcd.id):
+            _line(
+                layout,
+                [Vec(a, y - 0.2 * m), Vec(a, y), Vec(b, y), Vec(b, y - 0.2 * m)],
+                DARK,
+                LW_THIN,
+            )
+            caption = clip(f"{rcd.id} · {rcd.title}", b - a, h)
+            _text(layout, caption, Vec(a, top - 0.35 * m), h, align=LEFT)
 
 
 def _draw_external(
@@ -470,7 +548,8 @@ def device_rows(
             p = kw(ld.power) + (ASSUMED if ld.power_assumed else "")
             out.append((d, (d.id, purpose, name, cable, p, amps(ld.current))))
         else:
-            out.append((d, (d.id, d.title, d.label + star, "", "", "")))
+            purpose = rcd_purpose(d, language)  # a shared RCD: the groups it protects
+            out.append((d, (d.id, purpose, d.label + star, "", "", "")))
     return out
 
 

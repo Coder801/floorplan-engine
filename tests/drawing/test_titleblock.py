@@ -94,7 +94,8 @@ def _fits(text: str, width: float, height: float, factor: float) -> bool:
 
 def test_fit_line_shrinks_then_compresses() -> None:
     assert fit_line("Кухня", 68, 3.5) == (3.5, 1.0)
-    medium = "План електропостачання М 1:30"  # 75.7 mm at 3.5 does not fit into 68
+    # 94.3 mm at 3.5 does not fit into 68 (osifont), 67.3 at 2.5 does
+    medium = "План електропостачання та освітлення М 1:30"
     height, factor = fit_line(medium, 68, 3.5)
     assert TEXT_MIN_MM <= height < 3.5 and factor == 1.0 and _fits(medium, 68, height, factor)
     long = "Будівництво сховища цивільного захисту на 1200 місць " * 2
@@ -226,12 +227,3 @@ def test_tables_go_in_columns_and_take_plan_space() -> None:
     assert columns([too_tall], g.tables) is None and arrange([too_tall], g) is None
     one = arrange([Panel(100, 50, lambda psp, at: None)], g)
     assert one is not None and one.plan == g.plan  # fits above the title block: plan untouched
-
-
-def test_wrap_by_font_metrics() -> None:
-    from floorplan_engine.sheets.stages import wrap
-
-    text = "Штроби по стінах: 86 шт, 95,4 м (до 4 кабелів, якщо спуски ближче 150 мм)"
-    lines = wrap(text, 60.0, 2.0)
-    assert len(lines) > 1 and " ".join(lines) == text
-    assert all(text_width(line, 2.0) <= 60.0 for line in lines)

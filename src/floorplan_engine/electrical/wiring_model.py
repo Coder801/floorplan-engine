@@ -81,6 +81,9 @@ class Run:
     # 12 V line from an LED supply in the panel (led_supply "board"): low voltage, but lighting;
     # its cross-section goes by the voltage drop (led_supply.section_for)
     led: bool = False
+    # Between two wall points on one vertical (wiring_context.wall_jump, decision 2026-11-28): up
+    # (down) the wall from one to the other in the chase, mm; the rises are 0 then
+    jump_mm: float = 0.0
 
     @property
     def lay(self) -> Circuit:
@@ -91,7 +94,7 @@ class Run:
 
     @property
     def vertical_mm(self) -> float:
-        return self.rise_start_mm + self.rise_end_mm
+        return self.rise_start_mm + self.rise_end_mm + self.jump_mm
 
     @property
     def length_mm(self) -> float:

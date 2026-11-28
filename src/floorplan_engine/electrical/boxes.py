@@ -2,8 +2,8 @@
 routing.CLEARANCE from walls (place_ceiling_box); for floor routes, on a wall (step BOX_STEP,
 at least BOX_CLEARANCE from corners, place_box). Branch reach along the route
 (branch_reach), box size by number of lines (box_size), splitting points into zones
-(split_points), moving a box after an edit in the viewer (moved_anchor). A box keeps off the
-routes that do not go into it (decision 2026-11-17): the placing functions take `avoid`, the
+(split_points, split_weighted), moving a box after an edit in the viewer (moved_anchor). A box
+keeps off the that do not go into it (decision 2026-11-17): the placing functions take `avoid`, the
 lanes of the other lines, and skip spots whose square (box_square) touches them."""
 
 from __future__ import annotations
@@ -29,14 +29,17 @@ from floorplan_engine.model.scale import sheet
 BOX_STEP = 100.0  # mm: step for trying box spots along the wall
 BOX_CLEARANCE = 150.0  # mm: from a corner and from an opening to the box
 BOX_SPACING = 200.0  # mm: boxes of different groups in a room are at least this far apart
-BOX_SIZE_MM = 5.5  # box square side, sheet mm: "К12" at TEXT_SMALL_MM fits inside (2026-11-18)
+BOX_SIZE_MM = 5.5  # box square side, sheet mm: "К123" at BOX_TEXT_MM fits inside (2026-11-28)
 # Box sizes and how many lines (entries) to bring into each, at the low end of common
 # practice (decision 2026-10-25); 190×140 only as a last resort
 # The key is for the price list (junction_box.100x100), the name for the estimate and hints
 BOX_SIZES: tuple[tuple[str, int], ...] = (("80", 3), ("100x100", 6), ("150x110", 8))
 BOX_LARGE = ("190x140", 10)
 BOX_ORDER = (*(k for k, _ in BOX_SIZES), BOX_LARGE[0])
-BOX_TITLES = {"80": "Ø80", "100x100": "100×100", "150x110": "150×110", "190x140": "190×140"}
+BOX_TITLES = {"80": "80×80", "100x100": "100×100", "150x110": "150×110", "190x140": "190×140"}
+# Outer size of the box, mm (width, height; every box is square-cornered, decision 2026-11-28):
+# the viewer draws the box of the joint illustration in these proportions
+BOX_MM = {"80": (80, 80), "100x100": (100, 100), "150x110": (150, 110), "190x140": (190, 140)}
 BOX_BRANCHES = BOX_SIZES[-1][1] - 1  # branches per box: one line is the feed from the panel
 # Ceiling spots whose branches are at most this fraction longer than the shortest count as
 # equal; among them the box goes closest to the centre of its points
@@ -143,6 +146,40 @@ def split_points(points: Sequence[Vec], cap: int) -> list[list[int]]:
         return split(part[:cut]) + split(part[cut:])
 
     return split(idx)
+
+
+def split_weighted(points: Sequence[Vec], weights: Sequence[int], cap: int) -> list[list[int]]:
+    """Items split into zones of at most cap in weight (the lines they take in a box): along the
+    longer axis, at the widest gap of the cuts that keep the number of zones, else by weight in
+    half. An item heavier than cap is a zone of its own (the caller splits it)."""
+
+    def split(part: list[int]) -> list[list[int]]:
+        total = sum(weights[i] for i in part)
+        if total <= cap or len(part) == 1:
+            return [part]
+        k = math.ceil(total / cap)
+        xs = [points[i].x for i in part]
+        ys = [points[i].y for i in part]
+        axis = 0 if max(xs) - min(xs) >= max(ys) - min(ys) else 1
+        part = sorted(part, key=lambda i: (points[i].x, points[i].y)[axis])
+        coord = [(points[i].x, points[i].y)[axis] for i in part]
+        lo, hi = cap * (k // 2), cap * (k - k // 2)
+        cuts, run = [], 0
+        for c in range(1, len(part)):
+            run += weights[part[c - 1]]
+            if run <= lo and total - run <= hi:
+                cuts.append(c)
+        if cuts:  # the widest gap among the cuts that keep the number of zones
+            cut = max(cuts, key=lambda c: (coord[c] - coord[c - 1], -c))
+        else:  # by weight in half
+            goal, run, cut = total * (k // 2) / k, 0, 0
+            while cut < len(part) - 1 and run + weights[part[cut]] / 2 < goal:
+                run += weights[part[cut]]
+                cut += 1
+            cut = max(cut, 1)
+        return split(part[:cut]) + split(part[cut:])
+
+    return split(list(range(len(points))))
 
 
 def place_ceiling_box(

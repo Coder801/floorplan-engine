@@ -11,6 +11,7 @@ from ezdxf.document import Drawing
 from ezdxf.filemanagement import readfile
 from numpy.typing import NDArray
 
+from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.electrical.splices import back_box_joints
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.epd.artifact import (
@@ -100,6 +101,19 @@ def test_artifact_round_trip(tmp_path: Path) -> None:
     layers = {item["l"] for item in pages[1]["items"]}
     assert {"A-WALL", "E-SOCKET", "A-SHEET"} <= layers
     assert "A-DIMS" not in layers  # frozen in the electrical sheet viewport
+
+
+def test_general_notes_are_drawn_but_are_not_objects(tmp_path: Path) -> None:
+    """The notes block is tagged notes:<sheet> in the DXF; on the page it is plain lines and
+    letters on E-TEXT without "o": the viewer gives it no hint and no highlight."""
+    doc, plan = _project(tmp_path)
+    tags = {oid for e in doc.layouts.get("02 Электрика") if (oid := object_id(e)) is not None}
+    assert ("notes", "electrical") in tags
+    _, pages = read_artifact(export_artifact(doc, plan, tmp_path / "project.epd"))
+    assert not any(
+        item.get("o", "").startswith("notes:") for page in pages for item in page["items"]
+    )
+    assert {item["l"] for item in pages[1]["items"]} >= {"E-TEXT"}
 
 
 def test_elevations_page_gets_cards_of_its_boxes(tmp_path: Path) -> None:

@@ -10,15 +10,22 @@ light (light_chains.py, wiring_links.py).
 A cable between two points is on the ceiling wherever a ceiling point is at either end
 (between_plane); from a point to the route plane it rises to the ceiling or drops to the floor
 (rise, rise_from). Two mechanisms of one frame (FRAME_SPAN along the wall at one height,
-same_frame) are joined by a jumper that stays in the wall. With one_feed (decision 2026-11-13)
-one cable of a group comes into a room and branches there; where every panel line has its own
-breaker (premium panel, proper layout: lines.per_line) each box and each switch keeps a panel
-line of its own.
+same_frame) are joined by a jumper that stays in the wall; so are two wall points on one
+vertical (decision 2026-11-28, wall_jump: same wall, at most VERTICAL_JUMP_MAX apart along it,
+any heights), the cable straight up or down the wall between them, not via the ceiling or the
+floor. A chain visits its points by the plan distance (along the axes, as a route at right
+angles runs; straight at any angle) plus the verticals of each link (decision 2026-11-28,
+Context.nearest_chain): nearest first, then improved by 2-opt and moving single points on the
+same costs, so a wall point, a drop from the ceiling and a climb back, goes to the tail of a
+chain. With one_feed
+(decision 2026-11-13) one cable of a group comes into a room and branches there; where every
+panel line has its own breaker (premium panel, proper layout: lines.per_line) each box and each
+switch keeps a panel line of its own.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from shapely.geometry import Polygon
@@ -49,6 +56,10 @@ LIGHT_TYPES = frozenset(
 )
 LAMP_TYPES = LIGHT_TYPES - SWITCH_TYPES  # lights and LED outputs, without switches
 FRAME_SPAN = 100.0  # mm along the wall: mechanisms this close at one height share a frame
+CHAIN_GAIN = 1.0  # mm: a chain order is changed only for a cable shorter by more than this
+# mm along the wall: two wall points this close sideways are on one vertical (decision
+# 2026-11-28, wall_jump; assumption: within one chase, a box width)
+VERTICAL_JUMP_MAX = 100.0
 
 
 def one_feed(elec: Electrical) -> bool:
@@ -62,6 +73,20 @@ def same_frame(a: ElectricalPoint, b: ElectricalPoint) -> bool:
     if a.room != b.room or a.wall != b.wall or a.offset is None or b.offset is None:
         return False
     return a.height == b.height and abs(a.offset - b.offset) <= FRAME_SPAN
+
+
+def wall_jump(a: ElectricalPoint, b: ElectricalPoint) -> float | None:
+    """Two wall points on one vertical (decision 2026-11-28): same room and wall, at most
+    VERTICAL_JUMP_MAX apart along it, at any heights; the cable between them goes straight up
+    (down) the wall in the chase, not via the ceiling or the floor. Its vertical, mm (0 inside one
+    frame, same_frame); None when the points are not on one vertical."""
+    if a.room != b.room or a.wall != b.wall or a.wall is None:
+        return None
+    if a.offset is None or b.offset is None or a.height is None or b.height is None:
+        return None
+    if abs(a.offset - b.offset) > VERTICAL_JUMP_MAX:
+        return None
+    return 0.0 if same_frame(a, b) else abs(a.height - b.height)
 
 
 def rise_from(height: float, ceiling: float, route: Route) -> float:
@@ -105,6 +130,7 @@ class Link:
     ends: float | None = None  # cable at both ends, mm; None: END_ALLOWANCE and the source tail
     led: bool = False  # 12 V line from an LED supply in the panel
     wall: bool = False  # a jumper between mechanisms of one frame: straight along the wall
+    jump: float = 0.0  # with wall: up (down) the wall between two points on one vertical, mm
     weight: float = (
         1.0  # cost of a millimetre of route (routing.Router weight): more for a LED line
     )
@@ -174,17 +200,91 @@ class Context:
         """From the panel's (or the cabinet's) connection height to the route plane."""
         return rise_from(self.tail(source), self.ceiling, route)
 
-    def nearest_chain(self, at: Vec, left: list[ElectricalPoint]) -> list[ElectricalPoint]:
-        """The points in the order a cable from `at` visits them: the nearest not yet taken each
-        time, equal distances by id. `left` is emptied."""
+    def nearest_chain(
+        self,
+        at: Vec,
+        left: list[ElectricalPoint],
+        route: Route = "ceiling",
+        prev: ElectricalPoint | None = None,
+    ) -> list[ElectricalPoint]:
+        """The points in the order a cable from `at` (the point prev, or a box when None) visits
+        them (decision 2026-11-28). A link costs the plan distance plus its verticals (chain_link):
+        from each end to the link's plane (between_plane), nothing inside one frame (same_frame),
+        so a wall point mid-chain pays the drop from the ceiling (the climb from the floor) and the
+        way back. First the nearest not yet taken each time by that cost, equal costs by id; then
+        the order is improved while one move makes the whole chain cheaper (_shorter): a piece
+        turned round (2-opt) or one point moved elsewhere. So a wall point goes to the tail of a
+        chain unless it is really on the way. The start stays where it is; `left` is emptied."""
+        start = prev
+        cost: dict[tuple[str | None, str], float] = {}
+
+        def link(a: ElectricalPoint | None, b: ElectricalPoint) -> float:
+            key = (None if a is None else a.id, b.id)
+            if key not in cost:
+                cost[key] = self.chain_link(route, at, a, b)
+            return cost[key]
+
         out: list[ElectricalPoint] = []
         while left:
-            p = min(left, key=lambda q: ((self.anchors[q.id].node - at).length(), q.id))
+            here = prev
+            p = min(left, key=lambda q: (link(here, q), q.id))
             left.remove(p)
             out.append(p)
-            at = self.anchors[p.id].node
-        return out
+            prev = p
+
+        def total(order: Sequence[ElectricalPoint]) -> float:
+            return sum(link(a, b) for a, b in zip((start, *order), order, strict=False))
+
+        return _shorter(out, total)
+
+    def chain_link(
+        self, route: Route, at: Vec, a: ElectricalPoint | None, b: ElectricalPoint
+    ) -> float:
+        """Cost of a chain link from a (from `at`, a box, when None) to b, mm: plan distance (along
+        the axes; straight at any angle, as the route runs) and the verticals to the link's plane
+        at both ends (a box's own rise is the same for every point and is left out); between two
+        points on one vertical only the plan and the piece up the wall between them (wall_jump)."""
+        here = at if a is None else self.anchors[a.id].node
+        d = self.anchors[b.id].node - here
+        plan = d.length() if self.any_angle else abs(d.x) + abs(d.y)  # as the route runs
+        if a is not None and (jump := wall_jump(a, b)) is not None:
+            return plan + jump
+        way = between_plane(route, a or b, b)
+        up = 0.0 if a is None else rise(a, self.ceiling, way)
+        return plan + up + rise(b, self.ceiling, way)
 
     @property
     def ceiling(self) -> float:
         return self.plan.ceiling_height
+
+
+def _shorter(
+    order: list[ElectricalPoint], total: Callable[[Sequence[ElectricalPoint]], float]
+) -> list[ElectricalPoint]:
+    """The chain order improved by the first move that makes it cheaper, again and again: a piece
+    turned round (2-opt; the tail too, the chain is open) or one point moved to another place.
+    Moves are tried in a fixed order and taken only when cheaper by more than CHAIN_GAIN, so the
+    result is the same every time and a tie keeps the order it had."""
+    best, cost = list(order), total(order)
+    n = len(order)
+    while n > 1:
+        for cand in _moves(best):
+            c = total(cand)
+            if c < cost - CHAIN_GAIN:
+                best, cost = cand, c
+                break
+        else:
+            break
+    return best
+
+
+def _moves(order: list[ElectricalPoint]) -> Iterator[list[ElectricalPoint]]:
+    n = len(order)
+    for i in range(n - 1):
+        for j in range(i + 1, n):
+            yield order[:i] + order[i : j + 1][::-1] + order[j + 1 :]
+    for i in range(n):
+        rest = order[:i] + order[i + 1 :]
+        for j in range(n):
+            if j != i:
+                yield [*rest[:j], order[i], *rest[j:]]

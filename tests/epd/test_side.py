@@ -116,6 +116,24 @@ def test_panel_devices_in_sections_square_marker_off_line() -> None:
     start = next(k for k, r in enumerate(rows) if r.cells[1] == "Линии групп")
     end = next(k for k, r in enumerate(rows) if r.cells[1] == "Щит АКБ")
     assert all(r.color is not None for r in rows[start + 1 : end])
+    # The tooltip of a device row: the full name and what it does, without abbreviations
+    assert by_id["QS1"].as_dict()["hint"] == (
+        "Вводной автоматический выключатель 2P: отключает весь щит; защищает ввод от перегрузки "
+        "и короткого замыкания"
+    )
+    assert all(r.hint for r in devices.rows if not r.section)
+
+
+def test_shared_rcd_row_hint_names_the_groups_it_protects() -> None:
+    """The purpose column is not in the panel: the groups of a shared RCD are in its hint."""
+    plan, contours, elec, wiring = _model()  # standard: the sockets under a shared RCD
+    panel = build_panel(plan, elec)
+    assert panel is not None
+    rcd = next(d for d in panel.devices if d.id == "QD1")
+    assert rcd.feeds == ("QF2", "QF3")
+    devices = side_tables(plan, contours, elec, wiring)["panel"][0]
+    row = next(r for r in devices.rows if r.cells[0] == rcd.id)
+    assert row.hint is not None and row.hint.endswith(f"Защищает {', '.join(rcd.feeds)}")
 
 
 def test_legend_entries_only_symbol_and_meaning() -> None:

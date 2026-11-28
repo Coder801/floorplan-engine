@@ -38,6 +38,12 @@ line's hole: it only decides ties, so that a route leaves the band at once inste
 along it, and that cables of one box or flush box leave it together rather than split between two
 holes at the same length.
 
+Equal costs (decision 2026-11-28, Router.route pick, route_ties.py): among routes of the same
+cost the one over no other point, crossing fewer lines of other groups and running on the cells of
+the lines of its own group already routed on the plane, so they make one bundle. A separate
+lexicographic score over the cheapest paths the search found, not a cost: no route gets dearer,
+the search and its cache stay as they are. Only at right angles.
+
 Any angle (any_angle: economy, docs/wiring-variants.md): the search goes in eight directions
 without a turn penalty, then the path is pulled tight (pull): corners are cut where a straight
 segment lies fully in the free area at least CLEARANCE from walls. The approach to a wall
@@ -111,6 +117,8 @@ PASS_FAVOUR = STEP / 2
 HOLE_CELL_COST = 1.0
 # A ready hole: the piece of a routed line across a band of a wall or an opening (crossings)
 Crossing = tuple[Vec, Vec]
+# Choice of the grid path among the cheapest ones to a target cell (Router.route, route_ties)
+Pick = Callable[["Router", int], list[Vec]]
 APART = 150.0  # mm: a low-voltage cable runs no closer than this beside a power cable
 APART_COST = 3000.0  # mm: one grid step beside a power cable closer than APART weighs this much
 PANEL_FREE = 300.0  # mm: around the panel a low-voltage cable need not keep APART (2026-11-18)
@@ -758,12 +766,21 @@ class Router:
         return min(costs, default=float("inf"))
 
     def route(
-        self, target: End, before: Sequence[Vec] = (), after: Sequence[Vec] = ()
+        self,
+        target: End,
+        before: Sequence[Vec] = (),
+        after: Sequence[Vec] = (),
+        pick: Pick | None = None,
     ) -> list[Vec]:
         """The route to target; before and after are straight pieces added at its ends (the lead
-        out of a box, wiring_routes._one_side), kept in the route and its trace."""
+        out of a box, wiring_routes._one_side), kept in the route and its trace. pick chooses the
+        cells among the routes of equal cost (route_ties.Ties: beside the own group's cables,
+        decision 2026-11-28); only at right angles, the search and its cost stay the same."""
         cell = self.grid.nearest_free(target.node, open_only=True)
-        cells = self.grid.path(self.prev, self.dist, cell)
+        if pick is not None and not self.any_angle:
+            cells = pick(self, cell)
+        else:
+            cells = self.grid.path(self.prev, self.dist, cell)
         middle = self.grid.pull(cells) if self.any_angle else cells
         head = _join(self.source.node, middle[0], self.source.vertical_wall)
         tail = list(reversed(_join(target.node, middle[-1], target.vertical_wall)))

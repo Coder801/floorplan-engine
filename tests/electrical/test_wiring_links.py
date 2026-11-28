@@ -175,6 +175,50 @@ def test_switch_outside_room_goes_into_its_light_box() -> None:
     assert box.size == "80"  # 3 lines: feed, the two lights in one set, switch
 
 
+def test_switch_shares_a_box_with_its_lights() -> None:
+    # Two boxes in a room (14 lines); the switch is by the sockets of one side, its light on the
+    # other: they still hang on one box, or the switched phase has no core between boxes
+    socks = [wall_point(f"a{k}", "socket", "w2", 300 + 200 * k, 300, "QF1") for k in range(6)]
+    socks += [wall_point(f"b{k}", "socket", "w4", 300 + 200 * k, 300, "QF1") for k in range(6)]
+    k1 = {**wall_point("k1", "switch", "w2", 2500, 900, "QF1"), "controls": ["lb"]}
+    lb = wall_point("lb", "sconce", "w4", 2500, 2000, "QF1")
+    elec = Electrical.model_validate(
+        {
+            "points": [*socks, k1, lb],
+            "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1700},
+        }
+    )
+    w = wiring_of(make_plan(RECT, [DOOR]), elec)
+    assert len(w.boxes) >= 2
+    src = {r.target: r.source for r in w.runs}
+    assert src["k1"] == src["lb"] and src["k1"] in {b.id for b in w.boxes}
+
+
+def test_switch_outside_takes_the_box_of_its_lights() -> None:
+    # Room b has its own switch k2; room a's switch k1 by the door is for room c's light
+    plan = two_rooms_with_door()
+    elec = Electrical.model_validate(
+        {
+            "points": [
+                {"id": "l1", "room": "b", "type": "light", "ceiling": [1500, 1500], "group": "QF1"},
+                {
+                    "id": "k1",
+                    "room": "a",
+                    "type": "switch",
+                    "wall": "w3",
+                    "offset": 700,
+                    "height": 900,
+                    "group": "QF1",
+                },
+            ],
+            "board": {"room": "a", "wall": "w1", "offset": 500, "height": 1700},
+        }
+    )
+    w = wiring_of(plan, elec)
+    src = {r.target: r.source for r in w.runs}
+    assert src["k1"] == src["l1"]
+
+
 @pytest.mark.parametrize(
     ("mark", "value"),
     [
@@ -240,6 +284,27 @@ def test_loop_chains_sockets_without_a_box() -> None:
     assert sum(r.source == head for r in wiring.runs) == 1  # a chain, not a star
     assert all(r.rise_start_mm == 300 for r in wiring.runs if r.source != "board")
     assert line_starts(wiring.runs) == dict.fromkeys(("s1", "s2", "s3", "s4"), head)
+
+
+def test_loop_socket_above_another_joins_up_the_wall() -> None:
+    """Decision 2026-11-28: a socket over a socket on one vertical (a worktop one over a floor
+    one) is fed straight up the wall in the chase, not from the floor and back."""
+    points = [
+        wall_point("s1", "socket", "w3", 1500, 300, "QF2"),
+        wall_point("s2", "socket", "w3", 1540, 1100, "QF2"),
+        wall_point("s3", "socket", "w3", 2500, 300, "QF2"),
+    ]
+    elec = Electrical.model_validate(
+        {
+            "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1500},
+            "points": points,
+            "distribution": "loop",
+            "route": "floor",
+        }
+    )
+    wiring = wiring_of(make_plan(walls=RECT), elec)
+    pair = next(r for r in wiring.runs if {r.source, r.target} == {"s1", "s2"})
+    assert pair.jump_mm == 800 and pair.rise_start_mm == pair.rise_end_mm == 0
 
 
 def test_loop_leaves_light_in_its_box() -> None:

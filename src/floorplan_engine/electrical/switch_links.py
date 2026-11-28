@@ -62,11 +62,15 @@ def switch_links(elec: Electrical) -> list[SwitchLink]:
     group in its room; if the switch label hints at a kind or a shared word ("бра", "стеля",
     "підсвітка кухні"), only those lights; switches without a hint take whatever the hinted ones
     did not take (and if everything is taken, all lights of the group).
+    A switch whose group has no light in its room (by the door outside, decision 2026-11-28)
+    takes, by the same rules, the lights of its group in the rooms with no switch of that group:
+    the wiring taps it into the box of those lights (wiring_links.group_links).
     No controls and no group: nothing; the master switch (master.py) drives the panel, not a light.
     A link is never invented."""
     out: list[SwitchLink] = []
-    pending: list[tuple[ElectricalPoint, list[ElectricalPoint]]] = []
+    pending: list[tuple[ElectricalPoint, str, list[ElectricalPoint]]] = []
     claimed: dict[tuple[str, str], set[str]] = {}
+    switched_rooms = {(p.group, p.room) for p in elec.points if p.type in SWITCH_TYPES}
     for s in elec.points:
         if s.type not in SWITCH_TYPES:
             continue
@@ -80,14 +84,24 @@ def switch_links(elec: Electrical) -> list[SwitchLink]:
             for p in elec.points
             if p.type in LIGHT_TYPES and p.group == s.group and p.room == s.room
         ]
+        scope = s.room
+        if not candidates:  # outside the door: the lights of rooms with no switch of the group
+            scope = ""
+            candidates = [
+                p
+                for p in elec.points
+                if p.type in LIGHT_TYPES
+                and p.group == s.group
+                and (p.group, p.room) not in switched_rooms
+            ]
         hinted = _by_note(s, candidates)
         if hinted:
             out.append(SwitchLink(s.id, tuple(hinted), True))
-            claimed.setdefault((s.group, s.room), set()).update(hinted)
+            claimed.setdefault((s.group, scope), set()).update(hinted)
         elif candidates:
-            pending.append((s, candidates))
-    for s, candidates in pending:
-        taken = claimed.get((s.group or "", s.room), set())
+            pending.append((s, scope, candidates))
+    for s, scope, candidates in pending:
+        taken = claimed.get((s.group or "", scope), set())
         rest = [c.id for c in candidates if c.id not in taken] or [c.id for c in candidates]
         out.append(SwitchLink(s.id, tuple(rest), True))
     order = {p.id: k for k, p in enumerate(elec.points)}

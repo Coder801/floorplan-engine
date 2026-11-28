@@ -12,6 +12,9 @@ from functools import cache
 from pathlib import Path
 
 from ezdxf.document import Drawing
+from ezdxf.entities.insert import Insert
+from ezdxf.entities.mtext import MText
+from ezdxf.entities.text import Text
 from ezdxf.filemanagement import new as new_dxf
 from ezdxf.fonts import fonts
 
@@ -21,25 +24,66 @@ from floorplan_engine.model.scale import sheet, sheet_scale
 DXF_VERSION = "R2018"
 INSUNITS_MM = 4
 
-TEXT_STYLE = "PLEX_LIGHT"
-# IBM Plex Sans Light (OFL) ships inside the package: the preview takes it from there, while
-# CAD needs the font installed, otherwise the program substitutes another one
-TEXT_FONT = "IBMPlexSans-Light.ttf"
-TEXT_FONT_FAMILY = "IBM Plex Sans Light"
+TEXT_STYLE = "OSIFONT"
+# osifont (ISO 3098 lettering, LGPL-3 with the font exception, decision 2026-11-28) ships inside
+# the package: the preview and the .epd take it from there, while CAD needs the font installed,
+# otherwise the program substitutes another one. Text height is the cap height: ezdxf scales a
+# TTF so that its capitals are exactly that tall, so sizes in mm keep their look after the
+# switch from IBM Plex Sans Light (both have cap height = height; osifont is ~15 % narrower)
+TEXT_FONT = "osifont-lgpl3fe.ttf"
+TEXT_FONT_FAMILY = "osifont"
+# Characters the sheet font lacks, drawn as a stand-in (osifont has no U+2026): applied to the
+# finished document (sheet_texts) and to every width measurement (text_width), so both agree.
+# The model, estimate and tables keep the original text
+SHEET_TEXT_SUBS = {"…": "..."}
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 DIM_STYLE = "PLAN"
 
 
 @cache
 def register_fonts() -> None:
-    """Register the package fonts (IBM Plex Sans) with the ezdxf font manager, once per process."""
+    """Register the package fonts (osifont; IBM Plex Sans Condensed of the panel stickers) with
+    the ezdxf font manager, once per process."""
     fonts.font_manager.scan_folder(FONT_DIR)
+
+
+def sheet_text(text: str) -> str:
+    """Text as the sheet font draws it: characters it lacks replaced (SHEET_TEXT_SUBS)."""
+    for char, stand_in in SHEET_TEXT_SUBS.items():
+        text = text.replace(char, stand_in)
+    return text
+
+
+def sheet_texts(doc: Drawing) -> None:
+    """Replace the characters the sheet font lacks in every text of the document: TEXT, MTEXT,
+    block attributes and attribute definitions in all layouts and blocks (dimension blocks too)."""
+    for space in doc.blocks:  # model space and sheets are blocks too
+        for e in space:
+            if isinstance(e, MText):
+                e.text = sheet_text(e.text)
+            elif isinstance(e, Text):  # Attrib and AttDef are Text
+                e.dxf.text = sheet_text(e.dxf.text)
+            elif isinstance(e, Insert):
+                for attrib in e.attribs:
+                    attrib.dxf.text = sheet_text(attrib.dxf.text)
 
 
 def text_width(text: str, height: float = 1.0) -> float:
     """Width of one line of text in TEXT_STYLE, mm: from font metrics, not an estimate."""
     register_fonts()
-    return float(fonts.make_font(TEXT_FONT, height).text_width(text))
+    return float(fonts.make_font(TEXT_FONT, height).text_width(sheet_text(text)))
+
+
+def wrap(text: str, width: float, height: float) -> list[str]:
+    """A string split by words into lines no wider than width (sheet mm, by font metrics); a
+    longer word keeps its own line."""
+    out: list[str] = []
+    for word in text.split():
+        if out and text_width(f"{out[-1]} {word}", height) <= width:
+            out[-1] = f"{out[-1]} {word}"
+        else:
+            out.append(word)
+    return out or [""]
 
 
 def text_descender(height: float = 1.0) -> float:
@@ -64,10 +108,9 @@ DIM_EXE_MM = 1.25  # extension line overshoot past the dimension line
 DIM_DLE_MM = 1.25  # dimension line overshoot past the extension lines
 DIM_GAP_MM = 0.8  # text above the dimension line
 MIN_TEXT_MM = 1.8  # GOST 2.304: smaller text does not print on the sheet (checked in printing.py)
-# Junction box name inside its square, in the box colour (decision 2026-11-18): below
-# MIN_TEXT_MM on purpose, the print check skips texts on printing.NAME_ONLY_LAYERS (the name is
-# in the box card too)
-BOX_TEXT_MM = 0.9
+# Junction box name inside its square, in the box colour (decision 2026-11-18); 0.9 mm was too
+# small to read, now the GOST minimum: "К123" still fits in the BOX_SIZE_MM square (2026-11-28)
+BOX_TEXT_MM = MIN_TEXT_MM
 
 
 @dataclass(frozen=True)
@@ -84,7 +127,7 @@ A_DOOR = LayerSpec("A-DOOR", 3, "Двери с дугой открывания")
 A_WIND = LayerSpec("A-WIND", 4, "Окна")
 # Dimensions in technical blue (ACI 152, #0052A5; feedback 2026-11-17: yellow read poorly)
 A_DIMS = LayerSpec("A-DIMS", 152, "Размеры")
-A_TEXT = LayerSpec("A-TEXT", 7, "Названия и площади помещений, коды стен")
+A_TEXT = LayerSpec("A-TEXT", 7, "Названия и площади помещений")
 # Sill height inside the window on a white background: its own layer, only on the plan sheet
 # (other sheets take windows, not sills); not *-TEXT, so the viewer does not enlarge it out of
 # its background

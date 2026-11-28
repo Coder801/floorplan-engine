@@ -19,6 +19,7 @@ from floorplan_engine.drawing.fields import finalize_fields
 from floorplan_engine.drawing.layers import (
     A_SHEET,
     A_VPORT,
+    sheet_texts,
 )
 from floorplan_engine.drawing.plan import plan_stamp
 from floorplan_engine.drawing.titleblock import (
@@ -242,5 +243,6 @@ def _project_document(
             add_sheet(doc, spec, tab, stamp, paper)
     # The default empty sheet from ezdxf is not needed
     doc.layouts.delete("Layout1")
+    sheet_texts(doc)  # the sheet font has no "…": "..." (layers.SHEET_TEXT_SUBS)
     finalize_fields(doc)
     return doc

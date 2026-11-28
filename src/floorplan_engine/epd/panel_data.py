@@ -20,6 +20,8 @@ from floorplan_engine.electrical.panel import (
     Device,
     LedBox,
     color_of,
+    device_about,
+    device_full_name,
     grid_text,
     panel_title,
     reserve_groups,
@@ -69,7 +71,7 @@ def panel_data(
             "split_of": g.split_of,
             **({"phase": g.phase} if g.phase else {}),
         }
-    devices = _devices(panel.devices, panel.rows)
+    devices = _devices(panel.devices, panel.rows, language)
     calc = panel.calculated
     out: dict[str, object] = {
         "name": name,
@@ -131,9 +133,10 @@ def panel_data(
 
 
 def _devices(
-    devices: tuple[Device, ...], rows: tuple[tuple[Device, ...], ...]
+    devices: tuple[Device, ...], rows: tuple[tuple[Device, ...], ...], language: Language
 ) -> list[dict[str, object]]:
-    """Devices in order with their catalogue model and enclosure rail."""
+    """Devices in order with their catalogue model and enclosure rail; name and about are the
+    full name without abbreviations and what the device does, for people outside the trade."""
     row_of = {d.id: r for r, row in enumerate(rows) for d in row}
     out = []
     for d in devices:
@@ -143,6 +146,8 @@ def _devices(
             "kind": d.kind.value,
             "label": d.label,
             "title": d.title,
+            "name": device_full_name(d, language),
+            "about": device_about(d, language),
             "model": d.model.as_dict(),
         }
         if d.id in row_of:
@@ -167,7 +172,7 @@ def dc_data(dc: DcBox, language: Language) -> dict[str, object]:
     """Battery box for the inverter (key `panel.dc`): enclosure, devices, battery, solar strings."""
     return {
         "enclosure": dc.enclosure.as_dict(),
-        "devices": _devices(dc.devices, dc.rows),
+        "devices": _devices(dc.devices, dc.rows, language),
         "battery": {
             "voltage": dc.voltage,
             "voltage_assumed": dc.voltage_assumed,
@@ -236,7 +241,7 @@ def led_data(
         out_lines.append(item)
     return {
         "enclosure": led.enclosure.as_dict(),
-        "devices": _devices(led.devices, led.rows),
+        "devices": _devices(led.devices, led.rows, language),
         "voltage": LED_V,
         "drop_max": round(DROP_MAX * 100, 1),
         "lines": out_lines,

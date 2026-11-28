@@ -662,8 +662,10 @@ def _cables(
 ) -> list[tuple[tuple[str, str], CableView]]:
     """The parts of a line along walls: a drop at its end to a wall point or box, a rise at its
     start from the panel, a chain point or a box on a wall; from the route plane (ceiling, or the
-    floor for a floor route). A drop to a mechanism goes to its frame entry (entries,
-    frames.py: the side of the block) and stops at the box top (bottom), not at its middle."""
+    floor for a floor route); between two points on one vertical (Run.jump_mm) from the top of
+    the lower box to the bottom of the upper one. A drop to a mechanism goes to its frame entry
+    (entries, frames.py: the side of the block) and stops at the box top (bottom), not at its
+    middle."""
     plane = 0.0 if r.route == "floor" else ceiling
     out: list[tuple[tuple[str, str], CableView]] = []
     for end, rise, drop in (
@@ -688,6 +690,14 @@ def _cables(
         if drop is not None:
             turn = CableView(r.id, r.group, round(drop, 1), round(y, 1), round(y, 1), round(x, 1))
             out.append(((room, wall), turn))
+    if r.jump_mm > 0:  # on one vertical (decision 2026-11-28): from one box to the other
+        a, b = (_line_end(end, elec, points, boxes) for end in (r.source, r.target))
+        if a is not None and b is not None:
+            (room, wall, x, ya), (_, _, _, yb) = a, b
+            lo, hi = sorted((ya, yb))
+            view = CableView(r.id, r.group, round(x, 1), round(lo + BOX_HALF_MM, 1),
+                             round(hi - BOX_HALF_MM, 1))  # fmt: skip
+            out.append(((room, wall), view))
     return out
 
 

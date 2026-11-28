@@ -330,6 +330,8 @@ def run_fixings(
     rises = [(end_in, wall, end, pair)]
     if not (inside and start_in):
         rises.insert(0, (start_in, wall, start, False))
+    if run.jump_mm > 0:  # up (down) the wall between two points on one vertical, in the chase
+        rises.append((end_in, wall, run.jump_mm, False))
     for i, (a, b) in enumerate(itertools.pairwise(run.path)):
         length = (b - a).length()
         out += [

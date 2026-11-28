@@ -58,10 +58,6 @@
 ## Проверка данных
 
 - [предупреждение] electrical.yaml: points[23]: тёплый пол «auto_living_floor_reg_2» (зона по регулятору): в floor_heating зоны нет — построена кодом: Санвузол* (допущение: помещение по подписи или месту регулятора); уточните по дизайну или задайте heating_rooms
-- [предупреждение] wiring.yaml: wires.wire_24: линия box_4 → bedroom_downlight_2 не найдена (это линия bedroom_downlight_1 → bedroom_downlight_2) — автотрасса
-- [предупреждение] wiring.yaml: wires.wire_27: линия board → box_5 не найдена (это линия box_5 → bedroom_downlight_3) — автотрасса
-- [предупреждение] wiring.yaml: wires.wire_29: линия box_5 → bedroom_switch_4 не найдена (это линия box_5 → bedroom_pass_switch_1) — автотрасса
-- [предупреждение] wiring.yaml: wires.wire_31: линия box_5 → bedroom_downlight_4 не найдена (это линия box_6 → bedroom_switch_1) — автотрасса
 - [предупреждение] electrical.yaml: groups.QF8: QF8: перегруз — на щите разделена на 2 линии; второй кабель — в вопросе
 - [предупреждение] electrical.yaml: groups.QF8: QF8: Пральна + сушильна (2,20 кВт) в общей группе — нужна своя линия
 - [предупреждение] electrical.yaml: groups.QF13: QF13: Варильна поверхня (кабель) — ток 31,3 А больше автомата 25 А: нужен кабель сечением больше и автомат 32 А (или мощность прибора ниже)

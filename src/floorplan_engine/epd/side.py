@@ -35,13 +35,21 @@ from floorplan_engine.electrical.groups import text as groups_text
 from floorplan_engine.electrical.led_supply import led_lines
 from floorplan_engine.electrical.mounting import PRACTICE, mounting_notes
 from floorplan_engine.electrical.mounting import text as mounting_text
-from floorplan_engine.electrical.panel import BoardPanel, build_panel, color_of
+from floorplan_engine.electrical.panel import (
+    BoardPanel,
+    build_panel,
+    color_of,
+    device_about,
+    device_full_name,
+)
+from floorplan_engine.electrical.panel_text import text as panel_text
 from floorplan_engine.electrical.point_numbers import point_rows
 from floorplan_engine.electrical.pricing import Prices, price_notes
 from floorplan_engine.electrical.splices import DEFAULT_SPLICE, splice_cells
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.electrical.work_scope import ScopeEntry, scope_entries
 from floorplan_engine.model.geometry import Contour
+from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.model.texts import Language, tr
 from floorplan_engine.model.zones import plan_floors
@@ -470,7 +478,7 @@ def _device_sections(
 ) -> tuple[SideRow, ...]:
     """Panel devices by section: supply and backup (not on a line, square icon), group lines
     (dot in the group colour), battery box and LED supplies box (square icon). One row per device in
-    panel.all_devices order."""
+    panel.all_devices order, its hint the full name and what the device does."""
     by_id = dict(zip((d.id for d in panel.all_devices), rows, strict=True))
     dc = {d.id for d in panel.dc.devices} if panel.dc is not None else set()
     led = {d.id for d in panel.led.devices} if panel.led is not None else set()
@@ -487,6 +495,10 @@ def _device_sections(
             continue
         out.append(SideRow(("", text(key, language), *[""] * (width - 2)), section=True))
         for d in devs:
-            row = by_id[d.id]
+            # Tooltip: the full name and what the device does, for people outside the trade
+            hint = f"{device_full_name(d, language)}: {device_about(d, language)}"
+            if d.kind is DeviceKind.RCD and d.feeds:  # the purpose column is not in the panel
+                hint += ". " + panel_text("rcd_groups", language, groups=", ".join(d.feeds))
+            row = replace(by_id[d.id], hint=hint)
             out.append(row if d.group is not None else replace(row, marker="square"))
     return tuple(out)

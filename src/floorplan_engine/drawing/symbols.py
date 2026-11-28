@@ -135,14 +135,15 @@ def _socket(blk: BlockLayout) -> None:
     blk.add_line((-SOCKET_R * 0.8, top), (SOCKET_R * 0.8, top), dxfattribs=_BYBLOCK)
 
 
-def _arm(blk: BlockLayout, angle_deg: float, ticks: int) -> None:
-    """Switch lever from the circle at angle_deg with ticks at the end."""
+def _arm(blk: BlockLayout, angle_deg: float, ticks: int, tick_turn: float = -90.0) -> None:
+    """Switch lever from the circle at angle_deg with ticks at the end, turned tick_turn degrees
+    from the lever."""
     cy = 0.0  # the circle is centred on the wall face
     d = math.radians(angle_deg)
     start = (SWITCH_R * math.cos(d), cy + SWITCH_R * math.sin(d))
     end = (start[0] + SWITCH_ARM * math.cos(d), start[1] + SWITCH_ARM * math.sin(d))
     blk.add_line(start, end, dxfattribs=_BYBLOCK)
-    perp = d - math.pi / 2 if angle_deg < 90 else d + math.pi / 2
+    perp = d + math.radians(tick_turn)
     for k in range(ticks):
         back = k * 0.6
         base = (end[0] - back * math.cos(d), end[1] - back * math.sin(d))
@@ -160,14 +161,19 @@ def _switch(blk: BlockLayout) -> None:
 
 
 def _switch2(blk: BlockLayout) -> None:
+    """Two-key switch: one lever with two ticks, a tick per key (ГОСТ 21.614 as used on plans;
+    until 2026-11-28 it had two levers)."""
     _switch_body(blk)
-    _arm(blk, 45, ticks=1)
-    _arm(blk, 135, ticks=1)
+    _arm(blk, 45, ticks=2)
 
 
 def _pass_switch(blk: BlockLayout) -> None:
+    """Two-way (pass) switch: a lever through the circle with a tick at each end, the ticks
+    turned opposite ways (ГОСТ 21.614, switch for two directions; until 2026-11-28 it was one
+    lever with two ticks, which reads as a two-key switch). The far lever lies in the wall."""
     _switch_body(blk)
-    _arm(blk, 45, ticks=2)
+    _arm(blk, 45, ticks=1)
+    _arm(blk, 225, ticks=1)
 
 
 def _light(blk: BlockLayout) -> None:

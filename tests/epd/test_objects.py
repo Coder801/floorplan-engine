@@ -274,13 +274,9 @@ def test_plan_sheet_gets_only_drawn_chains(tmp_path: Path) -> None:
     page = next(p for p in pages if p.get("stage") == "plan")
     assert page["chains"]["wall:a.w1"] == ["wall:a.w1"]
     # The opening side of the door and the second dimension are not drawn: only what is on the page;
-    # the far side of the partition (b.w1) is, by its wall code
-    assert page["chains"]["wall:a.w3"] == [
-        "wall:a.w3",
-        "dimension:a.w3",
-        "wall:b.w1",
-        "opening:a_door",
-    ]
+    # neither is the far side of the partition (b.w1): the partition is drawn once, as a.w3, and
+    # wall codes are not on the plan (decision 2026-11-28)
+    assert page["chains"]["wall:a.w3"] == ["wall:a.w3", "dimension:a.w3", "opening:a_door"]
     assert all("chains" not in p for p in pages if p.get("stage") != "plan")
 
 

@@ -542,30 +542,6 @@
       "message": "тёплый пол «auto_living_floor_reg_2» (зона по регулятору): в floor_heating зоны нет — построена кодом: Санвузол* (допущение: помещение по подписи или месту регулятора); уточните по дизайну или задайте heating_rooms"
     },
     {
-      "file": "wiring.yaml",
-      "path": "wires.wire_24",
-      "severity": "warning",
-      "message": "линия box_4 → bedroom_downlight_2 не найдена (это линия bedroom_downlight_1 → bedroom_downlight_2) — автотрасса"
-    },
-    {
-      "file": "wiring.yaml",
-      "path": "wires.wire_27",
-      "severity": "warning",
-      "message": "линия board → box_5 не найдена (это линия box_5 → bedroom_downlight_3) — автотрасса"
-    },
-    {
-      "file": "wiring.yaml",
-      "path": "wires.wire_29",
-      "severity": "warning",
-      "message": "линия box_5 → bedroom_switch_4 не найдена (это линия box_5 → bedroom_pass_switch_1) — автотрасса"
-    },
-    {
-      "file": "wiring.yaml",
-      "path": "wires.wire_31",
-      "severity": "warning",
-      "message": "линия box_5 → bedroom_downlight_4 не найдена (это линия box_6 → bedroom_switch_1) — автотрасса"
-    },
-    {
       "file": "electrical.yaml",
       "path": "groups.QF8",
       "severity": "warning",

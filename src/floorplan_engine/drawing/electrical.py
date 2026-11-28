@@ -57,6 +57,7 @@ from floorplan_engine.model.texts import Language, tr
 
 LABEL_GAP_MM = 1.0
 LINE_STEP_MM = TEXT_SMALL_MM * 1.5
+HEIGHT = "h="  # mounting height from the finished floor, mm: "h=300"
 LABEL_CLUSTER_GAP = 250.0  # mm: wall points closer than this share one label
 LABEL_PROBE_MM = 1.0  # step for trying label positions, sheet mm
 LABEL_REACH = 12  # steps a label may move from its symbol (along the wall and away)
@@ -127,6 +128,18 @@ def label_clusters(points: Sequence[ElectricalPoint]) -> list[list[int]]:
                 cluster = [k]
         out.append(cluster)
     return out
+
+
+def point_label(points: Sequence[ElectricalPoint], numbers: dict[str, int]) -> list[str]:
+    """Label lines of neighbouring points: their numbers and the mounting height from the finished
+    floor, "12, 13 h=300"; points at different heights — a line per height, in label order;
+    ceiling points — numbers only."""
+    by_height: dict[float | None, list[int]] = {}
+    for pt in points:
+        by_height.setdefault(pt.height, []).append(numbers[pt.id])
+    return [
+        ranges(nums) + ("" if h is None else f" {HEIGHT}{h:g}") for h, nums in by_height.items()
+    ]
 
 
 def symbol_area(a: Anchor, half: float | None = None) -> BaseGeometry:
@@ -400,9 +413,9 @@ def draw_electrical(
     placer = label_placer(geoms_list, symbols, [*strips, *keep_off])
     numbers = number_points(plan, elec)
     for cluster in label_clusters(elec.points):
-        # The symbol carries only numbers (kind and height are in the "Points" table); the label is
-        # centred on the group, past the symbol farthest from the wall
-        lines = [ranges([numbers[elec.points[k].id] for k in cluster])]
+        # Numbers and the mounting height "h=300" (decision 2026-11-28; the kind is in the
+        # "Points" table); the label is centred on the group, past the symbol farthest from the wall
+        lines = point_label([elec.points[k] for k in cluster], numbers)
         first, last = anchors[cluster[0]], anchors[cluster[-1]]
         deepest = max(
             (anchors[k] for k in cluster),
@@ -430,4 +443,4 @@ def draw_electrical(
                 attribs=attribs,
             )
             area = cabinet_area[key]
-            place_label(msp, placer, [b.name, f"h{b.height:g}"], anchor, area, b.room)
+            place_label(msp, placer, [b.name, f"{HEIGHT}{b.height:g}"], anchor, area, b.room)

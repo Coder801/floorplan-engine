@@ -10,7 +10,9 @@ title block:
 The plan is centred in its section at the set's scale (1:25); tables are pressed to
 the right edge of their section, one under another; if they do not fit, they go in columns
 from right to left, and columns past the title block line take space from the plan section
-(arrange); the legend sits in the section left of the title block.
+(arrange); the legend sits in the section left of the title block, the general notes beside it
+(fit_bottom). The notes never choose the paper: if they do not fit there, they go to a
+continuation sheet.
 Tables that fit no paper size (printing at a given size, `print --paper A3`) go to a
 continuation sheet across the full width above the title block; a table taller than the
 sheet is split by rows into columns (`fit_specs`).
@@ -112,6 +114,7 @@ class SheetSpec:
     layers: tuple[LayerSpec, ...]  # model layers visible in the viewport
     tables: tuple[Panel, ...] = ()  # right of the view, in order
     legends: tuple[Panel, ...] = ()  # legend row variants by the title block
+    notes: tuple[Panel, ...] = ()  # general notes variants beside the legend, widest first
     # Diagram instead of a viewport (panel): for the space (width, height) a panel, or None
     # if it does not fit
     body: Callable[[float, float], Panel | None] | None = None
@@ -250,6 +253,31 @@ def fit_legend(legends: Sequence[Panel], sec: Region) -> tuple[Panel, Vec] | Non
     return None
 
 
+def fit_bottom(
+    spec: SheetSpec, sec: Region
+) -> tuple[tuple[Panel, Vec] | None, tuple[Panel, Vec] | None]:
+    """Legend and general notes in the section left of the title block: the lowest legend variant
+    beside which a notes variant fits (the widest of those), notes right of the legend, their
+    tops level (the taller block centred). Notes that fit beside no legend variant:
+    (fit_legend, None)."""
+    w, h = _size(sec)
+    room_h = h - 2 * LEGEND_PAD
+    if spec.notes:
+        legends: list[Panel | None] = [*sorted(spec.legends, key=lambda p: p.height)]
+        for leg in legends or [None]:
+            if leg is not None and (leg.width > w - 2 * PADDING or leg.height > room_h):
+                continue
+            used = leg.width + PANEL_GAP if leg is not None else 0.0
+            for note in spec.notes:
+                if note.width <= w - 2 * PADDING - used and note.height <= room_h:
+                    # Tops level: the taller of the two is centred in the section
+                    tall = max(note.height, leg.height if leg is not None else 0.0)
+                    top = sec[3] - (h - tall) / 2
+                    placed = (leg, Vec(sec[0] + PADDING, top)) if leg is not None else None
+                    return placed, (note, Vec(sec[0] + PADDING + used, top))
+    return (fit_legend(spec.legends, sec) if spec.legends else None), None
+
+
 def panels_fit(spec: SheetSpec, paper: Paper) -> bool:
     if spec.paged:  # page by page: each block only needs to fit its own page
         x0, y0, x1, y1 = plan_region(replace(spec, wide=True), paper)
@@ -286,7 +314,7 @@ def place(view: tuple[float, float], spec: SheetSpec, paper: Paper) -> Placement
     name, w, h = paper
     g = grid(w, h)
     arranged = arrange(spec.tables, g)
-    legend = fit_legend(spec.legends, g.legend) if spec.legends else None
+    legend, notes = fit_bottom(spec, g.legend)
     plan = arranged.plan if arranged is not None else g.plan
     if spec.wide:
         plan = plan_region(spec, paper)
@@ -307,6 +335,8 @@ def place(view: tuple[float, float], spec: SheetSpec, paper: Paper) -> Placement
         panels.append(legend)
     elif spec.legends:
         panels.append((spec.legends[0], Vec(g.legend[0] + PADDING, g.legend[3] - LEGEND_PAD)))
+    if notes is not None:  # not fitting, they are on a continuation sheet (fit_specs)
+        panels.append(notes)
     px0, py0, px1, py1 = plan
     view_at = Vec((px0 + px1 - view[0]) / 2, (py0 + py1 + view[1]) / 2)
     layout = SheetLayout(name, w, h, frame_region(w, h), fits=fits)
@@ -409,6 +439,16 @@ def fit_specs(specs: Sequence[SheetSpec], paper: Paper) -> list[SheetSpec]:
             first, *rest = _continued(spec, spec.spill, paper)
             out += [replace(first, continued=False), *rest]
             continue
+        sec = grid(paper[1], paper[2]).legend
+        if spec.notes and fit_bottom(spec, sec)[1] is None:
+            # General notes do not fit beside the legend: they go to a continuation sheet
+            notes = min(spec.notes, key=lambda p: p.width)
+            spec = replace(spec, notes=())
+            if panels_fit(spec, paper):
+                out += [spec, *_continued(spec, [notes], paper)]
+                continue
+        else:
+            notes = None
         if panels_fit(spec, paper):
             out.append(spec)
             continue
@@ -423,7 +463,7 @@ def fit_specs(specs: Sequence[SheetSpec], paper: Paper) -> list[SheetSpec]:
             else:
                 out.append(spec)  # does not fit even so: the print check will report it
             continue
-        moved: list[Panel] = []
+        moved: list[Panel] = [notes] if notes is not None else []
         main = spec
         if spec.legends and fit_legend(spec.legends, grid(paper[1], paper[2]).legend) is None:
             moved.append(min(spec.legends, key=lambda p: p.width))

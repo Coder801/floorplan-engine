@@ -22,6 +22,7 @@ from floorplan_engine.validation.electrical import validate_electrical
 from floorplan_engine.validation.issues import Severity, parse_model
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan
+from tests.electrical.conftest import vertical_pair
 
 WALLS = [{"length": 3000}, {"length": 4000}, {"length": 3000}, {"length": 4000}]
 DOOR = {"wall": "w1", "type": "door", "offset": 300, "width": 800}
@@ -578,3 +579,15 @@ def test_chase_views_vertical_part_and_turn_past_an_opening() -> None:
     assert [(c.x, c.y0, c.y1, c.low) for c in _chase_views(rise, 2700)] == [(500, 0, 300, True)]
     channel = Chase("channel", "r", "w1", 500, 800, 2, span=(300, 1100))
     assert [(c.y0, c.y1, c.x1) for c in _chase_views(channel, 2700)] == [(300, 1100, None)]
+
+
+def test_cable_between_points_on_one_vertical_is_drawn_up_the_wall() -> None:
+    """Decision 2026-11-28: from the top of the lower box to the bottom of the upper one."""
+    plan, contours, elec = vertical_pair()
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    jumper = next(r for r in wiring.runs if r.jump_mm > 0)
+    w3 = next(e for e in wall_elevations(plan, contours, elec, wiring) if e.wall == "w3")
+    mine = [c for c in w3.cables if c.run == jumper.id]
+    assert len(mine) == 1
+    assert (mine[0].y0, mine[0].y1) == (900 + BOX_HALF_MM, 1700 - BOX_HALF_MM)

@@ -1,9 +1,12 @@
 """Junction box card in the viewer: where its cables come from and go to (decision 2026-11-17),
-and the joints in a flush box of a chain (decision 2026-11-25).
+which core joins which (decision 2026-11-28), and the joints in a flush box of a chain
+(decision 2026-11-25).
 
 The wiring sheet shows a box as its square and "К1" only; the card (objects.describe_objects,
 key "box" of the box:<id> card in the .epd, docs/epd-format.md) carries the cable in and the
-cables out with their groups, cable types and lengths, and the viewer draws them. A point whose
+cables out with their groups, cable types and lengths, and the viewer draws them; "wires" — the
+cores of each cable by colour and the joints between them (box_joints.box_joints, the same
+calculation as the crimp sleeves of the estimate). A point whose
 flush box joins wires (splices.back_box_joints, the same calculation as the estimate) gets the
 key "splice" on its point:<id> card: the method, the cables and the joints by conductor.
 """
@@ -12,7 +15,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from floorplan_engine.electrical.boxes import BOX_TITLES
+from floorplan_engine.electrical.box_joints import BoxJoint, BoxWarning, BoxWires, Core, End
+from floorplan_engine.electrical.boxes import BOX_MM, BOX_TITLES
 from floorplan_engine.electrical.splices import DEEP_BOX_MM, FlushBoxJoints, Splice
 from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
 from floorplan_engine.model.schema import ElectricalPoint
@@ -24,12 +28,14 @@ def box_card(
     numbers: Mapping[str, int],
     points: Mapping[str, ElectricalPoint],
     short: Callable[[str], str],
+    wires: BoxWires | None = None,
 ) -> dict[str, object]:
     """Where the cables of a box come from and go to, for the box card in the viewer (decision
     2026-11-17: instead of a block of lines beside the box on the wiring sheet). "in" is the
     cable feeding the box, "out" the cables leaving it: boxes by their number, then points by
     their number on the sheets (point_numbers.number_points), then the rest. Names are as in the
-    other cards (short); lengths in m to 0.1, as in the cable log."""
+    other cards (short); lengths in m to 0.1, as in the cable log. "wires" — the cores and the
+    joints (wires_card); None without a calculation."""
     labels = {x.id: x.label for x in wiring.boxes}
     feed = next((r for r in wiring.runs if r.target == b.id), None)
     cable_in = _cable_in(feed, labels, points, short) if feed is not None else None
@@ -48,9 +54,76 @@ def box_card(
     return {
         "label": b.label,
         "size": BOX_TITLES.get(b.size, b.size),
+        "mm": list(BOX_MM.get(b.size, BOX_MM["100x100"])),
         "in": cable_in,
         "out": cables_out,
+        "wires": wires_card(wires, numbers, short) if wires is not None else None,
     }
+
+
+def wires_card(
+    w: BoxWires, numbers: Mapping[str, int], short: Callable[[str], str]
+) -> dict[str, object]:
+    """The joints of a box by core (decision 2026-11-28, docs/epd-format.md): "cores" — the
+    cores of each cable by its key, in colour order; "joints" — L, N, PE, SW by switch, T1, T2,
+    each of two ends or more; "spare" — the cores isolated in the box; "warnings" by code. The
+    switch or point a joint or a warning names gets its number on the sheets and its short name
+    (as out[].number and out[].to): it may be a point no cable of this box goes to."""
+
+    def named(pid: str) -> dict[str, object]:
+        out: dict[str, object] = {"label": short(pid)}
+        if pid in numbers:
+            out["number"] = numbers[pid]
+        return out
+
+    return {
+        "cores": {f"wire:{rid}": [_core(c) for c in cs] for rid, cs in w.cores},
+        "joints": [_joint(j, named) for j in w.joints],
+        "spare": [_end(e) for e in w.spare],
+        "warnings": [_warning(x, named) for x in w.warnings],
+    }
+
+
+def _core(c: Core) -> dict[str, object]:
+    out: dict[str, object] = {"color": c.color, "role": c.role}
+    if c.key is not None:
+        out["key"] = c.key
+    if c.remark is not None:
+        out["remark"] = c.remark
+    return out
+
+
+def _end(e: End) -> dict[str, object]:
+    return {"cable": f"wire:{e.run}", "color": e.color}
+
+
+Named = Callable[[str], dict[str, object]]
+
+
+def _joint(j: BoxJoint, named: Named) -> dict[str, object]:
+    out: dict[str, object] = {"role": j.role}
+    if j.role == "SW":
+        out |= {"key": j.key, "switch": f"point:{j.switch}", "assumed": j.assumed}
+    elif j.switch is not None:  # T1 / T2: the pair's pass switch A
+        out["switch"] = f"point:{j.switch}"
+    if j.switch is not None:
+        out |= named(j.switch)
+    out["ends"] = [_end(e) for e in j.ends]
+    return out
+
+
+def _warning(x: BoxWarning, named: Named) -> dict[str, object]:
+    out: dict[str, object] = {"code": x.code}
+    if x.switch is not None:
+        out["switch"] = f"point:{x.switch}"
+    if x.point is not None:
+        out["point"] = f"point:{x.point}"
+    if x.key is not None:
+        out["key"] = x.key
+    pid = x.switch or x.point
+    if pid is not None:
+        out |= named(pid)
+    return out
 
 
 def splice_card(

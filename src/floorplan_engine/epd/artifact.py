@@ -70,6 +70,7 @@ FORMAT_NAME = "floorplan-engine/epd"
 FORMAT_VERSION = 1
 # Sheet topics of the wall elevations: electrical and plumbing (decision 2026-11-18)
 WALL_STAGES = ("elevations", "plumbing_elevations")
+SHEET_ONLY_TAGS = frozenset({"notes"})  # tagged in the DXF, not objects in the .epd
 MANIFEST = "manifest.json"
 # Fixed zip entry date, for byte-identical output
 _ZIP_DATE = (1980, 1, 1, 0, 0, 0)
@@ -188,10 +189,11 @@ class PageRecorder(BackendInterface):
 def record_page(doc: Drawing, layout: Paperspace) -> dict[str, Any]:
     width, height = paper_size(layout)
     # Model and sheet objects: the panel diagram is drawn directly on the sheet
+    # General notes are tagged in the DXF but are not a project object: no hint, no highlight
     objects = {
         e.dxf.handle: f"{oid[0]}:{oid[1]}"
         for e in (*doc.modelspace(), *layout)
-        if (oid := object_id(e)) is not None
+        if (oid := object_id(e)) is not None and oid[0] not in SHEET_ONLY_TAGS
     }
     layers = {
         e.dxf.handle: e.dxf.layer

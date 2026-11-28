@@ -183,7 +183,7 @@ def test_box_price_falls_back_to_size_free_key() -> None:
     est = build_estimate(wiring, elec, prices, "uk")
     boxes = [ln for ln in est.lines if ln.key.startswith("junction_box.")]
     assert boxes and all(ln.price == 60 for ln in boxes)
-    assert all("×" in ln.name or "Ø" in ln.name for ln in boxes)  # size in the name
+    assert all("×" in ln.name for ln in boxes)  # size in the name
 
 
 def _line(section: Section, qty: float, price: float | None, key: str = "k") -> Line:

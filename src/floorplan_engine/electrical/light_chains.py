@@ -10,7 +10,9 @@ With one cable of a group into a room (wiring_context.one_feed, decision 2026-11
 switch nearest to the panel is fed from the panel and the cable branches in its flush box to
 the group's other switches, in the room and behind a door: every other line start of the group
 is fed from the nearest switch already fed, at most BACK_BOX_FEEDS feeds from a flush box, and
-between mechanisms of one frame the cable stays in the wall. A start in another room that is
+between mechanisms of one frame the cable stays in the wall. So it does between any two wall
+points on one vertical (decision 2026-11-28, wiring_context.wall_jump): straight up or down the
+wall in the chase, not via the ceiling. A start in another room that is
 closer to the panel than to any switch already fed gets a panel line of its own.
 """
 
@@ -32,7 +34,7 @@ from floorplan_engine.electrical.wiring_context import (
     Link,
     between_plane,
     rise,
-    same_frame,
+    wall_jump,
 )
 from floorplan_engine.electrical.wiring_model import Route
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, PointType
@@ -67,7 +69,7 @@ def light_chains(
         if lk.switch in on:
             on[lk.switch] = [t for t in lk.targets if t in lamps]
     chain = _Chain(ctx, group, mark, assumed, route, one_feed, lamps)
-    for g in _pass_sets(switches, on):
+    for g in pass_sets(switches, on):
         g.sort(key=lambda x: (chain.from_board(x), x.id))
         chain.start(g[0])
         for a, b in itertools.pairwise(g):
@@ -88,7 +90,7 @@ def light_chains(
     return chain.out, {*lamps, *(s.id for s in switches)}
 
 
-def _pass_sets(
+def pass_sets(
     switches: Sequence[ElectricalPoint], on: dict[str, list[str]]
 ) -> list[list[ElectricalPoint]]:
     """Pass switches that share a light are one set: fed one after another, the lights after the
@@ -140,18 +142,20 @@ class _Chain:
         self.out.append(line)
 
     def point_link(
-        self, a: ElectricalPoint, b: ElectricalPoint, cable: str, cable_assumed: bool,
-        wall: bool = False,
-    ) -> None:  # fmt: skip
+        self, a: ElectricalPoint, b: ElectricalPoint, cable: str, cable_assumed: bool
+    ) -> None:
         ctx = self.ctx
         way = between_plane(self.route, a, b)
         ends = (0.0 if self.loop(a) else END_ALLOWANCE) + (
             LIGHT_LOOP if self.loop(b) else END_ALLOWANCE
         )
-        # wall: a jumper inside one frame, it does not go up to the ceiling or down to the floor
-        up, down = (0.0, 0.0) if wall else (rise(a, ctx.ceiling, way), rise(b, ctx.ceiling, way))
+        # On one vertical (one frame too): straight up or down the wall, not via the ceiling
+        jump = wall_jump(a, b)
+        up, down = (0.0, 0.0) if jump is not None else (rise(a, ctx.ceiling, way),
+                                                        rise(b, ctx.ceiling, way))  # fmt: skip
         line = Link(self.group, cable, cable_assumed, a.id, b.id, ctx.anchors[b.id], up, down, way,
-                    "power", a.room != b.room, ends, wall=wall)  # fmt: skip
+                    "power", a.room != b.room, ends, wall=jump is not None,
+                    jump=jump or 0.0)  # fmt: skip
         self.out.append(line)
 
     def start(self, p: ElectricalPoint) -> None:
@@ -164,11 +168,12 @@ class _Chain:
     def lamps_after(
         self, start: ElectricalPoint, ids: Sequence[str], cable: str, cable_assumed: bool
     ) -> None:
-        """From the start on to its lights, the nearest not yet taken each time."""
+        """From the start on to its lights, the nearest not yet taken each time, with the drop to a
+        wall point counted (Context.nearest_chain)."""
         left = [self.lamps[i] for i in dict.fromkeys(ids) if i not in self.taken]  # pass share
         self.taken.update(p.id for p in left)
         prev = start
-        for p in self.ctx.nearest_chain(self.ctx.anchors[prev.id].node, left):
+        for p in self.ctx.nearest_chain(self.ctx.anchors[prev.id].node, left, self.route, prev):
             self.point_link(prev, p, cable, cable_assumed)
             prev = p
 
@@ -211,7 +216,7 @@ class _Chain:
             if a.room != b.room and near(b)[0] < gap(a, b):
                 self.board_link(b, mark, assumed)
             else:
-                self.point_link(a, b, mark, assumed, wall=same_frame(a, b))
+                self.point_link(a, b, mark, assumed)  # a frame or a vertical: in the wall
                 feeds[a.id] = feeds.get(a.id, 0) + 1
             left.remove(b)
             fed.append(b)

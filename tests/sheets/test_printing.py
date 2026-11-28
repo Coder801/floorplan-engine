@@ -8,7 +8,7 @@ from pathlib import Path
 import pypdfium2
 from ezdxf.document import Drawing
 
-from floorplan_engine.drawing.layers import BOX_TEXT_MM, MIN_TEXT_MM, W_BOX, W_TEXT
+from floorplan_engine.drawing.layers import BOX_TEXT_MM, MIN_TEXT_MM, W_BOX
 from floorplan_engine.drawing.tables import Column, Table
 from floorplan_engine.model.geometry import Contour
 from floorplan_engine.model.schema import Electrical, Plan
@@ -115,14 +115,12 @@ def test_album_pages_have_paper_size(tmp_path: Path) -> None:
         document.close()
 
 
-def test_box_name_is_not_counted_as_small_text() -> None:
-    """Decision 2026-11-18: the box name inside its square is BOX_TEXT_MM on purpose, the print
-    check skips its layer; the same size on another layer still counts."""
+def test_box_name_is_not_below_print_minimum() -> None:
+    """2026-11-28: the box name inside its square is no smaller than the print minimum, the print
+    check has no exception for the box layer."""
+    assert BOX_TEXT_MM >= MIN_TEXT_MM
     doc = Drawing.new()
-    for name in (W_BOX.name, W_TEXT.name):
-        doc.layers.add(name)
+    doc.layers.add(W_BOX.name)
     msp = doc.modelspace()
     msp.add_text("К1", height=BOX_TEXT_MM, dxfattribs={"layer": W_BOX.name})
-    assert list(_text_heights(msp)) == []
-    msp.add_text("2,5", height=BOX_TEXT_MM, dxfattribs={"layer": W_TEXT.name})
     assert list(_text_heights(msp)) == [BOX_TEXT_MM]

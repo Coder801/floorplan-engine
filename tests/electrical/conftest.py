@@ -142,3 +142,23 @@ def chain_wiring(points: list[dict[str, Any]]) -> Any:
     base = base_elec().model_dump(mode="json", by_alias=True, exclude_none=True)
     data = {**base, "points": [*base["points"], *points], "light_wiring": "chain"}
     return wiring_of(make_plan(RECT, [DOOR]), Electrical.model_validate(data))
+
+
+def vertical_pair(sconce_offset: float = 1550, **extra: Any) -> tuple[Plan, Any, Electrical]:
+    """Light in a chain: switch k2 (w3, 1500, h 900) turns on sconce sc (w3, h 1700) above it, on
+    one vertical at sconce_offset 1550 (decision 2026-11-28, wall_jump), and a downlight l3."""
+    points = [
+        {**wall_point("k2", "switch", "w3", 1500, 900, "QF4"), "controls": ["sc", "l3"]},
+        wall_point("sc", "sconce", "w3", sconce_offset, 1700, "QF4"),
+        {"id": "l3", "room": "r", "type": "downlight", "ceiling": [2000, 3000], "group": "QF4"},
+    ]
+    data = {
+        "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1700},
+        "points": points,
+        "light_wiring": "chain",
+        **extra,
+    }
+    plan = make_plan(RECT, [DOOR])
+    issues, contours = validate_plan(plan)
+    assert not issues
+    return plan, contours, Electrical.model_validate(data)

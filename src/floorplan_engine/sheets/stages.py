@@ -23,6 +23,7 @@ from floorplan_engine.drawing.electrical import (
 from floorplan_engine.drawing.elevations import ElevationPanel, elevation_panel
 from floorplan_engine.drawing.floor_heating import draw_floor_heating, heating_table
 from floorplan_engine.drawing.furniture import draw_furniture
+from floorplan_engine.drawing.general_notes import notes_variants
 from floorplan_engine.drawing.heating_legend import heating_legend_variants
 from floorplan_engine.drawing.layers import (
     A_DIMS,
@@ -48,6 +49,7 @@ from floorplan_engine.drawing.layers import (
     WIRING_LAYERS,
     new_document,
     text_width,
+    wrap,
 )
 from floorplan_engine.drawing.lighting import draw_lighting, lighting_model, switch_table
 from floorplan_engine.drawing.mounting import bends_table, fixings_table, lane_turns
@@ -77,6 +79,7 @@ from floorplan_engine.electrical.elevations import (
 from floorplan_engine.electrical.estimate import build_estimate
 from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEASED
 from floorplan_engine.electrical.floor_heating import heating_zones
+from floorplan_engine.electrical.general_notes import general_notes
 from floorplan_engine.electrical.mounting import PRACTICE, mounting_notes
 from floorplan_engine.electrical.mounting import text as mounting_text
 from floorplan_engine.electrical.panel import BoardPanel, build_panel, line_classes
@@ -212,17 +215,6 @@ def _table_draw(table: Table) -> Callable[[Paperspace, Vec], None]:
     return lambda psp, tl: draw_table(psp, table, tl)
 
 
-def wrap(text: str, width: float, height: float) -> list[str]:
-    """A string split by words into lines no wider than width (sheet mm, by font metrics)."""
-    out: list[str] = []
-    for word in text.split():
-        if out and text_width(f"{out[-1]} {word}", height) <= width:
-            out[-1] = f"{out[-1]} {word}"
-        else:
-            out.append(word)
-    return out or [""]
-
-
 def notes_panel(lines: Sequence[str], width: float | None = None) -> Panel:
     """Note lines in small type; width wraps them by words to this width."""
     if width is not None:
@@ -302,12 +294,20 @@ def draw_stages(
         size = sheet(BOX_SIZE_MM)
         boxes = [box_square(b.anchor, size) for b in wiring.boxes] if wiring is not None else []
         draw_electrical(msp, plan, contours, elec, boxes)
+        has_points = points_table(plan, elec) is not None
+        lines = general_notes(plan, elec, build_panel(plan, elec), points_sheet=has_points)
+
+        def notes(key: str) -> tuple[Panel, ...]:
+            title = tr("notes_title", plan.language)
+            return tuple(Panel(w, h, draw) for w, h, draw in notes_variants(title, lines, key))
+
         specs.append(
             SheetSpec(
                 "tab_electrical",
                 "electrical_image",
                 ELECTRICAL_SHEET_LAYERS,
                 legends=legend_columns(legend_rows(elec, plan.language)),
+                notes=notes("electrical"),
             )
         )
         lighting = lighting_spec(msp, plan, contours, elec)
@@ -330,6 +330,7 @@ def draw_stages(
                         build_panel(plan, elec),
                     ),
                     legends=legend_columns(wiring_legend_rows(elec, plan.language)),
+                    notes=notes("wiring"),
                 )
             )
         board = panel_spec(plan, elec)

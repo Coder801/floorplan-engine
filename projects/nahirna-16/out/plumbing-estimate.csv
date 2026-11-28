@@ -35,7 +35,7 @@ rough;work.sewer_pipe;Прокладання каналізації;м;10,98;;
 rough;work.water_outlet;Встановлення водорозетки;шт;15;;
 rough;work.input;Монтаж вузла вводу і колекторів;шт;1;;
 rough;work.riser_tee;Врізка в стояк;шт;2;;
-rough;work.wall_hole;Отвір у перегородці під труби;шт;6;150;900,00
+rough;work.wall_hole;Отвір у перегородці під труби;шт;6;150,00;900,00
 rough;work.chase_pipe;Штроба під труби води;м;11,31;;
 rough;work.chase_sewer;Штроба під каналізацію;м;1,92;;
 rough;work.chase_sewer_floor;Штроба в підлозі під каналізацію;м;1,89;;

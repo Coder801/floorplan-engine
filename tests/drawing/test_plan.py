@@ -15,7 +15,7 @@ from ezdxf.filemanagement import readfile
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.drawing.ids import object_id
-from floorplan_engine.drawing.layers import A_SILL, A_TEXT, new_document
+from floorplan_engine.drawing.layers import A_SILL, new_document
 from floorplan_engine.drawing.plan import (
     BEARING_STYLE,
     HATCH_SCALE_BEARING,
@@ -246,30 +246,22 @@ def test_walls_are_filled_by_style_under_their_pattern(tmp_path: Path) -> None:
     assert fills["a.w3"] == [(True, PARTITION_STYLE.fill), (False, PARTITION_STYLE.color)]
 
 
-def test_every_wall_has_its_code_inside_the_room_off_the_door_swing() -> None:
-    """A code per wall, tagged as that wall, inside the room and not on the door's swing square."""
-    from ezdxf.entities.text import Text
-
-    from floorplan_engine.drawing.plan import door_swing, draw_plan
+def test_plan_has_no_wall_codes() -> None:
+    """Wall codes ("1.A") are not drawn on the plan (decision 2026-11-28): only room names,
+    areas, sills and dimensions are texts there; the codes stay on elevations and ceilings."""
+    from floorplan_engine.drawing.plan import draw_plan
+    from floorplan_engine.model.wall_names import wall_codes
 
     plan = make_plan(L_SHAPE, [{"wall": "w6", "type": "door", "offset": 1500, "width": 900}])
     _, contours = validate_plan(plan)
     doc = new_document()
     msp = doc.modelspace()
     draw_plan(msp, plan, contours)
-    codes = {
-        e.dxf.text: (object_id(e), Vec(e.dxf.align_point.x, e.dxf.align_point.y))
-        for e in msp.query("TEXT")
-        if isinstance(e, Text) and e.dxf.layer == A_TEXT.name and "." in e.dxf.text
-    }
-    assert sorted(codes) == ["1.A", "1.B", "1.C", "1.D", "1.E", "1.F"]
-    assert codes["1.F"][0] == ("wall", "r.w6")
-    g = room_geometries(plan, contours)[0]
-    room = shapely.Polygon([(v.x, v.y) for v in g.contour.vertices])
-    swing = door_swing(g, g.room.openings[0])
-    for _, at in codes.values():
-        assert room.contains(shapely.Point(at.x, at.y))
-        assert not swing.contains(shapely.Point(at.x, at.y))
+    codes = set(wall_codes(plan, contours).values())
+    assert codes  # the model has codes, the plan just does not draw them
+    texts = {str(e.dxf.text) for e in msp.query("TEXT")}
+    texts |= {str(e.plain_text()) for e in msp.query("MTEXT") if isinstance(e, MText)}
+    assert not codes & texts
 
 
 # --- Labels off each other and off the linework -----------------------------------------
@@ -308,7 +300,7 @@ def _box(at: Vec, angle: float, text: str, height: float) -> BaseGeometry:
 def _labels_and_lines(
     doc: Drawing,
 ) -> tuple[list[tuple[str, BaseGeometry]], list[BaseGeometry], list[Line]]:
-    """Text outlines on the plan (codes, sills, room names and areas, dimension numbers),
+    """Text outlines on the plan (sills, room names and areas, dimension numbers),
     dimension and extension lines, and leaders."""
     msp = doc.modelspace()
     labels = [
