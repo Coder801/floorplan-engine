@@ -332,6 +332,11 @@ class Auth:
             return acc.VISITOR
         return None
 
+    def _revoked_code(self, db: Session, request: Request) -> bool:
+        """The session holds an access code that the studio has revoked."""
+        code_id = request.session.get("code")
+        return bool(code_id) and access_codes.is_revoked(db, uuid.UUID(code_id))
+
     def _code_json(self, db: Session, who: acc.Principal | None) -> dict[str, Any] | None:
         """Logged in by code: the code's project (folder and name) for the header and opening the
         project.
@@ -352,6 +357,8 @@ class Auth:
         with self.db() as db:
             who = self.principal(db, request)
             if who is None:
+                if self._revoked_code(db, request):
+                    return denied(401, access_codes.REVOKED_CODE)
                 return denied(401, "нужен вход")
             if path.startswith(ADMIN_PREFIX):  # platform admin (api/admin.py): superuser only
                 if who.user is None or not who.user.is_superuser or not who.user.is_active:
@@ -378,9 +385,16 @@ class Auth:
             elif request.method == "POST" and parts[-2:] == ["answers", "review"]:
                 action = "review"
             elif request.method == "POST" and parts[4:5] == ["threads"]:
-                # Question threads (api/viewer_threads.py): a message needs `answer`, accepting a
-                # message or closing the thread — `review`; whose threads — by the side there
-                action = "review" if parts[-1] in ("accept", "close") else "answer"
+                # Question threads and notes (api/viewer_threads.py): accepting a message or
+                # closing the thread — `review`; a message needs `answer` in a question thread and
+                # `note` in a note, checked there by the thread; whose threads — by the side there
+                action = "review" if parts[-1] in ("accept", "close") else "view"
+            elif request.method == "POST" and parts[4:5] == ["notes"]:
+                # Notes on sheets (api/viewer_notes.py): a pin needs `note`, the redraw `review`
+                action = "review" if parts[-1] == "redraw" else "note"
+            elif request.method == "POST" and parts[4:5] == ["revisions"]:
+                # Revisions (api/viewer_revisions.py): fixing, a label, a rebuild — the studio
+                action = "review"
             # POST /wizard writes both: viewer_db.wizard_body checks each part by the body
             refused = project_access(db, who, request, parts[3], project, action)
             if refused is not None:
@@ -483,11 +497,17 @@ class Auth:
             with self.db() as db:
                 who = self.principal(db, request)
                 user = who.user if who is not None else None
+                # Logged in by a code the studio has since revoked: say so once on the login
+                # screen and forget the code
+                revoked = who is None and self._revoked_code(db, request)
+                if revoked:
+                    request.session.pop("code", None)
                 return {
                     "auth": True,
                     "user": _user_json(db, user) if user is not None else None,
                     "visitor": who is not None and who.visitor,
                     "code": self._code_json(db, who),
+                    "code_revoked": revoked,
                     "google": cfg.google,
                     "email": self.mailer is not None,
                     "telegram": self.telegram is not None,

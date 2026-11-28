@@ -1,7 +1,11 @@
 // Synthetic API answers for component tests: each factory gives a full record, a test overrides
 // only the fields it is about (testApi.ts serves them).
 import type { Me, User } from "./auth";
-import type { Elevation, Item, Overview, OverviewReserve, Page, PricePage, PriceRow, Project, ProjectSummary, Question, Variants, VariantSummary } from "./types";
+import type { Note } from "./notes";
+import type { ThreadMessage } from "./threads";
+import type {
+  Elevation, Item, Overview, OverviewReserve, Page, PricePage, PriceRow, Project, ProjectSummary, Question, Revision, RevisionList, Variants, VariantSummary,
+} from "./types";
 
 export const summary = (over: Partial<ProjectSummary> = {}): ProjectSummary => ({
   id: "p1", name: "kv42", title: "Квартира 42", built: 1_763_200_000, stale: false,
@@ -92,4 +96,27 @@ export const elevation = (over: Partial<Elevation> = {}): Elevation => ({
   points: [{ id: "p1", key: "point:p1", n: 3, type: "socket", name: "Розетка", x: 400, y: 300, posts: 1, group: "QF4", color: "#123456", from: "К1" }],
   water: [{ fixture: "s", key: "fixture:s", name: "Мойка", n: 2, kind: "cold", x: 1000, y: 550, d: 16, assumed: false }],
   ...over,
+});
+
+// A note on a sheet (shared/notes.ts): №1 of the client, on a point of the plan, open
+export const noteMessage = (over: Partial<ThreadMessage> = {}): ThreadMessage => ({
+  id: "nm1", author: "user", author_label: "Иван", role: "client", text: "Сдвиньте розетку на 200 вправо",
+  meta: {}, created_at: "2026-11-28T10:00:00Z", mine: true, accepted: false, ...over,
+});
+
+export const note = (over: Partial<Note> = {}): Note => ({
+  id: "n1", kind: "note", state: "open", question: null, number: 1, audience: "client",
+  anchor: { key: "point:p1", sheet: "electrical", at: { plan: [1000, 2000] }, present: true }, model_version: 3, mine: true,
+  created_at: "2026-11-28T10:00:00Z", closed_at: null, previous_thread_id: null, chain: 1, accepted_message_id: null,
+  result_version: null, messages_count: 1, messages: [noteMessage()], waiting_for: "studio", waiting_for_you: false, ...over,
+});
+
+// A revision of the project (GET /revisions) and the list: v1 by the system, nothing fixed since
+export const revision = (over: Partial<Revision> = {}): Revision => ({
+  number: 1, name: "v1", label: "После генерации", created_at: "2026-11-20T10:00:00+00:00", author: { kind: "system", name: "" },
+  version: 1, current: false, built: true, built_at: "2026-11-20T10:00:00+00:00", artifact: true, dxf: "project.dxf",
+  files: ["estimate.xlsx", "project.dxf", "project.epd"], ...over,
+});
+export const revisionList = (over: Partial<RevisionList> = {}): RevisionList => ({
+  revisions: [revision()], latest_version: 14, fixed: false, can_fix: true, ...over,
 });

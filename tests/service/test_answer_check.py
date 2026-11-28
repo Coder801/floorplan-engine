@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from floorplan_engine.model.intake import ANSWERS_FILE, INTAKE_FILE
 from floorplan_engine.service.analysis.llm_analyzer import AnalyzerError, Reply, Usage
 from floorplan_engine.service.answer_check import LOCK_CLASS, AnswerChecks, next_checking
-from floorplan_engine.service.db import questions, threads
+from floorplan_engine.service.db import notes, questions, threads
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
     ModelVersion,
@@ -327,7 +327,9 @@ def test_model_changed_during_the_check(sessions: sessionmaker[Session], tmp_pat
     assert len(w.fake.prompts) == 3  # the first run and STALE_RUNS more
     with sessions() as db:
         assert w.thread(db, tid).state == "open"
-        assert "Модель менялась" in w.said(db, tid)[-1][1]
+        assert w.said(db, tid)[-1][1] == (
+            "Модель менялась во время проверки ответа — примите ответ снова"
+        )
 
     w.fake.on_call = None
     w.fake.script = [satisfied(None)]
@@ -472,3 +474,152 @@ def test_sweep_finds_threads_nobody_queued(sessions: sessionmaker[Session], tmp_
         assert _wait(lambda: _state(w, tid) == "resolved")
     finally:
         checks.stop()
+
+
+# --- Edits by notes on sheets (docs/notes-mode.md) -------------------------------------
+
+
+def _note(w: World, text: str = "розетку s1 на 1100 от пола") -> uuid.UUID:
+    """A client note on the point s1, accepted by the studio (committed)."""
+    with w.sessions() as db:
+        project = db.get(Project, w.pid)
+        assert project is not None
+        writer = threads.Writer("user", None, "код: Иван", "client_code")
+        anchor = notes.parse_anchor("point:s1", "electrical", {"plan": [500, 100]})
+        latest = repo.latest_model(db, w.pid)
+        thread = notes.create(db, project, writer, anchor, text, latest.id if latest else None)
+        threads.accept(db, thread, threads.messages(db, thread)[0])
+        db.commit()
+        return thread.id
+
+
+def _electrical(w: World, height: int) -> str:
+    """electrical.yaml of the latest version with s1 at this height."""
+    with w.sessions() as db:
+        latest = repo.latest_model(db, w.pid)
+        assert latest is not None and latest.electrical_yaml is not None
+        data = yaml.safe_load(latest.electrical_yaml)
+    for p in data["points"]:
+        if p["id"] == "s1":
+            p["height"] = height
+    return yaml.safe_dump(data, allow_unicode=True)
+
+
+def edited(electrical: str) -> dict[str, Any]:
+    return {
+        "verdict": "satisfied",
+        "reason": "поднял розетку",
+        "changes": ["electrical.yaml: s1.height 300 → 1100"],
+        "files": [{"name": "electrical.yaml", "content": electrical}],
+        "question": None,
+    }
+
+
+def test_note_edit_is_applied_without_a_rebuild(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    w = World(sessions, tmp_path)
+    note_fake = Fake([])
+    w.checks = AnswerChecks(
+        sessions,
+        w.store,
+        lambda: w.fake,
+        workers=0,
+        rebuild=w._rebuild,
+        make_note_backend=lambda: note_fake,
+    )
+    electrical = _electrical(w, 1100)
+    note_fake.script = [edited(electrical)]
+    tid = _note(w)
+    w.check(tid)
+    with sessions() as db:
+        thread = w.thread(db, tid)
+        versions = w.versions(db)
+        assert len(versions) == 2 and versions[-1].author == "analyzer"
+        assert (thread.state, thread.result_version_id) == ("applied", versions[-1].id)
+        assert versions[-1].electrical_yaml == electrical
+        last = threads.messages(db, thread)[-1]
+        assert last.author == "analyzer" and "300 → 1100" in last.text
+        assert last.meta == {"verdict": "satisfied", "changes": edited("")["changes"]}
+        assert not versions[-1].answers_yaml or "s1" not in versions[-1].answers_yaml
+    assert w.rebuilt == []  # the studio redraws once for all the notes
+    assert w.fake.prompts == []  # the note's own backend
+    prompt = note_fake.prompts[0]
+    assert prompt.startswith("Правка по заметке.") and "якорь: point:s1" in prompt
+    assert "розетку s1 на 1100 от пола" in prompt and "Элемент в модели:" in prompt
+
+
+def test_note_the_ai_cannot_do_asks_the_author(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    w = World(sessions, tmp_path)
+    w.fake.script = [
+        {
+            "verdict": "unsatisfied",
+            "reason": "высота не названа",
+            "changes": [],
+            "files": [],
+            "question": "На какой высоте поставить розетку, мм?",
+        }
+    ]
+    tid = _note(w, "розетку повыше")
+    w.check(tid)
+    with sessions() as db:
+        thread = w.thread(db, tid)
+        assert (thread.state, thread.accepted_message_id) == ("open", None)
+        last = threads.messages(db, thread)[-1]
+        assert (last.author, last.text) == ("analyzer", "На какой высоте поставить розетку, мм?")
+        assert last.meta == {"verdict": "unsatisfied", "reason": "высота не названа"}
+        assert len(w.versions(db)) == 1
+    assert w.rebuilt == []
+
+
+def test_note_edit_that_does_not_pass_the_core(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    w = World(sessions, tmp_path)
+    bad = _electrical(w, -100)
+    w.fake.script = [edited(bad), edited(bad)]
+    tid = _note(w)
+    w.check(tid)
+    assert "новые ошибки" in w.fake.prompts[1]
+    with sessions() as db:
+        assert w.thread(db, tid).state == "open"
+        author, text = w.said(db, tid)[-1]
+        assert author == "system" and text.startswith("Правка не внесена")
+        assert len(w.versions(db)) == 1
+    # A file the note may not write: the envelope is refused
+    w.fake.script = [{**edited(bad), "files": [{"name": "room.yaml", "content": w.room}]}]
+    with sessions() as db:
+        thread = w.thread(db, tid)
+        threads.accept(db, thread, threads.messages(db, thread)[0])
+        db.commit()
+    w.check(tid)
+    with sessions() as db:
+        author, text = w.said(db, tid)[-1]
+        assert author == "system" and text.startswith("Правка по заметке не удалась")
+        assert "не пишется" in text
+
+
+def test_model_changed_during_a_note_edit(sessions: sessionmaker[Session], tmp_path: Path) -> None:
+    """The model keeps changing under a note's edit: the note is given back, and says so."""
+    w = World(sessions, tmp_path)
+
+    def answer_q3() -> None:
+        with sessions() as db:
+            versions = w.versions(db)
+            files = repo.model_files(versions[-1])
+            files[ANSWERS_FILE] = f"answers:\n  q3: {4000 + len(versions)}\n"
+            repo.add_model_version(db, w.pid, files, "user")
+            db.commit()
+
+    w.fake.on_call = answer_q3
+    w.fake.script = [edited(_electrical(w, 1100))] * 3
+    tid = _note(w)
+    w.check(tid)
+    with sessions() as db:
+        assert w.thread(db, tid).state == "open"
+        assert w.said(db, tid)[-1] == (
+            "system",
+            "Модель менялась во время правки по заметке — примите заметку снова",
+        )

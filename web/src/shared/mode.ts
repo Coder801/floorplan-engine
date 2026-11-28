@@ -46,6 +46,7 @@ export function modeTabs(tabs: readonly SheetTab[], stageOf: (i: number) => stri
   });
 }
 
-// Header panels of the mode: the simple one keeps only the questions
-export const modeDrawerTabs = (mode: UiMode): readonly DrawerTab[] =>
-  (mode === "engineering" ? DRAWER_TABS : DRAWER_TABS.filter((k) => k === "questions"));
+// Header panels of the mode: the simple one keeps only the questions and the notes; notes — only
+// where the server has them (the database viewer)
+export const modeDrawerTabs = (mode: UiMode, notes = false): readonly DrawerTab[] =>
+  DRAWER_TABS.filter((k) => (k === "notes" ? notes : mode === "engineering" || k === "questions"));

@@ -105,8 +105,10 @@ def test_project_sheets_and_files_from_storage(
     assert p["can"] == {
         "choose_variant": True,
         "answer": True,
+        "note": True,
         "review": True,
     }
+    assert p["notes_applied"] == 0
     assert client.get("/api/projects/kv").json()["id"] == pid  # an old link by name
     manifest = client.get(f"/api/projects/{pid}/sheets").json()
     first = manifest["pages"][0]["index"]
@@ -123,6 +125,7 @@ def test_project_sheets_and_files_from_storage(
     assert client.get(f"/api/projects/{pid}").json()["can"] == {
         "choose_variant": True,
         "answer": True,
+        "note": True,
         "review": False,
     }
     # No route editing in the viewer (decision 2026-11-16): the address is gone for everyone

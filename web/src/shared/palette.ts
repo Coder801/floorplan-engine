@@ -2,13 +2,22 @@
 
 import { THEMES, type Theme } from "./consts";
 
-export const palette = { ink: "none", paper: "#ffffff", hl: "#e63c00", pin: "#1d5fd0" };
+export const palette = {
+  ink: "none", paper: "#ffffff", hl: "#e63c00", pin: "#1d5fd0",
+  // Note pins by the side of the author, a pin whose element is gone, the number on a pin
+  noteStudio: "#6b3fc0", noteClient: "#1f7a4d", noteInstaller: "#b0600a", noteGone: "#9aa3b1", noteInk: "#ffffff",
+};
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function refreshPalette() {
   palette.ink = cssVar("--ink"); palette.paper = cssVar("--paper"); palette.hl = cssVar("--hl");
   palette.pin = cssVar("--pin") || palette.pin;
+  palette.noteStudio = cssVar("--note-studio") || palette.noteStudio;
+  palette.noteClient = cssVar("--note-client") || palette.noteClient;
+  palette.noteInstaller = cssVar("--note-installer") || palette.noteInstaller;
+  palette.noteGone = cssVar("--note-gone") || palette.noteGone;
+  palette.noteInk = cssVar("--note-ink") || palette.noteInk;
 }
 
 export const isDark = () => !!palette.ink && palette.ink !== "none";

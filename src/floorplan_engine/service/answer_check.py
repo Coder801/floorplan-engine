@@ -24,6 +24,13 @@ the run (AnswerChecks); the work is taken from the database, the project's check
 one, oldest first; other projects run in parallel (tasks.TaskQueue). A thread left `checking` by a
 stop or a dead server is found again by recover and the sweep. Every model call is written into
 `usage`.
+
+A note on a sheet (docs/notes-mode.md, «Правка ИИ») goes through the same queue (_check_note):
+the input is the note, its anchor and element, its thread and room.yaml with electrical.yaml
+(check_answer.NoteInput); the model edits electrical.yaml, the core checks it with one retry, as
+above. `satisfied` — a new model version by the analyzer and the note `applied` (notes.apply),
+without a rebuild: the studio redraws once for all of them; `unsatisfied` — the model's question
+to the author in an `analyzer` message, the note open again (notes.ask).
 """
 
 from __future__ import annotations
@@ -45,7 +52,7 @@ from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.analysis import check_answer as ca
 from floorplan_engine.service.analysis.llm_analyzer import Backend, Reply
-from floorplan_engine.service.db import questions, threads
+from floorplan_engine.service.db import notes, questions, threads
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
     Project,
@@ -122,21 +129,76 @@ def gather(
     )
 
 
+def _write(folder: Path, verdict: ca.Verdict, writable: tuple[str, ...], what: str) -> list[str]:
+    """Write the verdict's files into the folder; a file it may not write is the problem."""
+    wrong = [n for n in verdict.files if n not in writable]
+    if wrong:
+        return [f"{', '.join(wrong)}: в {what} меняются только {', '.join(writable)}"]
+    for name, text in verdict.files.items():
+        (folder / name).write_text(text, "utf-8")
+    return []
+
+
+def _new_errors(folder: Path, before: list[str]) -> list[str]:
+    """The problems the core finds that the model had not (empty — the patch is good)."""
+    known = set(before)
+    return [str(e) for e in validate_project(folder).errors if str(e) not in known]
+
+
 def _patch(folder: Path, inp: ca.CheckInput, verdict: ca.Verdict) -> list[str]:
     """Write the verdict's files and the resolved answer into the folder; the problems the core
     finds that the model had not (empty — the patch is good)."""
-    wrong = [n for n in verdict.files if n not in inp.writable]
+    wrong = _write(folder, verdict, inp.writable, "этом вопросе")
     if wrong:
-        return [f"{', '.join(wrong)}: в этом вопросе меняются только {', '.join(inp.writable)}"]
-    for name, text in verdict.files.items():
-        (folder / name).write_text(text, "utf-8")
+        return wrong
     path = folder / ANSWERS_FILE
     note = AnswerNote(at=datetime.now(UTC).isoformat(timespec="seconds"), by=ANALYZER_LABEL)
     answer = TextAnswer(text=inp.accepted, resolved=True)
     text = path.read_text("utf-8") if path.is_file() else ""
     path.write_text(edit_answers(text, inp.qid, answer, note), "utf-8")
-    before = set(inp.errors)
-    return [str(e) for e in validate_project(folder).errors if str(e) not in before]
+    return _new_errors(folder, inp.errors)
+
+
+def _patch_note(folder: Path, inp: ca.NoteInput, verdict: ca.Verdict) -> list[str]:
+    """Write the files of a note's edit into the folder; the new problems, as _patch."""
+    return _write(folder, verdict, inp.writable, "заметке") or _new_errors(folder, inp.errors)
+
+
+def gather_note(session: Session, thread: QuestionThread, folder: Path) -> ca.NoteInput:
+    """The input of a note's edit from the tables and the model folder."""
+    said = [
+        ca.Said(m.author, m.role, m.author_label, m.text, m.id == thread.accepted_message_id)
+        for m in threads.messages(session, thread)
+    ]
+    accepted = (
+        session.get(ThreadMessage, thread.accepted_message_id)
+        if thread.accepted_message_id is not None
+        else None
+    )
+    return ca.NoteInput(
+        number=thread.number or 0,
+        author=thread.audience or "studio",
+        anchor_key=thread.anchor_key or "",
+        anchor_sheet=thread.anchor_sheet or "",
+        anchor_at=thread.anchor_at or {},
+        messages=said,
+        accepted=accepted.text if accepted is not None else "",
+        files={n: (folder / n).read_text("utf-8") for n in ca.NOTE_SHOWN if (folder / n).is_file()},
+        errors=[str(e) for e in validate_project(folder).errors],
+    )
+
+
+@dataclass(frozen=True)
+class _Task:
+    """What the model is asked and how its answer is read and laid into the folder."""
+
+    what: str  # «Проверка ответа» | «Правка по заметке»: the start of the failure messages
+    label: str  # for the log: a qid, «заметка №3»
+    prompt: str
+    parse: Callable[[Any], ca.Verdict]
+    patch: Callable[[Path, ca.Verdict], list[str]]
+    not_applied: str  # the failure after the retry
+    make_backend: Callable[[], Backend]
 
 
 def _restore(folder: Path, original: dict[str, str | None]) -> None:
@@ -162,7 +224,8 @@ def pending(session: Session, project_id: uuid.UUID) -> bool:
 
 class AnswerChecks:
     """The queue of answer checks. make_backend gives a new model conversation per check
-    (check_answer.make_check_backend; a fake one in tests); rebuild builds the project's latest
+    (check_answer.make_check_backend; a fake one in tests), make_note_backend — one for the edits
+    by notes (NOTE_SCHEMA; make_backend if not given); rebuild builds the project's latest
     version (project_store.build by default); workers=0 runs a check inside submit.
 
     One check per project at a time across all servers: the run holds a session advisory lock of
@@ -181,11 +244,14 @@ class AnswerChecks:
         make_backend: Callable[[], Backend],
         workers: int = WORKERS,
         rebuild: Rebuild | None = None,
+        make_note_backend: Callable[[], Backend] | None = None,
     ) -> None:
         self.sessions = sessions
         self.engine: Engine = sessions.kw["bind"]
         self.store = store
         self.make_backend = make_backend
+        # The edits by notes: their own envelope (check_answer.NOTE_SCHEMA); by default the same
+        self.make_note_backend = make_note_backend or make_backend
         self.rebuild: Rebuild = rebuild or (lambda db, p: ps.build(db, store, p))
         self._queue = TaskQueue(self._task, workers)
         self._stale: dict[uuid.UUID, int] = {}
@@ -297,6 +363,9 @@ class AnswerChecks:
         return True
 
     def _check(self, db: Session, thread: QuestionThread) -> None:
+        if notes.is_note(thread):
+            self._check_note(db, thread)
+            return
         project = db.get(Project, thread.project_id)
         question = db.get(Question, thread.question_id) if thread.question_id else None
         base = repo.latest_model(db, thread.project_id)
@@ -306,7 +375,16 @@ class AnswerChecks:
         with ps.workdir(db, self.store, project) as folder:
             inp = gather(db, thread, question, folder)
             db.commit()  # no transaction held while the model thinks
-            outcome = self._ask(db, project, folder, inp)
+            task = _Task(
+                ca.TASK,
+                inp.qid,
+                ca.check_prompt(inp),
+                ca.parse_verdict,
+                lambda f, v: _patch(f, inp, v),
+                "Ответ не перенесён: модель не прошла проверку",
+                self.make_backend,
+            )
+            outcome = self._ask(db, project, folder, task)
         db.expire_all()  # the sessions keep objects on commit: read what others wrote meanwhile
         thread = db.get(QuestionThread, thread.id) or thread
         if thread.state != "checking":
@@ -342,46 +420,95 @@ class AnswerChecks:
         db.flush()
         self.rebuild(db, project)
 
+    def _check_note(self, db: Session, thread: QuestionThread) -> None:
+        """The AI edit by a note: a new model version and `applied` (no rebuild), or a question
+        to the author and `open`; a failure opens it again with a system message."""
+        project = db.get(Project, thread.project_id)
+        base = repo.latest_model(db, thread.project_id)
+        if project is None or base is None:
+            threads.reopen(db, thread, "Правка по заметке: у проекта нет модели")
+            return
+        with ps.workdir(db, self.store, project) as folder:
+            inp = gather_note(db, thread, folder)
+            db.commit()  # no transaction held while the model thinks
+            task = _Task(
+                ca.NOTE_TASK,
+                f"заметка №{inp.number}",
+                ca.note_prompt(inp),
+                ca.parse_note_verdict,
+                lambda f, v: _patch_note(f, inp, v),
+                "Правка не внесена: модель не прошла проверку",
+                self.make_note_backend,
+            )
+            outcome = self._ask(db, project, folder, task)
+        db.expire_all()
+        thread = db.get(QuestionThread, thread.id) or thread
+        if thread.state != "checking":
+            return  # closed meanwhile: the edit is not needed
+        ps.lock(db, project)
+        latest = repo.latest_model(db, project.id)
+        if outcome.failure:
+            threads.reopen(db, thread, outcome.failure)
+            return
+        if latest is None or latest.id != base.id:
+            self._again_or_reopen(db, thread)
+            return
+        self._stale.pop(thread.id, None)
+        verdict = outcome.verdict
+        assert verdict is not None
+        if verdict.satisfied:
+            meta: dict[str, Any] = {"verdict": "satisfied", "changes": verdict.changes}
+            text = verdict.reason + "".join(f"\n— {c}" for c in verdict.changes)
+            threads.add_message(db, thread, threads.ANALYZER, text.strip(), meta)
+            version = repo.add_model_version(db, project.id, outcome.files, "analyzer")
+            notes.apply(db, thread, version.id)
+        else:
+            assert verdict.question is not None
+            meta = {"verdict": "unsatisfied", "reason": verdict.reason}
+            notes.ask(db, thread, verdict.question, meta)
+        db.flush()
+
     def _again_or_reopen(self, db: Session, thread: QuestionThread) -> None:
         runs = self._stale.get(thread.id, 0) + 1
         if runs > STALE_RUNS:
             self._stale.pop(thread.id, None)
-            threads.reopen(
-                db, thread, "Модель менялась во время проверки ответа — примите ответ снова"
+            what = (
+                "правки по заметке — примите заметку"
+                if notes.is_note(thread)
+                else "проверки ответа — примите ответ"
             )
+            threads.reopen(db, thread, f"Модель менялась во время {what} снова")
             return
         self._stale[thread.id] = runs  # still checking: the next pass runs it on the new model
 
-    def _ask(self, db: Session, project: Project, folder: Path, inp: ca.CheckInput) -> _Outcome:
+    def _ask(self, db: Session, project: Project, folder: Path, task: _Task) -> _Outcome:
         """The model's verdict that passed the core (with the folder's model files), or the
         failure. Usage of every call is committed at once."""
-        backend = self.make_backend()
+        backend = task.make_backend()
         original = {
             n: (folder / n).read_text("utf-8") if (folder / n).is_file() else None
             for n in (*ca.CHECK_FILES, ANSWERS_FILE)
         }
         try:
-            reply = backend.start(folder, ca.check_prompt(inp))
+            reply = backend.start(folder, task.prompt)
             self._usage(db, project, backend, reply)
             for attempt in range(RETRIES + 1):
-                verdict = ca.parse_verdict(reply.envelope)
+                verdict = task.parse(reply.envelope)
                 if not verdict.satisfied:
                     return _Outcome(verdict)
-                problems = _patch(folder, inp, verdict)
+                problems = task.patch(folder, verdict)
                 if not problems:
                     return _Outcome(verdict, sync.model_files(folder))
                 _restore(folder, original)
                 if attempt == RETRIES:
                     shown = "\n".join(f"- {p}" for p in problems[:10])
-                    return _Outcome(
-                        failure=f"Ответ не перенесён: модель не прошла проверку\n{shown}"
-                    )
+                    return _Outcome(failure=f"{task.not_applied}\n{shown}")
                 reply = backend.follow_up(folder, ca.retry_prompt(problems))
                 self._usage(db, project, backend, reply)
         except Exception as exc:
-            log.warning("проверка ответа %s: %s", inp.qid, exc)
-            return _Outcome(failure=f"Проверка ответа не удалась: {exc}")
-        return _Outcome(failure="Проверка ответа не удалась")  # pragma: no cover
+            log.warning("%s, %s: %s", task.what.lower(), task.label, exc)
+            return _Outcome(failure=f"{task.what} не удалась: {exc}")
+        return _Outcome(failure=f"{task.what} не удалась")  # pragma: no cover
 
     @staticmethod
     def _usage(db: Session, project: Project, backend: Backend, reply: Reply) -> None:

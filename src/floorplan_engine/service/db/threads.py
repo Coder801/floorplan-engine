@@ -43,12 +43,13 @@ from floorplan_engine.service.db.models import (
     now,
 )
 
-STATES = ("open", "checking", "resolved", "superseded", "closed")
+STATES = ("open", "checking", "resolved", "superseded", "closed", "applied")  # applied: notes
 LIVE = ("open", "checking")  # at most one such thread per question
 AUTHORS = ("user", "analyzer", "system")
 # Who wrote an answer revision (questions.Author.kind) → who wrote its message
 MESSAGE_AUTHOR = {"analyzer": "analyzer", "code": "system"}
 CODE_LABEL = "код:"  # an answer by a client code: its label is «код: Иван»
+CODE_META = "code"  # the meta key of the access code a message was written with
 QID = re.compile(r"q(\d+)")
 
 
@@ -59,12 +60,15 @@ class ThreadError(ValueError):
 @dataclass(frozen=True)
 class Writer:
     """Who writes a message: a user (user_id, or a client code by label), the analyzer or the
-    system; role — their project role now ("" — not known)."""
+    system; role — their project role now ("" — not known); code_id — the access code of a code
+    session (kept in the message's meta as `code`: «my message» of that code, not of another one
+    with the same label)."""
 
     kind: str = "user"  # user | analyzer | system
     user_id: uuid.UUID | None = None
     label: str = ""
     role: str = ""
+    code_id: uuid.UUID | None = None
 
 
 SYSTEM = Writer("system")
@@ -160,7 +164,7 @@ def add_message(
         author_label=writer.label,
         role=writer.role,
         text=text,
-        meta=meta or {},
+        meta={**(meta or {}), **({CODE_META: str(writer.code_id)} if writer.code_id else {})},
         created_at=at or now(),
     )
     session.add(message)

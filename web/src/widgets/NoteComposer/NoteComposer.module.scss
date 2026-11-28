@@ -1,0 +1,10 @@
+// The note field at the click: a raised card over the drawing, its own width
+
+@use "@/shared/styles/mixins" as *;
+
+.composer {
+  position: absolute; z-index: 6; width: 300px; max-width: calc(100% - 16px);
+  display: grid; gap: var(--space-2); padding: var(--space-3);
+  background: var(--raise); border: 1px solid var(--line); box-shadow: var(--shadow-pop);
+}
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }

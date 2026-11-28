@@ -136,18 +136,20 @@ def _viewer_app(root: Path) -> FastAPI:
     if not kind:
         typer.echo(f"Проверка ответов ИИ выключена: нет {ANSWER_CHECK_ENV}", err=True)
         return create_viewer(root, auth, store, check_thread=None)
-    from floorplan_engine.service.analysis.check_answer import make_check_backend
+    from floorplan_engine.service.analysis.check_answer import NOTE_SCHEMA, make_check_backend
     from floorplan_engine.service.analysis.llm_analyzer import DEFAULT_MODEL
     from floorplan_engine.service.answer_check import AnswerChecks
 
     model = os.environ.get(f"{ANSWER_CHECK_ENV}_MODEL") or DEFAULT_MODEL
     try:
         backend = make_check_backend(kind, model)
+        note_backend = make_check_backend(kind, model, schema=NOTE_SCHEMA)  # edits by notes
     except ValueError as exc:
         typer.secho(f"{ANSWER_CHECK_ENV}: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from exc
     typer.echo(f"Проверка ответов ИИ: {kind}, {model}", err=True)
-    return create_viewer(root, auth, store, checks=AnswerChecks(auth.sessions, store, backend))
+    checks = AnswerChecks(auth.sessions, store, backend, make_note_backend=note_backend)
+    return create_viewer(root, auth, store, checks=checks)
 
 
 def dev_viewer() -> FastAPI:

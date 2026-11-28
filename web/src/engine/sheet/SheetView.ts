@@ -9,17 +9,19 @@ import {
   CABLE_MIN_PX, DIM_ALPHA, FOCUS_MS, NEIGHBOR_ALPHA,
   FIT_SHRINK, LABEL_BOLD_MM, LINE_MIN_PX, REDUCED_MOTION, SCREEN_BOLD, STACK_MS, SYMBOL_GROW, TEXT_GROW, TIP_GAP, VIEW_PAD,
 } from "@/shared/consts";
-import { expand, filteredKeys, PageIndex } from "@/shared/page";
+import { anchorKey, roundMm, toModel } from "@/shared/notes";
+import { expand, filteredKeys, inRings, PageIndex } from "@/shared/page";
 import { palette, refreshPalette, screenColor } from "@/shared/palette";
 import { view } from "@/shared/store";
 import type { Page } from "@/shared/types";
 import { clampStep, Glide, LAST_STEP, PinchSteps, RAIL_PX, stepBelow, WheelSteps, ZOOM_STEPS, zoomLabel, type Zoom } from "@/shared/zoom";
 import { freeArea, place, type Corner } from "./fit";
-import { isLabel, layerShown, objectLayers, sceneOf, type Drawing, type DrawingItem } from "./drawing";
+import { isLabel, layerShown, objectLayers, sceneOf, shiftOf, type Drawing, type DrawingItem } from "./drawing";
 import { followsObject, lengthHidden, linkEnds, objectVisible, ownLayers, repeatsNumbers, scoped, wiringChains } from "./views";
 import { FLOOR_ALPHA, FLOOR_FADE_MS, floorPath, stepFades } from "./floors";
 import { gridStep, paintGrid, paperRings } from "./grid";
 import { boxWithin, cardFrames, inBox, isBackdrop, isTint, paint, type DrawItem } from "./paint";
+import { objectBoxes, paintPins, pinAt, sheetPins, type Pin } from "./notes";
 import { Pinch } from "./pinch";
 import { MARK_MIN_PX, MARK_SHARE, spliceMarks, splicePoints, type SpliceMark } from "./splices";
 import { grownBox, isSymbol, openStacks, pointStacks, symbolCenters, type Stack } from "./stacks";
@@ -88,6 +90,8 @@ export class SheetView {
   private held: string | null = null;
   private readonly paper: Path2D;  // the flat: plain paper, no grid (grid.ts)
   private marks: SpliceMark<DrawItem>[] = [];  // joint marks of this page's points (splices.ts)
+  private pins: Pin[] = [];  // note pins of this tab (notes.ts)
+  private readonly font = getComputedStyle(document.body).fontFamily || "sans-serif";
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly wrap: HTMLElement,
               readonly drawing: Drawing, page: Page, index: PageIndex) {
@@ -129,7 +133,8 @@ export class SheetView {
     let seen: unknown[] = [];
     this.cleanup.push(view.subscribe(() => {
       const s = view.get();
-      const now = [s.hover, s.lit, s.selected, s.neighbors, s.hidden, s.extra, s.show3d, s.themeTick, s.filter3d, s.electricalView, s.cables, s.pinned];
+      const now = [s.hover, s.lit, s.selected, s.neighbors, s.hidden, s.extra, s.show3d, s.themeTick, s.filter3d, s.electricalView, s.cables, s.pinned,
+                   s.notes, s.notesClosed, s.noteMode, s.noteOpen];
       if (now.some((v, i) => v !== seen[i])) { seen = now; this.applyView(); this.draw(); }
     }));
     this.bind();
@@ -153,6 +158,21 @@ export class SheetView {
     this.stacks = this.page.stage === "electrical" ? this.allStacks.filter((s) => this.shown(s.layer)) : [];
     this.stackOf = new Map(this.stacks.flatMap((s) => s.rest.map((k) => [k, s] as const)));
     if (this.held && !this.stacks.some((s) => s.label === this.held)) this.held = null;
+    // Note pins: on what this tab shows; a crosshair in the notes mode
+    const boxes = objectBoxes(this.items, (it) => this.shown(it.l) && this.inView(it), (o) => anchorKey(o) === o);
+    this.pins = sheetPins(st.notes, this.drawing.base.model, boxes, st.notesClosed);
+    this.canvas.style.cursor = st.noteMode ? "crosshair" : "";
+  }
+
+  // The note pin is on this tab
+  hasPin(id: string) { return this.pins.some((p) => p.id === id); }
+
+  // From the notes list: bring the pin into view, a share of the drawing round it
+  showNote(id: string, around = 0.25) {
+    const p = this.pins.find((q) => q.id === id);
+    if (!p) return;
+    const [x, y] = p.at;
+    this.showBox([x, y, x, y], around);
   }
 
   // Stacks open: towards the wanted ones, smoothly; while one moves, the next frame is requested
@@ -395,6 +415,10 @@ export class SheetView {
       x1 = Math.max(x1, it.box[2]); y1 = Math.max(y1, it.box[3]);
     }
     if (!isFinite(x0)) return;
+    this.showBox([x0, y0, x1, y1], around);
+  }
+
+  private showBox([x0, y0, x1, y1]: [number, number, number, number], around = 0) {
     const right = TIP_WIDTH + 2 * TIP_GAP;  // taken by the hint on the right
     const [vx0, vy0, vx1, vy1] = this.drawing.view;
     const grow = Math.max(0, Math.max(around * (vx1 - vx0) - (x1 - x0), around * (vy1 - vy0) - (y1 - y0)) / 2);
@@ -458,6 +482,7 @@ export class SheetView {
     this.paintMarks(ctx, skip);
     this.paintCounts(ctx);
     ctx.restore();
+    paintPins(ctx, this.pins, this.scale, view.get().noteOpen, this.font);
     // Scale bar in model mm (a sheet without a plan has none)
     const m = this.drawing.base.model?.[0];
     this.onZoom({ step: this.step, label: zoomLabel(this.step), pxPerMm: m ? this.scale * m : null });
@@ -520,11 +545,14 @@ export class SheetView {
       if (this.pinch.used) { this.stop(); return; }  // end of a pinch is not a click
       const click = this.drag && !this.drag.moved;
       this.stop();
-      if (click) this.select(this.objectAt(ev));
+      if (click) this.click(ev);
     });
     // A pinned hint stays when the canvas loses focus (a click in the side panel, on zoom or
     // layers): it is closed by ×, Esc, a click on empty space or a sheet switch
-    this.on("keydown", (ev) => { if (ev.key === "Escape") this.clearSelection(); });
+    this.on("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      if (view.get().noteDraft) view.set({ noteDraft: null }); else this.clearSelection();
+    });
     this.on("pointercancel", (ev) => { this.pinch.up(ev); this.stop(); });
     this.on("pointerleave", () => { this.hold(null, null); this.setHover(null); });
     // Double click zooms one step in at the click point; at the last step, the whole drawing
@@ -534,6 +562,53 @@ export class SheetView {
   private stop() {
     this.drag = null;
     this.canvas.classList.remove("drag");
+  }
+
+  // A click: a note pin opens its card (in and out of the notes mode); in the mode a point or a
+  // wall opens the composer at the click, anything else does nothing; out of it — the selection
+  private click(ev: MouseEvent) {
+    const { x, y, mx, my } = this.toSheet(ev);
+    const pin = pinAt(this.pins, mx, my, this.scale);
+    if (pin) { view.set({ noteOpen: pin, noteDraft: null }); return; }
+    if (!view.get().noteMode) { this.select(this.objectAt(ev)); return; }
+    const key = this.noteTarget(ev);
+    const model = this.drawing.base.model;
+    if (!key || !model || !this.page.stage) { view.set({ noteDraft: null }); return; }
+    view.set({ noteDraft: { key, sheet: this.page.stage, at: { plan: roundMm(toModel(model, [mx, my])) }, x, y } });
+  }
+
+  // What takes a note pin under the cursor (notes mode): only points and walls (shared/notes.ts,
+  // anchorKey) — cables, boxes, devices, the panel and openings do not react. Walls are found by
+  // their area too (the plan page's areas): hatching alone is hard to hit
+  private noteTarget(ev: MouseEvent): string | null {
+    const { x, y, mx, my } = this.toSheet(ev);
+    const tol = 4 / this.scale;
+    const { ctx } = this;
+    const k = this.dpr * this.scale;
+    ctx.setTransform(k, 0, 0, k, this.dpr * this.ox, this.dpr * this.oy);
+    let best: { o: string; area: number } | null = null;
+    for (const it of this.items) {
+      const key = anchorKey(it.o);
+      if (key !== it.o || !this.shown(it.l) || !this.inView(it) || !inBox(it.box, mx, my, tol)) continue;
+      if (this.stackOf.has(key) && (this.opens.get(this.stackOf.get(key)!.key) ?? 0) < 0.5) continue;
+      const area = (it.box[2] - it.box[0] + tol) * (it.box[3] - it.box[1] + tol);
+      if (best && area >= best.area) continue;
+      ctx.lineWidth = 2 * tol;
+      const px = x * this.dpr, py = y * this.dpr;
+      const hit = area < 25 || (it.k === "f"
+        ? ctx.isPointInPath(it.path, px, py) || ctx.isPointInStroke(it.path, px, py)
+        : ctx.isPointInStroke(it.path, px, py));
+      if (hit) best = { o: key, area };
+    }
+    if (best) return best.o;
+    if (!this.shown("A-WALL")) return null;
+    for (const pg of this.drawing.pages) {
+      if (!pg.areas) continue;
+      const { f, dx, dy } = shiftOf(pg, this.drawing.base);
+      const hit = Object.entries(pg.areas).find(([, rings]) => inRings(rings, (mx - dx) / f, (my - dy) / f));
+      if (hit && anchorKey(hit[0]) === hit[0]) return hit[0];
+    }
+    return null;
   }
 
   // Object under the cursor: candidates by bounding box, then an exact path check; the smaller one wins
@@ -567,6 +642,22 @@ export class SheetView {
   }
 
   private pick(ev: MouseEvent) {
+    // The notes mode: only what takes a pin lights up, and no hint; a pin shows a hand
+    if (view.get().noteMode) {
+      const { mx, my } = this.toSheet(ev);
+      const pin = pinAt(this.pins, mx, my, this.scale);
+      this.canvas.style.cursor = pin ? "pointer" : "crosshair";
+      const o = pin ? null : this.noteTarget(ev);
+      if (o !== view.get().hover || view.get().tip) view.set({ hover: o, tip: null });
+      return;
+    }
+    // A pin covers what is under it: no hover, no hint
+    if (this.pins.length) {
+      const { mx, my } = this.toSheet(ev);
+      const pin = pinAt(this.pins, mx, my, this.scale);
+      this.canvas.style.cursor = pin ? "pointer" : "";
+      if (pin) { this.setHover(null); return; }
+    }
     const o = this.objectAt(ev);
     this.hold(o, ev);
     this.setHover(o);

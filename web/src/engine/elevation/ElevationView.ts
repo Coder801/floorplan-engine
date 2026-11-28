@@ -11,8 +11,10 @@
 // scales, its cut edge drawn as a wave.
 // Hovered and pinned items go on top of everything else (badges and symbols are drawn last).
 
+import { paintPins, pinAt, type Pin } from "@/engine/sheet/notes";
 import { Pinch } from "@/engine/sheet/pinch";
 import { FIT_SHRINK } from "@/shared/consts";
+import { wallOf } from "@/shared/notes";
 import { gridStep, paintGrid } from "@/engine/sheet/grid";
 import { palette, refreshPalette, screenColor } from "@/shared/palette";
 import { view } from "@/shared/store";
@@ -20,6 +22,7 @@ import type { ElevWall, Elevation, PipeKind, XY } from "@/shared/types";
 import { clampStep, Glide, LAST_STEP, PinchSteps, RAIL_PX, WheelSteps, type Zoom, ZOOM_STEPS, zoomLabel } from "@/shared/zoom";
 import { apply, flatToIso, invert, isoBounds, isoScene, wallOutline, type Affine, type IsoScene, type Mat } from "./iso";
 import { badgePlaces, handleSpan, HANDLE, leader, spread, type Rect } from "./layout";
+import { wallMm, wallPins } from "./notes";
 
 const PAD = 20;            // px around the elevation
 const RULER_X = 64;        // px below the floor: offsets
@@ -50,7 +53,7 @@ const CHASE = "#e4ded3", CHASE_LOW = "#cfe3f3", BOX = "#b3261e", LOW_INK = "#1f6
 // Plumbing: network colours, as on the "Plumbing" sheet (drawing/plumbing.COLORS)
 export const WATER: Record<PipeKind, string> = { cold: "#1f77b4", hot: "#d62728", sewer: "#8c564b" };
 
-interface Hit { key: string; r: Rect; inv: Affine | null }  // inv: screen → flat wall view
+interface Hit { key: string; r: Rect; inv: Affine | null; main: boolean }  // inv: screen → flat wall view; main: of the elevation wall, not the neighbour
 
 export type ElevMode = "flat" | "iso";
 
@@ -85,6 +88,15 @@ export class ElevationView {
   private readonly font: string;
   private readonly cleanup: (() => void)[] = [];
   private readonly pinch = new Pinch();
+  // Notes (docs/notes-mode.md): the stage of the elevations sheet (the anchor's sheet), the pins
+  // on screen px of the last frame; the
+  // elevation wall's own drawing — whether it is being painted, its point blocks, screen → flat
+  private stage: string | null = null;
+  private pins: Pin[] = [];
+  private painting = false;
+  private blocks = new Map<string, Rect>();
+  private mainInv: Affine | null = null;
+  private mainT: Affine | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly wrap: HTMLElement,
               private data: Elevation, private withMap: boolean, mode: ElevMode = "flat") {
@@ -97,13 +109,19 @@ export class ElevationView {
     let seen: unknown[] = [];
     this.cleanup.push(view.subscribe(() => {
       const s = view.get();
-      const now = [s.hover, s.lit, s.pinned, s.themeTick, s.wallLayers];
+      const now = [s.hover, s.lit, s.pinned, s.themeTick, s.wallLayers, s.notes, s.notesClosed, s.noteMode, s.noteOpen];
       if (now.some((v, i) => v !== seen[i])) { seen = now; this.draw(); }
     }));
     this.bind();
   }
 
   destroy() { for (const f of this.cleanup) f(); }
+
+  // Notes: the stage of the sheet (the anchor's sheet)
+  setNotes(stage: string | null) {
+    this.stage = stage;
+    this.draw();
+  }
 
   setData(data: Elevation, withMap: boolean, mode: ElevMode) {
     this.data = data; this.withMap = withMap;
@@ -207,8 +225,11 @@ export class ElevationView {
         this.draw();
         return;
       }
-      const key = this.hitAt(ev);
-      this.canvas.style.cursor = key ? "pointer" : "";
+      const r = this.canvas.getBoundingClientRect();
+      const pin = pinAt(this.pins, ev.clientX - r.left, ev.clientY - r.top, 1);
+      // The notes mode: only the wall and its points light up
+      const key = pin ? null : view.get().noteMode ? this.noteTarget(ev)?.key ?? null : this.hitAt(ev);
+      this.canvas.style.cursor = pin || (key && !view.get().noteMode) ? "pointer" : view.get().noteMode ? "crosshair" : "";
       if (key !== view.get().hover) view.set({ hover: key });
     });
     const end = () => { this.drag = null; this.canvas.classList.remove("drag"); };
@@ -219,7 +240,7 @@ export class ElevationView {
       this.down = null;
       end();
       if (!d || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 4) return;
-      view.set({ pinned: this.hitAt(ev) });
+      this.click(ev);
     });
     this.on("pointercancel", (ev) => { this.pinch.up(ev); end(); });
     this.on("pointerleave", () => { if (view.get().hover) view.set({ hover: null }); });
@@ -227,6 +248,55 @@ export class ElevationView {
     this.on("dblclick", (ev) => {
       const r = this.canvas.getBoundingClientRect();
       if (this.step >= LAST_STEP) this.fit(); else this.zoomStep(1, ev.clientX - r.left, ev.clientY - r.top);
+    });
+  }
+
+  // A click: a note pin opens its card; the notes mode — the composer on the wall or its point;
+  // otherwise it pins the object (the panel row) or unpins it
+  private click(ev: { clientX: number; clientY: number }) {
+    const r = this.canvas.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const pin = pinAt(this.pins, x, y, 1);
+    if (pin) { view.set({ noteOpen: pin, noteDraft: null }); return; }
+    if (!view.get().noteMode) { view.set({ pinned: this.hitAt(ev) }); return; }
+    const target = this.noteTarget(ev);
+    const wall = wallOf(this.data.key);
+    if (!target || !wall || !this.stage) { view.set({ noteDraft: null }); return; }
+    view.set({ noteDraft: { key: target.key, sheet: this.stage, at: { wall, x: target.at[0], y: target.at[1] }, x, y } });
+  }
+
+  // What takes a note pin under the cursor: a point of this wall, else the wall itself (its
+  // drawing from floor to ceiling); the neighbour in isometry, boxes, the panel and water do not.
+  // at — the click in wall mm
+  private noteTarget(ev: { clientX: number; clientY: number }): { key: string; at: XY } | null {
+    const r = this.canvas.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const wall = wallOf(this.data.key);
+    if (!wall) return null;
+    const [fx, fy] = this.mainInv ? apply(this.mainInv, x, y) : [x, y];
+    const at = wallMm(fx, fy, this.ox, this.oy, this.scale);
+    for (let k = this.hits.length - 1; k >= 0; k--) {
+      const h = this.hits[k];
+      if (!h.main || !h.key.startsWith("point:")) continue;
+      const [x0, y0, x1, y1] = h.r;
+      const [hx, hy] = h.inv ? apply(h.inv, x, y) : [x, y];
+      if (hx >= x0 - 3 && hx <= x1 + 3 && hy >= y0 - 3 && hy <= y1 + 3) return { key: h.key, at };
+    }
+    const d = this.data;
+    return at[0] >= 0 && at[0] <= d.length && at[1] >= 0 && at[1] <= d.height ? { key: `wall:${wall}`, at } : null;
+  }
+
+  // Note pins of this wall in screen px (engine/elevation/notes.ts): a point's pin on its drawn
+  // block, through the isometry of the wall when it is on
+  private placePins() {
+    const s = view.get();
+    const d = this.data;
+    const pins = wallPins(s.notes, d, s.notesClosed);
+    this.pins = pins.map((p) => {
+      const b = p.point ? this.blocks.get(p.point) : undefined;
+      const flat: XY = b ? [(b[0] + b[2]) / 2, b[1]] : [this.sx(p.at[0]), this.sy(p.at[1])];
+      const at = this.mainT ? apply(this.mainT, flat[0], flat[1]) : flat;
+      return { id: p.id, number: p.number, at, audience: p.audience, gone: p.gone, applied: p.applied, live: p.live, slot: p.slot };
     });
   }
 
@@ -249,8 +319,11 @@ export class ElevationView {
     this.hits = [];
     const d = this.data;
     if (!this.iso) ctx.fillRect(this.sx(0), this.sy(d.height), d.length * this.scale, d.height * this.scale);
+    this.blocks = new Map(); this.mainInv = null; this.mainT = null;
     if (this.iso) this.paintIso(this.iso, this.lit());
     else this.paintWall(d, this.lit(), { from: 0, to: d.length, outline: null, clip: false, rulers: "right", back: true, alpha: 1, shade: 0 });
+    this.placePins();
+    paintPins(ctx, this.pins, 1, view.get().noteOpen, this.font);
     this.onZoom({ step: this.step, label: zoomLabel(this.step), pxPerMm: this.scale });
   }
 
@@ -311,12 +384,13 @@ export class ElevationView {
     return out;
   }
 
-  private hit(key: string, r: Rect) { this.hits.push({ key, r, inv: this.inv }); }
+  private hit(key: string, r: Rect) { this.hits.push({ key, r, inv: this.inv, main: this.painting }); }
 
   // The wall in flat view px (in isometry, under the plane matrix): chases, edges, openings,
   // panel, dashes to the scales, boxes, points, scales, numbers. Highlighted items last, on top
   private paintWall(e: ElevWall, lit: Set<string>, o: WallOpts) {
     const { ctx } = this, d = this.data, s = this.scale;
+    this.painting = e === d;
     const x0 = this.sx(o.from), x1 = this.sx(o.to), floor = this.sy(0), ceil = this.sy(d.height), top = this.sy(d.top);
     const r = Math.max(SYMBOL_MM * s, MIN_R), pitch = Math.max(PITCH_MM * s, 2 * r + 1);
     // The cable goes into a block at its side (decision 2026-11-17): symbols are drawn no
@@ -517,6 +591,7 @@ export class ElevationView {
       const rect: Rect = [cx - half, cy - r, cx + half, cy + r];
       taken.push(rect);
       blocks.set(p.key, rect);
+      if (this.painting) this.blocks.set(p.key, rect);
       this.hit(p.key, rect);
     }
 
@@ -576,6 +651,12 @@ export class ElevationView {
         const cx = this.sx(p.x) + r + (pitch * ((p.block ?? p.posts) - 1)) / 2 + 3;
         this.text(String(p.n), cx, this.sy(p.y), LABEL_PX, BACK);
       }
+    }
+    // The notes mode: the wall under the cursor takes the pin, its outline lights up
+    const own = wallOf(d.key);
+    if (this.painting && own && lit.has(`wall:${own}`)) {
+      ctx.strokeStyle = palette.hl; ctx.lineWidth = 3;
+      ctx.strokeRect(x0, ceil, x1 - x0, floor - ceil);
     }
     ctx.restore();
   }
@@ -638,10 +719,14 @@ export class ElevationView {
         rulers: null, back: false, alpha: SIDE_ALPHA, shade: 0.1,
       }));
     }
-    this.onWall(iso.main.mat, () => this.paintWall(d, lit, {
-      from: 0, to: d.length, outline: wallOutline(iso.main, 0), clip: false,
-      rulers: iso.corner === "left" ? "right" : "left", back: true, alpha: 1, shade: 0.03,
-    }));
+    this.onWall(iso.main.mat, () => {
+      this.mainInv = this.inv;
+      this.mainT = flatToIso(iso.main.mat, this.scale, this.ox, this.oy);
+      this.paintWall(d, lit, {
+        from: 0, to: d.length, outline: wallOutline(iso.main, 0), clip: false,
+        rulers: iso.corner === "left" ? "right" : "left", back: true, alpha: 1, shade: 0.03,
+      });
+    });
   }
 
   // Offsets from the left corner under the floor, vertical, spread out; the occupied band

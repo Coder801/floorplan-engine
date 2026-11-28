@@ -3,18 +3,19 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDrawing } from "@/engine/sheet/drawing";
 import { resetSelection, view } from "@/shared/store";
-import { item, page } from "@/shared/testData";
+import { item, note, page } from "@/shared/testData";
 import type { Page, Scene } from "@/shared/types";
 import { SheetStage } from "./index";
 
 // The sheet is drawn by its canvas engine (engine/sheet/SheetView, tested on its own): here a
 // stand-in that records what the React side asks of it
-const sheets: { fit: ReturnType<typeof vi.fn>; zoomTo: ReturnType<typeof vi.fn>;
+const sheets: { fit: ReturnType<typeof vi.fn>; zoomTo: ReturnType<typeof vi.fn>; hasPin: ReturnType<typeof vi.fn>; showNote: ReturnType<typeof vi.fn>;
                 setPage: ReturnType<typeof vi.fn>; reveal: ReturnType<typeof vi.fn>;
                 destroy: ReturnType<typeof vi.fn>; setLegend: ReturnType<typeof vi.fn>; onZoom: (z: unknown) => void; page: Page }[] = [];
 vi.mock("@/engine/sheet/SheetView", () => ({
   SheetView: class {
     fit = vi.fn(); zoomTo = vi.fn(); setPage = vi.fn(); reveal = vi.fn(); destroy = vi.fn(); setLegend = vi.fn();
+    hasPin = vi.fn((id: string) => id === "n1"); showNote = vi.fn();
     onZoom = () => {}; page: Page;
     constructor(_c: unknown, _w: unknown, _d: unknown, p: Page) { this.page = p; sheets.push(this); }
   },
@@ -97,5 +98,25 @@ describe("SheetStage", () => {
     stage();
     expect(sheets.at(-1)!.reveal).toHaveBeenCalledWith("point:s1", 0.4);
     expect(view.get().goto).toBeNull();
+  });
+
+  it("notes: the toggle only with the right note and a plan; the mode changes the hint", async () => {
+    const user = userEvent.setup();
+    const plan = { ...wiring, model: [0.01, 10, 300] as [number, number, number] };
+    const { rerender, drawing } = stage({ page: plan });
+    expect(screen.queryByRole("button", { name: "Заметки" })).toBeNull();
+    rerender(<SheetStage page={plan} drawing={drawing} canNote />);
+    await user.click(screen.getByRole("button", { name: "Заметки" }));
+    expect(view.get().noteMode).toBe(true);
+    expect(screen.getByText(/режим заметок: нажмите на точку или стену/)).toBeInTheDocument();
+    act(() => view.set({ noteMode: false }));
+  });
+
+  it("from the notes list: the pin of the note comes into view", () => {
+    view.set({ notes: [note({ id: "n1", anchor: { key: "point:p1", sheet: "wiring", at: { plan: [0, 0] } } })], noteGoto: "n1" });
+    stage();
+    expect(sheets.at(-1)!.showNote).toHaveBeenCalledWith("n1");
+    expect(view.get().noteGoto).toBeNull();
+    view.set({ notes: [] });
   });
 });

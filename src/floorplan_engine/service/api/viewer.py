@@ -84,6 +84,8 @@ from floorplan_engine.service.api.viewer_db import (
     shown,
     wizard_body,
 )
+from floorplan_engine.service.api.viewer_notes import NoteIndex, install_note_routes
+from floorplan_engine.service.api.viewer_revisions import install_revision_routes
 from floorplan_engine.service.api.viewer_threads import ThreadCheck, install_thread_routes, no_check
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db.services import SERVICES
@@ -464,7 +466,10 @@ def create_viewer(
             return {"service": f"{BRAND} · API просмотра", "front": FRONT_HINT, "docs": "/docs"}
 
         install_db_routes(app, auth, store, root)
-        install_thread_routes(app, auth, project_finder(auth), check_thread)
+        notes = NoteIndex(store)  # the latest builds' elements: the pins and the notes' list
+        install_thread_routes(app, auth, project_finder(auth), check_thread, notes.drawn)
+        install_note_routes(app, auth, store, project_finder(auth), notes)
+        install_revision_routes(app, auth, store, project_finder(auth))
         return app
     if auth is not None:
         auth.folders = lambda: [p.name for p in project_folders(root)]

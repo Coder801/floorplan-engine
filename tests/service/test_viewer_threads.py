@@ -47,7 +47,7 @@ class Setup:
 
     def __init__(self, auth: Auth, tmp_path: Path) -> None:
         self.auth = auth
-        store = LocalObjectStore(tmp_path / "store")
+        self.store = store = LocalObjectStore(tmp_path / "store")
         self.tokens = {n: _login(auth, n) for n in ("a", "b", "client", "installer")}
         with auth.db() as db:
             a, b = acc.session_user(db, self.tokens["a"]), acc.session_user(db, self.tokens["b"])

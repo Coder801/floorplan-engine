@@ -8,11 +8,11 @@ import { ElevationStage } from "./index";
 
 // The elevation is drawn by its canvas engine (engine/elevation, tested on its own): here a
 // stand-in that records what the React side asks of it
-const views: { setData: ReturnType<typeof vi.fn>; zoomTo: ReturnType<typeof vi.fn>; fit: ReturnType<typeof vi.fn>;
+const views: { setData: ReturnType<typeof vi.fn>; setNotes: ReturnType<typeof vi.fn>; zoomTo: ReturnType<typeof vi.fn>; fit: ReturnType<typeof vi.fn>;
                destroy: ReturnType<typeof vi.fn>; onZoom?: (z: unknown) => void; mode: string }[] = [];
 vi.mock("@/engine/elevation/ElevationView", () => ({
   ElevationView: class {
-    setData = vi.fn(); zoomTo = vi.fn(); fit = vi.fn(); destroy = vi.fn(); onZoom?: (z: unknown) => void; mode: string;
+    setData = vi.fn(); zoomTo = vi.fn(); fit = vi.fn(); destroy = vi.fn(); setNotes = vi.fn(); onZoom?: (z: unknown) => void; mode: string;
     constructor(_c: unknown, _p: unknown, _e: unknown, _m: unknown, mode: string) { this.mode = mode; views.push(this); }
   },
 }));
@@ -61,5 +61,15 @@ describe("ElevationStage", () => {
     act(() => view.set({ pinned: "point:p1" }));
     expect(screen.queryByText("Коробка К1")).toBeNull();
     act(() => view.set({ pinned: null }));
+  });
+
+  it("notes: the same toggle; the canvas gets the sheet of the anchor", async () => {
+    const user = userEvent.setup();
+    const page: Page = { name: "09 Развёртки", format: "A3", size: [420, 297], background: "#fff", items: [], stage: "elevations" };
+    render(<ElevationStage elevation={elevation()} withMap={false} page={page} canNote />);
+    expect(views.at(-1)!.setNotes).toHaveBeenLastCalledWith("elevations");
+    await user.click(screen.getByRole("button", { name: "Заметки" }));
+    expect(screen.getByText(/режим заметок/)).toBeInTheDocument();
+    act(() => view.set({ noteMode: false }));
   });
 });

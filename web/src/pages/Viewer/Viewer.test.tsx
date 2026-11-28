@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSelection, view } from "@/shared/store";
 import { fail, stubApi } from "@/shared/testApi";
-import { overview, page, pricePage, project, question, summary, variants } from "@/shared/testData";
+import { note, overview, page, pricePage, project, question, revision, revisionList, summary, variants } from "@/shared/testData";
 import type { ManifestPage, Page, SideTable } from "@/shared/types";
 import { FORMAT_VERSION } from "@/shared/version";
 import { Viewer, unresolved } from "./index";
@@ -190,6 +190,67 @@ describe("Viewer", () => {
     expect(screen.getByRole("dialog", { name: "Распаечные коробки" })).toBeInTheDocument();
   });
 
+  it("an older revision from the address: its sheets, read only, back to the current state", async () => {
+    const user = userEvent.setup();
+    const list = revisionList({ revisions: [revision(), revision({ number: 2, name: "v2", label: "Правки заказчика", current: true })], fixed: true });
+    const sent = serve({
+      [`GET ${P}`]: project({ work: true, report: { questions: [question()], issues: [] } }),
+      [`GET ${P}/revisions`]: list,
+      [`GET ${P}/sheets?revision=1`]: manifest(),
+      [`GET ${P}/sheets/0?revision=1`]: page({ name: "План v1" }),
+      [`GET ${P}/threads?kind=note`]: fail(404, "нет"),
+    });
+    window.history.replaceState(null, "", "/?revision=1#p1");
+    render(<Viewer />);
+    expect(await screen.findByText("Вы смотрите редакцию v1 — только просмотр.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Редакция: v1" })).toBeInTheDocument();
+    // Nothing that writes: no questions panel, no tasks tab
+    expect(screen.queryByRole("radio", { name: /Вопросы/ })).toBeNull();
+    const tabs = screen.getByRole("navigation", { name: "Листы" });
+    expect(within(tabs).queryByRole("button", { name: "Задачи" })).toBeNull();
+    await user.click(within(tabs).getByRole("button", { name: "План" }));
+    expect(await screen.findByText("Чертёж: План v1")).toBeInTheDocument();
+    expect(sent.some((r) => r.path === `${P}/sheets/0`)).toBe(false);
+    // «К текущей»: the address loses the revision, the current sheets are read
+    await user.click(screen.getByRole("button", { name: "К текущей" }));
+    expect(await screen.findByText("Чертёж: План")).toBeInTheDocument();
+    expect(location.search).toBe("");
+    expect(screen.queryByText(/только просмотр/)).toBeNull();
+    expect(screen.getByRole("radio", { name: "Вопросы: открытых 1" })).toBeInTheDocument();
+  });
+
+  it("an older revision without a build: the studio rebuilds it", async () => {
+    const user = userEvent.setup();
+    let built = false;
+    const v1 = () => revision({ built, artifact: built });
+    const sent = serve({
+      [`GET ${P}/revisions`]: () => revisionList({ revisions: [v1()] }),
+      [`POST ${P}/revisions/1/build`]: () => { built = true; return v1(); },
+      [`GET ${P}/sheets?revision=1`]: manifest(),
+      [`GET ${P}/sheets/0?revision=1`]: page({ name: "План v1" }),
+    });
+    localStorage.setItem("place:p1", JSON.stringify({ sheet: 0, estimate: false, info: false, work: false }));
+    window.history.replaceState(null, "", "/?revision=1#p1");
+    render(<Viewer />);
+    expect(await screen.findByText("У редакции v1 нет сборки — листы появятся после пересборки.")).toBeInTheDocument();
+    expect(sent.some((r) => r.path.startsWith(`${P}/sheets`))).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Пересобрать" }));
+    expect(await screen.findByText("Чертёж: План v1")).toBeInTheDocument();
+    expect(sent.some((r) => r.method === "POST" && r.path === `${P}/revisions/1/build`)).toBe(true);
+  });
+
+  it("the folder viewer has no revisions: no list, the parameter is ignored", async () => {
+    const sent = serve({ [`GET ${P}/revisions`]: fail(404, "Not Found") });
+    window.history.replaceState(null, "", "/?revision=1#p1");
+    render(<Viewer />);
+    // The overview is drawn again once the sheets are read (the Boundary key): wait for the sheets
+    await waitFor(() => expect(sent.some((r) => r.path === `${P}/sheets`)).toBe(true));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Общие сведения" })).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /Редакция/ })).toBeNull();
+    expect(screen.queryByText(/только просмотр/)).toBeNull();
+    expect(sent.some((r) => r.path.includes("revision=1"))).toBe(false);
+  });
+
   it("counts the unresolved questions", () => {
     expect(unresolved(null)).toBe(0);
     expect(unresolved(project({ report: { questions: [question(), question({ id: "q2", state: "answered" }), question({ id: "q3", state: "text" })], issues: [] } }))).toBe(2);
@@ -275,5 +336,31 @@ describe("Viewer: the client tour", () => {
     expect(await screen.findByRole("dialog", { name: "Это ваш проект" })).toBeInTheDocument();
     expect(window.location.search).toBe("");
     expect(window.location.hash).toBe("#p1");
+  });
+
+  it("notes on sheets (database): the panel tab with its count, a pin click opens the card, the studio redraws", async () => {
+    const user = userEvent.setup();
+    const n = note({ id: "n1", waiting_for_you: true });
+    const sent = serve({
+      [`GET ${P}`]: project({ work: true, notes_applied: 2, can: { choose_variant: true, answer: true, review: true, note: true } }),
+      [`GET ${P}/threads?kind=note`]: { threads: [n], waiting_for_you: 1 },
+      [`GET ${P}/threads/n1`]: { ...n, previous: [] },
+      [`POST ${P}/notes/redraw`]: fail(409, "дождитесь проверки заметок: ИИ ещё правит модель"),
+    });
+    location.hash = "#p1";
+    render(<Viewer />);
+    const tab = await screen.findByRole("radio", { name: "Заметки: открытых 1" });
+    expect(view.get().notes.map((x) => x.id)).toEqual(["n1"]);
+    // A pin on the canvas sets the open note: the panel opens on it
+    act(() => view.set({ noteOpen: "n1" }));
+    const drawer = await screen.findByRole("dialog", { name: "Заметки" });
+    expect(tab).toBeChecked();
+    expect(await within(drawer).findByText("Сдвиньте розетку на 200 вправо", { selector: "div" })).toBeInTheDocument();
+    // The studio's band: what waits for the redraw, a refusal in its text
+    expect(screen.getByText("Правок ждут перерисовки: 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Перерисовать чертёж" }));
+    expect(await screen.findByText(/дождитесь проверки заметок/)).toBeInTheDocument();
+    expect(sent.some((r) => r.method === "POST" && r.path === `${P}/notes/redraw`)).toBe(true);
+    act(() => view.set({ noteOpen: null }));
   });
 });

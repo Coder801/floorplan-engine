@@ -4,6 +4,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { WallMode } from "./consts";
+import type { Note, NoteDraft } from "./notes";
 
 export interface Tip {
   key: string;
@@ -53,6 +54,15 @@ export interface ViewState {
   electricalView: ElectricalView;   // what the electrical sheet shows (engine/sheet/views.ts)
   cables: boolean;                  // full wiring layers (off in the simple interface mode, shared/mode.ts: no lines on the point views, no labels on wiring)
   wallLayers: WallLayers;           // what is visible on the elevation (the eye in the "On the wall" table)
+  // Notes on sheets (shared/notes.ts; the database viewer only): the project's notes for the pins,
+  // the notes mode (a click puts a pin), closed and resolved pins shown, the note whose card is
+  // open, the composer at the click, a note to bring into view (from the list)
+  notes: Note[];
+  noteMode: boolean;
+  notesClosed: boolean;
+  noteOpen: string | null;
+  noteDraft: NoteDraft | null;
+  noteGoto: string | null;
 }
 
 type Listener = () => void;
@@ -62,6 +72,7 @@ let state: ViewState = {
   hidden: new Set(), extra: new Set(), show3d: false, wallMode: "cut",
   filter3d: { groups: null, room: null }, themeTick: 0, goto: null, electricalView: "sockets", cables: true,
   wallLayers: { electrical: true, water: true },
+  notes: [], noteMode: false, notesClosed: false, noteOpen: null, noteDraft: null, noteGoto: null,
 };
 const listeners = new Set<Listener>();
 
@@ -85,7 +96,12 @@ export function useView<T>(pick: (s: ViewState) => T): T {
 // keep3d means another tab of the same drawing: 3D and its filter stay, the layers change
 export function resetSelection(keep3d = false) {
   view.set({
-    hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null,
+    hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null, noteDraft: null,
     ...(keep3d ? {} : { show3d: false, filter3d: { groups: null, room: null } }),
   });
+}
+
+// The notes mode on or off (widgets/NoteMode): a pinned hint and the selection go, they do not belong to it
+export function setNoteMode(on: boolean) {
+  view.set({ noteMode: on, noteDraft: null, pinned: null, selected: null, neighbors: null, tip: null, hover: null });
 }

@@ -1,7 +1,8 @@
 // Drawing area: the sheet in canvas (SheetView) or the wiring 3D, options at the top right, the hint below.
 // Sheets with a plan share one drawing (drawing): a tab changes layers, the canvas and zoom stay.
 // Routes are shown as the build computed them: there is no route editing in the viewer
-// (decision 2026-11-16).
+// (decision 2026-11-16). Notes on sheets (docs/notes-mode.md): with the right note — the «Notes»
+// toggle (widgets/NoteMode, key C); the pins and the clicks of the mode are the canvas's.
 
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +25,7 @@ import { ScaleBar } from "@/ui/ScaleBar";
 import { ZoomRail } from "@/ui/ZoomRail";
 import { Filter3D } from "@/widgets/Filter3D";
 import { Legend } from "@/widgets/Legend";
+import { NoteMode } from "@/widgets/NoteMode";
 import type { Scene3DApi } from "@/widgets/Scene3D";
 import { Tip } from "@/widgets/Tip";
 
@@ -44,9 +46,10 @@ interface Props {
   onWall?: (key: string) => void;  // open the elevation of a wall
   // The lighting view: "Wiring | Links" over the drawing; null when it is not the lighting view
   lightMode?: { mode: LightMode; onMode: (mode: LightMode) => void } | null;
+  canNote?: boolean;             // notes on sheets: the right note (Project.can.note)
 }
 
-export function SheetStage({ page, drawing, language, download, onWall, lightMode }: Props) {
+export function SheetStage({ page, drawing, language, download, onWall, lightMode, canNote = false }: Props) {
   const { t } = useTranslation();
   const wrap = useRef<HTMLElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -116,11 +119,22 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
     sheet.current.reveal(goto.key, goto.around);
   }, [drawing, page, goto, layerOf]);
 
+  // From the notes list: the pin of the note comes into view once its sheet is here
+  const noteGoto = useView((s) => s.noteGoto);
+  const notes = useView((s) => s.notes);
+  useEffect(() => {
+    const sv = sheet.current;
+    if (!noteGoto || !sv) return;
+    if (sv.hasPin(noteGoto)) { sv.showNote(noteGoto); view.set({ noteGoto: null }); }
+    else if (notes.find((n) => n.id === noteGoto)?.anchor.sheet === page.stage) view.set({ noteGoto: null });
+  }, [drawing, page, index, noteGoto, notes]);
+  const noteMode = useView((s) => s.noteMode) && canNote;
+
   const toggle3d = () => view.set({ show3d: !show3d });
 
   const fit = () => (in3d ? scene.current?.fit() : sheet.current?.fit());
 
-  let hint = `${page.format || ""} · ${t("sheet.hint")}`;
+  let hint = noteMode ? t("notes.modeHint") : `${page.format || ""} · ${t("sheet.hint")}`;
   if (in3d) {
     const a = scene3d!.assumed, notes = [];
     if (a.ceiling) notes.push(t("sheet.ceiling3d", { h: scene3d!.ceiling }));
@@ -153,6 +167,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
               ))}
             </ButtonGroup>
           )}
+          {canNote && !in3d && page.model && <NoteMode />}
           {scene3d && (
             <ButtonGroup>
               <GroupButton pressed={in3d} onClick={toggle3d} title={t("sheet.title3d")}>3D</GroupButton>

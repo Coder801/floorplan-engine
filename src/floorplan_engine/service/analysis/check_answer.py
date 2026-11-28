@@ -6,6 +6,12 @@ No database here: the service (service/answer_check.py) gathers the input (Check
 module makes the prompt, parses the envelope (parse_verdict) and makes the backends — the same
 ones as the analyzer (llm_analyzer: `claude -p` by subscription or the API by key), with their own
 JSON schema and without the sources. The core checks what comes back, as after a round.
+
+The edit by a note on a sheet (docs/notes-mode.md, «Правка ИИ») is a second task of the same
+kind: the studio accepted a message of a note, the model changes electrical.yaml by it
+(analyzer_prompt.md, «Правка по заметке»). The same envelope, but an unsatisfied verdict has a
+`question` to the note's author instead of a follow-up question (NoteInput, note_prompt,
+parse_note_verdict, NOTE_SCHEMA).
 """
 
 from __future__ import annotations
@@ -14,6 +20,8 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
+
+import yaml
 
 from floorplan_engine.model.furniture import FURNITURE_FILE
 from floorplan_engine.model.plumbing import PLUMBING_FILE
@@ -27,6 +35,7 @@ from floorplan_engine.service.analysis.llm_analyzer import (
 from floorplan_engine.validation.issues import ELECTRICAL_FILE, ROOM_FILE
 
 TASK = "Проверка ответа"  # the first words of the prompt: the section of the rules
+NOTE_TASK = "Правка по заметке"
 VERDICTS = ("satisfied", "unsatisfied")
 AUDIENCES = ("studio", "client", "installer")
 SEVERITIES = ("critical", "major", "minor")
@@ -77,6 +86,34 @@ CHECK_SCHEMA: dict[str, Any] = {
         "followup": {"anyOf": [{"type": "null"}, _FOLLOWUP]},
     },
     "required": ["verdict", "reason", "changes", "files", "followup"],
+    "additionalProperties": False,
+}
+
+
+# A note changes the points and their links: electrical.yaml; the plan is shown, not written
+NOTE_FILES = (ELECTRICAL_FILE,)
+NOTE_SHOWN = (ROOM_FILE, ELECTRICAL_FILE)
+NOTE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "verdict": {"type": "string", "enum": list(VERDICTS)},
+        "reason": {"type": "string"},
+        "changes": {"type": "array", "items": {"type": "string"}},
+        "files": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "enum": list(NOTE_FILES)},
+                    "content": {"type": "string"},
+                },
+                "required": ["name", "content"],
+                "additionalProperties": False,
+            },
+        },
+        "question": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+    },
+    "required": ["verdict", "reason", "changes", "files", "question"],
     "additionalProperties": False,
 }
 
@@ -138,6 +175,30 @@ class Verdict:
     changes: list[str]
     files: dict[str, str]
     followup: Followup | None = None
+    question: str | None = None  # a note: the question to its author when not satisfied
+
+
+@dataclass(frozen=True)
+class NoteInput:
+    """A note the studio accepted: its anchor, its thread and the model (NOTE_SHOWN)."""
+
+    number: int
+    author: str  # the side of the note's author: studio | client | installer
+    anchor_key: str  # point:<id> | wall:<room>.<wall>
+    anchor_sheet: str
+    anchor_at: dict[str, Any]
+    messages: list[Said]
+    accepted: str
+    files: dict[str, str] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def writable(self) -> tuple[str, ...]:
+        return NOTE_FILES
+
+    @property
+    def element(self) -> str:
+        return note_element(self.files, self.anchor_key)
 
 
 def stage_files(stage: str | None) -> tuple[str, ...]:
@@ -179,6 +240,97 @@ def check_prompt(inp: CheckInput) -> str:
         parts.append("Файлов этапа в модели нет.")
     if inp.errors:
         parts.append("Ошибки проверки текущей модели (до ответа):\n" + "\n".join(inp.errors))
+    return "\n\n".join(parts)
+
+
+def _rows(data: Any, key: str) -> list[dict[str, Any]]:
+    rows = data.get(key) if isinstance(data, dict) else None
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def _load(text: str | None) -> Any:
+    try:
+        return yaml.safe_load(text or "")
+    except yaml.YAMLError:
+        return None
+
+
+def note_element(files: dict[str, str], key: str) -> str:
+    """The YAML of a note's element: a point whole; a wall with its points and LED strips. ""
+    — the model has no such element (removed, renamed)."""
+    kind, _, rest = key.partition(":")
+    electrical = _load(files.get(ELECTRICAL_FILE))
+    found: dict[str, Any] = {}
+    if kind == "point":
+        found = {"points": [p for p in _rows(electrical, "points") if p.get("id") == rest]}
+    elif kind == "wall" and "." in rest:
+        room_id, wall_id = rest.rsplit(".", 1)
+        room = next(
+            (r for r in _rows(_load(files.get(ROOM_FILE)), "rooms") if r.get("id") == room_id),
+            None,
+        )
+        wall = next((w for w in _rows(room, "walls") if w.get("id") == wall_id), None)
+        if wall is not None:
+            on = [
+                r
+                for r in _rows(electrical, "points")
+                if r.get("room") == room_id and r.get("wall") == wall_id
+            ]
+            strips = [
+                r
+                for r in _rows(electrical, "led_strips")
+                if r.get("room") == room_id and r.get("wall") == wall_id
+            ]
+            found = {"room": room_id, "wall": wall, "points": on}
+            if strips:
+                found["led_strips"] = strips
+    if not any(found.get(k) for k in ("points", "wall")):
+        return ""
+    return yaml.safe_dump(found, allow_unicode=True, sort_keys=False)
+
+
+def _where(at: dict[str, Any]) -> str:
+    if "plan" in at:
+        x, y = at["plan"]
+        return f"на плане x = {x:g}, y = {y:g} мм модели"
+    return (
+        f"на стене {at.get('wall')}: {at.get('x', 0):g} мм от левого угла, "
+        f"{at.get('y', 0):g} мм от пола"
+    )
+
+
+def note_prompt(inp: NoteInput) -> str:
+    """The first message of a note's edit: the note, its anchor and the element, the thread, the
+    accepted message, the model and its errors."""
+    parts = [
+        f"{NOTE_TASK}.",
+        "Заметка:\n"
+        + "\n".join(
+            [
+                f"номер: {inp.number}",
+                f"автор: {inp.author}",
+                f"якорь: {inp.anchor_key}",
+                f"лист: {inp.anchor_sheet}",
+                f"место нажатия: {_where(inp.anchor_at)}",
+            ]
+        ),
+    ]
+    element = inp.element
+    if element:
+        parts.append(f"Элемент в модели:\n{element}")
+    else:
+        parts.append("Элемента в модели нет: его удалили или переименовали.")
+    said = [
+        f"- [{_who(m)}]{' (принято студией)' if m.accepted else ''}: {m.text}" for m in inp.messages
+    ]
+    parts.append("Сообщения заметки, по порядку:\n" + ("\n".join(said) or "- нет"))
+    parts.append(f"Принятое сообщение:\n{inp.accepted}")
+    parts.append(f"Файлы, которые можно менять: {', '.join(inp.writable)}.")
+    if inp.files:
+        parts.append("Текущая модель:")
+        parts += [f"--- {name}\n{text}" for name, text in inp.files.items()]
+    if inp.errors:
+        parts.append("Ошибки проверки текущей модели (до правки):\n" + "\n".join(inp.errors))
     return "\n\n".join(parts)
 
 
@@ -226,14 +378,7 @@ def parse_verdict(raw: Any) -> Verdict:
     verdict = data.get("verdict")
     if verdict not in VERDICTS:
         raise CheckError(f"ответ ИИ: verdict — {' | '.join(VERDICTS)}, а не {verdict!r}")
-    files: dict[str, str] = {}
-    for f in data.get("files") or []:
-        if not isinstance(f, dict) or not isinstance(f.get("content"), str):
-            raise CheckError("ответ ИИ: в files нужны name и content")
-        name = f.get("name")
-        if name not in CHECK_FILES:
-            raise CheckError(f"ответ ИИ: файл {name!r} в проверке ответа не пишется")
-        files[str(name)] = f["content"]
+    files = _files(data, CHECK_FILES, "проверке ответа")
     changes = [str(c) for c in data.get("changes") or [] if str(c).strip()]
     followup = _followup(data.get("followup"))
     satisfied = verdict == "satisfied"
@@ -248,17 +393,56 @@ def parse_verdict(raw: Any) -> Verdict:
     )
 
 
+def _files(data: dict[str, Any], allowed: tuple[str, ...], what: str) -> dict[str, str]:
+    files: dict[str, str] = {}
+    for f in data.get("files") or []:
+        if not isinstance(f, dict) or not isinstance(f.get("content"), str):
+            raise CheckError("ответ ИИ: в files нужны name и content")
+        name = f.get("name")
+        if name not in allowed:
+            raise CheckError(f"ответ ИИ: файл {name!r} в {what} не пишется")
+        files[str(name)] = f["content"]
+    return files
+
+
+def parse_note_verdict(raw: Any) -> Verdict:
+    """The envelope of a note's edit: as parse_verdict, but an unsatisfied verdict needs a
+    `question` to the author; only NOTE_FILES are written."""
+    data = _envelope(raw)
+    verdict = data.get("verdict")
+    if verdict not in VERDICTS:
+        raise CheckError(f"ответ ИИ: verdict — {' | '.join(VERDICTS)}, а не {verdict!r}")
+    files = _files(data, NOTE_FILES, "правке по заметке")
+    changes = [str(c) for c in data.get("changes") or [] if str(c).strip()]
+    question = str(data.get("question") or "").strip() or None
+    satisfied = verdict == "satisfied"
+    if not satisfied and question is None:
+        raise CheckError("ответ ИИ: правки нет, но и вопроса автору (question) нет")
+    return Verdict(
+        satisfied,
+        str(data.get("reason") or "").strip(),
+        changes if satisfied else [],
+        files if satisfied else {},
+        question=None if satisfied else question,
+    )
+
+
 def make_check_backend(
-    kind: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT
+    kind: str,
+    model: str = DEFAULT_MODEL,
+    effort: str = DEFAULT_EFFORT,
+    schema: dict[str, Any] | None = None,
 ) -> Callable[[], Backend]:
     """A new backend for every check (it holds the conversation): claude-code — subscription,
-    api — key. No sources: the thread and the model are the whole input."""
+    api — key. No sources: the thread and the model are the whole input. schema — the envelope:
+    CHECK_SCHEMA by default, NOTE_SCHEMA for the edits by notes."""
+    shape = schema or CHECK_SCHEMA
     if kind == "claude-code":
         return lambda: ClaudeCodeBackend(
-            model=model, effort=effort, max_budget_usd=2.0, schema=CHECK_SCHEMA, sources=False
+            model=model, effort=effort, max_budget_usd=2.0, schema=shape, sources=False
         )
     if kind == "api":
         return lambda: ApiBackend(
-            model=model, effort=effort, max_tokens=32000, schema=CHECK_SCHEMA, sources=False
+            model=model, effort=effort, max_tokens=32000, schema=shape, sources=False
         )
     raise ValueError(f"проверка ответа: claude-code | api, а не {kind}")

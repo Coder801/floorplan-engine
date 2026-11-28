@@ -3,8 +3,8 @@
 import i18n from "@/shared/i18n";
 import type { Answer } from "./questions";
 import type {
-  AccessCodeRole, AccessDays, FeedbackBody, Manifest, Page, PricePage, Project, ProjectGuestRole, ProjectSummary, SpliceMethod, StudioAccess, WorkDomain,
-  WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
+  AccessCodeRole, AccessDays, FeedbackBody, Manifest, Page, PricePage, Project, ProjectGuestRole, ProjectSummary, Revision, RevisionList, SpliceMethod,
+  StudioAccess, WorkDomain, WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
 } from "./types";
 import { FORMAT_VERSION } from "./version";
 
@@ -24,17 +24,47 @@ export const base = (key: string) => `/api/projects/${encodeURIComponent(key)}`;
 export const isProject = (p: { id: string; name: string }, key: string | null) =>
   key !== null && (p.id === key || p.name === key);
 
+// An older revision is read at the same addresses with ?revision=N (read only); null — the current build
+export const withRevision = (url: string, revision: number | null | undefined) =>
+  (revision == null ? url : `${url}${url.includes("?") ? "&" : "?"}revision=${revision}`);
+
 export const listProjects = () => get<ProjectSummary[]>("/api/projects");
 export const getProject = (name: string) => get<Project>(base(name));
 // This page would draw sheets of another format version wrongly, so say so right away
-export async function getManifest(name: string): Promise<Manifest> {
-  const m = await get<Manifest>(`${base(name)}/sheets`);
+export async function getManifest(name: string, revision: number | null = null): Promise<Manifest> {
+  const m = await get<Manifest>(withRevision(`${base(name)}/sheets`, revision));
   if (m.version !== FORMAT_VERSION) {
     throw new Error(i18n.t("api.format", { version: m.version, supported: FORMAT_VERSION }));
   }
   return m;
 }
-export const getPage = (name: string, index: number) => get<Page>(`${base(name)}/sheets/${index}`);
+export const getPage = (name: string, index: number, revision: number | null = null) =>
+  get<Page>(withRevision(`${base(name)}/sheets/${index}`, revision));
+
+// --- Revisions (docs/service-api.md, «Просмотр: редакции»): the database viewer only ---------
+// The folder viewer has no such address (404): null, and the page shows no revision list. Any
+// other failure is null too — the list is a convenience, the project opens without it
+
+export async function getRevisions(name: string): Promise<RevisionList | null> {
+  try {
+    const r = await fetch(`${base(name)}/revisions`);
+    return r.ok ? ((await r.json()) as RevisionList) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function revisionCall(path: string, body: unknown): Promise<Revision> {
+  const r = await fetch(path, json("POST", body));
+  if (!r.ok) throw new Error(`${r.status}: ${await detail(r)}`);
+  return (await r.json()) as Revision;
+}
+// The studio fixes the latest model version as the next revision (it may build it first)
+export const fixRevision = (name: string, label: string) =>
+  revisionCall(`${base(name)}/revisions`, label.trim() ? { label: label.trim() } : {});
+// The studio rebuilds an older revision with today's code: no new model version
+export const buildRevision = (name: string, revision: number) =>
+  revisionCall(`${base(name)}/revisions/${revision}/build`, undefined);
 
 export async function getText(path: string): Promise<string> {
   const r = await fetch(path);

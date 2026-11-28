@@ -23,9 +23,10 @@ interface Props {
   // Project key for the estimate for print; null: the project is not built; missing: no such item
   // (the electrical service is off)
   report?: string | null;
+  revision?: number | null;     // an older revision the estimate is of (read only); missing — the current build
 }
 
-export function DownloadMenu({ onPng, dxf, withDxf = true, report }: Props) {
+export function DownloadMenu({ onPng, dxf, withDxf = true, report, revision }: Props) {
   const { open, closing, setOpen, toggle, ref } = usePopover<HTMLDivElement>();
   const [reportOpen, setReportOpen] = useState(false);
   const { t } = useTranslation();
@@ -54,7 +55,7 @@ export function DownloadMenu({ onPng, dxf, withDxf = true, report }: Props) {
           )}
         </Menu>
       )}
-      {reportOpen && report && <ReportDialog projectKey={report} onClose={() => setReportOpen(false)} />}
+      {reportOpen && report && <ReportDialog projectKey={report} revision={revision} onClose={() => setReportOpen(false)} />}
     </div>
   );
 }

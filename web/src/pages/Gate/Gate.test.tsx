@@ -56,6 +56,13 @@ describe("Gate", () => {
     expect(screen.getByRole("textbox", { name: "Код от студии" })).toBeInTheDocument();
   });
 
+  it("says the access code was revoked", async () => {
+    stubApi({ "GET /api/auth/me": { auth: true, user: null, code: null, code_revoked: true } });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByText("Ваш код отозван. Попросите у студии новый.")).toBeInTheDocument();
+    expect(inside).not.toHaveBeenCalled();
+  });
+
   it("an access code opens its project", async () => {
     const user = userEvent.setup();
     let calls = 0;

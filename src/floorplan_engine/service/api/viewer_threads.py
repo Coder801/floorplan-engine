@@ -13,6 +13,11 @@ After an accepted message the thread is `checking`; the check itself (step 2: th
 callable given to create_viewer (check_thread), run after the response. The default leaves the
 thread in `checking`.
 
+Notes on sheets (docs/notes-mode.md) are threads too (kind note, db/notes.py): listed with
+`?kind=note`, with their anchor and number; a side sees the notes of its own authors, the studio
+all of them; a message to a note needs the right `note` instead of `answer`. Putting a pin and
+the redraw are api/viewer_notes.py.
+
 The folder viewer (viewer.py without the database) has no threads.
 """
 
@@ -30,6 +35,8 @@ from sqlalchemy.orm import Session
 from floorplan_engine.pipeline import MAX_ANSWER_TEXT
 from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.api.viewer_db import Side, answer_note, request_side, sees, side_of
+from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.db import notes as nt
 from floorplan_engine.service.db import questions as qs
 from floorplan_engine.service.db import threads as th
 from floorplan_engine.service.db.models import (
@@ -41,15 +48,20 @@ from floorplan_engine.service.db.models import (
     ThreadMessage,
 )
 
+# The elements of the latest build's .epd of a project (viewer_notes.NoteIndex), None — no build
+# with sheets: a note's anchor.present
+DrawnOf = Callable[[Session, uuid.UUID], nt.Drawn | None]
 # The check of an accepted answer (step 2): (project id, thread id), run after the 202 response;
 # it moves the thread on itself (threads.resolve, reopen, follow_up) in its own session
 ThreadCheck = Callable[[uuid.UUID, uuid.UUID], None]
 # The AI check backend of accepted answers: claude-code (subscription) | api (key); unset — off
 ANSWER_CHECK_ENV = "SHTROBA_ANSWER_CHECK"
 LAST_MESSAGES = 3  # messages of a thread in the list
+KINDS = ("question", "note")  # GET /threads?kind=…
 # Why a thread takes no messages: only an open one is written to (decision 2026-11-28)
 READ_ONLY = {
     "checking": "на проверке",
+    "applied": "правка ждёт перерисовки",
     "resolved": "решён",
     "superseded": "заменён новым тредом",
     "closed": "закрыт",
@@ -60,10 +72,13 @@ def no_check(project_id: uuid.UUID, thread_id: uuid.UUID) -> None:
     """No check is wired: the accepted thread stays `checking`."""
 
 
-def addressee(question: Question | None) -> Side:
-    """Whose answer the thread waits for: the client or the installer if asked of them, else the
-    studio (a studio question, a panel setting, a free thread)."""
-    audience = question.audience if question is not None else "studio"
+def addressee(question: Question | None, thread: QuestionThread | None = None) -> Side:
+    """Whose answer the thread waits for: the client or the installer if asked of them (a note —
+    if written by them), else the studio (a studio question, a panel setting, a studio note)."""
+    if thread is not None and nt.is_note(thread):
+        audience: str | None = thread.audience
+    else:
+        audience = question.audience if question is not None else "studio"
     if audience in ("client", "installer"):
         return "client" if audience == "client" else "installer"
     return "studio"
@@ -80,7 +95,7 @@ def waiting_for(
     studio; a thread under the check or over — for nobody."""
     if thread.state != "open":
         return None
-    to = addressee(question)
+    to = addressee(question, thread)
     if to == "studio" or not messages:
         return to
     last = messages[-1]
@@ -101,21 +116,36 @@ class Caller:
         self.role = str(getattr(request.state, "role", None) or "")
         self.user_id = who.user.id if who is not None and who.user is not None else None
         self.label = answer_note(who).by or ""
+        self.code_id = who.code_id if who is not None and who.by_code else None
 
     def writer(self) -> th.Writer:
-        return th.Writer("user", self.user_id, self.label, self.role)
+        return th.Writer("user", self.user_id, self.label, self.role, self.code_id)
 
     def wrote(self, message: ThreadMessage) -> bool:
+        """The message is the caller's: the same user; in a code session — the same access code
+        (meta `code`), or for a message from before the code was kept — the same label."""
         if message.author != "user":
             return False
         if self.user_id is not None:
             return message.user_id == self.user_id
-        return bool(self.label) and message.user_id is None and message.author_label == self.label
+        if message.user_id is not None:
+            return False
+        code = message.meta.get(th.CODE_META) if isinstance(message.meta, dict) else None
+        if code is not None:
+            return self.code_id is not None and code == str(self.code_id)
+        return bool(self.label) and message.author_label == self.label
 
-    def sees(self, question: Question | None) -> bool:
+    def sees(self, question: Question | None, thread: QuestionThread | None = None) -> bool:
+        """A note — by the side of its author; a question thread — by its question."""
+        if thread is not None and nt.is_note(thread):
+            return self.side == "studio" or self.side == thread.audience
         if question is None:
-            return self.side == "studio"  # a free thread (later): the studio's
+            return self.side == "studio"
         return sees(self.side, question.audience, question.stage)
+
+    def may_write(self, thread: QuestionThread) -> bool:
+        """The right to write in the thread: `note` in a note, `answer` in a question thread."""
+        return acc.can(self.role or None, "note" if nt.is_note(thread) else "answer")
 
 
 def _time(t: datetime | None) -> str | None:
@@ -174,8 +204,10 @@ def thread_json(
     wording: QuestionRevision | None,
     caller: Caller,
     last: int | None = None,
+    drawn: nt.Drawn | None = None,
 ) -> dict[str, Any]:
-    """A thread as the caller sees it; last — only so many latest messages (the list)."""
+    """A thread as the caller sees it; last — only so many latest messages (the list); drawn —
+    the elements of the latest build (a note's anchor.present; None — no build with sheets)."""
     messages = th.messages(db, thread)
     shown = messages[-last:] if last is not None else messages
     waits = waiting_for(thread, question, messages)
@@ -184,10 +216,33 @@ def thread_json(
         if thread.result_version_id is not None
         else None
     )
+    born = (
+        db.get(ModelVersion, thread.model_version_id)
+        if thread.model_version_id is not None
+        else None
+    )
+    note = nt.is_note(thread)
+    anchor: dict[str, Any] | None = None
+    if note:
+        anchor = {
+            "key": thread.anchor_key,
+            "sheet": thread.anchor_sheet,
+            "at": thread.anchor_at,
+            # The element is on the drawing of the latest build (gone — a grey pin)
+            "present": drawn is not None and thread.anchor_key in drawn.elements,
+        }
     return {
         "id": str(thread.id),
+        "kind": thread.kind,
         "state": thread.state,
         "question": question_json(question, wording) if question is not None else None,
+        # A note: its number, the side of its author, the anchor and the version it was left on
+        "number": thread.number,
+        "audience": thread.audience,
+        "anchor": anchor,
+        # The caller started the thread: wrote its first message (a note — its author)
+        "mine": bool(messages) and caller.wrote(messages[0]),
+        "model_version": born.version if born is not None else None,
         "created_at": _time(thread.created_at),
         "closed_at": _time(thread.closed_at),
         "previous_thread_id": str(thread.previous_thread_id)
@@ -212,7 +267,7 @@ def _uuid(value: Any) -> uuid.UUID | None:
         return None
 
 
-def _text(value: Any, field: str, required: bool) -> str:
+def body_text(value: Any, field: str, required: bool) -> str:
     """A message or comment from the body: a string, not empty if required, not too long."""
     if value is None and not required:
         return ""
@@ -231,10 +286,17 @@ def install_thread_routes(
     auth: Auth,
     project_of: Callable[[Session, Request, str], Project],
     check_thread: ThreadCheck | None = no_check,
+    drawn_of: DrawnOf | None = None,
 ) -> None:
     """GET /threads, GET /threads/{id}, POST …/messages, …/accept, …/close. check_thread None —
     the AI check is off (no SHTROBA_ANSWER_CHECK): accept answers 503 instead of leaving the
-    thread `checking` forever."""
+    thread `checking` forever. drawn_of — the elements of the latest build, for the notes'
+    anchor.present (None — always false)."""
+
+    def drawn(db: Session, thread: QuestionThread) -> nt.Drawn | None:
+        if drawn_of is None or not nt.is_note(thread):
+            return None
+        return drawn_of(db, thread.project_id)
 
     def thread_of(
         db: Session, project: Project, caller: Caller, thread_id: str, lock: bool = False
@@ -247,7 +309,7 @@ def install_thread_routes(
             if thread is not None and thread.question_id is not None
             else None
         )
-        if thread is None or thread.project_id != project.id or not caller.sees(question):
+        if thread is None or thread.project_id != project.id or not caller.sees(question, thread):
             raise HTTPException(404, f"треда {thread_id} нет")
         return thread, question
 
@@ -255,28 +317,39 @@ def install_thread_routes(
         db: Session, thread: QuestionThread, question: Question | None, caller: Caller
     ) -> dict[str, Any]:
         wording = _wording(db, question) if question is not None else None
-        return thread_json(db, thread, question, wording, caller)
+        return thread_json(db, thread, question, wording, caller, drawn=drawn(db, thread))
 
     @app.get("/api/projects/{key}/threads")
-    def threads(request: Request, key: str) -> dict[str, Any]:
+    def threads(request: Request, key: str, kind: str = "question") -> dict[str, Any]:
         """The threads of the project the caller's side sees, oldest first, with their last
-        messages; waiting_for_you — how many wait for the caller."""
+        messages; kind — question threads (by default) or notes (`note`, by number);
+        waiting_for_you — how many wait for the caller."""
+        if kind not in KINDS:
+            raise HTTPException(422, f"kind: {' | '.join(KINDS)}, а не {kind}")
         with auth.db() as db:
             project = project_of(db, request, key)
             caller = Caller(db, auth, request)
             current = {c.row.id: c for c in qs.current(db, project.id).values()}
+            order = (
+                (QuestionThread.number,)
+                if kind == nt.KIND
+                else (QuestionThread.created_at, QuestionThread.id)
+            )
             rows = db.scalars(
                 select(QuestionThread)
-                .where(QuestionThread.project_id == project.id)
-                .order_by(QuestionThread.created_at, QuestionThread.id)
+                .where(QuestionThread.project_id == project.id, QuestionThread.kind == kind)
+                .order_by(*order)
             ).all()
+            elements = drawn_of(db, project.id) if drawn_of and kind == nt.KIND else None
             out = []
             for t in rows:
                 c = current.get(t.question_id) if t.question_id is not None else None
                 question = c.row if c is not None else None
-                if caller.sees(question):
+                if caller.sees(question, t):
                     wording = c.wording if c is not None else None
-                    out.append(thread_json(db, t, question, wording, caller, LAST_MESSAGES))
+                    out.append(
+                        thread_json(db, t, question, wording, caller, LAST_MESSAGES, elements)
+                    )
             return {"threads": out, "waiting_for_you": sum(t["waiting_for_you"] for t in out)}
 
     @app.get("/api/projects/{key}/threads/{thread_id}")
@@ -290,7 +363,7 @@ def install_thread_routes(
             previous = []
             for p in th.chain(db, t)[1:]:
                 q = db.get(Question, p.question_id) if p.question_id is not None else None
-                if caller.sees(q):
+                if caller.sees(q, p):
                     previous.append(one(db, p, q, caller))
             return {**one(db, t, question, caller), "previous": previous}
 
@@ -298,13 +371,16 @@ def install_thread_routes(
     def message(
         request: Request, key: str, thread_id: str, data: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
-        """{text} — a message of the caller (right `answer`), only to an open thread: a thread on
-        check or over (resolved, superseded, closed) is read-only (decision 2026-11-28)."""
-        text = _text(data.get("text"), "text", required=True)
+        """{text} — a message of the caller (right `answer`; in a note — `note`), only to an open
+        thread: a thread on check or over (resolved, superseded, closed; a note applied) is
+        read-only (decision 2026-11-28)."""
+        text = body_text(data.get("text"), "text", required=True)
         with auth.db() as db:
             project = project_of(db, request, key)
             caller = Caller(db, auth, request)
             t, question = thread_of(db, project, caller, thread_id, lock=True)
+            if not caller.may_write(t):
+                raise HTTPException(403, "нет прав писать в этот тред")
             if t.state != "open":
                 raise HTTPException(409, f"тред {READ_ONLY[t.state]}: писать в него нельзя")
             th.add_message(db, t, caller.writer(), text)
@@ -350,7 +426,7 @@ def install_thread_routes(
     ) -> dict[str, Any]:
         """{comment?} — the studio closes an open thread by hand (right `review`): solved by
         editing the sources or no longer relevant; the comment is its last message."""
-        comment = _text((data or {}).get("comment"), "comment", required=False)
+        comment = body_text((data or {}).get("comment"), "comment", required=False)
         with auth.db() as db:
             project = project_of(db, request, key)
             caller = Caller(db, auth, request)

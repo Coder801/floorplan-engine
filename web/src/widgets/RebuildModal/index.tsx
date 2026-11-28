@@ -9,7 +9,8 @@ import css from "./RebuildModal.module.scss";
 
 const KEYS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
-export function RebuildModal() {
+// title, note — another build than the estimate one (the redraw of notes); the estimate's words by default
+export function RebuildModal({ title, note }: { title?: string; note?: string } = {}) {
   const { t } = useTranslation();
   // No onClose: Esc does nothing, the veil does not close, Tab stays on the card (nothing to focus)
   return (
@@ -23,8 +24,8 @@ export function RebuildModal() {
             <circle key={i} cx={20 + 20 * (i % 3)} cy={50 + 17 * Math.floor(i / 3)} r="5.5" className={css.key} />
           ))}
         </svg>
-        <b id="rebuild-title">{t("rebuild.title")}</b>
-        <Text size="small" tone="muted">{t("rebuild.note")}</Text>
+        <b id="rebuild-title">{title ?? t("rebuild.title")}</b>
+        <Text size="small" tone="muted">{note ?? t("rebuild.note")}</Text>
     </Modal>
   );
 }

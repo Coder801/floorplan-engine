@@ -1,7 +1,9 @@
 """Viewer API from the database (stage B, step B4; docs/database.md, "Переезд проектов из папок в
 базу"): the same addresses as the folder viewer (viewer.py), but a project is a database row —
 addressed by its id (an old link by name still opens) — its sheets and out/ files come from the
-latest build in file storage, the model from the latest version.
+latest build in file storage, the model from the latest version. The sheets, the estimate and the
+out/ files of an older revision are read with ?revision=N (db/revisions.py,
+api/viewer_revisions.py); writes go to the latest version only.
 
 Writes keep the core as it is: an answer or a wiring variant is applied by the same core
 function (save_answer, save_wizard) in a temporary folder with the latest version (intake.yaml and
@@ -49,8 +51,10 @@ from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.api.feedback import install_feedback_routes
 from floorplan_engine.service.api.report import result_page, result_pdf, result_xlsx
+from floorplan_engine.service.api.viewer_revisions import shown_build
 from floorplan_engine.service.api.work import install_work_routes
 from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.db import notes
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
     Build,
@@ -290,6 +294,7 @@ def _read_routes(
     def project(key: str, request: Request) -> dict[str, Any]:
         with auth.db() as db:
             p = project_of(db, request, key)
+            side = request_side(request)
             build = ps.latest_build(db, p)
             version = repo.latest_model(db, p.id)
             data = version.data if version is not None else {}
@@ -323,30 +328,37 @@ def _read_routes(
                 "model": [f for f in repo.MODEL_COLUMNS if f in model]
                 + ([PRICES_FILE] if own_prices else []),
                 "work": True,  # installation by tasks (api/work.py): only with the database
+                # Notes on sheets whose edit waits for the redraw (docs/notes-mode.md), of the
+                # caller's side
+                "notes_applied": sum(
+                    1 for n in notes.applied(db, p.id) if side in ("studio", n.audience)
+                ),
                 "can": {
                     "choose_variant": allowed(request, "choose_variant"),
                     "answer": allowed(request, "answer"),
+                    "note": allowed(request, "note"),
                     "review": allowed(request, "review"),
                 },
             }
 
-    def artifact(request: Request, key: str) -> zipfile.ZipFile:
+    def artifact(request: Request, key: str, revision: int | None) -> zipfile.ZipFile:
+        """The .epd of the latest build or of revision N (read only)."""
         with auth.db() as db:
             p = project_of(db, request, key)
-            build = ps.latest_build(db, p)
+            build = shown_build(db, p, revision)
             f = ps.build_file(db, build, ARTIFACT_FILE) if build is not None else None
             if f is None:
                 raise HTTPException(404, f"у проекта нет {ARTIFACT_FILE} — сначала сборка")
             return zipfile.ZipFile(BytesIO(_stored(store, f.object_key)))
 
     @app.get("/api/projects/{key}/sheets")
-    def sheets(request: Request, key: str) -> dict[str, Any]:
-        with artifact(request, key) as zf:
+    def sheets(request: Request, key: str, revision: int | None = None) -> dict[str, Any]:
+        with artifact(request, key, revision) as zf:
             return check_manifest(zf)
 
     @app.get("/api/projects/{key}/sheets/{index}")
-    def sheet(request: Request, key: str, index: int) -> Response:
-        with artifact(request, key) as zf:
+    def sheet(request: Request, key: str, index: int, revision: int | None = None) -> Response:
+        with artifact(request, key, revision) as zf:
             pages = check_manifest(zf)["pages"]
             page = next((p for p in pages if p["index"] == index), None)
             if page is None:
@@ -355,29 +367,41 @@ def _read_routes(
 
     @app.get("/api/projects/{key}/result")
     def result(
-        request: Request, key: str, parts: str | None = None, orientation: str = "portrait"
+        request: Request,
+        key: str,
+        parts: str | None = None,
+        orientation: str = "portrait",
+        revision: int | None = None,
     ) -> HTMLResponse:
-        with artifact(request, key) as zf:
+        with artifact(request, key, revision) as zf:
             return result_page(zf, check_manifest(zf), parts, orientation)
 
     @app.get("/api/projects/{key}/result.pdf")
     def result_as_pdf(
-        request: Request, key: str, parts: str | None = None, orientation: str = "portrait"
+        request: Request,
+        key: str,
+        parts: str | None = None,
+        orientation: str = "portrait",
+        revision: int | None = None,
     ) -> Response:
-        with artifact(request, key) as zf:
+        with artifact(request, key, revision) as zf:
             return result_pdf(zf, check_manifest(zf), parts, orientation)
 
     @app.get("/api/projects/{key}/result.xlsx")
     def result_as_xlsx(
-        request: Request, key: str, parts: str | None = None, stage: str = "wiring"
+        request: Request,
+        key: str,
+        parts: str | None = None,
+        stage: str = "wiring",
+        revision: int | None = None,
     ) -> Response:
-        with artifact(request, key) as zf:
+        with artifact(request, key, revision) as zf:
             return result_xlsx(zf, check_manifest(zf), parts, stage)
 
     @app.get("/api/projects/{key}/out/{rel:path}")
-    def out_file(request: Request, key: str, rel: str) -> Response:
+    def out_file(request: Request, key: str, rel: str, revision: int | None = None) -> Response:
         with auth.db() as db:
-            build = ps.latest_build(db, project_of(db, request, key))
+            build = shown_build(db, project_of(db, request, key), revision)
             f = ps.build_file(db, build, rel) if build is not None else None
             if f is None:
                 raise HTTPException(404, f"файла {rel} нет")

@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from floorplan_engine.electrical.price_list import PRICES_FILE
 from floorplan_engine.pipeline import OUT_DIR, AuditError, build_project
-from floorplan_engine.service.db import questions
+from floorplan_engine.service.db import notes, questions, revisions
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
     Build,
@@ -32,6 +32,7 @@ from floorplan_engine.service.db.models import (
     ModelVersion,
     PriceList,
     Project,
+    Revision,
     Source,
     StudioProfile,
 )
@@ -143,11 +144,17 @@ def build(
     """Build a model version (the latest by default): out/ goes into file storage under
     projects/<project>/builds/<build>/, the report into build.report. Status: built — sheets are
     there; insufficient — too little data, only the report; failed — the sheet check failed
-    (the error is in the report). Waits for another build of the same project."""
+    (the error is in the report). Waits for another build of the same project. A build that came
+    out puts the applied notes of its version and older on the drawing (notes.resolve_applied):
+    any build, not only the redraw (docs/notes-mode.md, «Состояния»). An older version (a
+    revision rebuilt with today's code, db/revisions.py) only gets its files: the code questions
+    and the notes follow the latest version."""
     lock(session, project)
-    version = version or repo.latest_model(session, project.id)
-    if version is None:
+    latest = repo.latest_model(session, project.id)
+    version = version or latest
+    if version is None or latest is None:
         raise NoModelError(f"у проекта {project.slug or project.id} нет модели")
+    current = version.id == latest.id
     row = Build(model_version_id=version.id, status="failed", report={})
     session.add(row)
     session.flush()
@@ -161,7 +168,8 @@ def build(
         report = out / REPORT_JSON
         if report.is_file():
             row.report = {**json.loads(report.read_text("utf-8")), **row.report}
-            questions.record_code(session, project.id, version.id, row.report)
+            if current:
+                questions.record_code(session, project.id, version.id, row.report)
         for path in sorted(p for p in out.rglob("*") if p.is_file()):
             rel = path.relative_to(out).as_posix()
             key = build_key(project.id, row.id, rel)
@@ -175,17 +183,46 @@ def build(
                 )
             )
     session.flush()
+    if row.status == "built" and current:
+        notes.resolve_applied(session, project.id, version)
     prune_builds(session, store, project, row)
     return row
 
 
+def fix_revision(
+    session: Session,
+    store: ObjectStore,
+    project: Project,
+    author: str,
+    user_id: uuid.UUID | None = None,
+    label: object = "",
+) -> Revision:
+    """Fix the latest model version as the next revision (db/revisions.py: the viewer and
+    `project revision`); a version without a build with sheets is built first, so the revision
+    opens. No model — NoModelError; a revision already — revisions.AlreadyFixedError."""
+    lock(session, project)
+    latest = repo.latest_model(session, project.id)
+    if latest is None:
+        raise NoModelError(f"у проекта {project.slug or project.id} нет модели")
+    revision = revisions.fix(session, latest, author, user_id, label=label)
+    if revisions.build_of(session, revision) is None:
+        build(session, store, project, latest)
+    return revision
+
+
 def prune_builds(session: Session, store: ObjectStore, project: Project, newest: Build) -> None:
     """Keep the newest build and the ones before it, KEEP_BUILDS in all: every edit in the viewer
-    is a build, and the volume is not endless. Model versions stay, an old one can be rebuilt."""
+    is a build, and the volume is not endless. Model versions stay, an old one can be rebuilt. The
+    builds of revisions (revisions.kept_builds) and the latest one (latest_build) are kept and not
+    counted."""
+    current = latest_build(session, project)
+    kept = revisions.kept_builds(session, project.id) | {newest.id}
+    if current is not None:
+        kept.add(current.id)
     ids = session.scalars(
         select(Build.id)
         .join(ModelVersion, ModelVersion.id == Build.model_version_id)
-        .where(ModelVersion.project_id == project.id, Build.id != newest.id)
+        .where(ModelVersion.project_id == project.id, Build.id.not_in(kept))
         .order_by(Build.created_at.desc())
     ).all()
     old = ids[KEEP_BUILDS - 1 :]
@@ -197,12 +234,13 @@ def prune_builds(session: Session, store: ObjectStore, project: Project, newest:
 
 
 def latest_build(session: Session, project: Project) -> Build | None:
-    """The newest build of the project (any status)."""
+    """The newest build of the newest model version that has one (any status): a revision rebuilt
+    later (an older version) does not take the place of the current build."""
     return session.scalar(
         select(Build)
         .join(ModelVersion, ModelVersion.id == Build.model_version_id)
         .where(ModelVersion.project_id == project.id)
-        .order_by(Build.created_at.desc())
+        .order_by(ModelVersion.version.desc(), Build.created_at.desc())
         .limit(1)
     )
 

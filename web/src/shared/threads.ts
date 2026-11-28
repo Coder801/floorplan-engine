@@ -3,10 +3,12 @@
 // lives here. The folder viewer (`floorplan-engine view`) has no threads: GET /threads answers
 // 404 there, and the questions panel keeps answers.yaml (widgets/Questions).
 
-import type { Audience, Question } from "./types";
 import { base } from "./api";
+import type { NoteAnchor } from "./notes";
+import type { Audience, Question } from "./types";
 
-export type ThreadState = "open" | "checking" | "resolved" | "superseded" | "closed";
+// applied — a note only: the AI edit is in the latest model version, the drawing waits for the redraw
+export type ThreadState = "open" | "checking" | "applied" | "resolved" | "superseded" | "closed";
 export type MessageAuthor = "user" | "analyzer" | "system";
 
 // meta of a message: the AI check (analyzer) — verdict, reason, changes; the quote opening a
@@ -50,8 +52,15 @@ export interface ThreadQuestion {
 
 export interface Thread {
   id: string;
+  kind?: "question" | "note";       // missing on an older server: a question
   state: ThreadState;
-  question: ThreadQuestion | null;  // null — a free thread (not made yet)
+  question: ThreadQuestion | null;  // null — a note (shared/notes.ts)
+  // A note only (null at a question): its number in the project, the side of its author, the
+  // anchor and the model version it was left on (shared/notes.ts)
+  number?: number | null;
+  audience?: Audience | null;
+  anchor?: NoteAnchor | null;
+  model_version?: number | null;
   created_at: string;
   closed_at: string | null;
   previous_thread_id: string | null;
@@ -62,6 +71,7 @@ export interface Thread {
   messages: ThreadMessage[];        // in the list — the last 3, in a thread — all; oldest first
   waiting_for: Audience | null;     // who acts next in an open thread
   waiting_for_you: boolean;         // that is the caller's side
+  mine?: boolean;                   // the caller started it (a note: its author); missing on an older server
 }
 
 // A thread read alone: all its messages and the earlier threads of its chain the caller sees

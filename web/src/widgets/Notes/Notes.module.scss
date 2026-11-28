@@ -1,0 +1,54 @@
+// The notes list: the counter and filters over it (sticky, as the threads list), rows with the
+// pin number in the colour of the author's side, an open row stays a row and its card goes below
+
+@use "@/shared/styles/mixins" as *;
+
+.strip {
+  position: sticky; top: calc(-1 * var(--space-3)); z-index: 3; background: var(--panel);
+  display: grid; gap: var(--space-2); justify-items: start;
+  margin: calc(-1 * var(--space-3)) 0 var(--space-2); padding: var(--space-3) 0 var(--space-2); border-bottom: 1px solid var(--line);
+}
+.counts {
+  @include type(small);
+  display: flex; flex-wrap: wrap; gap: 0 var(--space-3); color: var(--muted); min-height: 20px;
+  b { color: var(--text); font-family: $mono; font-weight: 500; }
+}
+.checks { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.readOnly { @include type(small); color: var(--muted); }
+.failed { display: grid; gap: var(--space-2); justify-items: start; }
+.empty { margin-top: var(--space-3); }
+
+.row { min-width: 0; border-bottom: 1px solid var(--line); }
+.done { opacity: .7; }
+.expanded { padding-bottom: var(--space-3); opacity: 1; }
+.head {
+  @include focus-ring;
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) 18px; gap: 0 var(--space-2); width: 100%; text-align: left;
+  padding: var(--space-2) 0; min-height: 56px; border-radius: 0; align-items: start;
+}
+// The pin as on the drawing: a circle with the number in the colour of the author's side
+.pin {
+  @include type(small);
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  font-weight: 600; font-family: $mono; color: var(--note-ink); background: var(--note-studio);
+}
+.studio { background: var(--note-studio); }
+.client { background: var(--note-client); }
+.installer { background: var(--note-installer); }
+.gone { background: var(--note-gone); }
+.meta { display: grid; gap: 2px; min-width: 0; }
+.what { font-weight: 500; overflow-wrap: anywhere; }
+.where { @include type(small); color: var(--muted); }
+.marks { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.word { @include type(small); font-weight: 500; }
+.checking, .applied { color: var(--pin); }
+.resolved { color: var(--ok); }
+.superseded { color: var(--major); }
+.closed { color: var(--muted); }
+.chevron { text-align: right; @include type(body); }
+.summary {
+  @include type(small);
+  grid-column: 2 / 4; margin-top: 2px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.extra { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }

@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Icon, type IconName } from ".";
 
-const NAMES: IconName[] = ["bath", "door", "grid", "home", "kitchen", "sofa", "sun"];
+const NAMES: IconName[] = ["bath", "door", "grid", "home", "kitchen", "note", "sofa", "sun"];
 
 const meta = {
   title: "UI/Icon",

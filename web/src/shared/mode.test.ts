@@ -61,5 +61,8 @@ describe("tabs of the mode", () => {
   it("simple header keeps only the questions", () => {
     expect(modeDrawerTabs("simple")).toEqual(["questions"]);
     expect(modeDrawerTabs("engineering")).toEqual(["questions", "sources", "project"]);
+    // notes on sheets — only the database viewer, in both modes
+    expect(modeDrawerTabs("simple", true)).toEqual(["questions", "notes"]);
+    expect(modeDrawerTabs("engineering", true)).toEqual(["questions", "notes", "sources", "project"]);
   });
 });

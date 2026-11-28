@@ -1,7 +1,8 @@
 // Login (service/api/auth.py): until logged in, a login card in the middle (Telegram by phone
 // number, Google or an e-mail code; at the bottom a project access code from the studio,
 // without an account); on first login, "who are you" in a similar card; an invite link
-// (?invite=…) is accepted after login. With login off on the server ({"auth": false},
+// (?invite=…) is accepted after login. A session whose access code the studio revoked comes
+// back with code_revoked: the code section says so. With login off on the server ({"auth": false},
 // locally) the page is open, as before.
 
 import { type ReactNode, useEffect, useState } from "react";
@@ -163,6 +164,7 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
       {ways === 0 && <Text tone="muted">{t("gate.loginOff")}</Text>}
       <section className={css.byCode}>
         <Heading level={2} size="subheading">{t("gate.code")}</Heading>
+        {me.code_revoked && <Text tone="critical" role="alert">{t("gate.codeRevoked")}</Text>}
         <CodeLogin onDone={(project) => {
           if (project) location.hash = encodeURIComponent(project);  // straight into the code's project
           void refresh();

@@ -53,6 +53,7 @@ CODE_ROLES: tuple[CodeRole, ...] = ("viewer", "client_code")
 Action = Literal[
     "view",
     "answer",
+    "note",
     "review",
     "choose_variant",
     "invite",
@@ -80,6 +81,10 @@ CAN: dict[Action, frozenset[str]] = {
     # client ones, the installer (since 2026-11-28) only the ones asked of them
     # (pipeline.for_client, for_installer; docs/question-threads.md, «Права и видимость»)
     "answer": frozenset({"owner", "designer", "installer", "client", "client_code", "superuser"}),
+    # A note on a sheet: put a pin and write in a note's thread (docs/notes-mode.md, decision
+    # 2026-11-28): everyone working on the project, a client code too; whose notes — by the side
+    # (db/notes.side_of). A view code only views
+    "note": frozenset({"owner", "designer", "installer", "client", "client_code", "superuser"}),
     # Accept a thread message as the answer or close the thread (decision 2026-11-28), and the
     # older review of a client answer (decision 2026-11-11): the studio that leads the project
     "review": frozenset({"owner", "designer", "superuser"}),

@@ -1,0 +1,19 @@
+// "v2 ▾" next to the project name and its list under it
+
+@use "@/shared/styles/mixins" as *;
+
+// The frame for the menu itself (absolute), as DownloadMenu
+.revisions { position: relative; min-width: 0; }
+.button { white-space: nowrap; }
+
+// A row: the name in the icon column, the label (and in the engineering mode who and the model
+// version) in the middle, the date on the right
+.name { @include type(small); font-family: $mono; font-weight: 600; min-width: 24px; }
+.entry { display: grid; gap: 0; padding: var(--space-1) 0; }
+.label { overflow: hidden; text-overflow: ellipsis; }
+
+.fix { padding: var(--space-2) var(--space-1) var(--space-1); border-top: 1px solid var(--line); margin-top: var(--space-1); }
+.form { display: grid; gap: var(--space-3); padding: var(--space-2); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+// The revision on screen: marked like a chosen menu row
+.revisions [role="menuitemradio"][aria-checked="true"] { background: var(--soft); box-shadow: inset 3px 0 0 var(--hl); }

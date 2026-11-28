@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from floorplan_engine.service.db import questions
+from floorplan_engine.service.db import questions, revisions
 from floorplan_engine.service.db.models import (
     FactsPage,
     ModelVersion,
@@ -126,7 +126,8 @@ def add_model_version(
 ) -> ModelVersion:
     """New model version: YAML texts by file name (room.yaml…); the number is the next one. Its
     questions and answers go into their tables (questions.ingest): who — author (analyzer | user |
-    operator), user_id and label (a client code or a name)."""
+    operator), user_id and label (a client code or a name). The first version of a project is its
+    revision v1."""
     unknown = sorted(set(files) - set(MODEL_COLUMNS))
     if unknown:
         raise ValueError(f"не файлы модели: {', '.join(unknown)}")
@@ -145,6 +146,7 @@ def add_model_version(
     session.add(version)
     session.flush()
     questions.ingest(session, version, questions.Author(author, user_id, label))
+    revisions.fix_first(session, version)  # the first version is v1 (db/revisions.py)
     return version
 
 

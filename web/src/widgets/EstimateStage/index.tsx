@@ -23,8 +23,9 @@ import { Text } from "@/ui/Text";
 import { ReportDialog } from "@/widgets/ReportDialog";
 import css from "./EstimateStage.module.scss";
 
-// report: project key for the PDF ("Estimate for print"); missing — no PDF button (plumbing, not built)
-export interface EstimateItem { table: SideTable; xlsx: string | null; report?: string | null }
+// report: project key for the PDF ("Estimate for print"); missing — no PDF button (plumbing, not built).
+// revision: an older revision the estimate is of (read only); missing — the current build
+export interface EstimateItem { table: SideTable; xlsx: string | null; report?: string | null; revision?: number | null }
 
 export function EstimateStage({ items }: { items: EstimateItem[] }) {
   return (
@@ -34,7 +35,7 @@ export function EstimateStage({ items }: { items: EstimateItem[] }) {
   );
 }
 
-function Estimate({ table, xlsx, report }: EstimateItem) {
+function Estimate({ table, xlsx, report, revision }: EstimateItem) {
   const { t } = useTranslation();
   const al = (i: number) => (table.align[i] === "left" ? undefined : css.num);
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
@@ -58,7 +59,7 @@ function Estimate({ table, xlsx, report }: EstimateItem) {
             </div>
           )}
         </header>
-        {dialog && report && <ReportDialog projectKey={report} format={dialog} onClose={() => setDialog(null)} />}
+        {dialog && report && <ReportDialog projectKey={report} format={dialog} revision={revision} onClose={() => setDialog(null)} />}
         {scoped && <Text size="small" tone="muted">{t("estimate.scopeNote")}</Text>}
         <table className={css.table}>
           <thead><tr>{table.columns.map((c, i) => <th key={i} className={al(i)}>{c}</th>)}</tr></thead>

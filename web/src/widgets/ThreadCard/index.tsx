@@ -6,6 +6,9 @@
 // buttons that fill it. The studio (review) accepts a person's message as the answer — the thread
 // goes to checking, the card shows it and polls until the check ends (useThread) — or closes the
 // thread, with an optional comment. A thread that is not open only reads (decision 2026-11-28).
+// A note (kind note, docs/notes-mode.md) is the same card: accepting it makes the AI edit the
+// model; applied — the edit is in the model and waits for the redraw (the studio is told so, the
+// author — that it will show after the redraw); its own words for the check and the hints.
 
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -54,6 +57,7 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
   // A clarifying choice: the options fill the reply, it is still sent as a message
   const options = q && q.kind === "choice" && q.audience !== "studio" ? q.options : [];
   const studio = can?.review === true;
+  const note = (d?.kind ?? summary.kind) === "note";
 
   const send = async () => {
     const text = draft.trim();
@@ -78,7 +82,7 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
         </div>
       )}
       {extra}
-      <StateBand state={state} />
+      <StateBand state={state} note={note} studio={studio} />
       <Text as="h4" size="caps" tone="muted">{t("threads.feed")}</Text>
       {!d && !th.error && <Text size="small" tone="muted">{t("threads.loadingThread")}</Text>}
       {d && (d.messages.length === 0
@@ -86,7 +90,7 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
         : (
           <ol className={css.feed}>
             {d.messages.map((m) => (
-              <Message key={m.id} m={m} accepted={m.accepted || m.id === accepted}
+              <Message key={m.id} m={m} accepted={m.accepted || m.id === accepted} note={note}
                        onAccept={rights.accept && acceptable(m) && !th.busy
                          ? () => void th.run(() => api.accept(projectKey, summary.id, m.id)) : undefined} />
             ))}
@@ -102,7 +106,7 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
             </div>
           )}
           <TextArea label={t("threads.message")} value={draft} maxLength={MAX} rows={3}
-                    hint={t(studio ? "threads.replyHintStudio" : "threads.replyHint")}
+                    hint={t(note ? (studio ? "notes.replyHintStudio" : "notes.replyHint") : studio ? "threads.replyHintStudio" : "threads.replyHint")}
                     onChange={(ev) => onDraft(ev.target.value)} />
           <div className={css.actions}>
             <Button type="submit" variant="primary" disabled={th.busy || !draft.trim()}>{t("threads.send")}</Button>
@@ -129,7 +133,7 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
 }
 
 // What happens with the thread: the check in progress, or how it ended
-function StateBand({ state }: { state: Thread["state"] }) {
+function StateBand({ state, note, studio }: { state: Thread["state"]; note: boolean; studio: boolean }) {
   const { t } = useTranslation();
   if (state === "open") return null;
   if (state === "checking") {
@@ -137,16 +141,18 @@ function StateBand({ state }: { state: Thread["state"] }) {
       <div className={css.band} role="status">
         <span className={css.ring} />
         <span>
-          <b>{t("threads.checking")}</b>
+          <b>{t(note ? "notes.checking" : "threads.checking")}</b>
           <Text as="span" size="small" tone="muted" className={css.block}>{t("threads.checkingHint")}</Text>
         </span>
       </div>
     );
   }
-  return <div className={cx(css.band, css[state])} role="status"><span>{t(`threads.${state}`)}</span></div>;
+  const text = state === "applied" ? t(studio ? "notes.applied" : "notes.appliedAuthor")
+    : note && state === "resolved" ? t("notes.resolved") : note && state === "closed" ? t("notes.closed") : t(`threads.${state}`);
+  return <div className={cx(css.band, css[state])} role="status"><span>{text}</span></div>;
 }
 
-function Message({ m, accepted, onAccept }: { m: ThreadMessage; accepted: boolean; onAccept?: () => void }) {
+function Message({ m, accepted, note, onAccept }: { m: ThreadMessage; accepted: boolean; note: boolean; onAccept?: () => void }) {
   const { t } = useTranslation();
   const tr = anyKey(t);
   // An unknown role reads as it came
@@ -168,10 +174,10 @@ function Message({ m, accepted, onAccept }: { m: ThreadMessage; accepted: boolea
           <ul className={css.changes}>{meta.changes.map((c) => <li key={c}>{c}</li>)}</ul>
         </div>
       )}
-      {accepted && <div className={css.acceptedMark}>{`✓ ${t("threads.accepted")}`}</div>}
+      {accepted && <div className={css.acceptedMark}>{`✓ ${t(note ? "notes.accepted" : "threads.accepted")}`}</div>}
       {onAccept && !accepted && (
         <div className={css.actions}>
-          <Button size="sm" onClick={onAccept}>{t("threads.accept")}</Button>
+          <Button size="sm" onClick={onAccept}>{t(note ? "notes.accept" : "threads.accept")}</Button>
         </div>
       )}
     </li>

@@ -14,7 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from floorplan_engine.service import project_store as ps
+from floorplan_engine.service.db import questions
 from floorplan_engine.service.db import repositories as repo
+from floorplan_engine.service.db import revisions as rv
 from floorplan_engine.service.db.models import (
     Build,
     BuildFile,
@@ -146,3 +148,55 @@ def test_delete_project_takes_its_files_and_work(db: Session, tmp_path: Path) ->
     assert db.get(WorkTask, task_id) is None and db.scalars(select(WorkPlan)).all() == []
     assert not store.exists(photo) and store.exists(keep)
     assert not (tmp_path / "store" / project_prefix(project.id)).exists()
+
+
+def test_revision_builds_stay_and_an_old_one_does_not_become_current(
+    db: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Revisions (db/revisions.py): the build v1 opens by outlives KEEP_BUILDS; a rebuild of v1
+    after newer versions is not the project's current build and records no code questions."""
+    monkeypatch.setattr(ps, "KEEP_BUILDS", 1)
+    store = LocalObjectStore(tmp_path / "objects")
+    studio = repo.create_studio(db, "Искра")
+    project = repo.create_project(db, studio.id, "Кв")
+    files = _files(_project(tmp_path))
+    first = repo.add_model_version(db, project.id, files, "operator")
+    db.add(PriceList(studio_id=studio.id, text=PRICES))
+    db.flush()
+    v1_build = ps.build(db, store, project)
+    second = repo.add_model_version(
+        db, project.id, {**files, "answers.yaml": "answers: {}\n"}, "user"
+    )
+    current = [ps.build(db, store, project) for _ in range(2)][-1]
+    left = set(db.scalars(select(Build.id)))
+    assert left == {v1_build.id, current.id}  # v1's build is kept, KEEP_BUILDS counts the rest
+    monkeypatch.setattr(
+        questions, "record_code", lambda *a: pytest.fail("код-вопросы — от старой версии")
+    )
+    rebuilt = ps.build(db, store, project, first)
+    assert rebuilt.model_version_id == first.id and rebuilt.status == "built"
+    latest = ps.latest_build(db, project)
+    assert latest is not None and latest.id == current.id
+    assert latest.model_version_id == second.id
+    assert current.id in set(db.scalars(select(Build.id)))  # the current build is never pruned
+
+
+def test_fix_revision_builds_a_version_without_sheets(db: Session, tmp_path: Path) -> None:
+    store = LocalObjectStore(tmp_path / "objects")
+    studio = repo.create_studio(db, "Искра")
+    project = repo.create_project(db, studio.id, "Кв")
+    with pytest.raises(ps.NoModelError):
+        ps.fix_revision(db, store, project, "operator")
+    files = _files(_project(tmp_path))
+    repo.add_model_version(db, project.id, files, "operator")
+    db.add(PriceList(studio_id=studio.id, text=PRICES))
+    second = repo.add_model_version(
+        db, project.id, {**files, "answers.yaml": "answers: {}\n"}, "user"
+    )
+    revision = ps.fix_revision(db, store, project, "operator", label="Правки")
+    assert (revision.number, revision.label, revision.model_version_id) == (2, "Правки", second.id)
+    build = rv.build_of(db, revision)
+    assert build is not None and build.model_version_id == second.id
+    with pytest.raises(rv.AlreadyFixedError):
+        ps.fix_revision(db, store, project, "operator")
+    assert len(db.scalars(select(Build.id)).all()) == 1  # no second build

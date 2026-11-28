@@ -33,6 +33,7 @@ export interface Me {
   user?: User | null;
   visitor?: boolean;
   code?: CodeAccess | null;
+  code_revoked?: boolean;   // the session's access code was revoked by the studio (said once)
   google?: boolean;
   email?: boolean;          // e-mail code login is configured
   telegram?: boolean;       // Telegram bot for phone login is configured

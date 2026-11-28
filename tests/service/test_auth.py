@@ -70,6 +70,7 @@ def test_closed_without_login_and_open_auth_routes(auth: Auth, root: Path) -> No
         "user": None,
         "visitor": False,
         "code": None,
+        "code_revoked": False,
         "google": False,
         "email": False,
         "telegram": False,
@@ -282,8 +283,13 @@ def test_access_code_login(auth: Auth, root: Path) -> None:
         rows = access_codes.list_codes(db, acc.project_by_slug(db, "kv1"))  # type: ignore[arg-type]
         assert rows[0].uses == 1
         access_codes.revoke_code(db, acc.project_by_slug(db, "kv1"), str(rows[0].id))  # type: ignore[arg-type]
-    assert client.get("/api/projects/kv1").status_code == 401
-    assert client.post("/api/auth/code", json={"code": code}).status_code == 400
+    gone = client.get("/api/projects/kv1")
+    assert gone.status_code == 401 and gone.json()["detail"] == access_codes.REVOKED_CODE
+    me = client.get("/api/auth/me").json()
+    assert me["code"] is None and me["code_revoked"] is True
+    assert client.get("/api/auth/me").json()["code_revoked"] is False  # said once
+    again = client.post("/api/auth/code", json={"code": code})
+    assert again.status_code == 400 and again.json()["detail"] == access_codes.REVOKED_CODE
 
     auth.limiter = CodeLimiter(tries=2)
     client.post("/api/auth/code", json={"code": "ABCD-2345"})

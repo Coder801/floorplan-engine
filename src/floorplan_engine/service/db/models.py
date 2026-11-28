@@ -403,6 +403,31 @@ class ModelVersion(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class Revision(Base):
+    """A named point of the project (decision 2026-11-28, db/revisions.py): v1, v2… in the viewer's
+    version list, fixed by the studio on a model version; the versions in between are not listed.
+    The first model version is v1 by itself. author: system (v1) | user | operator (the CLI)."""
+
+    __tablename__ = "revision"
+    __table_args__ = (
+        UniqueConstraint("project_id", "number"),
+        UniqueConstraint("model_version_id"),
+    )
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("project.id", ondelete="CASCADE"))
+    number: Mapped[int] = mapped_column(Integer)  # 1, 2… — v1, v2
+    label: Mapped[str] = mapped_column(Text, default="")
+    model_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("model_version.id", ondelete="CASCADE")
+    )
+    author: Mapped[str] = mapped_column(String(20))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    author_label: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = _created()
+
+
 class Question(Base):
     """A project question (docs/database.md, «Вопросы и ответы»): who asked it and its definition —
     what the answer is put into and how it is given. The wording changes by revisions
@@ -486,7 +511,13 @@ class QuestionThread(Base):
     asked and of the studio; the studio accepts one of them as the answer. State: open → checking
     (accepted, the AI checks it) → resolved | superseded (not answered: a new question and thread
     with previous_thread_id) | open again; open → resolved (a form answer) or closed (by the
-    studio). One open or checking thread per question. question_id None — a free thread (later)."""
+    studio). One open or checking thread per question.
+
+    A note on a sheet (kind note, docs/notes-mode.md, db/notes.py) is a thread without a question,
+    with an anchor on an element of the drawing (anchor_key, anchor_sheet, anchor_at), a number in
+    the project and the side of its author (audience). Its states: open → checking → applied (the
+    AI edit is in the model, the drawing not rebuilt yet) → resolved by the next build; or open
+    again; open → closed."""
 
     __tablename__ = "question_thread"
     __table_args__ = (
@@ -497,6 +528,20 @@ class QuestionThread(Base):
             postgresql_where=text("state IN ('open', 'checking')"),
         ),
         Index("ix_question_thread_project", "project_id", "created_at"),
+        Index(
+            "uq_question_thread_note_number",
+            "project_id",
+            "number",
+            unique=True,
+            postgresql_where=text("number IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "(kind = 'note') = (question_id IS NULL AND anchor_key IS NOT NULL"
+            " AND anchor_sheet IS NOT NULL AND anchor_at IS NOT NULL AND number IS NOT NULL"
+            " AND audience IS NOT NULL)",
+            name="question_thread_note_anchor",
+        ),
+        CheckConstraint("state <> 'applied' OR kind = 'note'", name="question_thread_applied_note"),
     )
     id: Mapped[uuid.UUID] = _id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("project.id", ondelete="CASCADE"))
@@ -507,7 +552,7 @@ class QuestionThread(Base):
     previous_thread_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("question_thread.id", ondelete="SET NULL")
     )
-    # open | checking | resolved | superseded | closed
+    # open | checking | resolved | superseded | closed; a note also applied
     state: Mapped[str] = mapped_column(String(12), default="open")
     accepted_message_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey(
@@ -523,6 +568,21 @@ class QuestionThread(Base):
     )
     created_at: Mapped[datetime] = _created()
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # question | note (migration 0024)
+    kind: Mapped[str] = mapped_column(String(10), default="question", server_default="question")
+    # A note: its number in the project (№1, №2… — the pin label) and the side of its author:
+    # studio | client | installer (a question thread takes its audience from the question)
+    number: Mapped[int | None] = mapped_column(Integer)
+    audience: Mapped[str | None] = mapped_column(String(12))
+    # point:<id> | wall:<room>.<wall>; the sheet (page stage) it was put on; where it was clicked,
+    # mm of the model: {plan: [x, y]} or {wall: "<room>.<wall>", x, y}
+    anchor_key: Mapped[str | None] = mapped_column(String(200))
+    anchor_sheet: Mapped[str | None] = mapped_column(String(40))
+    anchor_at: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The model version the note was left on
+    model_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("model_version.id", ondelete="SET NULL")
+    )
 
 
 class ThreadMessage(Base):

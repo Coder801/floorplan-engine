@@ -58,6 +58,14 @@ describe("права в треде", () => {
     for (const state of ["checking", "resolved", "superseded", "closed"] as const) expect(rightsOf(thread({ state }), STUDIO)).toEqual(none);
   });
 
+  it("заметку пишут с правом note, а не answer; applied только читается", () => {
+    const n = thread({ kind: "note", question: null });
+    expect(rightsOf(n, { answer: true, note: false })).toEqual({ write: false, accept: false, close: false });
+    expect(rightsOf(n, { answer: false, note: true })).toEqual({ write: true, accept: false, close: false });
+    expect(rightsOf(n, STUDIO)).toEqual({ write: true, accept: true, close: true });
+    expect(rightsOf({ ...n, state: "applied" }, { ...STUDIO, note: true })).toEqual({ write: false, accept: false, close: false });
+  });
+
   it("принять нельзя только у вопроса студии с формой; у заказчика и монтажника — любой вид", () => {
     const q = thread().question!;
     expect(rightsOf(thread({ question: { ...q, kind: "value", audience: "studio" } }), STUDIO)).toEqual({ write: true, accept: false, close: true });

@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from floorplan_engine.service.analysis import check_answer as ca
-from floorplan_engine.service.analysis.llm_analyzer import ApiBackend, Reply, Usage
+from floorplan_engine.service.analysis.llm_analyzer import PROMPT, ApiBackend, Reply, Usage
 
 
 def _input(**over: Any) -> ca.CheckInput:
@@ -147,3 +147,102 @@ def test_api_backend_for_the_check(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(ApiBackend, "_call", call)
     backend.start(tmp_path, "Проверка ответа.")
     assert sent[0][0]["content"] == [{"type": "text", "text": "Проверка ответа."}]
+
+
+ROOM = """\
+rooms:
+  - id: kitchen
+    walls:
+      - { id: w1, length: 3000 }
+      - { id: w2, length: 4000 }
+"""
+ELECTRICAL = """\
+points:
+  - { id: kitchen_socket_1, room: kitchen, wall: w2, offset: 500, type: socket, height: 300 }
+  - { id: kitchen_light_1, room: kitchen, ceiling: [1000, 1500], type: light }
+led_strips:
+  - { id: kitchen_led_1, room: kitchen, wall: w2, start: 0, end: 1400 }
+"""
+
+
+def _note(**over: Any) -> ca.NoteInput:
+    data: dict[str, Any] = {
+        "number": 3,
+        "author": "client",
+        "anchor_key": "point:kitchen_socket_1",
+        "anchor_sheet": "electrical",
+        "anchor_at": {"plan": [1200.4, 50]},
+        "messages": [ca.Said("user", "client", "Ольга", "поднять на 1100", accepted=True)],
+        "accepted": "поднять на 1100",
+        "files": {"room.yaml": ROOM, "electrical.yaml": ELECTRICAL},
+    }
+    return ca.NoteInput(**{**data, **over})
+
+
+def test_note_element_is_the_point_or_the_wall_with_its_points() -> None:
+    files = _note().files
+    point = ca.note_element(files, "point:kitchen_socket_1")
+    assert "kitchen_socket_1" in point and "kitchen_light_1" not in point
+    wall = ca.note_element(files, "wall:kitchen.w2")
+    assert "length: 4000" in wall and "kitchen_socket_1" in wall and "kitchen_led_1" in wall
+    assert "kitchen_light_1" not in wall
+    assert ca.note_element(files, "wall:kitchen.w1").count("kitchen_socket_1") == 0
+    assert ca.note_element(files, "point:gone") == ""
+    assert ca.note_element(files, "wall:hall.w1") == ""
+    assert ca.note_element({"electrical.yaml": ": : :"}, "point:x") == ""  # broken YAML
+
+
+def test_note_prompt_holds_the_note_anchor_and_model() -> None:
+    prompt = ca.note_prompt(_note(errors=["[error] electrical.yaml: points[0]: нет высоты"]))
+    assert prompt.startswith("Правка по заметке.")
+    assert "номер: 3" in prompt and "автор: client" in prompt
+    assert "якорь: point:kitchen_socket_1" in prompt and "лист: electrical" in prompt
+    assert "место нажатия: на плане x = 1200.4, y = 50 мм модели" in prompt
+    assert "Элемент в модели:\npoints:" in prompt
+    assert "- [Ольга, client] (принято студией): поднять на 1100" in prompt
+    assert "Файлы, которые можно менять: electrical.yaml." in prompt
+    assert "--- room.yaml" in prompt and "нет высоты" in prompt
+    wall = ca.note_prompt(
+        _note(anchor_key="point:gone", anchor_at={"wall": "kitchen.w2", "x": 1200, "y": 900})
+    )
+    assert "на стене kitchen.w2: 1200 мм от левого угла, 900 мм от пола" in wall
+    assert "Элемента в модели нет" in wall
+    assert _note().writable == ("electrical.yaml",)
+
+
+def test_note_envelopes() -> None:
+    done = ca.parse_note_verdict(
+        {
+            "verdict": "satisfied",
+            "reason": "поднял",
+            "changes": ["electrical.yaml: kitchen_socket_1.height 300 → 1100"],
+            "files": [{"name": "electrical.yaml", "content": "points: []\n"}],
+            "question": "лишнее",
+        }
+    )
+    assert (done.satisfied, done.files, done.question) == (
+        True,
+        {"electrical.yaml": "points: []\n"},
+        None,
+    )
+    asked = ca.parse_note_verdict(
+        {"verdict": "unsatisfied", "reason": "нет высоты", "files": [], "question": " На какой? "}
+    )
+    assert (asked.satisfied, asked.question, asked.files) == (False, "На какой?", {})
+    for raw, message in (
+        ({"verdict": "unsatisfied", "question": " "}, "question"),
+        ({"verdict": "satisfied", "files": [{"name": "room.yaml", "content": ""}]}, "не пишется"),
+        ({"verdict": "?"}, "verdict"),
+    ):
+        with pytest.raises(ca.CheckError, match=message):
+            ca.parse_note_verdict(raw)
+    backend = ca.make_check_backend("api", schema=ca.NOTE_SCHEMA)()
+    assert isinstance(backend, ApiBackend) and backend.schema is ca.NOTE_SCHEMA
+    assert ca.NOTE_SCHEMA["required"] == ["verdict", "reason", "changes", "files", "question"]
+
+
+def test_each_task_has_its_section_of_the_rules() -> None:
+    """The first words of a task name its section of analyzer_prompt.md."""
+    for task in (ca.TASK, ca.NOTE_TASK):
+        assert f"\n# {task}\n" in PROMPT
+        assert f"Задание начинается словами «{task}»" in PROMPT

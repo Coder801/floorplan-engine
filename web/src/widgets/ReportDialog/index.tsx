@@ -24,9 +24,10 @@ interface Props {
   projectKey: string;
   onClose: () => void;
   format?: "pdf" | "xlsx";
+  revision?: number | null;  // an older revision of the project (read only); null — the current build
 }
 
-export function ReportDialog({ projectKey, onClose, format = "pdf" }: Props) {
+export function ReportDialog({ projectKey, onClose, format = "pdf", revision = null }: Props) {
   const { t } = useTranslation();
   const xlsx = format === "xlsx";
   const [saved] = useState(savedReport);
@@ -53,7 +54,7 @@ export function ReportDialog({ projectKey, onClose, format = "pdf" }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await (xlsx ? downloadReportXlsx(projectKey, parts) : downloadReportPdf(projectKey, parts, orientation));
+      await (xlsx ? downloadReportXlsx(projectKey, parts, revision) : downloadReportPdf(projectKey, parts, orientation, revision));
       remember();
       onClose();
     } catch (e) {
@@ -63,7 +64,7 @@ export function ReportDialog({ projectKey, onClose, format = "pdf" }: Props) {
   };
   const open = () => {
     if (!parts.size) return;
-    window.open(reportUrl(projectKey, parts, orientation), "_blank", "noopener");
+    window.open(reportUrl(projectKey, parts, orientation, false, revision), "_blank", "noopener");
     remember();
     onClose();
   };

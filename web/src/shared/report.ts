@@ -3,11 +3,12 @@
 // (…/result.pdf, printed by the PDF service on the server). The dialog (widgets/ReportDialog) picks the
 // parts and the orientation; the page always shows the parts in the fixed order below, so the URL
 // lists them in that order too, whatever order they were ticked in. The last choice is remembered
-// per browser (report-options), like the theme.
+// per browser (report-options), like the theme. revision: an older revision of the project
+// (?revision=N, read only); null — the current build.
 // Excel (…/result.xlsx) is the same estimate as data: only the estimate sections (XLSX_PARTS, no
 // plan or panel drawing), no orientation; its choice is remembered apart (report-xlsx-parts).
 
-import { base } from "./api";
+import { base, withRevision } from "./api";
 import { remember, remembered } from "./palette";
 
 export const REPORT_PARTS = ["plan", "material_rough", "material_finish", "work_rough", "work_finish", "panel"] as const;
@@ -23,29 +24,29 @@ export interface ReportOptions { parts: ReportPart[]; orientation: Orientation }
 export const DEFAULT_REPORT: ReportOptions = { parts: [...REPORT_PARTS], orientation: "portrait" };
 
 export function reportUrl(
-  key: string, parts: Iterable<ReportPart>, orientation: Orientation, pdf = false,
+  key: string, parts: Iterable<ReportPart>, orientation: Orientation, pdf = false, revision: number | null = null,
 ): string {
   const on = new Set(parts);
   const list = REPORT_PARTS.filter((p) => on.has(p)).join(",");
-  return `${base(key)}/result${pdf ? ".pdf" : ""}?parts=${list}&orientation=${orientation}`;
+  return withRevision(`${base(key)}/result${pdf ? ".pdf" : ""}?parts=${list}&orientation=${orientation}`, revision);
 }
 
-export function xlsxUrl(key: string, parts: Iterable<ReportPart>): string {
+export function xlsxUrl(key: string, parts: Iterable<ReportPart>, revision: number | null = null): string {
   const on = new Set(parts);
-  return `${base(key)}/result.xlsx?parts=${XLSX_PARTS.filter((p) => on.has(p)).join(",")}`;
+  return withRevision(`${base(key)}/result.xlsx?parts=${XLSX_PARTS.filter((p) => on.has(p)).join(",")}`, revision);
 }
 
 // The PDF as a file download: the name from the server ("<project> — <document>.pdf"); a refusal
 // (no PDF service — 503, it failed — 502) is an Error with the server's message
 export function downloadReportPdf(
-  key: string, parts: Iterable<ReportPart>, orientation: Orientation,
+  key: string, parts: Iterable<ReportPart>, orientation: Orientation, revision: number | null = null,
 ): Promise<void> {
-  return download(reportUrl(key, parts, orientation, true), "report.pdf");
+  return download(reportUrl(key, parts, orientation, true, revision), "report.pdf");
 }
 
 // The Excel of the chosen estimate sections, the same way
-export function downloadReportXlsx(key: string, parts: Iterable<ReportPart>): Promise<void> {
-  return download(xlsxUrl(key, parts), "estimate.xlsx");
+export function downloadReportXlsx(key: string, parts: Iterable<ReportPart>, revision: number | null = null): Promise<void> {
+  return download(xlsxUrl(key, parts, revision), "estimate.xlsx");
 }
 
 async function download(url: string, fallback: string): Promise<void> {

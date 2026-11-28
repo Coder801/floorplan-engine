@@ -5,19 +5,23 @@
 // wall" (store.wallLayers). A click on a junction box pins it and shows its hint with the box
 // scheme, as on the wiring sheet (Tip; the card comes from the page objects).
 // The album PNG comes from "Download" (Viewer): the whole printed sheet from page primitives.
+// Notes on sheets (docs/notes-mode.md, step 4): the same «Notes» toggle as on a sheet; in the mode
+// a click on a point of this wall or on the wall itself opens the composer, in wall mm; the pins
+// are the canvas's (engine/elevation/notes.ts).
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ElevationView, type ElevMode } from "@/engine/elevation/ElevationView";
 import { PageIndex } from "@/shared/page";
 import { remember, remembered } from "@/shared/palette";
-import { useView } from "@/shared/store";
+import { useView, view } from "@/shared/store";
 import ui from "@/shared/styles/ui.module.scss";
 import type { Elevation, Page } from "@/shared/types";
 import type { Zoom } from "@/shared/zoom";
 import { ButtonGroup, GroupButton } from "@/ui/ButtonGroup";
 import { ScaleBar } from "@/ui/ScaleBar";
 import { ZoomRail } from "@/ui/ZoomRail";
+import { NoteMode } from "@/widgets/NoteMode";
 import { Tip } from "@/widgets/Tip";
 
 interface Props {
@@ -25,6 +29,7 @@ interface Props {
   withMap: boolean;  // mini map at the bottom left (WallMap): the elevation avoids it
   download?: ReactNode;  // the Download menu, last in the first options row
   page?: Page;  // the elevations sheet: cards of its boxes for the hint
+  canNote?: boolean;  // notes on sheets: the right note (Project.can.note)
 }
 
 // Group colours of the wall (its points and boxes), for the box scheme
@@ -35,7 +40,7 @@ function wallColors(e: Elevation): Record<string, string> {
 }
 
 
-export function ElevationStage({ elevation, withMap, download, page }: Props) {
+export function ElevationStage({ elevation, withMap, download, page, canNote = false }: Props) {
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   const ev = useRef<ElevationView | null>(null);
@@ -60,6 +65,15 @@ export function ElevationStage({ elevation, withMap, download, page }: Props) {
 
   // Another wall or view: the same canvas, the whole wall
   useEffect(() => { ev.current?.setData(elevation, withMap, mode); }, [elevation, withMap, mode]);
+  // Notes: the sheet of the anchor; from the list — the whole wall is in
+  // view already, the pin's card is open
+  const stage = page?.stage ?? null;
+  useEffect(() => {
+    ev.current?.setNotes(stage);
+  }, [stage]);
+  const noteGoto = useView((s) => s.noteGoto);
+  useEffect(() => { if (noteGoto) view.set({ noteGoto: null }); }, [noteGoto, elevation]);
+  const noteMode = useView((s) => s.noteMode) && canNote;
 
   const toggleIso = () => {
     const next = mode === "iso" ? "flat" : "iso";
@@ -74,6 +88,7 @@ export function ElevationStage({ elevation, withMap, download, page }: Props) {
       <ZoomRail zoom={zoom} onStep={(s) => ev.current?.zoomTo(s)} onFit={() => ev.current?.fit()} fitLabel={t("elevation.fit")} />
       <div className={ui.options}>
         <div className={ui.optionsRow}>
+          {canNote && <NoteMode compact />}
           <ButtonGroup>
             <GroupButton pressed={mode === "iso"} title={t("elevation.isoTitle")} onClick={toggleIso}>{t("elevation.iso")}</GroupButton>
           </ButtonGroup>
@@ -83,7 +98,7 @@ export function ElevationStage({ elevation, withMap, download, page }: Props) {
       <div className={ui.toolbar}>
         <span className={ui.hint}>
           {elevation.height_assumed ? t("elevation.ceiling", { h: elevation.height }) : ""}
-          {mode === "iso" ? t("elevation.isoHint") : t("elevation.hint")}
+          {noteMode ? t("notes.modeHint") : mode === "iso" ? t("elevation.isoHint") : t("elevation.hint")}
         </span>
         {/* In isometry screen mm differ by axis, so there is no scale bar */}
         {mode === "flat" && <ScaleBar zoom={zoom} />}

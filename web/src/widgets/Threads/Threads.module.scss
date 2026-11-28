@@ -49,6 +49,7 @@
 .chevron { text-align: right; @include type(body); }
 .word { @include type(small); font-weight: 500; text-transform: none; letter-spacing: 0; }
 .checking { color: var(--pin); }
+.applied { color: var(--pin); }
 .resolved { color: var(--ok); }
 .superseded { color: var(--major); }
 .closed { color: var(--muted); }

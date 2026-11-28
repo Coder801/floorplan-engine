@@ -20,6 +20,7 @@
   &.resolved { grid-template-columns: minmax(0, 1fr); border-color: var(--ok); color: var(--ok); }
   &.superseded { grid-template-columns: minmax(0, 1fr); border-color: var(--major); }
   &.closed { grid-template-columns: minmax(0, 1fr); color: var(--muted); }
+  &.applied { grid-template-columns: minmax(0, 1fr); border-style: dashed; border-color: var(--pin); }  // a note: in the model, not on the drawing yet
 }
 .block { display: block; }
 .ring {

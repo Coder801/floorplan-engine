@@ -408,3 +408,27 @@ def test_project_build_all_rebuilds_every_project_of_the_database(
     assert both.exit_code == 1 and "--all" in both.output
     none = runner.invoke(app, ["project", "build"])
     assert none.exit_code == 1 and "--all" in none.output
+
+
+def test_project_revision_fixes_the_latest_version(
+    pg: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`project revision`: the latest model version as the next revision with a label, once;
+    `project revisions` lists them, v1 — the imported first version."""
+    root = tmp_path / "seed"
+    _seed(root, tmp_path, monkeypatch)
+    runner = CliRunner()
+    assert runner.invoke(app, _import_args(root)).exit_code == 0
+    listed = runner.invoke(app, ["project", "revisions", "kv"])
+    assert listed.exit_code == 0 and "v1 «После генерации»: версия 1" in listed.output
+    same = runner.invoke(app, ["project", "revision", "kv"])
+    assert same.exit_code == 1 and "уже зафиксирована как v1" in same.output
+    (root / "kv" / "answers.yaml").write_text("answers: {}\n", "utf-8")
+    assert runner.invoke(app, ["project", "push", str(root / "kv")]).exit_code == 0
+    fixed = runner.invoke(app, ["project", "revision", "kv", "--label", "Правки"])
+    assert fixed.exit_code == 0, fixed.output
+    assert "kv: v2 — версия 2, сборка: есть" in fixed.output
+    listed = runner.invoke(app, ["project", "revisions", "kv"])
+    assert "v2 «Правки»: версия 2" in listed.output
+    missing = runner.invoke(app, ["project", "revision", "nope"])
+    assert missing.exit_code == 1 and "Проекта nope" in missing.output

@@ -13,7 +13,7 @@ export const AUDIENCES: Audience[] = ["client", "installer", "studio"];
 
 // A free thread (no question) is the studio's
 export const audienceOf = (t: Thread): Audience => t.question?.audience ?? "studio";
-export const isLive = (state: ThreadState) => state === "open" || state === "checking";
+export const isLive = (state: ThreadState) => state === "open" || state === "checking" || state === "applied";
 
 const SEVERITY: Record<string, number> = { critical: 0, major: 1, minor: 2 };
 
@@ -57,11 +57,13 @@ export const answeredByForm = (kind: Question["answer"] | undefined, audience: Q
 // open only reads): write — with the right answer or review; accept a message as the answer — the
 // studio (review), not in a studio form question; close — the studio. All only in an open thread
 export interface ThreadRights { write: boolean; accept: boolean; close: boolean }
-export function rightsOf(t: Pick<Thread, "state" | "question">, can: { answer?: boolean; review?: boolean } | undefined): ThreadRights {
+// A note is written with the right note (docs/notes-mode.md), a question — with answer
+export function rightsOf(t: Pick<Thread, "state" | "question" | "kind">, can: { answer?: boolean; review?: boolean; note?: boolean } | undefined): ThreadRights {
   const open = t.state === "open";
   const review = can?.review === true;
+  const writes = t.kind === "note" ? can?.note === true : can?.answer === true;
   return {
-    write: open && (review || can?.answer === true),
+    write: open && (review || writes),
     accept: open && review && !answeredByForm(t.question?.kind, t.question?.audience),
     close: open && review,
   };

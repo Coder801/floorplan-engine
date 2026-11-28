@@ -11,7 +11,8 @@ export const SIDE_TABS = ["tables", "layers"] as const;
 export const CEILING_TABS = ["lines", "notes", "layers"] as const;
 export type SideTab = (typeof SIDE_TABS)[number] | (typeof CEILING_TABS)[number];
 // Not about the sheet: header buttons, a slide-out panel (widgets/Drawer)
-export const DRAWER_TABS = ["questions", "sources", "project"] as const;
+// notes — only in the database viewer (notes on sheets, docs/notes-mode.md): see modeDrawerTabs
+export const DRAWER_TABS = ["questions", "notes", "sources", "project"] as const;
 export type DrawerTab = (typeof DRAWER_TABS)[number];
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];

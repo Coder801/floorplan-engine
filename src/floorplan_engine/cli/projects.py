@@ -157,6 +157,58 @@ def project_build(
         raise typer.Exit(1)
 
 
+@project_app.command("revision")
+def project_revision(
+    slug: Annotated[str, typer.Argument(help="Имя проекта (папки) или его id")],
+    label: Annotated[
+        str, typer.Option(help="Подпись редакции, например «Правки заказчика 28.11»")
+    ] = "",
+    owner: OwnerOpt = None,
+) -> None:
+    """Зафиксировать последнюю версию модели как следующую редакцию (v2, v3…) — её видно в
+    списке версий просмотра. Версию без сборки с листами сначала собирает."""
+    from floorplan_engine.service import project_store as ps
+    from floorplan_engine.service.db import revisions as rv
+    from floorplan_engine.service.objects import store_from_env
+
+    with database() as db:
+        target = find_project(db, slug, _owner_studio(db, owner))
+        if target is None:
+            fail(f"Проекта {slug} в базе нет")
+        with exit_on(ps.NoModelError), exit_on(rv.RevisionError):
+            revision = ps.fix_revision(db, store_from_env(), target, "operator", label=label)
+        version = rv.version_of(db, revision)
+        db.commit()
+        built = "есть" if rv.build_of(db, revision) is not None else "нет листов"
+        typer.echo(
+            f"{target.slug or target.id}: {rv.name(revision)} — версия {version.version}, "
+            f"сборка: {built}"
+        )
+
+
+@project_app.command("revisions")
+def project_revisions(
+    slug: Annotated[str, typer.Argument(help="Имя проекта (папки) или его id")],
+    owner: OwnerOpt = None,
+) -> None:
+    """Редакции проекта: номер, подпись, версия модели, когда и есть ли сборка."""
+    from floorplan_engine.service.db import revisions as rv
+
+    with database() as db:
+        target = find_project(db, slug, _owner_studio(db, owner))
+        if target is None:
+            fail(f"Проекта {slug} в базе нет")
+        found = rv.listed(db, target.id)
+        if not found:
+            typer.echo(f"{target.slug or target.id}: редакций нет")
+        for revision in found:
+            version = rv.version_of(db, revision)
+            built = "" if rv.build_of(db, revision) is not None else ", без сборки"
+            label = f" «{revision.label}»" if revision.label else ""
+            when = revision.created_at.strftime("%Y-%m-%d %H:%M")
+            typer.echo(f"{rv.name(revision)}{label}: версия {version.version}, {when}{built}")
+
+
 @project_app.command("import")
 def project_import(
     root: Annotated[Path, typer.Argument(help="Папка проектов, например projects")],
