@@ -1,6 +1,7 @@
 // Small shared parts: status word with a dot, an error line, column widths of a table, a dialog,
 // a section header, loading of one request. Buttons (icon, copy, in-place confirmation) — buttons.tsx.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { date, term } from "@/shared/format";
 import { STATE, word } from "@/shared/text";
 import { Icon } from "./icons";
 import css from "./ui.module.scss";
@@ -10,6 +11,12 @@ export const cx = (...names: (string | false | null | undefined)[]) => names.fil
 export function Status({ state, label }: { state: string; label?: string }) {
   const text = label ?? word(STATE, state);
   return <span className={css.status} title={text}><i className={cx(css.dot, css[state])} />{text}</span>;
+}
+
+/** Access term of a project member: "до …", "бессрочно", or "истёк" in red (the date in the title). */
+export function Term({ expires }: { expires: string | null }) {
+  const t = term(expires);
+  return <span className={cx(css.mono, t.expired && css.danger)} title={expires ? date(expires) : t.text}>{t.text}</span>;
 }
 
 export function ErrorLine({ error }: { error: string | null }) {
@@ -29,6 +36,7 @@ export const W = {
   ago: 96,     // "5 мин", or a date
   num: 72,     // a count
   role: 136,   // "хозяин квартиры"
+  term: 120,   // "доступ 90 дн."
   status: 116, // "действует"
   slug: 160,   // a project folder
   act: 48,     // one icon button (28) with the cell's padding

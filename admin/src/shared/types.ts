@@ -59,6 +59,9 @@ export interface ClientRow {
 }
 
 export interface Member { user: UserBrief; role: string; since: string | null }
+// A project member (client, outside installer) with the access term: expires — when it ends,
+// null — no term (decision 2026-11-28). Studio employees have no term
+export interface ProjectMember extends Member { expires: string | null }
 
 export interface InviteRow {
   id: string;
@@ -66,7 +69,8 @@ export interface InviteRow {
   email: string | null;
   state: State;
   created: string | null;
-  expires: string | null;
+  expires: string | null;  // of the link itself
+  access_days: number | null;  // the member's term after accepting; null — no term or a studio invite
   accepted_by: UserBrief | null;
 }
 
@@ -85,7 +89,7 @@ export interface StudioProfile { organization?: unknown; stage?: unknown; signat
 export interface UserRow extends UserBrief { space: StudioBrief | null }
 export interface UserDetail extends UserBrief {
   space: (StudioBrief & { role: string | null }) | null;
-  projects: (ProjectBrief & { role: string })[];
+  projects: (ProjectBrief & { role: string; expires: string | null })[];  // expires — access term
   providers: string[];
   sessions: { id: string; agent: string; created: string | null; seen: string | null }[];
 }
@@ -104,7 +108,7 @@ export interface CodeRow {
 }
 export interface SupportRow { user: UserBrief; reason: string; state: State; expires: string | null }
 export interface ProjectDetail extends ProjectBrief {
-  members: Member[];
+  members: ProjectMember[];
   codes: CodeRow[];
   invites: InviteRow[];
   support: SupportRow[];

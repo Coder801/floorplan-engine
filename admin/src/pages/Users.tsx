@@ -8,7 +8,7 @@ import { href } from "@/shared/route";
 import { ACCOUNT, KIND, ROLE, word } from "@/shared/text";
 import type { UserDetail } from "@/shared/types";
 import { Button, Confirm } from "@/components/buttons";
-import { Cols, ErrorLine, Section, Status, W, css, cx, useAction, useLoad } from "@/components/ui";
+import { Cols, ErrorLine, Section, Status, Term, W, css, cx, useAction, useLoad } from "@/components/ui";
 
 export function UserList({ id, version }: { id: string | null; version: number }) {
   const [q, setQ] = useState("");
@@ -86,11 +86,11 @@ export function UserView({ id, me, onChanged }: { id: string; me: string; onChan
       </Section>
       <Section title={`Проекты по приглашению (${u.projects.length})`}>
         {u.projects.length === 0 && <div className={css.empty}>Нет</div>}
-        <table><Cols w={[W.slug, null, W.role, null]} /><tbody>
+        <table><Cols w={[W.slug, null, W.role, W.day, null]} /><tbody>
           {u.projects.map((p) => (
             <tr key={p.id}>
               <td title={p.slug ?? undefined}><a className={css.link} href={href("projects", p.id)}><span className={css.mono}>{p.slug}</span></a></td>
-              <td title={p.name}>{p.name}</td><td>{word(ROLE, p.role)}</td><td className={css.muted} title={p.studio.name}>«{p.studio.name}»</td>
+              <td title={p.name}>{p.name}</td><td>{word(ROLE, p.role)}</td><td><Term expires={p.expires} /></td><td className={css.muted} title={p.studio.name}>«{p.studio.name}»</td>
             </tr>
           ))}
         </tbody></table>

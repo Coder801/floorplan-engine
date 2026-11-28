@@ -37,7 +37,7 @@ describe("UserView", () => {
       [DETAIL]: userDetail({
         superuser: true,
         space: { ...studioRow(), role: "owner" },
-        projects: [{ ...projectRow(), role: "client" }],
+        projects: [{ ...projectRow(), role: "client", expires: "2020-01-01T10:00:00Z" }],
         providers: ["google", "email"],
         sessions: [{ id: "x", agent: "Firefox", created: null, seen: null }],
       }),
@@ -47,6 +47,7 @@ describe("UserView", () => {
     expect(screen.getByText("владелец платформы")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "«Ампер»" })).toHaveAttribute("href", "#/studios/s1");
     expect(screen.getByRole("link", { name: "nahirna-16" })).toHaveAttribute("href", "#/projects/p1");
+    expect(screen.getByText("истёк")).toBeInTheDocument();
     expect(screen.getByText("google, email")).toBeInTheDocument();
     expect(screen.getByText("Firefox")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "журнал" })).toHaveAttribute("href", "#/events?user=u1");

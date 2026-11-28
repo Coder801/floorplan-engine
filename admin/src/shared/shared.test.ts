@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { agentOf, applyChange, authorOf, contextOf, nextStatus } from "./feedback";
-import { ago, contact, date, who } from "./format";
+import { accessDays, ago, contact, date, term, who } from "./format";
 import { popPlace, tipPlace } from "./place";
 import { profileView } from "./profile";
 import { href, parse } from "./route";
@@ -37,6 +37,15 @@ describe("format", () => {
     expect(ago("2026-11-03T11:59:30", now)).toBe("сейчас");
     expect(ago("2026-11-03T09:00:00", now)).toBe("3 ч");
     expect(ago("2026-09-01T12:00:00", now)).toBe("01.09.2026");
+  });
+  it("shows an access term: until a date, without a term, expired", () => {
+    const now = new Date("2026-11-03T12:00:00").getTime();
+    expect(term("2026-12-01T12:00:00", now)).toEqual({ text: "до 01.12.2026", expired: false });
+    expect(term("2026-11-01T12:00:00", now)).toEqual({ text: "истёк", expired: true });
+    expect(term(null, now)).toEqual({ text: "бессрочно", expired: false });
+    expect(term("вчера", now)).toEqual({ text: "—", expired: false });
+    expect(accessDays(90)).toBe("доступ 90 дн.");
+    expect(accessDays(null)).toBe("бессрочно");
   });
   it("names a person by what is known", () => {
     expect(who({ name: "", email: null, phone: "+380" })).toBe("+380");

@@ -49,8 +49,17 @@ export const ACTION: Record<string, string> = {
   admin_block: "заблокирован", admin_unblock: "разблокирован", admin_logout: "сеансы завершены",
   admin_member_add: "добавлен участник", admin_member_role: "роль изменена",
   admin_member_remove: "участник убран", admin_invite_revoke: "приглашение отозвано",
-  admin_project_services: "сервисы проекта изменены",
+  admin_project_services: "сервисы проекта изменены", member_term: "срок доступа",
 };
+
+// An event in the log: the action word, with the detail its payload carries (the new term)
+export function eventLabel(action: string, payload: Record<string, unknown>): string {
+  if (action === "member_term") {
+    const days = payload.access_days;
+    return `Срок доступа: ${typeof days === "number" ? `${days} дн.` : "бессрочно"}`;
+  }
+  return word(ACTION, action);
+}
 
 export const word = (dict: Record<string, string>, key: string | null | undefined) =>
   key == null ? "—" : dict[key] ?? key;

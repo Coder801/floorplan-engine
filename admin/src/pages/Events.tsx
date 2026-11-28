@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import * as api from "@/shared/api";
 import { date, who } from "@/shared/format";
 import { href } from "@/shared/route";
-import { ACTION, word } from "@/shared/text";
+import { ACTION, eventLabel, word } from "@/shared/text";
 import type { EventRow } from "@/shared/types";
 import { Cols, ErrorLine, css, useLoad } from "@/components/ui";
 
@@ -20,7 +20,7 @@ export function EventTable({ rows, compact }: { rows: EventRow[]; compact?: bool
             <td className={css.mono}>{date(e.at)}</td>
             <td title={e.user ? who(e.user) : undefined}>{e.user ? <a className={css.link} href={href("users", e.user.id)} onClick={(ev) => ev.stopPropagation()}>{who(e.user)}</a> : "—"}</td>
             <td>
-              {word(ACTION, e.action)}
+              {eventLabel(e.action, e.payload)}
               {open === e.id && <pre className={css.payload}>{JSON.stringify(e.payload, null, 2)}</pre>}
             </td>
             <td title={[e.subject && who(e.subject), e.studio && `«${e.studio.name}»`].filter(Boolean).join(" ") || undefined}>

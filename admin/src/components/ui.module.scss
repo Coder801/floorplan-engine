@@ -43,6 +43,7 @@ $mono: "IBM Plex Mono", ui-monospace, monospace;
   color: var(--muted);
 }
 .empty { color: var(--muted); padding: 8px 0; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
 .mono { font-family: $mono; font-size: 12px; }
 .muted { color: var(--muted); }
 .error { color: var(--critical); margin: 6px 0; }

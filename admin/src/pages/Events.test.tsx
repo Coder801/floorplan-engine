@@ -26,6 +26,18 @@ describe("EventTable", () => {
     expect(within(row).queryByText(/"role"/)).toBeNull();
   });
 
+  it("labels a term change by its payload and studio actions by their author", () => {
+    render(<EventTable rows={[
+      event({ id: "e3", action: "member_term", user: olga, subject: ivan, payload: { user: "u1", access_days: 30 } }),
+      event({ id: "e4", action: "member_term", user: olga, subject: ivan, payload: { user: "u1", access_days: null } }),
+      event({ id: "e5", action: "admin_member_remove", user: olga, subject: ivan }),
+    ]} />);
+    const term = screen.getByText("Срок доступа: 30 дн.").closest("tr")!;
+    expect(within(term).getByRole("link", { name: "Ольга" })).toBeInTheDocument();
+    expect(screen.getByText("Срок доступа: бессрочно")).toBeInTheDocument();
+    expect(screen.getByText("участник убран")).toBeInTheDocument();
+  });
+
   it("compact drops the project column", () => {
     render(<EventTable rows={rows} compact />);
     expect(screen.queryByRole("columnheader", { name: "Проект" })).toBeNull();

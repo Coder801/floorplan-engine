@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fail, stubApi } from "@/shared/testApi";
-import { invite, person, projectDetail, projectRow, userRow } from "@/shared/testData";
+import { invite, person, projectDetail, projectMember, projectRow, userRow } from "@/shared/testData";
 import { ProjectList, ProjectView } from "./Projects";
 
 const ivan = person({ id: "u1", name: "Иван" });
@@ -87,7 +87,7 @@ describe("ProjectView", () => {
     const user = userEvent.setup();
     const onChanged = vi.fn();
     const sent = stubApi({
-      [DETAIL]: projectDetail({ members: [{ user: ivan, role: "client", since: null }] }),
+      [DETAIL]: projectDetail({ members: [projectMember({ user: ivan })] }),
       "DELETE /api/admin/projects/p1/members/u1": projectDetail(),
     });
     render(<ProjectView id="p1" onChanged={onChanged} />);
@@ -102,7 +102,7 @@ describe("ProjectView", () => {
   it("shows the refusal of a change next to the actions", async () => {
     const user = userEvent.setup();
     stubApi({
-      [DETAIL]: projectDetail({ members: [{ user: ivan, role: "client", since: null }] }),
+      [DETAIL]: projectDetail({ members: [projectMember({ user: ivan })] }),
       "DELETE /api/admin/projects/p1/members/u1": fail(409, "у проекта остаётся заказчик"),
     });
     render(<ProjectView id="p1" onChanged={vi.fn()} />);
@@ -117,7 +117,7 @@ describe("ProjectView", () => {
     const sent = stubApi({
       [DETAIL]: projectDetail(),
       "GET /api/admin/users?q=": [userRow({ id: "u4", name: "Заказчик" }), inStudio],
-      "POST /api/admin/projects/p1/members": projectDetail({ members: [{ user: person({ id: "u4", name: "Заказчик" }), role: "client", since: null }] }),
+      "POST /api/admin/projects/p1/members": projectDetail({ members: [projectMember({ user: person({ id: "u4", name: "Заказчик" }) })] }),
     });
     render(<ProjectView id="p1" onChanged={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: "Добавить" }));
@@ -128,6 +128,36 @@ describe("ProjectView", () => {
     expect(sent.at(-1)).toMatchObject({ method: "POST", body: { user: "u4", role: "client" } });
     expect(await screen.findByText("Участники (1)")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows members' access terms, an expired one in red, and the one-project hint for a client", async () => {
+    stubApi({
+      [DETAIL]: projectDetail({
+        members: [
+          projectMember({ user: ivan, expires: "2020-01-01T10:00:00Z" }),
+          projectMember({ user: person({ id: "u2", name: "Ольга" }), role: "installer", expires: "2999-03-05T10:00:00Z" }),
+          projectMember({ user: person({ id: "u3", name: "Пётр" }), role: "installer" }),
+        ],
+      }),
+    });
+    render(<ProjectView id="p1" onChanged={vi.fn()} />);
+    expect(await screen.findByText("истёк")).toHaveClass(/danger/);
+    expect(screen.getByText("до 05.03.2999")).not.toHaveClass(/danger/);
+    expect(screen.getByText("бессрочно")).toBeInTheDocument();
+    expect(screen.getByText(/истёкшим сроком занимает свой один проект/)).toBeInTheDocument();
+  });
+
+  it("an invite shows the member's term apart from the link's own expiry", async () => {
+    stubApi({
+      [DETAIL]: projectDetail({
+        invites: [invite({ id: "i1", access_days: 30, expires: "2026-12-05T10:00:00Z" }), invite({ id: "i2" })],
+      }),
+    });
+    render(<ProjectView id="p1" onChanged={vi.fn()} />);
+    expect(await screen.findByText("доступ 30 дн.")).toBeInTheDocument();
+    expect(screen.getByText("бессрочно")).toBeInTheDocument();
+    expect(screen.getByText("до 05.12.2026")).toBeInTheDocument();
+    expect(screen.queryByText(/истёкшим сроком/)).toBeNull();
   });
 
   it("issues a code and shows it once", async () => {

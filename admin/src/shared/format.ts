@@ -24,6 +24,18 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
   return date(iso, false);
 }
 
+/** Access term of a project member: "до 03.11.2026", "бессрочно" (null) or "истёк" once past. */
+export function term(iso: string | null | undefined, now = Date.now()): { text: string; expired: boolean } {
+  if (!iso) return { text: "бессрочно", expired: false };
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return { text: "—", expired: false };
+  return t <= now ? { text: "истёк", expired: true } : { text: `до ${date(iso, false)}`, expired: false };
+}
+
+/** Term an invite gives the member on accepting: "доступ 30 дн." or "бессрочно". */
+export const accessDays = (days: number | null | undefined) =>
+  days == null ? "бессрочно" : `доступ ${days} дн.`;
+
 /** Who this is: the name, else the e-mail, else the phone. */
 export const who = (u: Pick<UserBrief, "name" | "email" | "phone"> | null | undefined) =>
   !u ? "—" : u.name || u.email || u.phone || "без имени";

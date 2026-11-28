@@ -1,14 +1,14 @@
-// Projects: list; detail with services (ticks; the viewer hides the sections of those off), members (client, outside installer), access codes (the code stays in the list to copy while it works),
+// Projects: list; detail with services (ticks; the viewer hides the sections of those off), members (client, outside installer) with their access terms, access codes (the code stays in the list to copy while it works),
 // invite links and support access. Every section has its own add button.
 import { useMemo, useState } from "react";
 import * as api from "@/shared/api";
-import { ago, contact, date, who } from "@/shared/format";
+import { accessDays, ago, contact, date, who } from "@/shared/format";
 import { href } from "@/shared/route";
 import { CODE_ROLES, PROJECT_ROLES, ROLE, SERVICES, word } from "@/shared/text";
 import type { ProjectDetail } from "@/shared/types";
 import { IssueForm, OneTime, PersonPicker } from "@/components/dialogs";
 import { Button, Confirm, CopyButton } from "@/components/buttons";
-import { Cols, ErrorLine, Section, Status, W, css, cx, useAction, useLoad } from "@/components/ui";
+import { Cols, ErrorLine, Section, Status, Term, W, css, cx, useAction, useLoad } from "@/components/ui";
 
 export function ProjectList({ id, version }: { id: string | null; version: number }) {
   const list = useLoad(api.projects, [version]);
@@ -87,13 +87,14 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
       <Section title={`Участники (${p.members.length})`}
         action={<Button icon="plus" variant="primary" aria-haspopup="dialog" onClick={() => setOpen("member")}>Добавить</Button>}>
         {p.members.length === 0 && <div className={css.empty}>Только студия проекта</div>}
-        <table><Cols w={[null, null, W.role, W.day, W.act]} /><tbody>
+        <table><Cols w={[null, null, W.role, W.day, W.day, W.act]} /><tbody>
           {p.members.map((m) => (
             <tr key={m.user.id}>
               <td title={who(m.user)}><a className={css.link} href={href("users", m.user.id)}>{who(m.user)}</a></td>
               <td className={css.muted} title={contact(m.user)}>{contact(m.user)}</td>
               <td>{word(ROLE, m.role)}</td>
               <td className={css.mono}>с {date(m.since, false)}</td>
+              <td><Term expires={m.expires} /></td>
               <td className={css.actions}>
                 <Confirm label="Убрать" icon="userMinus" question={`Убрать ${who(m.user)}?`}
                   onYes={() => action.run(() => api.removeProjectMember(id, m.user.id), update)} />
@@ -101,6 +102,9 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
             </tr>
           ))}
         </tbody></table>
+        {p.members.some((m) => m.role === "client") && (
+          <div className={css.hint}>Клиент с истёкшим сроком занимает свой один проект, пока его не уберут.</div>
+        )}
       </Section>
 
       <Section title={`Коды доступа (${p.codes.length})`}
@@ -136,13 +140,14 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
       <Section title={`Приглашения (${p.invites.length})`}
         action={<Button icon="link" aria-haspopup="dialog" onClick={() => setOpen("invite")}>Ссылка</Button>}>
         {p.invites.length === 0 && <div className={css.empty}>Приглашений нет</div>}
-        <table><Cols w={[W.role, null, 200, W.day, W.act]} /><tbody>
+        <table><Cols w={[W.role, null, 200, W.term, W.day, W.act]} /><tbody>
           {p.invites.map((i) => (
             <tr key={i.id}>
               <td>{word(ROLE, i.role)}</td>
               <td className={css.muted} title={i.email ?? undefined}>{i.email ?? "—"}</td>
               <td><Status state={i.state} label={i.state === "accepted" ? `принял ${who(i.accepted_by)}` : undefined} /></td>
-              <td className={css.mono}>до {date(i.expires, false)}</td>
+              <td title="Срок доступа участника после принятия">{accessDays(i.access_days)}</td>
+              <td className={css.mono} title="Сама ссылка действует до">до {date(i.expires, false)}</td>
               <td className={css.actions}>
                 {i.state === "active" && <Confirm label="Отозвать" question="Отозвать ссылку?"
                   onYes={() => action.run(() => api.revokeInvite(i.id), () => detail.reload())} />}
