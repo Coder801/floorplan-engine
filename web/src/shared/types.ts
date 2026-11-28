@@ -258,8 +258,62 @@ export interface BoxBranch extends BoxCable {
 export interface BoxData {
   label: string;
   size: string;
+  mm?: [number, number];    // outer size, mm: width, height (every box is square-cornered); absent in older builds
   in: BoxFeed | null;
   out: BoxBranch[];
+  wires?: BoxWires | null;  // what core joins what; null — not worked out, absent in older builds
+}
+
+// Core insulation colour and what the core does: L phase, N neutral, PE earth, SW the switched
+// phase of key `key` of a switch, T1 / T2 the travellers of pass switches
+export type CoreColor = "brown" | "blue" | "yellow_green" | "black" | "grey";
+export type CoreRole = "L" | "N" | "PE" | "SW" | "T1" | "T2";
+
+// A core of a cable in the box; role null — the core is not needed (it is in spare); remark — it
+// works not by its colour: its end gets heat shrink of this colour (a blue core as the switched
+// phase — brown heat shrink)
+export interface BoxCore {
+  color: CoreColor;
+  role: CoreRole | null;
+  key?: number;
+  remark?: CoreColor;
+}
+
+// One end in a joint or a spare one: the core of colour `color` of the cable `cable` (in.key or
+// out[].key of BoxData)
+export interface BoxCoreEnd {
+  cable: string;
+  color: CoreColor;
+}
+
+// A joint of the box: one crimp sleeve. switch — point:<id> whose key `key` (SW) or travellers
+// (T1, T2: pass switch A of the pair) it is; assumed — which key switches what is an assumption
+export interface BoxJoint {
+  role: CoreRole;
+  key?: number;
+  switch?: string;
+  assumed?: boolean;
+  ends: BoxCoreEnd[];
+}
+
+// What the build cannot lay out in the box, by code (docs/epd-format.md, key wires):
+// switched_elsewhere (the switch and its light are in different boxes), no_light, cross_needed —
+// of the switch `switch`; spare_key — its key `key`;
+// unswitched, many_switches, too_few_cores — of the point `point`
+export interface BoxWiresWarning {
+  code: string;
+  switch?: string;
+  point?: string;
+  key?: number;
+}
+
+// The joints of a junction box by core (key wires of box, docs/epd-format.md): the cores of each
+// cable, the joints, the cores left unjoined (insulate in the box) and the warnings
+export interface BoxWires {
+  cores: Record<string, BoxCore[]>;
+  joints: BoxJoint[];
+  spare: BoxCoreEnd[];
+  warnings: BoxWiresWarning[];
 }
 
 // One joint in a flush box, per conductor (only the joined ones, in the order L, N, PE): the
@@ -411,9 +465,11 @@ export interface PanelDevice {
   kind: string;
   label: string;        // on the device: "C16 30 мА"
   title: string;
+  name?: string;        // full name, no abbreviations, with the poles: "Дифференциальный автомат 1P+N" (absent in old .epd)
+  about?: string;       // what it does, one sentence in plain words (absent in old .epd)
   model: PanelModel;
   group?: string;
-  feeds?: string[];
+  feeds?: string[];     // groups under a shared RCD or behind the master switch contactor
   assumed?: boolean;
   reserve?: boolean;
   master?: boolean;     // behind the master switch contactor (a contactor itself: master and its bus)
@@ -810,4 +866,41 @@ export interface FeedbackBody {
   context: FeedbackContext;
   project?: string | null;  // the project key, if a project is open
   photos?: File[];          // screenshots, up to FEEDBACK_PHOTOS
+}
+
+// --- Team and access of a studio (GET /api/studio/access, docs/service-api.md) ---------------
+// Times are ISO strings. A project member's expires is null for an open-ended term
+
+export type StudioRole = "owner" | "designer" | "installer";
+export type ProjectGuestRole = "client" | "installer";
+export type AccessCodeRole = "viewer" | "client_code";
+export type InviteState = "active" | "accepted" | "revoked" | "expired";
+export type AccessDays = 7 | 30 | 90 | null;   // null — open-ended
+
+export interface AccessUser { id: string; name: string; email: string | null; phone: string | null }
+export interface StudioMember { user: AccessUser; role: StudioRole; since: string }
+export interface StudioInvite {
+  id: string;
+  role: StudioRole | ProjectGuestRole;
+  email: string | null;
+  project: { id: string; name: string } | null;   // null — an invite to the studio
+  access_days: number | null;                     // the term after accepting; null — open-ended
+  created: string;
+  expires: string;                                // the link itself
+  by: string | null;
+  state: InviteState;
+}
+export interface ProjectGuest { user: AccessUser; role: ProjectGuestRole; since: string; expires: string | null; state: "active" | "expired" }
+export interface ProjectCode {
+  id: string; label: string; role: AccessCodeRole; created: string; expires: string;
+  state: "active" | "revoked" | "expired";
+  code: string | null;                            // the code text while active
+}
+export interface AccessProject { id: string; name: string; slug: string; members: ProjectGuest[]; codes: ProjectCode[] }
+export interface StudioAccess {
+  studio: { id: string; name: string };
+  me: { id: string; role: StudioRole };
+  members: StudioMember[];
+  invites: StudioInvite[];
+  projects: AccessProject[];
 }

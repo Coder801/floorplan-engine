@@ -1,0 +1,54 @@
+// Core joints of a box: the illustration (SVG, layout.ts) on the whole width of the dialog, the
+// steps under it. Core colours are the wire tokens (_tokens.scss), the same in every theme; the
+// box, sheaths and labels take the theme colours
+
+@use "@/shared/styles/mixins" as *;
+
+.body { display: grid; gap: var(--space-4); min-width: 0; }
+
+.art { display: block; width: 100%; height: auto; }
+.box { fill: var(--soft); stroke: var(--text); stroke-width: 1.5; }
+.boxLabel { @include type(small); font-weight: 600; fill: var(--muted); }
+
+// A cable: the grey sheath band, the label outside the box
+.sheath { fill: var(--wire-grey); fill-opacity: .45; stroke: var(--muted); stroke-width: 1; }
+.name { @include type(small); font-weight: 600; fill: var(--text); dominant-baseline: auto; }
+.mark { @include type(small); fill: var(--muted); }
+// A cable that opens its route: a pointer, the sheath and label lit under it or focused
+.link { cursor: pointer; outline: none; }
+.link:hover .sheath, .link:focus-visible .sheath { fill-opacity: .9; stroke: var(--accent); stroke-width: 2; }
+.link:hover .name, .link:focus-visible .name { fill: var(--accent); text-decoration: underline; }
+
+// A core: an edge under it (black and grey stay seen on any background), the colour on top
+.edge { fill: none; stroke: var(--muted); stroke-width: 4; stroke-linecap: round; opacity: .55; }
+.dark { stroke-width: 5.5; opacity: 1; }  // a black core: a full edge, or it is lost on the dark theme
+.core { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.stripes { fill: none; stroke: var(--wire-pe-2); stroke-width: 2.5; stroke-dasharray: 5 5; }
+.cuff { fill: none; stroke-width: 5; stroke-linecap: butt; }
+.brown { stroke: var(--wire-l); }
+.blue { stroke: var(--wire-n); }
+.yellowGreen { stroke: var(--wire-pe); }
+.black { stroke: var(--wire-black); }
+.grey { stroke: var(--wire-grey); }
+
+// A spare core ends in a cap; a loose one (in no joint and not spare) — an open end
+.cap { fill: var(--text); stroke: var(--raise); stroke-width: 1; }
+.loose { fill: var(--raise); stroke: var(--muted); }
+
+// A sleeve and its numbered role above it, with a halo over the cores behind
+.sleeve { fill: var(--raise); stroke: var(--text); stroke-width: 1.5; }
+.role {
+  @include type(small);
+  font-weight: 600; fill: var(--text); text-anchor: middle;
+  paint-order: stroke; stroke: var(--soft); stroke-width: 4px; stroke-linejoin: round;
+}
+
+// Steps: what to mark, what to join (numbered as the sleeves), what to insulate
+.steps { display: grid; gap: var(--space-3); }
+.part { display: grid; gap: var(--space-1); }
+.list {
+  @include type(body);
+  margin: 0; padding-left: var(--space-5); display: grid; gap: 2px;
+  li { overflow-wrap: anywhere; }
+}
+.assumed { margin-left: 2px; color: var(--warn-text); text-decoration: none; cursor: help; }

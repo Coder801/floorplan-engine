@@ -9,6 +9,7 @@ export interface User {
   account_type: "client" | "pro" | null;
   superuser: boolean;
   prices?: boolean;         // the studio price list (GET /api/prices): owner and designer of a firm, a superuser
+  access?: boolean;         // the studio team and access (GET /api/studio/access): owner and designer of a firm
   space: Space | null;      // own workspace: a firm or "Мой ремонт"
 }
 

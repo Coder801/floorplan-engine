@@ -1,10 +1,11 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PageIndex } from "@/shared/page";
 import { resetSelection, view } from "@/shared/store";
 import { page } from "@/shared/testData";
 import { boxData } from "@/widgets/BoxScheme/mock";
+import { routeCards } from "@/widgets/CableRoute/mock";
 import { hallSwitch } from "@/widgets/SpliceScheme/mock";
 import { Tip } from "./index";
 
@@ -100,5 +101,19 @@ describe("Tip", () => {
     view.set({ tip: { key: "box:K3", x: 0, y: 0 } });
     render(<Tip index={index} />);
     expect(screen.getByText(/· K3/)).toBeInTheDocument();
+  });
+
+  it("a pinned line the boxes reach: Route from the panel opens the dialog; a line with no box — no button", async () => {
+    const user = userEvent.setup();
+    const routes = new PageIndex(page({ stage: "wiring", objects: routeCards() }));
+    view.set({ pinned: "wire:wire_12" });
+    render(<Tip index={routes} />);
+    await user.click(screen.getByRole("button", { name: "Маршрут от щита" }));
+    const dialog = screen.getByRole("dialog", { name: "Маршрут: ЩР → Розетка, Балкон" });
+    expect(within(dialog).getByText("К2")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Закрыть" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => view.set({ pinned: "wire:wire_20" }));
+    expect(screen.queryByRole("button", { name: "Маршрут от щита" })).toBeNull();
   });
 });

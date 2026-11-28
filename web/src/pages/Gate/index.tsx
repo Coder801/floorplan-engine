@@ -81,6 +81,7 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
     space: me.user?.space?.kind === "studio" ? me.user.space.name : null,
     firm: me.user?.space?.kind === "studio" ? me.user.space : null,
     prices: !!me.user?.prices,
+    access: !!me.user?.access,
     visitor: !me.user && !!me.visitor,
     code: !me.user && !!me.code,
     feedback: !!me.feedback,

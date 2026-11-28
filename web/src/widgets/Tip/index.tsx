@@ -5,7 +5,9 @@
 // (BoxScheme: a row opens the next box or the point), a point whose flush box joins wires — its
 // joints (SpliceScheme: a row opens the line; on the wiring sheet also at the cursor, it is what
 // the mark on the symbol is about). The simple interface mode shows the short card of a line or a
-// box: where it runs, without group, cable and lengths
+// box: where it runs, without group, cable and lengths. A pinned line, point or box that the box
+// cards of the page reach gets "Route from the panel": the dialog of BoxWires with the route from
+// the panel to it (CableRoute), the boxes on the way and their forks
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +17,8 @@ import { useView, view } from "@/shared/store";
 import { Button } from "@/ui/Button";
 import { IconButton } from "@/ui/IconButton";
 import { BoxScheme } from "@/widgets/BoxScheme";
+import { BoxWires } from "@/widgets/BoxWires";
+import { cableRoute } from "@/widgets/CableRoute/route";
 import { PointBlock } from "@/widgets/PointBlock";
 import { SpliceScheme } from "@/widgets/SpliceScheme";
 import css from "./Tip.module.scss";
@@ -34,6 +38,7 @@ export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Pro
   const { tip, pinned, cables } = useView((s) => s);
   const el = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [routed, setRouted] = useState<string | null>(null);  // the route dialog is open for this key
   const key = pinned || tip?.key || null;
 
   useEffect(() => {
@@ -60,6 +65,8 @@ export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Pro
   const { block } = card;
   const { box, splice } = full;  // the simple mode shows them too, without cables and lengths
   const openable = canOpen ?? ((o: string) => index.interactive(o));
+  const cards = index.objects ?? undefined;
+  const route = pinned && cards && /^(wire|point|box):/.test(pinned) ? cableRoute(cards, pinned) : null;
   // A row of the box scheme: its target is pinned, as by a click on the sheet
   const open = (o: string) => {
     const chain = index.chainOf(o);
@@ -79,7 +86,13 @@ export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Pro
         <SpliceScheme key={key} splice={splice} colors={colors} brief={!cables} onOpen={open} canOpen={openable} />
       )}
       {pinned && block && <PointBlock block={block} />}
-      {pinned && box && <BoxScheme box={box} colors={colors} brief={!cables} onOpen={open} canOpen={openable} />}
+      {pinned && box && <BoxScheme box={box} colors={colors} brief={!cables} onOpen={open} canOpen={openable} cards={cards} />}
+      {route && (
+        <Button size="sm" block className={css.wall} onClick={() => setRouted(pinned)}>{t("tip.route.open")}</Button>
+      )}
+      {routed && routed === pinned && (
+        <BoxWires start={{ kind: "route", key: routed }} colors={colors} cards={cards} brief={!cables} onClose={() => setRouted(null)} />
+      )}
       {pinned && block && onWall && (
         <Button size="sm" block className={css.wall} onClick={() => onWall(block.wall)}>{t("tip.openWall")}</Button>
       )}

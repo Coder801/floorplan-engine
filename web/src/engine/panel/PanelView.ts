@@ -3,7 +3,8 @@
 // not looked up: highlighting comes only from a side panel table row (store.lit) and an open card
 // (store.pinned, a click on a device or row): the device and the group wire glow. Hovered items
 // use --hl, the glow fades in and pulses gently (steady without animation); pinned by click uses
-// its own --pin colour, steady, no pulse: hovering other rows leaves it alone.
+// its own --pin colour, steady, no pulse: hovering other rows leaves it alone. A shared RCD
+// glows with its breakers, a breaker behind one with that RCD (layout.rcdRelated).
 
 import { Pinch } from "@/engine/sheet/pinch";
 import { FIT_SHRINK, REDUCED_MOTION, VIEW_PAD } from "@/shared/consts";
@@ -12,7 +13,7 @@ import { view } from "@/shared/store";
 import type { PanelData } from "@/shared/types";
 import { clampStep, Glide, LAST_STEP, PinchSteps, RAIL_PX, WheelSteps, type Zoom, ZOOM_STEPS, zoomLabel } from "@/shared/zoom";
 import type { Pen } from "./catalog";
-import { groupPath, LABEL_STEP, LABELS, layout, type PanelLayout, type Placed } from "./layout";
+import { groupPath, LABEL_STEP, LABELS, layout, rcdRelated, type PanelLayout, type Placed } from "./layout";
 import { PanelPainter, TITLE, tracePath, WIRE } from "./painter";
 
 const GLOW_IN = 180;       // ms: glow fade-in
@@ -35,11 +36,13 @@ export class PanelView {
   private litAt = 0; private pinAt = 0; private pulse = 0;
   private down: { x: number; y: number } | null = null;
   private readonly pinch = new Pinch();
+  private readonly data: PanelData;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly wrap: HTMLElement,
               data: PanelData, language?: string) {
     this.ctx = canvas.getContext("2d")!;
     this.font = getComputedStyle(document.body).fontFamily || "sans-serif";
+    this.data = data;
     this.lay = layout(data);
     this.painter = new PanelPainter(this.ctx, this.lay, data, language);
     const resize = new ResizeObserver(() => { this.resize(); this.fit(); });
@@ -56,11 +59,23 @@ export class PanelView {
     this.bind();
   }
 
-  // Hovered: the table row under the cursor, except the pinned one, which glows in its own colour
+  // Pinned: the device of the open card, with its RCD block
+  private pinKeys(): Set<string> {
+    const { pinned } = view.get();
+    return this.withBlocks(pinned ? [pinned] : []);
+  }
+
+  // Hovered: the table row under the cursor, with RCD blocks, except the pinned ones, which glow
+  // in their own colour
   private hoverKeys(): Set<string> {
-    const { lit, pinned } = view.get();
-    const out = new Set(lit || []);
-    if (pinned) out.delete(pinned);
+    const out = this.withBlocks(view.get().lit || []);
+    for (const k of this.pinKeys()) out.delete(k);
+    return out;
+  }
+
+  private withBlocks(keys: Iterable<string>): Set<string> {
+    const out = new Set<string>();
+    for (const k of keys) { out.add(k); for (const r of rcdRelated(this.data.devices, k)) out.add(r); }
     return out;
   }
 
@@ -178,12 +193,12 @@ export class PanelView {
   // in over GLOW_IN, then pulsing gently. The device and its group wire glow, the label row gets
   // a soft background
   private highlight(pen: Pen) {
-    const now = performance.now(), { pinned } = view.get();
+    const now = performance.now();
     const fade = (since: number) => REDUCED_MOTION ? 1 : Math.min(1, (now - since) / GLOW_IN);
-    const hover = this.hoverKeys();
+    const pinned = this.pinKeys(), hover = this.hoverKeys();
     const wave = REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(((now - this.litAt) / GLOW_PERIOD) * 2 * Math.PI);
     for (const p of this.allPlaced()) {
-      if (p.dev.key === pinned) this.glow(pen, p, palette.pin, fade(this.pinAt), 0.5);
+      if (pinned.has(p.dev.key)) this.glow(pen, p, palette.pin, fade(this.pinAt), 0.5);
       else if (hover.has(p.dev.key)) this.glow(pen, p, palette.hl, fade(this.litAt), wave);
     }
   }

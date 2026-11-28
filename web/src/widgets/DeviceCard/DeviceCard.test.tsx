@@ -58,6 +58,33 @@ describe("DeviceCard", () => {
     expect(card).toHaveTextContent("часть QF8 — перегруз разделён на щите");
   });
 
+  it("full name in plain words: from the build with what it does, otherwise by kind", () => {
+    const rcdPanel = {
+      ...panel,
+      devices: [
+        device({ id: "QD1", key: "device:QD1", kind: "rcd", label: "40 А 30 мА", title: "УЗО розеток", group: undefined,
+                 feeds: ["QF8", "QF9"], name: "УЗО (устройство защитного отключения) 2P",
+                 about: "Отключает автоматы под собой при утечке тока на землю." }),
+        device({ id: "QF8", key: "device:QF8", group: "QF8" }),
+      ],
+      groups: { ...panel.groups, QF8: { ...panel.groups.QF4, purpose: "Розетки" } },
+    } as PanelData;
+    view.set({ pinned: "device:QD1" });
+    const { unmount } = render(<DeviceCard page={sheet} panel={rcdPanel} />);
+    let card = screen.getByRole("dialog");
+    expect(card).toHaveTextContent("УЗО (устройство защитного отключения) 2P");
+    expect(card).toHaveTextContent("Отключает автоматы под собой при утечке тока на землю.");
+    expect(card).toHaveTextContent("Защищает: QF8, QF9");
+    unmount();
+    // A breaker behind it: the fallback name by kind (old .epd) and its RCD
+    act(() => view.set({ pinned: "device:QF8" }));
+    render(<DeviceCard page={sheet} panel={rcdPanel} />);
+    card = screen.getByRole("dialog");
+    expect(card).toHaveTextContent("Автоматический выключатель");
+    expect(card).toHaveTextContent("Общее УЗОQD1");
+    expect(card).not.toHaveTextContent("Защищает");
+  });
+
   it("closes by the cross and by Esc; nothing is shown without a pinned device", async () => {
     view.set({ pinned: "device:QF4" });
     render(<DeviceCard page={sheet} panel={panel} />);

@@ -11,10 +11,10 @@ import { SheetStage } from "./index";
 // stand-in that records what the React side asks of it
 const sheets: { fit: ReturnType<typeof vi.fn>; zoomTo: ReturnType<typeof vi.fn>;
                 setPage: ReturnType<typeof vi.fn>; reveal: ReturnType<typeof vi.fn>;
-                destroy: ReturnType<typeof vi.fn>; onZoom: (z: unknown) => void; page: Page }[] = [];
+                destroy: ReturnType<typeof vi.fn>; setLegend: ReturnType<typeof vi.fn>; onZoom: (z: unknown) => void; page: Page }[] = [];
 vi.mock("@/engine/sheet/SheetView", () => ({
   SheetView: class {
-    fit = vi.fn(); zoomTo = vi.fn(); setPage = vi.fn(); reveal = vi.fn(); destroy = vi.fn();
+    fit = vi.fn(); zoomTo = vi.fn(); setPage = vi.fn(); reveal = vi.fn(); destroy = vi.fn(); setLegend = vi.fn();
     onZoom = () => {}; page: Page;
     constructor(_c: unknown, _w: unknown, _d: unknown, p: Page) { this.page = p; sheets.push(this); }
   },
@@ -46,6 +46,17 @@ describe("SheetStage", () => {
     expect(sv.fit).toHaveBeenCalledOnce();
     unmount();
     expect(sv.destroy).toHaveBeenCalledOnce();
+  });
+
+  it("the sheet fits the drawing clear of the legend; a tab without one frees the corner", () => {
+    const legend = [{ key: "socket", text: "Розетка", items: [item("E-SOCKET")] }];
+    const lighting = page({ name: "Свет", stage: "lighting", items: [item("E-SOCKET")], legend });
+    const { rerender, drawing } = stage({ page: lighting });
+    const sv = sheets.at(-1)!;
+    expect(screen.getByRole("group", { name: "Условные обозначения" })).toBeInTheDocument();
+    expect(sv.setLegend).toHaveBeenLastCalledWith({ right: 0, bottom: 0 });  // jsdom lays nothing out
+    rerender(<SheetStage page={{ ...lighting, legend: [] }} drawing={drawing} />);
+    expect(sv.setLegend).toHaveBeenLastCalledWith(null);
   });
 
   it("the wiring sheet is view only: no route editing (decision 2026-11-16)", () => {

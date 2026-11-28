@@ -3,30 +3,52 @@
 // sheet mm), and what it means. Point counts are in "Points", group colours in "Groups".
 // Collapsed or expanded is remembered in the browser; on a narrow screen it is collapsed by default.
 // The legend is part of the drawing: its title is in the project language, like its rows.
+// onBox reports where it ends on the canvas (folded too, null when gone): the sheet fits the
+// drawing beside or below it instead of under it (engine/sheet/fit.ts).
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { symbolBox, viewBoxOf } from "@/engine/sheet/legend";
 import { NARROW_PX } from "@/shared/consts";
 import { cx } from "@/shared/cx";
 import { refreshPalette, remember, remembered, screenColor } from "@/shared/palette";
 import { useView } from "@/shared/store";
+import type { Corner } from "@/engine/sheet/fit";
 import type { Item, LegendEntry } from "@/shared/types";
 import css from "./Legend.module.scss";
 
 const KEY = "legend";  // localStorage: open | closed
 const STROKE_PX = 1.3;
 
-export function Legend({ entries, language }: { entries: LegendEntry[]; language?: string }) {
+interface Props {
+  entries: LegendEntry[];
+  language?: string;
+  onBox?: (box: Corner | null) => void;
+}
+
+export function Legend({ entries, language, onBox }: Props) {
   const { t } = useTranslation();
   const title = t("legend.title", { lng: language });
   const [open, setOpen] = useState(() => (remembered(KEY) ?? (window.innerWidth > NARROW_PX ? "open" : "closed")) === "open");
   useView((s) => s.themeTick);  // the theme changed: recolour the icons
-  if (!entries.length) return null;
+  const node = useRef<HTMLDivElement>(null);
+  const report = useRef(onBox);
+  report.current = onBox;
+  const shown = entries.length > 0;
+  useEffect(() => {
+    const el = node.current;
+    if (!el) return;
+    const measure = () => report.current?.({ right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => { ro.disconnect(); report.current?.(null); };
+  }, [shown]);
+  if (!shown) return null;
   refreshPalette();
   const toggle = () => { setOpen(!open); remember(KEY, open ? "closed" : "open"); };
   return (
-    <div className={cx(css.legend, open && css.open)} role="group" aria-label={title}>
+    <div ref={node} className={cx(css.legend, open && css.open)} role="group" aria-label={title}>
       <button type="button" className={css.head} aria-expanded={open} onClick={toggle}>
         <span className={css.chevron} aria-hidden="true">{open ? "▾" : "▸"}</span>
         {title}

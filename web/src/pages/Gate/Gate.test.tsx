@@ -32,6 +32,13 @@ describe("Gate", () => {
     expect(inside.mock.lastCall?.[0]).toMatchObject({ plan: "pro", prices: false });
   });
 
+  it("passes the access right of an owner or designer", async () => {
+    stubApi({ "GET /api/auth/me": me({ user: user({ access: true }) }) });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByText("Проекты: Иван")).toBeInTheDocument();
+    expect(inside.mock.lastCall?.[0]).toMatchObject({ access: true });
+  });
+
   it("shows only the configured ways in; no way says so", async () => {
     stubApi({ "GET /api/auth/me": { auth: true, user: null, google: true, email: true } });
     const { unmount } = render(<Gate>{inside}</Gate>);

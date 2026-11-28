@@ -3,7 +3,8 @@
 import i18n from "@/shared/i18n";
 import type { Answer } from "./questions";
 import type {
-  FeedbackBody, Manifest, Page, PricePage, Project, ProjectSummary, SpliceMethod, WorkDomain, WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
+  AccessCodeRole, AccessDays, FeedbackBody, Manifest, Page, PricePage, Project, ProjectGuestRole, ProjectSummary, SpliceMethod, StudioAccess, WorkDomain,
+  WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
 } from "./types";
 import { FORMAT_VERSION } from "./version";
 
@@ -192,3 +193,35 @@ export async function sendFeedback(body: FeedbackBody): Promise<{ id: string }> 
   }
   return (await r.json()) as { id: string };
 }
+
+// --- Team and access of a studio (docs/service-api.md, "Команда и доступ") -------------------
+// Every change answers with the whole access payload, as GET does; an invite answers with its
+// link and a code with its text. A refusal (403, 409, 422) throws the server text as is
+
+async function accessCall<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(`/api/studio${path}`, init);
+  if (!r.ok) {
+    const d: unknown = await detail(r);
+    throw new Error(typeof d === "string" && d ? d : `${r.status}: ${r.statusText}`);
+  }
+  return (await r.json()) as T;
+}
+const pid = (project: string) => `/projects/${encodeURIComponent(project)}`;
+
+export const getStudioAccess = () => accessCall<StudioAccess>("/access");
+export const inviteToStudio = (role: "designer" | "installer", email?: string) =>
+  accessCall<{ url: string }>("/invites", json("POST", { role, ...(email ? { email } : {}) }));
+export const setStudioRole = (user: string, role: "designer" | "installer") =>
+  accessCall<StudioAccess>(`/members/${id(user)}`, json("PATCH", { role }));
+export const removeStudioMember = (user: string) => accessCall<StudioAccess>(`/members/${id(user)}`, json("DELETE"));
+export const inviteToProject = (project: string, role: ProjectGuestRole, accessDays: AccessDays, email?: string) =>
+  accessCall<{ url: string }>(`${pid(project)}/invites`, json("POST", { role, access_days: accessDays, ...(email ? { email } : {}) }));
+export const setGuestTerm = (project: string, user: string, accessDays: AccessDays) =>
+  accessCall<StudioAccess>(`${pid(project)}/members/${id(user)}`, json("PATCH", { access_days: accessDays }));
+export const removeGuest = (project: string, user: string) =>
+  accessCall<StudioAccess>(`${pid(project)}/members/${id(user)}`, json("DELETE"));
+export const createAccessCode = (project: string, label: string, role: AccessCodeRole, days: 7 | 30 | 90) =>
+  accessCall<{ code: string }>(`${pid(project)}/codes`, json("POST", { label, role, days }));
+export const revokeAccessCode = (project: string, code: string) =>
+  accessCall<StudioAccess>(`${pid(project)}/codes/${id(code)}`, json("DELETE"));
+export const revokeInvite = (invite: string) => accessCall<StudioAccess>(`/invites/${id(invite)}`, json("DELETE"));

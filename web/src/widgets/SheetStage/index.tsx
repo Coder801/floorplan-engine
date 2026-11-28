@@ -6,6 +6,7 @@
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { layerShown, objectLayers, sceneOf, type Drawing } from "@/engine/sheet/drawing";
+import type { Corner } from "@/engine/sheet/fit";
 import { legendShown, wiringLegend } from "@/engine/sheet/legend";
 import { ownLayers, viewOfLayer, wiringChains } from "@/engine/sheet/views";
 import { lightLinks } from "@/engine/three/lightLinks";
@@ -51,6 +52,10 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
   const canvas = useRef<HTMLCanvasElement>(null);
   const sheet = useRef<SheetView | null>(null);
   const scene = useRef<Scene3DApi | null>(null);
+  // Where the legend ends on the canvas: kept here, since the legend measures itself before the
+  // sheet exists and a new drawing gets a new sheet
+  const legendBox = useRef<Corner | null>(null);
+  const onLegend = (box: Corner | null) => { legendBox.current = box; sheet.current?.setLegend(box); };
   const index = useMemo(
     () => new PageIndex(page, drawing.objects, page.stage === "electrical" ? wiringChains(drawing) : {}),
     [page, drawing],
@@ -90,6 +95,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
     wrap.current = canvas.current!.parentElement;
     const sv = new SheetView(canvas.current!, wrap.current!, drawing, first.current.page, first.current.index);
     sv.onZoom = (z) => setZoom((p) => (p.step === z.step && p.pxPerMm === z.pxPerMm ? p : z));
+    sv.setLegend(legendBox.current);
     sheet.current = sv;
     return () => { sv.destroy(); sheet.current = null; };
   }, [drawing]);
@@ -132,7 +138,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
       )}
       <Tip index={index} onWall={onWall} colors={colors} canOpen={canOpen} hoverSplice={page.stage === "wiring"} />
       {!in3d && legend.length > 0 && (
-        <Legend entries={legend.filter((e) => !own || legendShown(e, own))} language={language} />
+        <Legend entries={legend.filter((e) => !own || legendShown(e, own))} language={language} onBox={onLegend} />
       )}
       <ZoomRail zoom={in3d ? zoom3d : zoom} onFit={fit} fitLabel={t("sheet.fit")}
                 onStep={(s) => (in3d ? scene.current?.zoomTo(s) : sheet.current?.zoomTo(s))} />

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSelection, view } from "@/shared/store";
 import { BoxScheme } from "./index";
-import { boxData, COLORS, manyOuts } from "./mock";
+import { boxData, COLORS, lightBox, manyOuts, twoGangBox } from "./mock";
 
 beforeEach(() => resetSelection());
 
@@ -39,7 +39,7 @@ describe("BoxScheme", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(10);
     expect(rows[7].textContent).toBe("Розетка, Балкон3x1.5 · 6,5 м");
-    expect(within(rows[9]).getByText("4")).toBeInTheDocument();
+    expect(within(rows[9]).getByText("14")).toBeInTheDocument();
   });
 
   it("the simple mode: where the cables go, without groups, cables and lengths", () => {
@@ -67,5 +67,65 @@ describe("BoxScheme", () => {
     await user.hover(screen.getByRole("button", { name: /Розетка, Зал/ }));
     unmount();
     expect(view.get().lit).toBeNull();
+  });
+
+  it("the core joints: a row per sleeve, the ends by colour and number; a row lights its cables", async () => {
+    render(<BoxScheme box={lightBox()} colors={COLORS} />);
+    expect(screen.getByText("Соединения жил")).toBeInTheDocument();
+    expect(screen.getByTitle("фаза")).toHaveTextContent("L");
+    expect(screen.getAllByRole("img", { name: "коричневый ввода" })).toHaveLength(1);
+    expect(screen.getByRole("img", { name: "коричневый к К2" })).toBeInTheDocument();
+    // The blue core to the switch is its switched phase: brown heat shrink
+    expect(screen.getByRole("img", { name: "синий к №3 · термоусадка: коричневый" })).toBeInTheDocument();
+    // A one-gang switch: no key number
+    expect(screen.getByText("Клавиша — выключатель №3")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.hover(screen.getByText("Клавиша — выключатель №3"));
+    expect(view.get().lit).toEqual(new Set(["wire:wire_2", "wire:wire_3"]));
+    await user.unhover(screen.getByText("Клавиша — выключатель №3"));
+    expect(view.get().lit).toBeNull();
+  });
+
+  it("two keys, assumed; the spare cores to insulate and the warnings", () => {
+    render(<BoxScheme box={twoGangBox()} />);
+    expect(screen.getByText("Клавиша 1 — выключатель №3")).toBeInTheDocument();
+    expect(screen.getByText("Клавиша 2 — выключатель №3")).toBeInTheDocument();
+    expect(screen.getAllByTitle(/допущение/)).toHaveLength(2);
+    expect(screen.getByText("Изолировать")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "жёлто-зелёный к №7" })).toBeInTheDocument();
+    expect(screen.getByText("Выключатель с этой линии и его свет — в разных коробках: отходящую фазу здесь не развести")).toBeInTheDocument();
+  });
+
+  it("the warnings of the build in words: of a switch, of a point, an unknown code", () => {
+    render(<BoxScheme box={lightBox({ wires: { ...lightBox().wires!, warnings: [
+      { code: "spare_key", switch: "point:p3", key: 2 }, { code: "unswitched", point: "point:p4" },
+      { code: "too_few_cores", point: "point:p99" }, { code: "new_code" },
+    ] } })} />);
+    expect(screen.getByText("Выключатель №3: клавиша 2 без света")).toBeInTheDocument();
+    expect(screen.getByText("№4: свет без выключателя")).toBeInTheDocument();
+    expect(screen.getByText("Точка не из этой коробки: в кабеле жил меньше, чем нужно")).toBeInTheDocument();
+    expect(screen.getByText("Предупреждение сборки: new_code")).toBeInTheDocument();
+  });
+
+  it("without wires: no joints and no details; the simple mode: the count and the details", () => {
+    const { unmount } = render(<BoxScheme box={lightBox({ wires: null })} />);
+    expect(screen.queryByText("Соединения жил")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Детальнее" })).toBeNull();
+    unmount();
+    render(<BoxScheme box={lightBox()} brief />);
+    expect(screen.getByText("соединений: 4, все — гильзы")).toBeInTheDocument();
+    expect(screen.queryByTitle("фаза")).toBeNull();
+    expect(screen.getByRole("button", { name: "Детальнее" })).toBeInTheDocument();
+  });
+
+  it("Details opens the illustration with the steps, Esc closes it", async () => {
+    render(<BoxScheme box={lightBox()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Детальнее" }));
+    const dialog = screen.getByRole("dialog", { name: "Коробка К1: соединение жил" });
+    expect(within(dialog).getByRole("img", { name: "Схема соединения жил в коробке К1" })).toBeInTheDocument();
+    expect(within(dialog).getByText("синий к №3 — пометьте коричневой термоусадкой")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PanelDc, PanelData, PanelDevice, PanelEnclosure, PanelLed } from "@/shared/types";
-import { busSegments, fan, FEED_LANE, FEED_LANE_3, groupPath, LABEL_STEP, layout, MODULE, splitRows, termX } from "./layout";
+import { busBridges, busSegments, fan, FEED_LANE, FEED_LANE_3, groupPath, HEAD, LABEL_STEP, layout, MODULE, RCD_LANE, rcdBlocks,
+         rcdOf, rcdRelated, splitRows, termX } from "./layout";
 
 const dev = (id: string, modules: number, extra: Partial<PanelDevice> = {}): PanelDevice => ({
   id, key: `device:${id}`, kind: "breaker", label: "C16", title: id,
@@ -231,5 +232,93 @@ describe("три фазы", () => {
     const one = layout(data(devs)), three = layout({ ...data(devs), phases: 3 });
     const lane = (l: ReturnType<typeof layout>) => l.rows[0].gutterBottom - l.rows[0].gutterTop;
     expect(lane(three) - lane(one)).toBe(FEED_LANE_3 - FEED_LANE);
+  });
+});
+
+describe("общее УЗО", () => {
+  const qd = (id: string, feeds: string[], extra: Partial<PanelDevice> = {}) => dev(id, 2, { kind: "rcd", feeds, ...extra });
+  const br = (id: string, extra: Partial<PanelDevice> = {}) => dev(id, 1, { group: id, ...extra });
+  const row = (l: ReturnType<typeof layout>, r: number) => l.placed.filter((p) => p.row === r);
+  const ids = (xs: { devs: { dev: PanelDevice }[] }) => xs.devs.map((p) => p.dev.id);
+
+  it("шина рейки прерывается под блоком: УЗО — на шине, его автоматы — своим куском", () => {
+    const l = layout(data(rowed([[dev("QS1", 2, { kind: "input" })],
+      [br("QF1"), qd("QD1", ["QF12", "QF14"]), br("QF12"), br("QF14"), br("QF2")]])));
+    const runs = l.rows[1].runs;
+    expect(runs.map((r) => [r.rcd, ids(r)])).toEqual([
+      [null, ["QF1", "QD1"]], ["QD1", ["QF12", "QF14"]], [null, ["QF2"]],
+    ]);
+    // Кусок под УЗО — ровно над его автоматами
+    const [qf12, , qf2] = row(l, 1).slice(2);
+    expect(runs[1].x0).toBe(qf12.x);
+    expect(runs[1].x1).toBe(qf2.x);
+    // Перемычка шины рейки — через блок, к продолжению; подача шины — в первый кусок
+    expect(busBridges(runs).map(([a, b]) => [ids(a), ids(b)])).toEqual([[["QF1", "QD1"], ["QF2"]]]);
+    expect(busSegments(row(l, 1), rcdOf(l.placed.map((p) => p.dev)))[0][0]).toBe(runs[0].x0);
+    // Скобка — над УЗО и его автоматами
+    expect(rcdBlocks(runs, row(l, 1))).toEqual([{ rcd: "QD1", x0: runs[0].devs[1].x, x1: runs[1].x1 }]);
+  });
+
+  it("над рейкой с блоком: N выхода, перемычка, скобка — по уровням, выше подач; рейка выше — без наезда", () => {
+    const l = layout(data(rowed([groups(12), [qd("QD1", ["QF12", "QF14"]), br("QF12"), br("QF14"), qd("QD2", ["QF15"]), br("QF15")]]), golf(2, 12)));
+    const h = l.rows[1].rcd!;
+    // N — между гребёнкой и подачами, перемычка — над подачами, скобка с подписью — выше
+    expect(h.n).toBe(RCD_LANE.low);
+    expect(h.entry).toEqual([]);
+    expect(h.bridge).toEqual([RCD_LANE.first]);
+    expect(h.tornN).toBeNull();
+    expect(h.bracket - 2).toBeGreaterThan(h.bridge[0] + 0.8);
+    expect(l.rows[1].devTop - l.rows[1].top).toBeCloseTo(h.top);
+    expect(h.top).toBeGreaterThan(HEAD.single);
+    expect(l.rows[0].rcd).toBeNull();
+    expect(l.rows[0].gutterBottom).toBeLessThanOrEqual(l.rows[1].top);
+  });
+
+  it("без УЗО всё по-старому: один кусок шины, головы нет", () => {
+    const l = layout(data(rowed([groups(4)])));
+    expect(l.rows[0].runs).toHaveLength(1);
+    expect(l.rows[0].rcd).toBeNull();
+    expect(l.rows[0].devTop - l.rows[0].top).toBe(HEAD.single);
+  });
+
+  it("блок разорван между рейками (старая сборка): кусок на каждой, к продолжению — свои дорожки", () => {
+    const l = layout(data(rowed([
+      [br("QF1"), br("QF2"), qd("QD2", ["QF10", "QF11", "QF16"]), br("QF10")],
+      [br("QF11"), br("QF16"), qd("QD3", ["QF8"]), br("QF8")],
+    ]), golf(2, 12)));
+    expect(l.rows[0].runs.map((r) => [r.rcd, ids(r)])).toEqual([[null, ["QF1", "QF2", "QD2"]], ["QD2", ["QF10"]]]);
+    expect(l.rows[1].runs.map((r) => [r.rcd, ids(r)])).toEqual([["QD2", ["QF11", "QF16"]], [null, ["QD3"]], ["QD3", ["QF8"]]]);
+    const h = l.rows[1].rcd!;
+    // Шина рейки начинается после продолжения: подача — своей дорожкой над ним
+    expect(h.entry).toHaveLength(1);
+    expect(h.tornN).not.toBeNull();
+    expect(h.tornL!).toBeGreaterThan(h.tornN!);
+    expect(h.bracket).toBeGreaterThan(h.tornL!);
+    expect(h.tornN).toBeGreaterThan(h.entry[0]);
+    expect(rcdBlocks(l.rows[1].runs, row(l, 1)).map((b) => b.rcd)).toEqual(["QD2", "QD3"]);
+    expect(l.rows[0].rcd!.tornN).toBeNull();
+    expect(l.rows[0].gutterBottom).toBeLessThanOrEqual(l.rows[1].top);
+  });
+
+  it("через рейку идёт подача резервной шины за мастер-выключателем — N выхода УЗО над подачами", () => {
+    const l = layout(data(rowed([[qd("QD1", ["QF12"], { reserve: true, master: true }), br("QF12", { reserve: true, master: true })]])));
+    expect(l.rows[0].rcd!.n).toBe(RCD_LANE.first);
+    expect(l.rows[0].rcd!.top).toBeGreaterThan(l.rows[0].rcd!.bracket + RCD_LANE.top);
+  });
+
+  it("три фазы: подача и перемычки — по дорожке на фазу", () => {
+    const devs = rowed([[dev("QS1", 4, { kind: "input" })],
+      [br("QF11", { phase: "L1" }), qd("QD1", ["QF12"], { phase: "L2" }), br("QF12", { phase: "L2" }), br("QF2", { phase: "L3" })]]);
+    const h = layout({ ...data(devs), phases: 3 }).rows[1].rcd!;
+    expect(h.bridge).toHaveLength(3);
+    expect(h.entry).toEqual([]);
+  });
+
+  it("подсветка: УЗО — с его автоматами, автомат за УЗО — с УЗО, прочие — сами по себе", () => {
+    const devs = [qd("QD1", ["QF12", "QF14"]), br("QF12"), br("QF14"), br("QF2")];
+    expect(rcdRelated(devs, "device:QD1")).toEqual(["device:QF12", "device:QF14"]);
+    expect(rcdRelated(devs, "device:QF14")).toEqual(["device:QD1"]);
+    expect(rcdRelated(devs, "device:QF2")).toEqual([]);
+    expect(rcdRelated(devs, "device:nope")).toEqual([]);
   });
 });

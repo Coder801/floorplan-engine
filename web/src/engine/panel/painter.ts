@@ -14,12 +14,17 @@
 // per phase into its relay (KV1–KV3), from each relay a trunk of its own along the left wall;
 // above every rail three thin phase busbars, a device takes the one of its phase (a 3P device
 // all three); the backup bus keeps one phase.
+// A shared RCD (QD1…) cuts the rail busbar: over its breakers a busbar section of its own, fed by
+// a jumper from the RCD output (bottom terminal L, around the RCD side up into the section), N
+// from the output as a wire of its own above the section; the rail busbar jumps over the block,
+// the block gets a bracket "QD1 · title" above. A block split between rails: a section on each,
+// the jumpers from the RCD go down to the next rail. Three phases: the section is the RCD phase.
 
 import { palette } from "@/shared/palette";
 import type { PanelData, PanelLedLine } from "@/shared/types";
 import { clip, plate, rendererFor, SCREW, text, type Pen } from "./catalog";
-import { BACKUP, behindMaster, busSegments, CHAIN, groupPath, LABELS, MODULE, STUB, termX,
-         type PanelLayout, type Placed, type Row } from "./layout";
+import { BACKUP, busBridges, busSegments, CHAIN, groupPath, LABELS, MODULE, rcdBlocks, rcdOf,
+         STUB, termX, type BusRun, type PanelLayout, type Placed, type RcdHead, type Row } from "./layout";
 import { batteryCabinet, enclosureBox, inverterBody, LABEL, rail, terminalBlock } from "./parts";
 
 export const WIRE = 2.2;   // wire width, panel mm
@@ -64,10 +69,20 @@ const PE_TRUNK = 8;
 const GROUP_WIRE = 1.4;    // group wire, panel mm: no thicker than the bundle step
 const DC_PLUS = "#c62828", DC_MINUS = "#1e1e1e";  // DC wires: "+" red, "−" black
 const DROP_BAD = "#c62828";  // a 12 V voltage drop above the limit
+// Shared RCD block: jumper wires (they run 2.2 mm apart, layout.RCD_LANE), the jumper side of the
+// RCD (a step per phase), the output lanes under it (L below the device, N over its bottom edge)
+const RCD_WIRE = 1.6;
+const RCD_SIDE = { x: 1.5, step: 1.8, l: 1, lStep: 1.5, n: 2.2 } as const;
+const BRACKET = "#3a3a3a", BRACKET_TEXT = 4;
 
 export class PanelPainter {
+  // Group → its shared RCD
+  private readonly of: Map<string, string>;
+
   constructor(private readonly ctx: CanvasRenderingContext2D, private readonly lay: PanelLayout,
-              private readonly data: PanelData, private readonly language?: string) {}
+              private readonly data: PanelData, private readonly language?: string) {
+    this.of = rcdOf(data.devices);
+  }
 
   // Devices, wires, the input and the inverter; the highlight on top is PanelView's
   paint(pen: Pen) {
@@ -94,6 +109,7 @@ export class PanelPainter {
       else this.combs(placed, row);
     });
     this.feeds();
+    this.rcdWires(pen);
     for (const p of l.placed) this.outWire(pen, p);
 
     // Input from the top: L and N into the main switch, PE into the input terminal of the PE block
@@ -236,19 +252,98 @@ export class PanelPainter {
       const last = placed[placed.length - 1];
       this.bar(N, placed[0].x + 3, last.x + last.w - 3, nY);
     }
-    for (const [x0, x1, reserve, master] of busSegments(placed)) {
-      const mine = (p: Placed) => !!p.dev.reserve === reserve && behindMaster(p.dev) === master;
-      if (this.three && !reserve) {  // three phase busbars, a device takes its own
-        PHASES.forEach((ph, k) => this.bar(PHASE[ph], x0 + 3, x1 - 3, row.devTop - BUS3[k], PHASE_BAR));
-        for (const p of placed) if (mine(p)) this.phaseTeeth(p, row);
+    // A section per run: the rail busbar is cut under an RCD block, the block has its own
+    // section (from its left edge: the jumper from the RCD comes up there), of the RCD phase
+    for (const run of row.runs) {
+      const x0 = run.x0 + (run.rcd ? 1 : 3), x1 = run.x1 - 3;
+      if (this.three && !run.reserve) {  // three phase busbars, a device takes its own
+        const own = run.rcd ? this.rcdPhases(run.rcd) : [0, 1, 2];
+        for (const k of own) this.bar(PHASE[PHASES[k]], x0, x1, row.devTop - BUS3[k], PHASE_BAR);
+        for (const p of run.devs) this.phaseTeeth(p, row);
         continue;
       }
-      const color = master ? MASTER : reserve ? RESERVE : COMB;
-      this.bar(color, x0 + 3, x1 - 3, lY);
-      for (const p of placed) {
-        if (mine(p)) this.tooth(color, p.x + MODULE / 2, lY, p.y + SCREW);
-      }
+      const color = run.master ? MASTER : run.reserve ? RESERVE : COMB;
+      this.bar(color, x0, x1, lY);
+      for (const p of run.devs) this.tooth(color, p.x + MODULE / 2, lY, p.y + SCREW);
     }
+  }
+
+  // Phases of a shared RCD (indexes in PHASES): its own, all three for a 3P one; one phase: L1
+  private rcdPhases(id: string): number[] {
+    const ph = this.data.devices.find((d) => d.id === id)?.phase;
+    if (!this.three) return [0];
+    return ph === "3P" ? [0, 1, 2] : [Math.max(0, PHASES.indexOf((ph ?? "L1") as typeof PHASES[number]))];
+  }
+
+  // Wire colour and busbar level of phase k on a section: three phases — the phase busbar
+  // (the backup bus keeps one), one phase — the trunk colour of the bus
+  private busLevel(run: BusRun, row: Row, k: number): { color: string; y: number } {
+    if (this.three && !run.reserve) return { color: PHASE[PHASES[k]], y: row.devTop - BUS3[k] };
+    return { color: run.master ? MASTER : run.reserve ? RESERVE : INPUT_WIRE, y: row.devTop - L_COMB };
+  }
+
+  // Shared RCD blocks of every rail: jumpers of the rail busbar over the blocks, the feed of each
+  // block section from its RCD, the bracket with the RCD name
+  private rcdWires(pen: Pen) {
+    const l = this.lay;
+    l.rows.forEach((row, r) => {
+      if (!row.rcd) return;
+      const head = row.rcd, ps = l.placed.filter((p) => p.row === r);
+      for (const [a, b] of busBridges(row.runs)) {
+        const phases = this.three && !a.reserve ? [0, 1, 2] : [0];
+        phases.forEach((k, m) => {
+          const { color, y } = this.busLevel(a, row, k), up = row.devTop - (head.bridge[m] ?? head.bridge[0]);
+          const from = a.x1 - 7 - 2 * m, to = b.x0 + 5 + 2 * m;
+          this.wire(color, [[from, y], [from, up], [to, up], [to, y]], undefined, RCD_WIRE);
+        });
+      }
+      for (const run of row.runs) if (run.rcd) this.rcdFeed(run, row, r, head);
+      for (const b of rcdBlocks(row.runs, ps)) this.bracket(pen, b, row, head);
+    });
+  }
+
+  // From the RCD output into its section: L from the bottom terminal of each pole, below the
+  // device to the side of the section and up into its busbar (the left pole the lowest and the
+  // furthest right: no crossings); N from the last module over the device bottom edge, up along
+  // the section edge to its own lane and over the section (a tooth into a 1P+N breaker). The RCD
+  // on another rail: both go down to that rail along lanes of their own (layout.rcdHead)
+  private rcdFeed(run: BusRun, row: Row, r: number, head: RcdHead) {
+    const q = this.lay.placed.find((p) => p.dev.id === run.rcd);
+    if (!q) return;
+    const own = q.row === r, qRow = this.lay.rows[q.row];
+    const from = q.y + q.h - SCREW, nY = row.devTop - head.n;
+    const phases = this.rcdPhases(q.dev.id), n = phases.length;
+    phases.forEach((k, m) => {
+      const j = n - 1 - m, { color, y } = this.busLevel(run, row, k);
+      const tx = q.x + ((q.dev.phase === "3P" ? m : 0) + 0.5) * MODULE;
+      const vx = run.x0 + RCD_SIDE.x + RCD_SIDE.step * j;
+      const hy = own ? qRow.gutterTop + RCD_SIDE.l + RCD_SIDE.lStep * j : row.devTop - head.tornL!;
+      this.wire(color, [[tx, from], [tx, hy], [vx, hy], [vx, y]], undefined, RCD_WIRE);
+    });
+    const nx = q.x + q.w - MODULE / 2;
+    const path: [number, number][] = own
+      ? [[nx, from], [nx, qRow.gutterTop - RCD_SIDE.n], [run.x0 - RCD_SIDE.x, qRow.gutterTop - RCD_SIDE.n], [run.x0 - RCD_SIDE.x, nY]]
+      : [[nx, from], [nx, row.devTop - head.tornN!], [run.x0 + 4, row.devTop - head.tornN!], [run.x0 + 4, nY]];
+    this.wire(N, [...path, [run.x1 - 3, nY]], undefined, RCD_WIRE);
+    for (const p of run.devs) if (p.dev.model.modules >= 2) this.tooth(N, p.x + p.w - MODULE / 2, nY, p.y + SCREW);
+  }
+
+  // Bracket over an RCD block (the RCD and its sections on this rail) with "QD1 · title" inline,
+  // cut to the bracket width: it never reaches the next block
+  private bracket(pen: Pen, b: { rcd: string; x0: number; x1: number }, row: Row, head: RcdHead) {
+    const { ctx } = pen, y = row.devTop - head.bracket, x0 = b.x0 + 1, x1 = b.x1 - 1;
+    const rcd = this.data.devices.find((d) => d.id === b.rcd);
+    const label = clip(pen, rcd?.title ? `${b.rcd} · ${rcd.title}` : b.rcd, x1 - x0 - 6, BRACKET_TEXT);
+    ctx.font = `${BRACKET_TEXT}px ${pen.font}`;
+    const end = x0 + 2.5 + ctx.measureText(label).width + 1;
+    ctx.save();
+    ctx.strokeStyle = BRACKET; ctx.lineWidth = 0.6; ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+    ctx.beginPath();
+    ctx.moveTo(x0, y + 1); ctx.lineTo(x0, y); ctx.lineTo(x0 + 1.5, y);
+    ctx.moveTo(Math.min(end, x1), y); ctx.lineTo(x1, y); ctx.lineTo(x1, y + 1);
+    ctx.stroke();
+    ctx.restore();
+    text(pen, label, x0 + 2.5, y, BRACKET_TEXT, BRACKET, "left");
   }
 
   // Busbar of the shared devices after the main switch and relay (surge protector, ATS input I,
@@ -337,7 +432,7 @@ export class PanelPainter {
       this.wire(INPUT_WIRE, [bottom(p, out), [out, below(p, "chain")], [into, below(p, "chain")], bottom(q, into)]);
     });
     const comb = (reserve: boolean) => rows.flatMap((row, r) => row.kind === "common" ? [] :
-      busSegments(l.placed.filter((p) => p.row === r)).filter((s) => s[2] === reserve && !s[3])
+      busSegments(l.placed.filter((p) => p.row === r), this.of).filter((s) => s[2] === reserve && !s[3])
         .map((s) => ({ row, x: s[0] + 3 })));
     const src = chain[chain.length - 1];
     if (src) {
@@ -349,8 +444,11 @@ export class PanelPainter {
       }
       const y = below(src, "main");
       for (const t of comb(false)) {
-        const top = t.row.devTop - L_COMB;
-        this.wire(INPUT_WIRE, [bottom(src, out), [out, y], [TRUNK.main, y], [TRUNK.main, top], [t.x, top]]);
+        // Something left of the section (an RCD block from the rail above): over it on a lane of its own
+        const top = t.row.devTop - L_COMB, over = t.row.rcd?.entry[0];
+        const into: [number, number][] = over === undefined ? [[TRUNK.main, top], [t.x, top]]
+          : [[TRUNK.main, t.row.devTop - over], [t.x, t.row.devTop - over], [t.x, top]];
+        this.wire(INPUT_WIRE, [bottom(src, out), [out, y], [TRUNK.main, y], ...into]);
       }
     }
     const backup = common.find((p) => BACKUP.has(p.dev.kind));
@@ -410,10 +508,12 @@ export class PanelPainter {
       for (const row of rows) {
         if (row.kind === "common") continue;
         const r = rows.indexOf(row);
-        const seg = busSegments(l.placed.filter((p) => p.row === r)).find((s) => !s[2]);
+        const seg = busSegments(l.placed.filter((p) => p.row === r), this.of).find((s) => !s[2]);
         if (!seg) continue;
-        const top = row.devTop - BUS3[k];
-        this.wire(color, [src, [src[0], y], [TRUNK3[k], y], [TRUNK3[k], top], [seg[0] + 3, top]]);
+        const top = row.devTop - BUS3[k], over = row.rcd?.entry[k];
+        const into: [number, number][] = over === undefined ? [[TRUNK3[k], top], [seg[0] + 3, top]]
+          : [[TRUNK3[k], row.devTop - over], [seg[0] + 3 + 2 * k, row.devTop - over], [seg[0] + 3 + 2 * k, top]];
+        this.wire(color, [src, [src[0], y], [TRUNK3[k], y], ...into]);
       }
     });
     const backup = common.find((p) => BACKUP.has(p.dev.kind));
@@ -421,7 +521,7 @@ export class PanelPainter {
       const out = backup.x + MODULE / 2, y = below(backup, BELOW3.reserve);
       rows.forEach((row, r) => {
         if (row.kind === "common") return;
-        const seg = busSegments(l.placed.filter((p) => p.row === r)).find((s) => s[2]);
+        const seg = busSegments(l.placed.filter((p) => p.row === r), this.of).find((s) => s[2]);
         if (!seg) return;
         const a = approach(row), top = row.devTop - L_COMB;
         this.wire(RESERVE, [bottom(backup, out), [out, y], [TRUNK.reserve, y], [TRUNK.reserve, a], [seg[0] + 3, a], [seg[0] + 3, top]]);
@@ -453,7 +553,7 @@ export class PanelPainter {
       const trunk = reserve ? TRUNK.rmaster : TRUNK.master;
       rows.forEach((row, r) => {
         if (row.kind === "common") return;
-        const seg = busSegments(l.placed.filter((p) => p.row === r)).find((s) => s[2] === reserve && s[3]);
+        const seg = busSegments(l.placed.filter((p) => p.row === r), this.of).find((s) => s[2] === reserve && s[3]);
         if (!seg) return;
         const a = approach(row) + (reserve ? 2 : 0), top = row.devTop - L_COMB;
         this.wire(MASTER, [bottom(km, out), [out, y], [trunk, y], [trunk, a], [seg[0] + 3, a], [seg[0] + 3, top]]);

@@ -75,6 +75,8 @@ export interface Row {
   gutterTop: number;    // bottom of the devices
   gutterBottom: number; // bottom of the wire bundle
   pitch: number;        // wire step in the bundle
+  runs: BusRun[];       // busbar sections above the devices, left to right
+  rcd: RcdHead | null;  // levels above the devices of a rail with shared RCD blocks
 }
 
 export interface DcLayout {
@@ -194,24 +196,37 @@ export function layout(data: PanelData): PanelLayout {
   // A wire of its own for groups and for the external device feed (inverter)
   const out = (d: PanelDevice) => !!d.group || d.id === data.external?.feed;
   const devH = split.map(([, devs]) => Math.max(...devs.map((d) => d.model.height), 0));
+  // Devices along their rails first: the busbar sections (and so the head of a rail with RCD
+  // blocks) are known before the bundles above them
+  const byRow = split.map(([, devs], r) => {
+    let x = railX;
+    return devs.map((d): Placed => {
+      const p = { dev: d, row: r, lane: null, label: null, x, y: rails[r] - d.model.height / 2,
+                  w: d.model.width, h: d.model.height };
+      x += d.model.width;
+      return p;
+    });
+  });
+  const of = rcdOf(data.devices);
+  const runs = byRow.map((ps) => busRuns(ps, of));
+  const heads = byRow.map((ps, r) => rcdHead(runs[r], ps, data.phases === 3));
+  const head = (r: number) => Math.max(HEAD[split[r][0]], heads[r]?.top ?? 0);
   split.forEach(([kind, devs], r) => {
     const devTop = rails[r] - devH[r] / 2;
     const gutterTop = devTop + devH[r];
     // The bundle goes down to the next rail's busbars (or to the top of an empty rail, the N terminal block)
     const after = split[r + 1];
-    const next = after ? rails[r + 1] - devH[r + 1] / 2 - HEAD[after[0]] - (after[1].some((d) => d.reserve || d.master) ? RESERVE_TAG : 0)
+    const next = after ? rails[r + 1] - devH[r + 1] / 2 - head(r + 1) - (after[1].some((d) => d.reserve || d.master) ? RESERVE_TAG : 0)
       : Math.min(n.y, r + 1 < rails.length ? rails[r + 1] - 45 : Infinity);
     const lanesTop = gutterTop + (kind === "common" ? feedLane(data) : LANE_PAD);
     const lanes = devs.filter(out).length;
     const pitch = Math.max(LANE_MIN, Math.min(LANE_MAX, (next - LANE_PAD - lanesTop) / Math.max(1, lanes)));
-    rows.push({ kind, top: devTop - HEAD[kind], devTop, devH: devH[r], gutterTop,
-                gutterBottom: lanesTop + lanes * pitch, pitch });
-    let x = railX, k = lanes;
-    for (const d of devs) {
-      const lane = out(d) ? lanesTop + (--k + 0.5) * pitch : null;
-      placed.push({ dev: d, row: r, lane, label: null, x, y: rails[r] - d.model.height / 2,
-                    w: d.model.width, h: d.model.height });
-      x += d.model.width;
+    rows.push({ kind, top: devTop - head(r), devTop, devH: devH[r], gutterTop,
+                gutterBottom: lanesTop + lanes * pitch, pitch, runs: runs[r], rcd: heads[r] });
+    let k = lanes;
+    for (const p of byRow[r]) {
+      if (out(p.dev)) p.lane = lanesTop + (--k + 0.5) * pitch;
+      placed.push(p);
     }
   });
   const common = rows.find((r) => r.kind === "common");
@@ -334,17 +349,140 @@ export function groupPath(l: PanelLayout, p: Placed): [number, number][] {
   return pts;
 }
 
-// Phase busbar sections above a group rail: main and backup separately, each split again by the
-// master switch contactor, [x0, x1, backup, master]; from the first device of a section to the
-// end of the last
-export function busSegments(row: Placed[]): [number, number, boolean, boolean][] {
-  const out: [number, number, boolean, boolean][] = [];
-  for (const reserve of [false, true]) {
-    for (const master of [false, true]) {
-      const xs = row.filter((p) => !!p.dev.reserve === reserve && behindMaster(p.dev) === master
-        && rowKind(p.dev) !== "common");
-      if (xs.length) out.push([xs[0].x, xs[xs.length - 1].x + xs[xs.length - 1].w, reserve, master]);
+// Shared RCDs (kind rcd): the group of each breaker behind one → the RCD id. A group no RCD of
+// the panel lists hangs on the busbar
+export function rcdOf(devices: readonly PanelDevice[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const d of devices) if (d.kind === "rcd") for (const g of d.feeds ?? []) out.set(g, d.id);
+  return out;
+}
+
+// The RCD a device sits behind, null for one on the busbar (the RCD itself is on the busbar)
+export function feederOf(d: PanelDevice, of: ReadonlyMap<string, string>): string | null {
+  return d.kind !== "rcd" && d.group ? of.get(d.group) ?? null : null;
+}
+
+// Devices lit together with a device: an RCD with its breakers, a breaker behind an RCD with
+// that RCD (not its neighbours); keys like device:QF4. Empty for a device outside an RCD block
+export function rcdRelated(devices: readonly PanelDevice[], key: string): string[] {
+  const of = rcdOf(devices);
+  const dev = devices.find((d) => d.key === key);
+  if (!dev) return [];
+  if (dev.kind === "rcd") return devices.filter((d) => feederOf(d, of) === dev.id).map((d) => d.key);
+  const rcd = feederOf(dev, of);
+  return rcd ? devices.filter((d) => d.id === rcd).map((d) => d.key) : [];
+}
+
+// A busbar section of a rail: consecutive devices of one bus (main or backup, before or behind
+// the master switch contactor) fed from the same place, the rail busbar (rcd null) or the output
+// of a shared RCD; from the first device of the section to the end of the last
+export interface BusRun {
+  x0: number;
+  x1: number;
+  reserve: boolean;
+  master: boolean;
+  rcd: string | null;
+  devs: Placed[];
+}
+
+export function busRuns(row: readonly Placed[], of: ReadonlyMap<string, string>): BusRun[] {
+  const out: BusRun[] = [];
+  for (const p of row) {
+    if (rowKind(p.dev) === "common") continue;
+    const reserve = !!p.dev.reserve, master = behindMaster(p.dev), rcd = feederOf(p.dev, of);
+    const last = out[out.length - 1];
+    if (last && last.reserve === reserve && last.master === master && last.rcd === rcd
+        && Math.abs(last.x1 - p.x) < 1e-6) {
+      last.devs.push(p); last.x1 = p.x + p.w;
+    } else {
+      out.push({ x0: p.x, x1: p.x + p.w, reserve, master, rcd, devs: [p] });
     }
   }
   return out;
+}
+
+// Phase busbar sections above a group rail: main and backup separately, each split again by the
+// master switch contactor, [x0, x1, backup, master]; from the first device of a section to the
+// end of the last. With the shared RCDs (rcdOf) only the rail busbar counts: the span from its
+// first section to its last; without them the span covers every device of the bus (the frames
+// of the backup bus and the master switch)
+export function busSegments(row: readonly Placed[], of: ReadonlyMap<string, string> = new Map()):
+    [number, number, boolean, boolean][] {
+  const out: [number, number, boolean, boolean][] = [];
+  const runs = busRuns(row, of).filter((r) => !r.rcd);
+  for (const reserve of [false, true]) {
+    for (const master of [false, true]) {
+      const xs = runs.filter((r) => r.reserve === reserve && r.master === master);
+      if (xs.length) out.push([xs[0].x0, xs[xs.length - 1].x1, reserve, master]);
+    }
+  }
+  return out;
+}
+
+// Jumpers of the rail busbar over the RCD blocks: between neighbouring sections of the same bus
+// fed from the rail busbar, [from section, to section]
+export function busBridges(runs: readonly BusRun[]): [BusRun, BusRun][] {
+  const out: [BusRun, BusRun][] = [];
+  for (const reserve of [false, true]) {
+    for (const master of [false, true]) {
+      const xs = runs.filter((r) => !r.rcd && r.reserve === reserve && r.master === master);
+      for (let k = 1; k < xs.length; k++) out.push([xs[k - 1], xs[k]]);
+    }
+  }
+  return out;
+}
+
+// Blocks of shared RCDs on a rail: the RCD and the sections behind it, [x0, x1] over all of them;
+// a block split between rails gives a part on each
+export function rcdBlocks(runs: readonly BusRun[], row: readonly Placed[]): { rcd: string; x0: number; x1: number }[] {
+  const out = new Map<string, { rcd: string; x0: number; x1: number }>();
+  const add = (rcd: string, x0: number, x1: number) => {
+    const b = out.get(rcd);
+    if (b) { b.x0 = Math.min(b.x0, x0); b.x1 = Math.max(b.x1, x1); } else out.set(rcd, { rcd, x0, x1 });
+  };
+  for (const p of row) if (p.dev.kind === "rcd") add(p.dev.id, p.x, p.x + p.w);
+  for (const r of runs) if (r.rcd) add(r.rcd, r.x0, r.x1);
+  return [...out.values()].sort((a, b) => a.x0 - b.x0);
+}
+
+// Levels above the devices of a rail with shared RCD blocks, mm above the top of the devices.
+// N from the RCD output over its breakers: between the busbar (up to 6.5) and the feed entries
+// (approach, 9.9…12.1), unless a master switch entry of the backup bus (9) crosses the rail —
+// then the first lane above the entries. Then a lane each, from the bottom: the main bus feed
+// when something stands left of its first section (one per phase); jumpers of the rail busbar
+// over the blocks (one per phase); N and L from an RCD on another rail; the block bracket with
+// its label inline. top — the head of the rail (under the frame of the backup bus, a master
+// switch frame takes 2.5 more)
+export const RCD_LANE = { low: 8, first: 13.3, step: 2.2, bracket: 1, top: 2.6, nested: 2.5 } as const;
+
+export interface RcdHead {
+  n: number;
+  entry: number[];
+  bridge: number[];
+  tornN: number | null;
+  tornL: number | null;
+  bracket: number;      // the bracket line, its label inline
+  top: number;
+}
+
+export function rcdHead(runs: readonly BusRun[], row: readonly Placed[], three: boolean): RcdHead | null {
+  if (!rcdBlocks(runs, row).length) return null;
+  const phases = three ? 3 : 1;
+  let y = RCD_LANE.first;
+  const take = (m: number) => Array.from({ length: m }, () => { const at = y; y += RCD_LANE.step; return at; });
+  const nested = row.some((p) => p.dev.reserve && behindMaster(p.dev));
+  const [n] = nested ? take(1) : [RCD_LANE.low];
+  const first = row.find((p) => rowKind(p.dev) !== "common");
+  // The section the main trunk feeds along the busbar level (painter feeds, feeds3)
+  const bus = (master: boolean) => runs.find((r) => !r.rcd && !r.reserve && r.master === master);
+  const main = bus(false) ?? (three ? bus(true) : undefined);
+  const entry = main && first && main.x0 > first.x + 1e-6 ? take(phases) : [];
+  const bridge = busBridges(runs).length ? take(phases) : [];
+  const ids = new Set(row.map((p) => p.dev.id));
+  const torn = runs.some((r) => r.rcd && !ids.has(r.rcd));
+  const [tornN, tornL] = torn ? take(2) : [null, null];
+  // The label is 4 mm high: its bottom clears the wire of the last lane (y is the next free one)
+  const bracket = y + RCD_LANE.bracket;
+  return { n, entry, bridge, tornN, tornL, bracket,
+           top: bracket + RCD_LANE.top + (nested ? RCD_LANE.nested : 0) };
 }

@@ -4,7 +4,10 @@
 // read-only for now. "Price list · electrical" is the studio's prices of works next to the
 // market (widgets/PriceList), only for those with the right (Account.prices: owner and designer
 // of a firm, a superuser; login off — everyone): without it the section is neither shown nor
-// fetched, and #@studio/prices opens the profile. Plumbing prices come later.
+// fetched, and #@studio/prices opens the profile. "Team and access" is the studio team, the people
+// and access codes of its projects and the recent invites (widgets/StudioAccess), only with
+// Account.access (owner and designer of a firm; login off — not shown: access lives in the
+// database). Plumbing prices come later.
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,9 +22,10 @@ import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 import { PriceList } from "@/widgets/PriceList";
 import type { Account } from "@/widgets/Settings";
+import { StudioAccess } from "@/widgets/StudioAccess";
 import css from "./Studio.module.scss";
 
-export const STUDIO_SECTIONS = ["profile", "prices"] as const;
+export const STUDIO_SECTIONS = ["profile", "prices", "access"] as const;
 export type StudioSection = (typeof STUDIO_SECTIONS)[number];
 
 interface Props {
@@ -31,9 +35,12 @@ interface Props {
   onBack: () => void;
 }
 
-// Sections this account may open: the price list needs the right (login off — open to all)
+// Sections this account may open: the price list needs the right (login off — open to all), the
+// team and access its own right (login off — none)
 function studioSections(account: Account | null): StudioSection[] {
-  return account === null || account.prices ? [...STUDIO_SECTIONS] : ["profile"];
+  return STUDIO_SECTIONS.filter((s) => s === "profile"
+    || (s === "prices" && (account === null || !!account.prices))
+    || (s === "access" && !!account?.access));
 }
 
 export function Studio({ account, section: asked, onSection, onBack }: Props) {
@@ -69,7 +76,9 @@ export function Studio({ account, section: asked, onSection, onBack }: Props) {
             <span className={css.soon}>{t("studio.sections.plumbing")} <i>{t("studio.soon")}</i></span>
           </nav>
           <main className={css.main}>
-            {section === "profile" ? <Profile account={account} /> : <PriceList onDirty={setDirty} />}
+            {section === "profile" ? <Profile account={account} />
+              : section === "access" ? <StudioAccess />
+              : <PriceList onDirty={setDirty} />}
           </main>
         </div>
       </div>

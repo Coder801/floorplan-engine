@@ -14,6 +14,7 @@ import { palette, refreshPalette, screenColor } from "@/shared/palette";
 import { view } from "@/shared/store";
 import type { Page } from "@/shared/types";
 import { clampStep, Glide, LAST_STEP, PinchSteps, RAIL_PX, stepBelow, WheelSteps, ZOOM_STEPS, zoomLabel, type Zoom } from "@/shared/zoom";
+import { freeArea, place, type Corner } from "./fit";
 import { isLabel, layerShown, objectLayers, sceneOf, type Drawing, type DrawingItem } from "./drawing";
 import { followsObject, lengthHidden, linkEnds, objectVisible, ownLayers, repeatsNumbers, scoped, wiringChains } from "./views";
 import { FLOOR_ALPHA, FLOOR_FADE_MS, floorPath, stepFades } from "./floors";
@@ -76,6 +77,7 @@ export class SheetView {
   private readonly layerOf: Map<string, string>;
   private readonly lines: Record<string, string[]>;
   private fitted = true;  // the view is "whole drawing": refit on resize, otherwise keep it
+  private legend: Corner | null = null;  // the legend badge over the canvas: fitting keeps clear of it (fit.ts)
   private readonly cleanup: (() => void)[] = [];
   // Socket stacks (stacks.ts): all of the drawing, those of this view, a hidden socket → its
   // stack, the open share of each stack, its frame and the last step time, the one the pointer holds
@@ -232,14 +234,22 @@ export class SheetView {
 
   fit() {
     this.glide.stop();
-    const [x0, y0, x1, y1] = this.drawing.view;
-    this.scale = FIT_SHRINK * Math.min((this.w - RAIL_PX - 2 * VIEW_PAD) / (x1 - x0), (this.h - 2 * VIEW_PAD) / (y1 - y0));
+    const box = this.drawing.view;
+    const { scale, ox, oy } = place(box, freeArea(box, this.w, this.h, RAIL_PX, this.legend, VIEW_PAD), VIEW_PAD, FIT_SHRINK);
+    this.scale = scale; this.ox = ox; this.oy = oy;
     this.fitScale = this.scale;
     this.step = 0;
-    this.ox = (this.w - RAIL_PX - (x1 + x0) * this.scale) / 2;
-    this.oy = (this.h - (y1 + y0) * this.scale) / 2;
     this.fitted = true;
     this.draw();
+  }
+
+  // The legend was shown, folded, unfolded or hidden: a fitted drawing is fitted again around it,
+  // a zoomed one stays where the user put it
+  setLegend(legend: Corner | null) {
+    const was = this.legend;
+    if (was?.right === legend?.right && was?.bottom === legend?.bottom) return;
+    this.legend = legend;
+    if (this.fitted && this.w > 1) this.fit();
   }
 
   // Neighbouring zoom step at screen point (x, y); none past the ends
@@ -386,15 +396,17 @@ export class SheetView {
     }
     if (!isFinite(x0)) return;
     const right = TIP_WIDTH + 2 * TIP_GAP;  // taken by the hint on the right
-    const aw = Math.max(this.w - right - 2 * VIEW_PAD, 80), ah = Math.max(this.h - 2 * VIEW_PAD, 80);
     const [vx0, vy0, vx1, vy1] = this.drawing.view;
     const grow = Math.max(0, Math.max(around * (vx1 - vx0) - (x1 - x0), around * (vy1 - vy0) - (y1 - y0)) / 2);
     x0 -= grow; y0 -= grow; x1 += grow; y1 += grow;
+    // Beside or below the legend if it would cover the objects
+    const free = freeArea([x0, y0, x1, y1], this.w, this.h, right, this.legend, VIEW_PAD);
+    const aw = Math.max(free.w - 2 * VIEW_PAD, 80), ah = Math.max(free.h - 2 * VIEW_PAD, 80);
     const bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
     // The largest zoom step at which the objects are fully visible
     this.step = stepBelow(Math.min(aw / bw, ah / bh) / this.fitScale);
     const scale = this.fitScale * ZOOM_STEPS[this.step];
-    this.animate(scale, VIEW_PAD + (aw - bw * scale) / 2 - x0 * scale, VIEW_PAD + (ah - bh * scale) / 2 - y0 * scale);
+    this.animate(scale, free.x + VIEW_PAD + (aw - bw * scale) / 2 - x0 * scale, free.y + VIEW_PAD + (ah - bh * scale) / 2 - y0 * scale);
   }
 
   private animate(scale: number, ox: number, oy: number) {

@@ -27,3 +27,13 @@ describe("Legend", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("Legend box", () => {
+  it("reports where it ends on the canvas and null when it is gone", () => {
+    const boxes: unknown[] = [];
+    const { rerender } = render(<Legend entries={entries} onBox={(b) => boxes.push(b)} />);
+    expect(boxes).toEqual([{ right: 0, bottom: 0 }]);  // jsdom lays nothing out
+    rerender(<Legend entries={[]} onBox={(b) => boxes.push(b)} />);
+    expect(boxes.at(-1)).toBeNull();
+  });
+});

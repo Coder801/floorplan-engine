@@ -1,0 +1,36 @@
+// A project of the studio access: a full-width row that opens (name, counts), then its people,
+// codes and the invite buttons, indented under the name. A code row is laid out like a person
+// row (widgets/AccessPerson): label and code | tags | buttons; on a phone the buttons go under it
+
+@use "@/shared/styles/mixins" as *;
+
+.project { border-top: 1px solid var(--line); &:first-child { border-top: 0; } }
+.toggle {
+  @include focus-ring;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); align-items: center;
+  width: 100%; min-height: var(--control-h-lg); padding: var(--space-2) var(--space-2); text-align: left;
+  &:hover { background: var(--soft); }
+}
+.arrow { color: var(--muted); width: 1em; }
+.name { overflow-wrap: anywhere; }
+.body { padding: var(--space-2) 0 var(--space-5) calc(1em + var(--space-4)); }
+.list { display: grid; }
+.terms { justify-items: start; max-width: 100%; overflow-x: auto; }
+.btn { min-height: var(--control-h-lg); }
+
+.code {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+  gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-top: 1px solid var(--line);
+  &:first-child { border-top: 0; }
+}
+.codeWho { display: grid; min-width: 0; }
+.codeText { overflow-wrap: anywhere; letter-spacing: .04em; }
+.meta { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: end; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: end; }
+.wide { grid-column: 1 / -1; }
+
+@media (max-width: $phone) {
+  .body { padding-left: 0; }
+  .code { grid-template-columns: minmax(0, 1fr) auto; }
+  .actions { grid-column: 1 / -1; justify-content: start; }
+}

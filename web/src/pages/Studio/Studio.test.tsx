@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { stubApi } from "@/shared/testApi";
 import { pricePage } from "@/shared/testData";
 import type { Account } from "@/widgets/Settings";
+import { accessPage } from "@/widgets/StudioAccess/mock";
 import { Studio } from "./index";
 
 const firm: Account = {
@@ -41,6 +42,21 @@ describe("Studio", () => {
     expect(screen.getByRole("textbox", { name: "Название" })).toHaveValue("Искра");
     await Promise.resolve();
     expect(sent).toEqual([]);
+  });
+
+  it("shows team and access only with the right", async () => {
+    stubApi({ "GET /api/studio/access": accessPage() });
+    const { rerender } = render(<Studio account={firm} section="access" onSection={vi.fn()} onBack={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Команда и доступ" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Студия" })).toHaveAttribute("aria-current", "page");
+    rerender(<Studio account={{ ...firm, access: true }} section="access" onSection={vi.fn()} onBack={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Команда и доступ" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByText("Команда студии")).toBeInTheDocument();
+  });
+
+  it("hides team and access when login is off", () => {
+    render(<Studio account={null} section="access" onSection={vi.fn()} onBack={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Команда и доступ" })).toBeNull();
   });
 
   it("shows the price list when login is off", () => {

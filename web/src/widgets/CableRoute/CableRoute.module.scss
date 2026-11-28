@@ -1,0 +1,46 @@
+// The route column: a marker per node on the left (the panel — a filled square, a box — a square
+// frame, a point — a dot), the cables between them a rail of the group colour, forks faded to
+// the right of the rail. Not to scale
+
+@use "@/shared/styles/mixins" as *;
+
+.route { display: grid; gap: var(--space-2); min-width: 0; }
+.chain { margin: 0; padding: 0; list-style: none; display: grid; }
+
+.node, .cable {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: var(--space-2);
+  align-items: center;
+}
+.marker {
+  justify-self: center; width: 14px; height: 14px;
+  border: 1.5px solid var(--text); background: var(--raise);
+}
+.board .marker { background: var(--text); }
+.point .marker, .other .marker { width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); min-width: 0; }
+.name { @include type(body); overflow-wrap: anywhere; }
+.size { @include type(small); color: var(--muted); }
+.target .name { font-weight: 600; }
+.target .marker { outline: 3px solid var(--soft); }
+
+// A cable: the rail under the marker column, its group, cable and length beside it
+.cable { min-height: 32px; }
+.rail { justify-self: center; align-self: stretch; width: 3px; background: var(--rail, var(--muted)); }
+.meta { @include type(small); color: var(--muted); }
+
+// Forks: the other cables out of a box, faded, under its name
+.forks {
+  grid-column: 2; margin: 2px 0 0; padding: 0; list-style: none;
+  display: flex; flex-wrap: wrap; gap: 2px var(--space-3); opacity: .7;
+}
+.fork {
+  @include type(small);
+  display: inline-flex; align-items: center; gap: 4px; max-width: 220px;
+  padding: 0; border: 0; background: none; color: var(--text); text-align: left;
+  span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+button.fork { cursor: pointer; }
+button.fork:hover, button.fork:focus-visible { text-decoration: underline; }
+.forks:has(button.fork:hover) { opacity: 1; }
+
+.unknown { padding-left: 28px; }
