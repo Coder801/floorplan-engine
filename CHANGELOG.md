@@ -1,3 +1,12 @@
+## v0.27.0 (2026-11-28)
+
+### Feat
+
+- **admin**: refine events, projects and users pages
+- **viewer**: studio access screens, box wires and cable route
+- **service**: studio access API and database for project sharing
+- **electrical,drawing**: general notes, wiring marks, osifont lettering
+
 ## v0.26.0 (2026-11-28)
 
 ### Feat
