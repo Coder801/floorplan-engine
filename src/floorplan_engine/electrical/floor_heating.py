@@ -32,6 +32,8 @@ sensor and the cold lead to the controller.
 
 Linear power, the length row (model/heating_catalog.py) and all constants here are
 ASSUMPTIONS until a real series is in the catalogue; the sheet says so.
+
+The heated area is in heating_area.py, the cold lead and the sensor conduit in heating_leads.py.
 """
 
 from __future__ import annotations
@@ -40,24 +42,25 @@ import json
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from itertools import accumulate, pairwise
-from typing import Literal
 
 from shapely import affinity
-from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import unary_union
 
+from floorplan_engine.electrical.heating_area import WALL_GAP, BlockedSpot, heated_area
 from floorplan_engine.electrical.heating_auto import auto_heating
-from floorplan_engine.electrical.heating_layout import (
-    Serpentine,
-    long_side_first,
-    serpentine,
+from floorplan_engine.electrical.heating_layout import Serpentine, long_side_first, serpentine
+from floorplan_engine.electrical.heating_leads import (
+    SENSOR_DEPTH,
+    ControllerWall,
+    FloorWay,
+    controller_wall,
+    floor_way,
+    lead_path,
+    path_length,
+    sensor_path,
 )
-from floorplan_engine.electrical.routing import End, Router, free_area, simplify
-from floorplan_engine.model.geometry import Contour, Vec, room_geometries
+from floorplan_engine.model.geometry import Contour, Vec
 from floorplan_engine.model.heating_catalog import SERIES, HeatingSeries
-from floorplan_engine.model.plumbing import TYPICAL_SPOT
 from floorplan_engine.model.schema import (
     Electrical,
     ElectricalPoint,
@@ -66,14 +69,14 @@ from floorplan_engine.model.schema import (
     Plan,
     PointType,
 )
-from floorplan_engine.model.zones import zone_outline
+
+# Re-exported: drawing/ imports them from here
+__all__ = ["SENSOR_DEPTH", "WALL_GAP", "BlockedSpot"]
 
 # Floor heating is held back until the next release (decision 2026-11-22): the zones are still
 # counted (the controller's load, the panel), but there is no "Floor heating" sheet and the
 # estimate buys no cable, sensor, conduit or laying work. The viewer shows the tab greyed out.
 RELEASED = False
-
-WALL_GAP = 100.0  # mm: no cable closer to the walls (assumption)
 DEFAULT_DENSITY = 150.0  # W/m²: target density without `density` (assumption)
 PITCH_MIN, PITCH_MAX = 120.0, 170.0  # mm: recommended pitch between runs
 PITCH_MID = (PITCH_MIN + PITCH_MAX) / 2
@@ -81,10 +84,6 @@ PITCH_MID = (PITCH_MIN + PITCH_MAX) / 2
 # shorter, no remark about an uncovered floor of a few centimetres)
 FIT_SLACK = 100.0
 MIN_BEND_DIAMETERS = 6.0  # the smallest turn radius, cable diameters (assumption)
-SENSOR_DEPTH = 500.0  # mm: the sensor tip this far into the zone (assumption)
-LEAD_GAP = 50.0  # mm: the cold lead and the sensor conduit run this far from the wall face
-EDGE_OUT = 40.0  # mm: and come into the zone from this far outside its edge
-DIM_AWAY = 3  # the pitch dimension is this many run pairs away from the sensor
 BISECT_STEPS = 40
 PITCH_SCAN = 1.0  # mm: pitches tried between PITCH_MIN and PITCH_MAX
 # mm: route leftovers this close are equal when choosing the pitch (then the sparsest wins)
@@ -92,7 +91,6 @@ LEFTOVER_STEP = 100.0
 # mm: run ends may stop this much further from the walls, so the cable reaches the end of the last
 # run (assumption: up to WALL_GAP + TRIM_MAX from the wall at the run ends)
 TRIM_MAX = 150.0
-MIN_PART_MM2 = 50_000.0  # pieces of the heated area smaller than this are dropped (0.05 m²)
 AREA_TOLERANCE = 0.10  # the layout area may differ from the source `area` by this share
 
 
@@ -159,95 +157,6 @@ class HeatingZone:
         return given is not None and abs(self.area_m2 - given) > AREA_TOLERANCE * given
 
 
-# --- Area --------------------------------------------------------------------------------------
-
-
-def _rect(origin: tuple[float, float], ex: HeatingExclude) -> Polygon:
-    x, y = origin[0] + ex.at[0], origin[1] + ex.at[1]
-    return box(x, y, x + ex.size[0], y + ex.size[1])
-
-
-def floor_outline(plan: Plan, contours: dict[str, Contour], fh: FloorHeating) -> list[Vec] | None:
-    """Outline of the room floor or of its zone; None when the room or zone is not there."""
-    room = next((r for r in plan.rooms if r.id == fh.room), None)
-    if room is None or fh.room not in contours:
-        return None
-    contour = contours[fh.room]
-    if fh.zone is None:
-        return contour.vertices
-    zone = next((z for z in room.zones if z.name == fh.zone), None)
-    return zone_outline(contour, zone) if zone is not None else None
-
-
-SpotKind = Literal["exclude", "fixture", "furniture"]
-
-
-@dataclass(frozen=True)
-class BlockedSpot:
-    """A cut-out on the floor as the sheet shows it (decision 2026-11-17: a thin outline with a
-    label, no hatching): its shape inside the floor, where it comes from — an `exclude` of
-    electrical.yaml, a fixture or obstacle of plumbing.yaml, a piece of furniture.yaml — and its
-    name: the exclude's note (may be empty), else the id of the fixture or piece."""
-
-    shape: BaseGeometry
-    kind: SpotKind
-    name: str
-
-
-@dataclass(frozen=True)
-class HeatedArea:
-    """The floor of a zone, its heated area and what is cut out of it, model mm; furniture is the
-    ids of the solid furniture among the cut-outs (notes "furniture.yaml: id"), typical — of the
-    fixtures cut out by their typical size (TYPICAL_SPOT, an assumption)."""
-
-    floor: BaseGeometry
-    area: BaseGeometry
-    blocked: tuple[BlockedSpot, ...]
-    furniture: tuple[str, ...] = ()
-    typical: tuple[str, ...] = ()  # fixtures cut out by their typical size (TYPICAL_SPOT)
-
-
-def _cut_id(ex: HeatingExclude) -> str:
-    return (ex.note or "").rpartition(": ")[2]
-
-
-def heated_area(plan: Plan, contours: dict[str, Contour], fh: FloorHeating) -> HeatedArea | None:
-    """The zone's floor less the wall gap and the cut-outs; None without the room or zone."""
-    outline = floor_outline(plan, contours, fh)
-    if outline is None or len(outline) < 3:
-        return None
-    room = next(r for r in plan.rooms if r.id == fh.room)
-    floor = Polygon([v.as_tuple() for v in outline]).buffer(0)
-    blocked: list[BlockedSpot] = []
-    furniture: list[str] = []
-    typical: list[str] = []
-    # Each cut-out with its kind and the list its id goes to when it really stands on this floor
-    tagged: list[tuple[HeatingExclude, SpotKind, list[str] | None]] = [
-        *((ex, "exclude", None) for ex in fh.exclude),
-        *(
-            (ex, "fixture", typical if (ex.note or "").startswith(TYPICAL_SPOT) else None)
-            for ex in fh.fixtures
-        ),
-        *((ex, "furniture", furniture) for ex in fh.furniture),
-    ]
-    for ex, kind, named in tagged:
-        b = _rect(room.origin, ex).intersection(floor)
-        if b.is_empty:
-            continue
-        name = (ex.note or "") if kind == "exclude" else _cut_id(ex)
-        blocked.append(BlockedSpot(b, kind, name))
-        if named is not None and b.area > 1.0:
-            named.append(_cut_id(ex))
-    # The cable keeps WALL_GAP from the walls and goes right up to a cut-out (feedback
-    # 2026-11-17: no gap round a WC or a bath)
-    inner: BaseGeometry = floor.buffer(-WALL_GAP, join_style="mitre")
-    for spot in blocked:
-        inner = inner.difference(spot.shape)
-    parts = [p for p in getattr(inner, "geoms", [inner]) if p.area >= MIN_PART_MM2]
-    area = unary_union(parts) if parts else Polygon()
-    return HeatedArea(floor, area, tuple(blocked), tuple(furniture), tuple(typical))
-
-
 # --- Length and pitch ---------------------------------------------------------------------------
 
 
@@ -304,118 +213,7 @@ def choose_length(
     return (max(whole) if whole else min(series.lengths)), False
 
 
-# --- Leads ---------------------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class _Wall:
-    at: Vec  # the controller on the wall face
-    inward: Vec
-    along: Vec
-    height: float  # mm from the floor
-    same_room: bool
-
-
-# A way over the floor to a target, entering along out (floor_way); None — no way
-FloorWay = Callable[[Vec, Vec], list[Vec] | None]
-
-
-def _lead(w: _Wall, target: Vec, out: Vec) -> list[Vec]:
-    """From the controller along the wall (LEAD_GAP from it) and into target from outside the
-    zone along out (unit, pointing out of the zone): right angles only."""
-    p0 = w.at + w.inward * LEAD_GAP
-    outside = target + out * EDGE_OUT
-    corner = p0 + w.along * (outside - p0).dot(w.along)
-    path = [w.at, p0, corner, outside, target]
-    return [p for k, p in enumerate(path) if k == 0 or (p - path[k - 1]).length() > 1e-6]
-
-
-def _length(path: Sequence[Vec]) -> float:
-    return sum((b - a).length() for a, b in pairwise(path))
-
-
-def _sensor(
-    route: Serpentine, laid_mm: float, w: _Wall, way: FloorWay | None = None
-) -> tuple[list[Vec], tuple[Vec, Vec] | None]:
-    """Sensor conduit into the gap between two laid neighbouring runs nearest the controller,
-    and the pitch dimension on a pair nearest the middle, at least DIM_AWAY pairs from the
-    sensor (their labels must not meet). way is for a controller in another room: the conduit
-    goes over the floor through the door (floor_way)."""
-    visits = route.visits
-    r = route.pitch / 2
-    ends = list(accumulate(p.length for p in route.pieces))
-    # Run i is piece 2i; a pair counts when the second run is laid whole
-    laid = [i for i in range(len(visits) - 1) if ends[min(2 * i + 2, len(ends) - 1)] <= laid_mm]
-    if not laid:
-        return [], None
-    best: tuple[float, list[Vec], int] | None = None
-    for i in laid:
-        a, b = visits[i], visits[i + 1]
-        if abs(b.v - a.v) < 1e-6:
-            continue
-        sign = 1.0 if a.u1 >= a.u0 else -1.0  # run i goes this way from the open side
-        edge = min(a.u0, b.u1) if sign > 0 else max(a.u0, b.u1)
-        u_edge = edge - sign * r
-        depth = min(SENSOR_DEPTH, abs(a.u1 - a.u0) / 2, abs(b.u1 - b.u0) / 2)
-        v = (a.v + b.v) / 2
-        entry, tip = route.xy(u_edge, v), route.xy(u_edge + sign * (r + depth), v)
-        out = Vec(-sign, 0.0) if route.along_x else Vec(0.0, -sign)
-        if way is not None:
-            found = way(entry, out)
-            if found is None:
-                continue
-            path = [*found, tip]
-        else:
-            path = [*_lead(w, entry, out), tip]
-        d = (entry - w.at).length()
-        if best is None or d < best[0] - 1e-6:
-            best = (d, path, i)
-    centre = laid[len(laid) // 2]
-    away = [i for i in laid if best is None or abs(i - best[2]) >= DIM_AWAY]
-    mid = min(away, key=lambda i: (abs(i - centre), i)) if away else centre
-    a, b = visits[mid], visits[mid + 1]
-    lo = max(min(a.u0, a.u1), min(b.u0, b.u1))
-    hi = min(max(a.u0, a.u1), max(b.u0, b.u1))
-    dim = None
-    if hi > lo:
-        u = lo + (hi - lo) / 3
-        dim = (route.xy(u, a.v), route.xy(u, b.v))
-    return (best[1] if best is not None else []), dim
-
-
 # --- Zones ---------------------------------------------------------------------------------------
-
-
-def _controller(
-    plan: Plan, contours: dict[str, Contour], fh: FloorHeating, points: Sequence[ElectricalPoint]
-) -> _Wall | None:
-    p = next((p for p in points if p.id == fh.thermostat), None)
-    if p is None or p.wall is None or p.offset is None or p.room not in contours:
-        return None
-    try:
-        seg = contours[p.room].segment(p.wall)
-    except StopIteration:
-        return None
-    return _Wall(
-        seg.point_at(p.offset), seg.inward, seg.direction, p.height or 0.0, p.room == fh.room
-    )
-
-
-def floor_way(plan: Plan, contours: dict[str, Contour], w: _Wall) -> FloorWay:
-    """Ways from a controller in another room: off its wall, over the floor through door openings
-    (CLEARANCE from walls, routing.Router; one search for all targets) and into a target from
-    outside the zone along out (unit, out of the zone); None when there is no way."""
-    geoms = room_geometries(plan, contours)
-    p0 = w.at + w.inward * LEAD_GAP
-    router = Router(free_area(geoms), End(p0, abs(w.along.x) < 0.5))
-
-    def way(target: Vec, out: Vec) -> list[Vec] | None:
-        end = End(target + out * EDGE_OUT, abs(out.x) > 0.5)
-        if router.cost(end.node) == float("inf"):
-            return None
-        return simplify([w.at, *router.route(end), target])
-
-    return way
 
 
 def _zone_name(plan: Plan, fh: FloorHeating) -> str:
@@ -487,7 +285,7 @@ def heating_zone(
             "(furniture.yaml) — кабель не раскладывается"
         )
         return replace(base, remarks=tuple(remarks))
-    wall = _controller(plan, contours, fh, points)
+    wall = controller_wall(plan, contours, fh, points)
     route_at = _layout(area, wall.at if wall is not None else None)
 
     def needed(pitch: float, trim: float = 0.0) -> float:
@@ -521,10 +319,29 @@ def heating_zone(
     zone = replace(base, length=length, pitch=pitch, trim=trim, route=route)
     if wall is None:
         return replace(zone, remarks=tuple(remarks))
-    if not wall.same_room:
-        to_zone = floor_way(plan, contours, wall)
-        lead_way = to_zone(route.start, route.start_out)
-        if lead_way is None:
+    return _with_leads(plan, contours, zone, full, route, wall, remarks)
+
+
+def _with_leads(
+    plan: Plan,
+    contours: dict[str, Contour],
+    zone: HeatingZone,
+    full: Serpentine,
+    route: Serpentine,
+    wall: ControllerWall,
+    remarks: list[str],
+) -> HeatingZone:
+    """The zone with its cold lead and sensor conduit (full is the whole serpentine, route the
+    part the section covers): along the controller's wall in the same room, over the floor
+    through a door from another room; no way over the floor — lengths in a straight line, with a
+    remark."""
+    way: FloorWay | None = None
+    if wall.same_room:
+        lead = lead_path(wall, route.start, route.start_out)
+    else:
+        way = floor_way(plan, contours, wall)
+        found = way(route.start, route.start_out)
+        if found is None:
             lead_m = (wall.height + (route.start - wall.at).length()) / 1000
             remarks.append(
                 "регулятор в другом помещении, а пути по полу через дверь нет: подводка и "
@@ -533,24 +350,14 @@ def heating_zone(
             return replace(
                 zone, lead_m=lead_m, sensor_m=lead_m + SENSOR_DEPTH / 1000, remarks=tuple(remarks)
             )
-        sensor, dim = _sensor(full, route.length, wall, to_zone)
-        return replace(
-            zone,
-            lead=tuple(lead_way[1:]),
-            lead_m=(wall.height + _length(lead_way)) / 1000,
-            sensor=tuple(sensor[1:]),
-            sensor_m=(wall.height + _length(sensor)) / 1000 if sensor else 0.0,
-            gap_dim=dim,
-            remarks=tuple(remarks),
-        )
-    lead = _lead(wall, route.start, route.start_out)
-    sensor, dim = _sensor(full, route.length, wall)
+        lead = found
+    sensor, dim = sensor_path(full, route.length, wall, way)
     return replace(
         zone,
         lead=tuple(lead[1:]),
-        lead_m=(wall.height + _length(lead)) / 1000,
+        lead_m=(wall.height + path_length(lead)) / 1000,
         sensor=tuple(sensor[1:]),
-        sensor_m=(wall.height + _length(sensor)) / 1000 if sensor else 0.0,
+        sensor_m=(wall.height + path_length(sensor)) / 1000 if sensor else 0.0,
         gap_dim=dim,
         remarks=tuple(remarks),
     )

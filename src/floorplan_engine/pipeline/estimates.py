@@ -18,14 +18,15 @@ from floorplan_engine.electrical.estimate.files import (
 from floorplan_engine.electrical.estimate.quantities import CONDUIT_JOINT_EVERY
 from floorplan_engine.electrical.estimate.texts import text as estimate_text
 from floorplan_engine.electrical.groups import group_key
-from floorplan_engine.electrical.mounting import (
+from floorplan_engine.electrical.mounting_conduits import (
     CONDUIT_FILL,
     CONDUIT_INNER,
-    PRACTICE,
     plan_conduits,
     source_conduits,
 )
-from floorplan_engine.electrical.panel import BoardPanel, build_panel
+from floorplan_engine.electrical.mounting_norms import PRACTICE
+from floorplan_engine.electrical.panel import build_panel
+from floorplan_engine.electrical.panel_parts import BoardPanel
 from floorplan_engine.electrical.price_list import PriceList, PriceSource
 from floorplan_engine.electrical.pricing import Prices, price_notes
 from floorplan_engine.electrical.sleeves import (

@@ -8,12 +8,14 @@ import itertools
 import pytest
 from shapely.geometry import Polygon, box
 
+from floorplan_engine.electrical.route_grid import STEP, TURN_COST
+from floorplan_engine.electrical.route_search import End, search_memo
 from floorplan_engine.electrical.route_ties import (
     Laid,
     cells_on,
     tied_cells,
 )
-from floorplan_engine.electrical.routing import STEP, TURN_COST, End, Router, search_memo
+from floorplan_engine.electrical.routing import Router
 from floorplan_engine.model.geometry import Vec
 
 # An open room 3000 × 2000: from a source at one corner of the cell grid to a target at the

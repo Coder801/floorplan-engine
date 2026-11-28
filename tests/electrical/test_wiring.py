@@ -25,7 +25,7 @@ from floorplan_engine.electrical.bundles import bundles, lanes, offset_path, seg
 from floorplan_engine.electrical.chases import wall_chases, wall_thickness, with_conduit
 from floorplan_engine.electrical.estimate import build_estimate
 from floorplan_engine.electrical.frames import POST_PITCH_MM
-from floorplan_engine.electrical.panel import LineClass
+from floorplan_engine.electrical.panel_parts import LineClass
 from floorplan_engine.electrical.price_list import PriceList
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_context import END_ALLOWANCE

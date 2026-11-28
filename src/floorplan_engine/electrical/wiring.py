@@ -44,7 +44,7 @@ Wall passes (wall_holes): a ceiling route passes into a neighbouring room above 
 opening, so the wall above it is drilled; one pass place per entry into a room, power and
 low-voltage apart. A floor route passes
 under the opening with no drilling. A route goes straight through a drillable wall
-(routing.drillable_walls: not load-bearing, not outer, no thicker than WALL_DRILL_MAX; decision
+(route_bands.drillable_walls: not load-bearing, not outer, no thicker than WALL_DRILL_MAX; decision
 2026-11-11), at the ceiling or at the floor, when that is shorter; such holes are counted the
 same way. The search prices the passes as the estimate counts them (decision 2026-11-23,
 routing.py): on the ceiling an opening lower than the ceiling costs the same pass as a wall, on
@@ -90,7 +90,7 @@ from floorplan_engine.electrical.led_supply import led_loads, length_weight
 from floorplan_engine.electrical.loads import LOW_TYPES
 from floorplan_engine.electrical.low_links import led_link, led_sections, low_feeds, low_link
 from floorplan_engine.electrical.master import CONTROL_ID, CONTROL_MARK, master_point
-from floorplan_engine.electrical.routing import ceiling_passes, drillable_walls, free_area
+from floorplan_engine.electrical.route_bands import ceiling_passes, drillable_walls, free_area
 from floorplan_engine.electrical.sleeves import with_sleeves
 from floorplan_engine.electrical.wiring_context import Context, Link, rise
 from floorplan_engine.electrical.wiring_links import group_links

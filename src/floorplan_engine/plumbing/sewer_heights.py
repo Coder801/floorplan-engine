@@ -11,10 +11,8 @@ import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from floorplan_engine.electrical.routing import (
-    STEP,
-    opening_strip,
-)
+from floorplan_engine.electrical.route_bands import opening_strip
+from floorplan_engine.electrical.route_grid import STEP
 from floorplan_engine.model.geometry import (
     Vec,
     point_in_polygon,

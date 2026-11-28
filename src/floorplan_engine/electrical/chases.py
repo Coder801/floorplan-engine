@@ -11,11 +11,8 @@ from dataclasses import replace
 
 from shapely.geometry import LineString, Point, Polygon
 
-from floorplan_engine.electrical.routing import (
-    WALL_HOLE_SHARE,
-    below_ceiling,
-    opening_strip,
-)
+from floorplan_engine.electrical.route_bands import below_ceiling, opening_strip
+from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE
 from floorplan_engine.electrical.wiring_model import (
     Chase,
     ChaseKey,
@@ -38,7 +35,7 @@ from floorplan_engine.model.schema import (
 
 CHASE_SHARE = 150.0  # mm along the wall: closer drops share a chase
 CHASE_CABLES = 4  # cables per chase, at most
-# Lines crossing a wall closer than routing.WALL_HOLE_SHARE (300 mm) share a hole; the routing
+# Lines crossing a wall closer than route_search.WALL_HOLE_SHARE (300 mm) share a hole; the routing
 # follows the same rule, so a line goes into a hole already made rather than beside it
 
 # A drop to a point: wall offset, rise, point id, turn past an opening (offset and height)
@@ -249,8 +246,8 @@ def passages(
 ) -> list[tuple[str, Polygon]]:
     """Doors and openings between rooms: id and position on the plan. The pair "door in one
     room, opening in the neighbour at the same spot" is one pass with the door id. With ceiling,
-    only openings lower than it (routing.below_ceiling): above an opening up to the ceiling there
-    is no wall, so a ceiling route makes no hole there."""
+    only openings lower than it (route_bands.below_ceiling): above an opening up to the ceiling
+    there is no wall, so a ceiling route makes no hole there."""
     out: list[tuple[str, Polygon]] = []
     for g in geoms:
         for op in g.room.openings:
@@ -311,11 +308,11 @@ def wall_holes(
     geoms: Sequence[RoomGeometry] = (),
 ) -> tuple[Hole, ...]:
     """One pass place per entry into a room (decision 2026-11-11), power and low-voltage apart:
-    above doors and openings for ceiling routes; through drillable walls (routing.drillable_walls)
-    for ceiling and floor routes, lines crossing a wall closer than WALL_HOLE_SHARE share one.
-    Each has the wall thickness at its spot (pass_wall, of the rooms geoms), marked assumed when
-    room.yaml does not give that wall one; its cable passes, one sleeve each, come from
-    sleeves.with_sleeves (decision 2026-11-28)."""
+    above doors and openings for ceiling routes; through drillable walls
+    (route_bands.drillable_walls) for ceiling and floor routes, lines crossing a wall closer than
+    WALL_HOLE_SHARE share one. Each has the wall thickness at its spot (pass_wall, of the rooms
+    geoms), marked assumed when room.yaml does not give that wall one; its cable passes, one
+    sleeve each, come from sleeves.with_sleeves (decision 2026-11-28)."""
     lines = [(r, LineString([v.as_tuple() for v in r.path])) for r in runs if len(r.path) > 1]
     out: list[Hole] = []
     for pid, strip in passes:

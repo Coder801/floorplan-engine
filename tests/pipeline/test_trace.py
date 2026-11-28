@@ -8,7 +8,8 @@ import pytest
 import yaml
 from shapely.geometry import Polygon, box
 
-from floorplan_engine.electrical.routing import Grid, RouteTrace
+from floorplan_engine.electrical.route_grid import Grid
+from floorplan_engine.electrical.routing import RouteTrace
 from floorplan_engine.electrical.wiring_model import Run
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.pipeline.trace import (

@@ -1,0 +1,86 @@
+"""Route bands: drillable walls, openings lower than the ceiling, crossings."""
+
+from __future__ import annotations
+
+import pytest
+
+from floorplan_engine.electrical.route_bands import (
+    WALL_DRILL_MAX,
+    below_ceiling,
+    ceiling_passes,
+    crossings,
+    drillable_walls,
+)
+from floorplan_engine.model.geometry import Vec
+from tests.conftest import make_plan
+from tests.electrical.test_routing import _two_rooms
+
+
+def test_crossings_are_the_pieces_across_the_bands() -> None:
+    _, walls, passes = _two_rooms()
+    path = [Vec(250, 300), Vec(5000, 300), Vec(5000, 1500), Vec(2000, 1500)]
+    found = crossings(path, [*walls, *passes])
+    assert [(round(a.x), round(a.y), round(b.x), round(b.y)) for a, b in found] == [
+        (3000, 300, 3100, 300),
+        (3100, 1500, 3000, 1500),
+    ]
+    assert crossings(path, []) == [] and crossings(path[:1], walls) == []
+
+
+def test_below_ceiling_and_ceiling_passes() -> None:
+    """A door with its top under the ceiling is a band on the ceiling; one up to the ceiling and a
+    window are not; a door without a height is DOOR_TOP_MM high."""
+    from floorplan_engine.model.geometry import DOOR_TOP_MM, room_geometries
+    from floorplan_engine.validation.plan import validate_plan
+
+    plan = make_plan(
+        [{"length": 3000}, {"length": 4000}, {"length": 3000}, {"length": 4000}],
+        [
+            {"wall": "w1", "type": "door", "offset": 500, "width": 900},
+            {"wall": "w2", "type": "door", "offset": 500, "width": 900, "height": 2700},
+            {"wall": "w3", "type": "opening", "offset": 500, "width": 1200, "height": 2200},
+            {"wall": "w4", "type": "window", "offset": 500, "width": 1200, "height": 1400},
+        ],
+    )
+    (o1, o2, o3, o4) = plan.rooms[0].openings
+    ceiling = plan.ceiling_height
+    assert ceiling > DOOR_TOP_MM
+    assert below_ceiling(o1, ceiling) and below_ceiling(o3, ceiling)
+    assert not below_ceiling(o2, ceiling) and not below_ceiling(o4, ceiling)
+    _, contours = validate_plan(plan)
+    geoms = list(room_geometries(plan, contours))
+    strips = ceiling_passes(geoms, ceiling)
+    assert len(strips) == 2
+    assert not ceiling_passes(geoms, DOOR_TOP_MM)  # a ceiling at the door tops: nothing above
+
+
+@pytest.mark.parametrize("thickness", [100, 400])
+def test_partition_inside_one_room_is_drillable(thickness: int) -> None:
+    """Decision 2026-11-24: a wall with the same room on both sides (the partition of an entrance
+    hall inside the kitchen-living room, 1900 long from the outer wall) is drilled by the same
+    rule as a wall between rooms: one band through its thickness, both sides merged; a thick one
+    (a box) is not. Room 6000×4000 with the partition at x 2950…3050, y 0…1900."""
+    from floorplan_engine.model.geometry import room_geometries
+    from floorplan_engine.validation.plan import validate_plan
+
+    stub = {"thickness": thickness}
+    plan = make_plan(
+        [
+            {"length": 4000},
+            {"length": 6000},
+            {"length": 4000},
+            {"length": 2950},
+            {"length": 1900, "turn": 270, **stub},
+            {"length": 100, "turn": 270, **stub},
+            {"length": 1900, **stub},
+            {"length": 2950},
+        ]
+    )
+    _, contours = validate_plan(plan)
+    geoms = list(room_geometries(plan, contours))
+    bands = drillable_walls(geoms)
+    if thickness > WALL_DRILL_MAX:
+        assert bands == []
+        return
+    assert len(bands) == 1
+    assert bands[0].bounds == pytest.approx((2950, 0, 3050, 1900))

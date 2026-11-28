@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
-from floorplan_engine.electrical.routing import length as length_of
+from floorplan_engine.electrical.route_grid import length as length_of
 from floorplan_engine.electrical.wiring_context import END_ALLOWANCE
 from floorplan_engine.electrical.wiring_model import line_starts
 from floorplan_engine.model.schema import Electrical

@@ -190,7 +190,7 @@ class Wiring:
     skipped: tuple[str, ...] = field(default=())  # points without a group
     chases: tuple[Chase, ...] = field(default=())
     holes: tuple[Hole, ...] = field(default=())
-    # Rooms and openings (routing.free_area), so a bundle on the sheet does not run onto walls
+    # Rooms and openings (route_bands.free_area), so a bundle on the sheet does not run onto walls
     free: BaseGeometry | None = field(default=None, compare=False, repr=False)
     # Manual edits: applied "wire:id" and "box:id"; remarks are (path in wiring.yaml, text)
     edited: frozenset[str] = field(default=frozenset())

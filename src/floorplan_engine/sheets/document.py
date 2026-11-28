@@ -29,7 +29,7 @@ from floorplan_engine.drawing.titleblock import (
     format_candidates,
 )
 from floorplan_engine.electrical.pricing import Prices
-from floorplan_engine.electrical.routing import search_memo
+from floorplan_engine.electrical.route_search import search_memo
 from floorplan_engine.model.furniture import Furniture
 from floorplan_engine.model.geometry import Contour, Vec
 from floorplan_engine.model.plumbing import Plumbing

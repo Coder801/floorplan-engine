@@ -135,7 +135,7 @@ def test_conduit_floor_always_ceiling_only_premium() -> None:
     """Conduit (docs/wiring-variants.md): on the floor always, the whole line; on the ceiling in
     premium, only the ceiling part; the diameter follows the cable cross-section."""
     from floorplan_engine.electrical.estimate.quantities import conduit_mm
-    from floorplan_engine.electrical.mounting import conduit_diameter
+    from floorplan_engine.electrical.mounting_conduits import conduit_diameter
 
     assert [conduit_diameter(m) for m in ("3x1.5", "3x2.5", "3x4", "5x10", "UTP")] == [
         20,
@@ -162,7 +162,7 @@ def test_conduit_floor_always_ceiling_only_premium() -> None:
     total = sum(v for k, v in q.items() if k.startswith("conduit."))
     # on the floor the whole line with margin; lighting runs on the ceiling (no conduit in
     # standard). Lines lying together share a conduit (2026-11-13): their stretch counts once
-    from floorplan_engine.electrical.mounting import plan_conduits, source_conduits
+    from floorplan_engine.electrical.mounting_conduits import plan_conduits, source_conduits
 
     on_floor = [r for r in floor.runs if r.route == "floor"]
     shared = [*plan_conduits(floor, "none"), *source_conduits(floor, "none")]

@@ -34,7 +34,9 @@ from shapely.geometry.base import BaseGeometry
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.detours import drop_offset
 from floorplan_engine.electrical.panel import scheme_of
-from floorplan_engine.electrical.routing import Crossing, End, Router
+from floorplan_engine.electrical.route_bands import Crossing
+from floorplan_engine.electrical.route_search import End
+from floorplan_engine.electrical.routing import Router
 from floorplan_engine.electrical.wiring_model import Circuit, Route
 from floorplan_engine.model.geometry import RoomGeometry, Vec
 from floorplan_engine.model.schema import Board, Electrical, ElectricalPoint, Plan, PointType
@@ -150,8 +152,8 @@ class Context:
     rooms: dict[str, str] = field(default_factory=dict)  # room of each point
     media: Board | None = None  # low-voltage cabinet (source "media")
     media_end: End | None = None
-    walls: Sequence[Polygon] = ()  # drillable walls (routing.drillable_walls)
-    passes: Sequence[Polygon] = ()  # openings lower than the ceiling (routing.ceiling_passes)
+    walls: Sequence[Polygon] = ()  # drillable walls (route_bands.drillable_walls)
+    passes: Sequence[Polygon] = ()  # openings lower than the ceiling (route_bands.ceiling_passes)
     points: dict[str, ElectricalPoint] = field(default_factory=dict)
     # Routers from the panel and the cabinet by plane, without ready holes (from_source)
     routers: dict[tuple[str, Route], Router] = field(default_factory=dict, repr=False)

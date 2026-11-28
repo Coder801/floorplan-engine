@@ -14,11 +14,9 @@ from floorplan_engine.electrical.loads import (
     shared_rcd_key,
 )
 from floorplan_engine.electrical.master import is_master, master_on
-from floorplan_engine.electrical.panel import (
-    INVERTER_KW,
-    BoardPanel,
-    reserve_groups,
-)
+from floorplan_engine.electrical.panel import reserve_groups
+from floorplan_engine.electrical.panel_boxes import INVERTER_KW
+from floorplan_engine.electrical.panel_parts import BoardPanel
 from floorplan_engine.electrical.panel_text import amps, kw, text
 from floorplan_engine.model.intake import QSeverity, Question, Stage
 from floorplan_engine.model.schema import Electrical, PanelScheme

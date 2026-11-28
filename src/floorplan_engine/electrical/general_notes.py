@@ -14,7 +14,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from floorplan_engine.electrical.groups import ASSUMED
-from floorplan_engine.electrical.panel import BoardPanel, LinePurpose, line_purpose
+from floorplan_engine.electrical.panel import line_purpose
+from floorplan_engine.electrical.panel_parts import BoardPanel, LinePurpose
 from floorplan_engine.model.schema import SWITCH_TYPES, Electrical, Plan, PointType
 from floorplan_engine.model.texts import Language, tr
 

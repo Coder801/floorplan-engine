@@ -9,10 +9,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from floorplan_engine.electrical.routing import (
-    CLEARANCE,
-    STEP,
-)
+from floorplan_engine.electrical.route_grid import CLEARANCE, STEP
 from floorplan_engine.model.plumbing import (
     FixtureType,
     ObstacleType,

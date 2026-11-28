@@ -39,7 +39,7 @@ from floorplan_engine.electrical.boxes import (
     place_ceiling_box,
 )
 from floorplan_engine.electrical.bundles import lane_paths
-from floorplan_engine.electrical.routing import room_area
+from floorplan_engine.electrical.route_bands import room_area
 from floorplan_engine.electrical.wiring_context import Context, Link
 from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run
 from floorplan_engine.model.geometry import Vec

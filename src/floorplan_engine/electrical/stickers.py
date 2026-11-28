@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 
 from floorplan_engine.electrical.loads import Kind, PanelGroup
-from floorplan_engine.electrical.panel import BoardPanel, Device
+from floorplan_engine.electrical.panel_parts import BoardPanel, Device
 from floorplan_engine.model.panel_catalog import DeviceKind
 
 

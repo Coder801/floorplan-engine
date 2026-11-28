@@ -8,7 +8,7 @@ and TV once more apart from power (stage "apart"); the last search is the final 
 line has a manual route.
 
 The SVG has layers (g id) that can be switched off in the browser: rooms, drillable walls and
-the openings a ceiling route pays to pass (routing.ceiling_passes), the grid of the focused line
+the openings a ceiling route pays to pass (route_bands.ceiling_passes), the grid of the focused line
 (free cells, wall bands, band cells at a ready hole, cells beside power, search cost), all
 lines, the focused lines (grid path before pull dashed, final route solid), boxes and their
 moves. Hovering a line shows its id, group, ends and costs; the summary line says whether the
@@ -28,7 +28,9 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.box_spots import BoxMove
-from floorplan_engine.electrical.routing import STEP, RouteTrace, search_memo
+from floorplan_engine.electrical.route_grid import STEP
+from floorplan_engine.electrical.route_search import search_memo
+from floorplan_engine.electrical.routing import RouteTrace
 from floorplan_engine.electrical.wiring import estimate_wiring
 from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
 from floorplan_engine.model.geometry import Vec

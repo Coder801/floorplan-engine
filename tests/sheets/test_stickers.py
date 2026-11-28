@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from floorplan_engine.electrical.loads import Breaker
-from floorplan_engine.electrical.panel import BoardPanel, Device
+from floorplan_engine.electrical.panel_parts import BoardPanel, Device
 from floorplan_engine.electrical.stickers import DEVICE_ICONS, GROUP_ICONS, KIND_ICONS, Sticker
 from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.sheets.stickers import (

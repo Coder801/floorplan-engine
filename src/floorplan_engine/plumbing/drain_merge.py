@@ -11,9 +11,7 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString
 
-from floorplan_engine.electrical.routing import (
-    simplify,
-)
+from floorplan_engine.electrical.route_grid import simplify
 from floorplan_engine.model.geometry import (
     Vec,
 )

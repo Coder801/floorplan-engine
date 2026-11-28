@@ -12,7 +12,7 @@ It is a tie-breaker only and changes no cost: the cells the route may take are t
 cheapest routes the search already found (tight steps: the cost of the step's start plus the step
 equals the cost of its end, within TIE_TOL for float rounding), and the choice among them is a
 separate, lexicographic score (integers, cells weighted by FIXTURE, OTHER and OWN), not added to
-the cost. The search itself and its cache (routing.search_memo) do not change; only the path
+the cost. The search itself and its cache (route_search.search_memo) do not change; only the path
 taken back from the target. Where no score differs, the path is the one the search kept.
 
 Only at right angles: at any angle (economy) the path is pulled tight (routing.Grid.pull) and
@@ -26,14 +26,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from floorplan_engine.electrical.routing import (
-    APART_COST,
-    DIRS,
-    STEP,
-    TURN_COST,
-    Grid,
-    Router,
-)
+from floorplan_engine.electrical.route_grid import APART_COST, DIRS, STEP, TURN_COST, Grid
+from floorplan_engine.electrical.routing import Router
 from floorplan_engine.electrical.wiring_model import Route
 from floorplan_engine.model.geometry import Vec
 

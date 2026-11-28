@@ -20,7 +20,9 @@ from floorplan_engine.electrical.estimate.items import (
     split_key,
 )
 from floorplan_engine.electrical.estimate.quantities import quantities
-from floorplan_engine.electrical.panel import build_panel, busbars, device_name
+from floorplan_engine.electrical.panel import build_panel
+from floorplan_engine.electrical.panel_names import device_name
+from floorplan_engine.electrical.panel_rails import busbars
 from floorplan_engine.electrical.price_list import (
     PriceList,
     unknown_keys,

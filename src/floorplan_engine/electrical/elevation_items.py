@@ -1,0 +1,312 @@
+"""What stands on each wall (elevations.py), by (room, wall): points and the panel from the model;
+junction boxes, chases, the fixings on the drops and the cables along the walls from wiring.py,
+with the bend radii of the cables turning past an opening.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+
+from floorplan_engine.electrical.boxes import box_wall
+from floorplan_engine.electrical.elevation_views import (
+    BoardView,
+    BoxView,
+    CableView,
+    ChaseView,
+    FixingView,
+    PointView,
+)
+from floorplan_engine.electrical.frames import BOX_HALF_MM, posts
+from floorplan_engine.electrical.mounting import BendSize, bend_size, bundle_radii
+from floorplan_engine.electrical.mounting_fixings import spots
+from floorplan_engine.electrical.mounting_norms import PRACTICE
+from floorplan_engine.electrical.wiring_model import Chase, Route, Run, Wiring
+from floorplan_engine.model.geometry import RoomGeometry
+from floorplan_engine.model.schema import Conduit, Electrical, ElectricalPoint
+
+BOARD_HEIGHT_MM = 400.0  # panel height on the elevation: not in the model, an assumption
+BOX_DEFAULT_MM = 100.0
+
+_Spot = tuple[
+    str, str, float, float
+]  # on a wall: room, wall, x from the wall start, y from the floor
+
+
+@dataclass
+class WallItems:
+    """The electrical items of one wall (or of a surface, once its parts are joined), in the
+    order they were placed: the elevation sorts them."""
+
+    points: list[PointView] = field(default_factory=list)
+    boxes: list[BoxView] = field(default_factory=list)
+    chases: list[ChaseView] = field(default_factory=list)
+    fixings: list[FixingView] = field(default_factory=list)
+    cables: list[CableView] = field(default_factory=list)
+    board: BoardView | None = None
+
+
+Walls = defaultdict[tuple[str, str], WallItems]  # (room, wall) → its items
+
+
+def model_items(elec: Electrical, numbers: Mapping[str, int]) -> Walls:
+    """Points and the panel from the model, by (room, wall): a point off the walls (on the
+    ceiling, in the floor) is not on any elevation."""
+    walls: Walls = defaultdict(WallItems)
+    for p in elec.points:
+        if p.wall is None or p.offset is None or p.height is None:
+            continue
+        walls[(p.room, p.wall)].points.append(
+            PointView(p.id, numbers[p.id], p.type, p.offset, p.height, posts(p))
+        )
+    if elec.board is not None:
+        b = elec.board
+        walls[(b.room, b.wall)].board = BoardView(
+            b.name, b.offset, b.height, b.width, BOARD_HEIGHT_MM
+        )
+    return walls
+
+
+def _in_conduit(route: Route, conduit: Conduit) -> bool:
+    """Drops in conduit: from the floor always, from the ceiling with conduit in the walls."""
+    return route == "floor" or conduit == "walls"
+
+
+def wiring_items(
+    walls: Walls,
+    wiring: Wiring,
+    elec: Electrical,
+    geoms: Mapping[str, RoomGeometry],
+    ceiling: float,
+) -> None:
+    """What wiring.py placed on the walls: the boxes with their fixings and chases, the fixings
+    on the cable drops, the cables along the walls and the chases."""
+    box_at = _box_items(walls, wiring, elec, geoms, ceiling)
+    for c in wiring.drops:
+        if c.wall and c.kind != "channel":
+            walls[(c.room, c.wall)].fixings += _drop_fixings(
+                c.offset,
+                _vertical(c),
+                c.route,
+                ceiling,
+                max(c.cables, 1),
+                _in_conduit(c.route, elec.conduit_level),
+            )
+    _cable_items(walls, wiring, elec, box_at, ceiling)
+    for c in wiring.chases:
+        if c.wall:  # at a box: drawn with the box
+            walls[(c.room, c.wall)].chases += chase_views(c, ceiling)
+
+
+def _box_items(
+    walls: Walls,
+    wiring: Wiring,
+    elec: Electrical,
+    geoms: Mapping[str, RoomGeometry],
+    ceiling: float,
+) -> dict[str, _Spot]:
+    """Junction boxes on the walls (box_wall; a box on the ceiling is not on an elevation) with
+    the fixings of the lines into them and the chase to the route plane (none if the cable goes in
+    before the plaster: no box chases). Returns where each box stands."""
+    box_at: dict[str, _Spot] = {}
+    box_chases = {(c.room, c.route) for c in wiring.chases if c.kind == "box"}
+    for box in wiring.boxes:
+        g = geoms.get(box.room)
+        seg = box_wall(g, box.anchor) if g is not None else None
+        if g is None or seg is None:
+            continue  # on the ceiling, not on a wall
+        x = (box.anchor.pos - seg.start).dot(seg.direction)
+        y = box.rise_mm if box.route == "floor" else ceiling - box.rise_mm
+        wall = walls[(box.room, seg.id)]
+        wall.boxes.append(BoxView(box.id, box.label, x, y, _box_side(box.size)))
+        lines = sum(1 for r in wiring.runs if box.id in (r.source, r.target))
+        wall.fixings += _drop_fixings(
+            x,
+            box.rise_mm,
+            box.route,
+            ceiling,
+            max(lines, 1),
+            _in_conduit(box.route, elec.conduit_level),
+        )
+        box_at[box.id] = (box.room, seg.id, x, y)
+        if (box.room, box.route) in box_chases:
+            y0, y1 = (0.0, y) if box.route == "floor" else (y, ceiling)
+            wall.chases.append(ChaseView(x, y0, y1, 1, False, False))
+    return box_at
+
+
+def _cable_items(
+    walls: Walls,
+    wiring: Wiring,
+    elec: Electrical,
+    box_at: Mapping[str, _Spot],
+    ceiling: float,
+) -> None:
+    """The cables along the walls, by line (_cables), then the bend radii of their turns past the
+    openings, by wall (turn_radii: the cables turning at one corner bend as a bundle)."""
+    points = {p.id: p for p in elec.points}
+    entries = dict(wiring.entries)
+    for r in wiring.runs:
+        for wall_key, cable in _cables(r, elec, points, box_at, ceiling, entries):
+            walls[wall_key].cables.append(cable)
+    by_id = {run.id: run for run in wiring.runs}
+    for wall in walls.values():
+        wall.cables = turn_radii(
+            wall.cables,
+            {
+                run.id: (
+                    run.route != "floor",
+                    bend_size(run.mark, _in_conduit(run.route, elec.conduit_level)),
+                )
+                for c in wall.cables
+                if (run := by_id.get(c.run)) is not None
+            },
+        )
+
+
+def chase_views(c: Chase, ceiling: float) -> list[ChaseView]:
+    """A wall chase on the elevation: its vertical part (a channel between its heights; else from
+    the route plane: the ceiling down or the floor up) and, past an opening, the turn along the
+    wall at the bend height."""
+    low = c.circuit != "power"
+    if c.span is not None:
+        y0, y1 = c.span
+    elif c.route == "floor":
+        y0, y1 = 0.0, _vertical(c)
+    else:
+        y0, y1 = ceiling - _vertical(c), ceiling
+    out = [ChaseView(c.offset, y0, y1, c.cables, c.wide, low)]
+    if c.bend is not None:
+        x, y = c.bend
+        out.append(ChaseView(c.offset, y, y, c.cables, c.wide, low, x))
+    return out
+
+
+def _vertical(c: Chase) -> float:
+    """The vertical part of a chase, mm: without its turn past an opening."""
+    if c.bend is None:
+        return c.length_mm
+    return max(c.length_mm - abs(c.bend[0] - c.offset), 0.0)
+
+
+def _drop_fixings(
+    x: float, length: float, route: Route, ceiling: float, count: int, in_conduit: bool
+) -> list[FixingView]:
+    """Fixings on a drop of `length` mm at x holding `count` cables: counted from the route plane
+    (ceiling down, floor up) with the wall step (conduit or bare) and offset of the norms
+    (mounting_fixings.spots)."""
+    step, offset = PRACTICE.step("wall", in_conduit), PRACTICE.offset
+    return [
+        FixingView(round(x, 1), round(d if route == "floor" else ceiling - d, 1), count)
+        for d in spots(length, step, offset)
+    ]
+
+
+def merged_fixings(fixings: Sequence[FixingView]) -> tuple[FixingView, ...]:
+    """One fixing per spot: two drops meeting at a spot count the larger number of cables."""
+    best: dict[tuple[float, float], int] = {}
+    for f in fixings:
+        best[(f.x, f.y)] = max(best.get((f.x, f.y), 0), f.count)
+    return tuple(FixingView(x, y, n) for (x, y), n in sorted(best.items()))
+
+
+def _line_end(
+    end: str,
+    elec: Electrical,
+    points: Mapping[str, ElectricalPoint],
+    boxes: Mapping[str, _Spot],
+) -> _Spot | None:
+    """Where a line ends on a wall: the panel ("board"), a wall point or a box on a wall; None for
+    a point off the walls (on the ceiling, in the floor) and for a box on the ceiling."""
+    if end == "board":
+        b = elec.board
+        return (b.room, b.wall, b.offset, b.height) if b is not None else None
+    p = points.get(end)
+    if p is not None:
+        if p.wall is None or p.offset is None or p.height is None:
+            return None
+        return (p.room, p.wall, p.offset, p.height)
+    return boxes.get(end)
+
+
+def _cables(
+    r: Run,
+    elec: Electrical,
+    points: Mapping[str, ElectricalPoint],
+    boxes: Mapping[str, _Spot],
+    ceiling: float,
+    entries: Mapping[str, float],
+) -> list[tuple[tuple[str, str], CableView]]:
+    """The parts of a line along walls: a drop at its end to a wall point or box, a rise at its
+    start from the panel, a chain point or a box on a wall; from the route plane (ceiling, or the
+    floor for a floor route); between two points on one vertical (Run.jump_mm) from the top of
+    the lower box to the bottom of the upper one. A drop to a mechanism goes to its frame entry
+    (entries, frames.py: the side of the block) and stops at the box top (bottom), not at its
+    middle."""
+    plane = 0.0 if r.route == "floor" else ceiling
+    out: list[tuple[tuple[str, str], CableView]] = []
+    for end, rise, drop in (
+        (r.target, r.rise_end_mm, r.end_drop),
+        (r.source, r.rise_start_mm, r.start_drop),
+    ):
+        if rise <= 0:
+            continue
+        spot = _line_end(end, elec, points, boxes)
+        if spot is None:
+            continue
+        room, wall, x, y = spot
+        side = drop is None and end in entries
+        if side:  # into the frame by the corner of its first box
+            y += BOX_HALF_MM if plane > y else -BOX_HALF_MM
+        lo, hi = sorted((y, plane))
+        # beside an opening, then along the wall to the point
+        down = drop if drop is not None else entries.get(end, x)
+        out.append(
+            ((room, wall), CableView(r.id, r.group, round(down, 1), round(lo, 1), round(hi, 1)))
+        )
+        if drop is not None:
+            turn = CableView(r.id, r.group, round(drop, 1), round(y, 1), round(y, 1), round(x, 1))
+            out.append(((room, wall), turn))
+    if r.jump_mm > 0:  # on one vertical (decision 2026-11-28): from one box to the other
+        a, b = (_line_end(end, elec, points, boxes) for end in (r.source, r.target))
+        if a is not None and b is not None:
+            (room, wall, x, ya), (_, _, _, yb) = a, b
+            lo, hi = sorted((ya, yb))
+            view = CableView(r.id, r.group, round(x, 1), round(lo + BOX_HALF_MM, 1),
+                             round(hi - BOX_HALF_MM, 1))  # fmt: skip
+            out.append(((room, wall), view))
+    return out
+
+
+def turn_radii(
+    cables: Sequence[CableView], sizes: Mapping[str, tuple[bool, BendSize | None]]
+) -> list[CableView]:
+    """Bend radii of the turns past an opening (decision 2026-11-13): the cables turning at one
+    corner the same way bend as a bundle (bundle_radii, the inner one is the reference). sizes:
+    run → (route on the ceiling, its bend size). The drop lanes go by run, left to right (as the
+    elevations draw them); the inner lane is the one nearest the side the turn goes to."""
+    corners: dict[tuple[float, float, bool, bool], list[CableView]] = defaultdict(list)
+    for c in cables:
+        if c.x1 is not None and c.run in sizes:
+            corners[(c.x, c.y0, c.x1 > c.x, sizes[c.run][0])].append(c)
+    radius: dict[tuple[str, float], float] = {}
+    for (_, _, right, _), turning in corners.items():
+        lanes = sorted(turning, key=lambda c: c.run, reverse=right)  # inner first
+        sized = [(c, size) for c in lanes if (size := sizes[c.run][1]) is not None]
+        for (c, _), r in zip(sized, bundle_radii([size for _, size in sized]), strict=True):
+            radius[(c.run, c.x)] = r
+    return [
+        replace(c, radius=radius[(c.run, c.x)])
+        if c.x1 is not None and (c.run, c.x) in radius
+        else c
+        for c in cables
+    ]
+
+
+def _box_side(size: str) -> float:
+    """Box side on the elevation by size: "100x100" → 100, "80" (round) → 80."""
+    try:
+        return float(size.split("x")[0])
+    except ValueError:
+        return BOX_DEFAULT_MM

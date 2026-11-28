@@ -9,22 +9,20 @@ from floorplan_engine.electrical.floor_heating import (
     DEFAULT_DENSITY,
     PITCH_MAX,
     PITCH_MIN,
-    SENSOR_DEPTH,
     TRIM_MAX,
-    WALL_GAP,
     choose_length,
-    heated_area,
     heating_power,
     heating_zones,
     with_heating,
 )
 from floorplan_engine.electrical.floor_heating import _layout as fh_layout
 from floorplan_engine.electrical.heating_layout import Straight
+from floorplan_engine.electrical.heating_leads import SENSOR_DEPTH
 from floorplan_engine.electrical.loads import point_load
 from floorplan_engine.model.furniture import Furniture, solid_spots
 from floorplan_engine.model.geometry import Contour, trace_contour
 from floorplan_engine.model.heating_catalog import GENERIC
-from floorplan_engine.model.schema import Electrical, FloorHeating, HeatingExclude, Plan, Room
+from floorplan_engine.model.schema import Electrical, HeatingExclude, Plan, Room
 from tests.conftest import make_flat, make_plan
 
 # A room 4000 × 3000: w1 left (up), w2 top, w3 right (down), w4 bottom (to the left)
@@ -52,38 +50,6 @@ def _elec(*zones: dict[str, Any], power: float | None = None) -> Electrical:
             "floor_heating": [{"id": "fh1", "room": "r", "thermostat": "t1"} | z for z in zones],
         }
     )
-
-
-def test_heated_area_is_the_floor_less_the_wall_gap_and_exclusions() -> None:
-    plan, contours = _plan()
-    fh = FloorHeating(id="fh", room="r", thermostat="t1")
-    found = heated_area(plan, contours, fh)
-    assert found is not None
-    floor, area, blocked = found.floor, found.area, found.blocked
-    assert floor.area == pytest.approx(12e6) and blocked == () and found.furniture == ()
-    assert area.area == pytest.approx((4000 - 2 * WALL_GAP) * (3000 - 2 * WALL_GAP))
-    spot = HeatingExclude(at=(0, 0), size=(1700, 750), note="ванна")
-    found = heated_area(plan, contours, fh.model_copy(update={"exclude": [spot]}))
-    assert found is not None
-    cut, blocked = found.area, found.blocked
-    assert len(blocked) == 1
-    # The cable goes right up to the exclusion (no gap of its own): the part inside the wall gap
-    assert cut.area == pytest.approx(area.area - (1700 - WALL_GAP) * (750 - WALL_GAP))
-    assert cut.intersection(blocked[0].shape).area == 0
-    # Solid furniture is cut out too and named; a piece off this floor is not
-    sofa = HeatingExclude(at=(0, 2000), size=(2000, 600), note="furniture.yaml: k")
-    away = HeatingExclude(at=(5000, 0), size=(500, 500), note="furniture.yaml: far")
-    found = heated_area(plan, contours, fh.model_copy(update={"furniture": [sofa, away]}))
-    assert found is not None and found.furniture == ("k",) and len(found.blocked) == 1
-
-
-def test_zone_of_a_room_is_its_own_floor() -> None:
-    plan, contours = _plan([{"name": "Прихожая", "walls": ["w1", "w2"]}])
-    fh = FloorHeating(id="fh", room="r", thermostat="t1", zone="Прихожая")
-    found = heated_area(plan, contours, fh)
-    assert found is not None
-    assert found.floor.area == pytest.approx(6e6)  # the walls w1, w2 closed by a diagonal
-    assert heated_area(plan, contours, fh.model_copy(update={"zone": "нет"})) is None
 
 
 def test_length_from_the_series_that_lays_at_the_recommended_pitch() -> None:

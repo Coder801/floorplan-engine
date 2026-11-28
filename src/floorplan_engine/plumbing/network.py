@@ -48,10 +48,7 @@ from typing import Any
 import shapely
 from shapely.geometry import LineString
 
-from floorplan_engine.electrical.routing import (
-    free_area,
-    opening_strip,
-)
+from floorplan_engine.electrical.route_bands import free_area, opening_strip
 from floorplan_engine.model.geometry import (
     Contour,
     RoomGeometry,

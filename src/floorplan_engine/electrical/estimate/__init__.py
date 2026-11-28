@@ -18,7 +18,7 @@ Here build_estimate puts the items together and prices them. The panel follows t
   in the purchase device table), assembly by the modules of that set; no panel means one
   breaker per group; device prices by kind (breaker, diff, rcd, input…), with the rating as a
   key refinement (breaker.C16);
-- comb busbars over the group rails instead of wire jumpers (panel.busbars): 1 m bars by
+- comb busbars over the group rails instead of wire jumpers (panel_rails.busbars): 1 m bars by
   poles (busbar.1P), only with a panel set;
 - the boxes of the battery and of the LED supplies: their enclosures after the panel devices,
   the LED supplies by power as devices of their box;
@@ -53,7 +53,9 @@ from floorplan_engine.electrical.estimate.items import (
     split_key,
 )
 from floorplan_engine.electrical.estimate.quantities import quantities as count_quantities
-from floorplan_engine.electrical.panel import BoardPanel, busbars, device_name
+from floorplan_engine.electrical.panel_names import device_name
+from floorplan_engine.electrical.panel_parts import BoardPanel
+from floorplan_engine.electrical.panel_rails import busbars
 from floorplan_engine.electrical.splices import DEFAULT_SPLICE
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.model.money import line_total, money_sum

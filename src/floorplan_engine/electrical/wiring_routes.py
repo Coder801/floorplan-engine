@@ -18,11 +18,11 @@
 - a box on the ceiling (floor) with 2 to ONE_SIDE_MAX cables takes them all from one side
   (decision 2026-11-18, _one_side): they leave it together, straight, for BOX_LEAD_MM and part
   only there, so the cables lie evenly; boxes with more cables keep their routes;
-- internet and TV apart from power (decision 2026-11-13, apart, routing.apart_cells): on the
+- internet and TV apart from power (decision 2026-11-13, apart, route_search.apart_cells): on the
   ceiling and on the floor such a cable runs no closer than routing.APART (150 mm) beside a
   power cable and crosses it at 90°. It is routed after the power lines (with their manual
   routes), so it goes round them; it comes closer only where there is no other way (a socket
-  block, a narrow corridor). Within routing.PANEL_FREE (300 mm) of the panel neither the
+  block, a narrow corridor). Within route_search.PANEL_FREE (300 mm) of the panel neither the
   distance nor the 90° crossing applies (decision 2026-11-18). A 12 V LED line is not held
   apart; a manual route of the cable itself stays as drawn; at any angle (economy) the rule is
   not applied;
@@ -45,18 +45,11 @@ from shapely.geometry.base import BaseGeometry
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.boxes import anchor_end
+from floorplan_engine.electrical.route_bands import Crossing, crossings, room_area
+from floorplan_engine.electrical.route_grid import fit_path, is_ortho, length
+from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE, End
 from floorplan_engine.electrical.route_ties import Laid, Ties
-from floorplan_engine.electrical.routing import (
-    WALL_HOLE_SHARE,
-    Crossing,
-    End,
-    Router,
-    crossings,
-    fit_path,
-    is_ortho,
-    length,
-    room_area,
-)
+from floorplan_engine.electrical.routing import Router
 from floorplan_engine.electrical.wiring_context import END_ALLOWANCE, Context, Link
 from floorplan_engine.electrical.wiring_model import Circuit, JunctionBox, Route, Run
 from floorplan_engine.model.geometry import Vec
@@ -89,7 +82,7 @@ def apart(
     edited: set[str],
 ) -> list[Run]:
     """Internet and TV lines routed again, apart from the final power routes (decision
-    2026-11-13, routing.apart_cells); a line with a manual route stays as it is."""
+    2026-11-13, route_search.apart_cells); a line with a manual route stays as it is."""
     power = [r for r in runs if r.circuit == "power"]
     if ctx.any_angle or not power or not any(_comms(r.circuit, r.led) for r in runs):
         return list(runs)

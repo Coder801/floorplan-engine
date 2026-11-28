@@ -16,32 +16,30 @@ from floorplan_engine.electrical.estimate.quantities import (
     quantities,
 )
 from floorplan_engine.electrical.mounting import (
-    PAD,
-    PRACTICE,
     BendSize,
-    Fixing,
-    MountingNorms,
-    Surface,
     bend_rows,
     bend_size,
     bundle_radii,
-    cable_area,
-    conduit_diameter,
-    conduits,
-    fixing_counts,
     fixing_rows,
-    fixing_spans,
-    fixings,
     mounting_notes,
+)
+from floorplan_engine.electrical.mounting_conduits import (
+    conduits,
     pair_diameter,
     plan_conduits,
-    plan_fixings,
-    run_fixings,
-    shared_diameter,
     shared_pairs,
     source_conduits,
+)
+from floorplan_engine.electrical.mounting_fixings import (
+    PAD,
+    Fixing,
+    fixing_counts,
+    fixings,
+    plan_fixings,
+    run_fixings,
     spots,
 )
+from floorplan_engine.electrical.mounting_norms import PRACTICE, MountingNorms, Surface
 from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Vec
 from tests.conftest import make_plan
@@ -66,24 +64,6 @@ def _run(path: list[Vec], rise_start: float = 0.0, rise_end: float = 0.0, **kw: 
         ends_mm=300.0,
         **kw,
     )
-
-
-def test_spots_offset_from_ends_and_no_closer_than_step() -> None:
-    """Decision 2026-11-17: the step is the smallest gap, as many fixings as fit."""
-    got = spots(1000.0, 300.0, 50.0)
-    assert got[0] == pytest.approx(50.0) and got[-1] == pytest.approx(950.0)
-    gaps = [b - a for a, b in itertools.pairwise(got)]
-    assert min(gaps) >= 300.0 - 1e-6 and len(got) == 4  # 900 mm inside: 3 gaps of 300
-    assert spots(400.0, 300.0, 50.0) == pytest.approx([50.0, 350.0])  # exactly one step
-    assert spots(1150.0, 500.0, 50.0) == pytest.approx([50.0, 575.0, 1100.0])  # 2 gaps of 525
-    assert len(spots(1000.0, 500.0, 50.0)) == 2  # 900 inside: not two gaps of 450
-
-
-def test_spots_short_pieces() -> None:
-    assert spots(80.0, 300.0, 50.0) == [40.0]  # up to 2·offset: one in the middle
-    assert spots(400.0, 500.0, 50.0) == [200.0]  # the end ones would be 300 apart: the middle
-    assert spots(30.0, 300.0, 50.0) == []  # shorter than offset: held by the neighbours
-    assert spots(0.0, 300.0, 50.0) == []
 
 
 def test_run_fixings_per_piece_and_rise() -> None:
@@ -147,26 +127,6 @@ def test_estimate_counts_the_drawn_spots(conduit: str) -> None:
         assert PAD in got and any(k.startswith("conduit_clip.") for k in got)
 
 
-def test_fixing_spans_by_surface() -> None:
-    """Plan part on the ceiling (or the floor for a floor route), rises on the walls; the ends in
-    boxes are not fixed."""
-    wiring, _ = _wiring()
-    r = wiring.runs[0]
-    spans = fixing_spans(r, "ceiling")
-    assert spans[0] == (True, "ceiling", r.plan_mm)
-    assert [s[:2] for s in spans[1:]] == [(False, "wall"), (False, "wall")]
-    assert sum(s[2] for s in spans) == pytest.approx(r.length_mm - r.ends_mm)
-    floor = replace(r, route="floor")
-    assert all(s[0] for s in fixing_spans(floor, "none"))
-    assert fixing_spans(floor, "none")[0][1] == "floor"
-
-
-def test_conduit_diameter_by_section() -> None:
-    marks = ("3x1.5", "3x2.5", "3x4", "5x10", "UTP")
-    # a flat 3×1.5 is up to 11.5 mm wide: it takes a Ø20, not a Ø16 (studio data 2026-11-11)
-    assert [conduit_diameter(m) for m in marks] == [20, 20, 25, 32, 20]
-
-
 def test_summary_rows_clips_then_pads_with_totals() -> None:
     counts: dict[tuple[str, Surface], int] = {
         ("cable_pad", "wall"): 4,
@@ -227,12 +187,6 @@ def _chain(loop: str, route: str = "floor", conduit: str = "none") -> Any:
     """Four sockets in a daisy chain on one wall."""
     elec = four_sockets(distribution="loop", route=route, conduit=conduit, loop_conduit=loop)
     return _plan_wiring(make_plan(walls=RECT), elec)
-
-
-def test_pair_diameter_by_larger_section() -> None:
-    assert pair_diameter("3x1.5", "3x1.5") == 25
-    assert pair_diameter("3x1.5", "3x2.5") == 32
-    assert pair_diameter("UTP", "3x1.5") == 32  # unreadable: as 2.5 mm²
 
 
 def test_shared_chain_drop_is_one_conduit_with_one_row_of_clips() -> None:
@@ -331,21 +285,6 @@ def test_conduit_is_fixed_wider_apart_than_bare_cable() -> None:
     assert len(piped) < len(bare)
     wiring = Wiring(2700.0, False, (), (run,))
     assert len(plan_fixings(wiring, "ceiling")) == len(plan_fixings(wiring, "none"))
-
-
-def test_shared_diameter_by_fill_matches_the_size_tables() -> None:
-    """40 % of the inner cross-section (decision 2026-11-13) gives the sizes the studio named
-    for one cable and for a chain pair, and at most three cables in a Ø32."""
-    assert cable_area("3x1.5") == pytest.approx(math.pi / 4 * 5.5 * 11.5)
-    assert cable_area("5x2.5") == pytest.approx(math.pi / 4 * 6.0 * 13.0 * 5 / 3)
-    assert cable_area("UTP") is None and cable_area("3x10") is None
-    for mark in ("3x1.5", "3x2.5", "3x4", "3x6"):
-        assert shared_diameter([mark]) == conduit_diameter(mark)
-    for a, b in (("3x1.5", "3x1.5"), ("3x1.5", "3x2.5"), ("3x2.5", "3x2.5"), ("3x4", "3x6")):
-        assert shared_diameter([a, b]) == pair_diameter(a, b)
-    assert shared_diameter(["3x1.5"] * 3) == 32 and shared_diameter(["3x2.5"] * 3) == 32
-    assert shared_diameter(["3x1.5"] * 4) is None  # more than a Ø32 takes
-    assert shared_diameter(["3x1.5", "UTP"]) is None and shared_diameter([]) is None
 
 
 def test_conduits_pack_power_together_and_internet_alone() -> None:

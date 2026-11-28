@@ -9,11 +9,7 @@ from dataclasses import replace
 import shapely
 from shapely.geometry import LineString
 
-from floorplan_engine.electrical.routing import (
-    CLEARANCE,
-    fit_path,
-    simplify,
-)
+from floorplan_engine.electrical.route_grid import CLEARANCE, fit_path, simplify
 from floorplan_engine.model.geometry import (
     Vec,
     WallSegment,

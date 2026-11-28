@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from shapely.geometry import LineString, Point
 from shapely.geometry.base import BaseGeometry
 
-from floorplan_engine.electrical.routing import CLEARANCE
+from floorplan_engine.electrical.route_grid import CLEARANCE
 from floorplan_engine.electrical.wiring_model import Run
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet

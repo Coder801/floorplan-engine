@@ -54,11 +54,8 @@ from floorplan_engine.validation.answers import (
 )
 from floorplan_engine.validation.answers_file import build_digest
 from floorplan_engine.validation.assess import open_questions, questions_block
-from floorplan_engine.validation.electrical import (
-    floor_heating_source,
-    heating_power_issues,
-    validate_electrical,
-)
+from floorplan_engine.validation.electrical import validate_electrical
+from floorplan_engine.validation.floor_heating import floor_heating_source, heating_power_issues
 from floorplan_engine.validation.furniture import validate_furniture
 from floorplan_engine.validation.issues import (
     ELECTRICAL_FILE,

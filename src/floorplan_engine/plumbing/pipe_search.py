@@ -11,12 +11,7 @@ import shapely
 from shapely.geometry import LineString
 from shapely.geometry.base import BaseGeometry
 
-from floorplan_engine.electrical.routing import (
-    CLEARANCE,
-    STEP,
-    Grid,
-    simplify,
-)
+from floorplan_engine.electrical.route_grid import CLEARANCE, STEP, Grid, simplify
 from floorplan_engine.model.geometry import (
     Vec,
 )

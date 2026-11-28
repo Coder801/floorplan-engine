@@ -21,25 +21,28 @@ from floorplan_engine.electrical.loads import (
     rating_for,
 )
 from floorplan_engine.electrical.panel import (
-    BoardPanel,
-    Device,
     build_panel,
-    busbar_runs,
-    busbars,
-    choose_enclosure,
-    device_about,
-    device_full_name,
-    device_name,
-    din_rows,
     line_classes,
-    panel_rows,
-    panel_title,
-    rcd_blocks,
-    rcd_purpose,
     reserve_groups,
     shared_rcd_rating,
 )
+from floorplan_engine.electrical.panel_names import (
+    device_about,
+    device_full_name,
+    device_name,
+    panel_title,
+    rcd_purpose,
+)
+from floorplan_engine.electrical.panel_parts import BoardPanel, Device
 from floorplan_engine.electrical.panel_questions import panel_questions
+from floorplan_engine.electrical.panel_rails import (
+    busbar_runs,
+    busbars,
+    choose_enclosure,
+    din_rows,
+    panel_rows,
+    rcd_blocks,
+)
 from floorplan_engine.electrical.panel_text import ABOUT, FULL_NAME, TEXT
 from floorplan_engine.epd.panel_data import panel_data, reserve_data
 from floorplan_engine.model.intake import Stage

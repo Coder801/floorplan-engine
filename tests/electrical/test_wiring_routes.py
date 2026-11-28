@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from shapely.geometry import LineString
 
-from floorplan_engine.electrical.routing import WALL_HOLE_SHARE
+from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.electrical.wiring_routes import BOX_LEAD_MM
@@ -59,7 +59,8 @@ def test_box_with_few_cables_takes_them_from_one_side() -> None:
 def test_internet_runs_apart_from_power() -> None:
     """Decision 2026-11-13: the internet line leaves the panel with the power lines, then goes
     beside them no closer than 150 mm and comes close again only at its own end."""
-    from floorplan_engine.electrical.routing import APART, beside_mm, is_ortho, length
+    from floorplan_engine.electrical.route_grid import APART, is_ortho, length
+    from floorplan_engine.electrical.routing import beside_mm
 
     w = wiring_of(make_plan(RECT, [DOOR]), base_elec())
     power = [r.path for r in w.runs if r.circuit == "power"]
@@ -173,7 +174,8 @@ def test_economy_routes_shorter_at_any_angle() -> None:
     """Economy: on the ceiling along the shortest path at any angle, at least 150 mm from walls;
     standard at right angles. The economy variant uses no more cable."""
 
-    from floorplan_engine.electrical.routing import CLEARANCE, free_area, is_ortho
+    from floorplan_engine.electrical.route_bands import free_area
+    from floorplan_engine.electrical.route_grid import CLEARANCE, is_ortho
     from floorplan_engine.model.geometry import room_geometries
 
     plan = make_plan(RECT, [DOOR])

@@ -26,7 +26,8 @@ from matplotlib.transforms import Affine2D
 
 from floorplan_engine import BRAND
 from floorplan_engine.drawing.layers import FONT_DIR
-from floorplan_engine.electrical.panel import BoardPanel, color_of
+from floorplan_engine.electrical.panel_names import color_of
+from floorplan_engine.electrical.panel_parts import BoardPanel
 from floorplan_engine.electrical.panel_text import text
 from floorplan_engine.electrical.stickers import Sticker, build_stickers
 from floorplan_engine.model.texts import Language

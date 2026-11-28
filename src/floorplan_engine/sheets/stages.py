@@ -69,20 +69,22 @@ from floorplan_engine.drawing.wiring import cable_layer, draw_wiring, lay_out, w
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
 from floorplan_engine.electrical.ceilings import ceiling_views
 from floorplan_engine.electrical.colors import group_colors
-from floorplan_engine.electrical.elevations import (
+from floorplan_engine.electrical.elevation_views import (
     WallElevation,
     WaterMap,
     electrical_walls,
     plumbing_walls,
-    wall_elevations,
 )
+from floorplan_engine.electrical.elevations import wall_elevations
 from floorplan_engine.electrical.estimate import build_estimate
 from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEASED
 from floorplan_engine.electrical.floor_heating import heating_zones
 from floorplan_engine.electrical.general_notes import general_notes
-from floorplan_engine.electrical.mounting import PRACTICE, mounting_notes
+from floorplan_engine.electrical.mounting import mounting_notes
 from floorplan_engine.electrical.mounting import text as mounting_text
-from floorplan_engine.electrical.panel import BoardPanel, build_panel, line_classes
+from floorplan_engine.electrical.mounting_norms import PRACTICE
+from floorplan_engine.electrical.panel import build_panel, line_classes
+from floorplan_engine.electrical.panel_parts import BoardPanel
 from floorplan_engine.electrical.pricing import Prices, price_notes
 from floorplan_engine.electrical.splices import DEFAULT_SPLICE, splice_cells
 from floorplan_engine.electrical.wiring import box_wiring, estimate_wiring

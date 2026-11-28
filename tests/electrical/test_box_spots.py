@@ -51,7 +51,7 @@ def test_ceiling_box_in_center_of_its_points() -> None:
 
 
 def test_ceiling_route_box_is_on_ceiling_away_from_walls() -> None:
-    from floorplan_engine.electrical.routing import CLEARANCE
+    from floorplan_engine.electrical.route_grid import CLEARANCE
 
     plan = make_plan(RECT, [DOOR])
     pts = [

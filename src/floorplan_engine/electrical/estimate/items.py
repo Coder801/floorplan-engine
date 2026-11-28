@@ -115,7 +115,7 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
         "Автомат рядка панелей DC",
     ),
     "dc_spd": ("material_finish", "шт", "УЗИП DC", "ПЗІП DC"),
-    # Comb busbar over a group rail, by poles (busbar.1P); a 1 m bar (panel.busbars)
+    # Comb busbar over a group rail, by poles (busbar.1P); a 1 m bar (panel_rails.busbars)
     "busbar": (
         "material_finish",
         "шт",

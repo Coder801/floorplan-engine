@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 
-from floorplan_engine.electrical.elevations import WaterView
+from floorplan_engine.electrical.elevation_views import WaterView
 from floorplan_engine.model.plumbing import Plumbing
 from floorplan_engine.model.schema import Plan
 from floorplan_engine.model.texts import Language

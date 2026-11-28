@@ -64,14 +64,14 @@ from floorplan_engine.electrical.boxes import BOX_ORDER
 from floorplan_engine.electrical.estimate.items import CHASE_KEYS, FIXTURES, WALL_MATERIALS
 from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEASED
 from floorplan_engine.electrical.led_supply import led_outputs as led_outputs_of
-from floorplan_engine.electrical.mounting import (
+from floorplan_engine.electrical.mounting_conduits import (
     conduit_diameter,
-    fixings,
     pair_diameter,
     plan_conduits,
     shared_pairs,
     source_conduits,
 )
+from floorplan_engine.electrical.mounting_fixings import fixings
 from floorplan_engine.electrical.sleeves import (
     FOAM_KEY,
     SLEEVE_KEY,
@@ -113,11 +113,11 @@ def conduit_mm(run: Run, conduit: Conduit) -> float:
 
 def conduit_lengths(wiring: Wiring, conduit: Conduit) -> dict[int, float]:
     """Conduit by diameter, mm, without margin. On the ceiling and on the floor lines lying
-    together share a conduit up to its fill (decision 2026-11-13, mounting.plan_conduits), so do
-    the lines of a chase on the rise from the panel or the cabinet (mounting.source_conduits).
-    The rest of a line's conduit_mm (drops to the points, cable ends) is in the conduit of its
-    cable; a chain pair in one conduit (mounting.shared_pairs) — the drop once, in a conduit of
-    pair_diameter."""
+    together share a conduit up to its fill (decision 2026-11-13,
+    mounting_conduits.plan_conduits), so do the lines of a chase on the rise from the panel or the
+    cabinet (mounting_conduits.source_conduits). The rest of a line's conduit_mm (drops to the
+    points, cable ends) is in the conduit of its cable; a chain pair in one conduit
+    (mounting_conduits.shared_pairs) — the drop once, in a conduit of pair_diameter."""
     out: dict[int, float] = {}
     shared = [*plan_conduits(wiring, conduit), *source_conduits(wiring, conduit)]
     for piece in shared:

@@ -11,13 +11,8 @@ import shapely
 from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 
-from floorplan_engine.electrical.routing import (
-    CLEARANCE,
-    STEP,
-    Grid,
-    opening_strip,
-    wall_strips,
-)
+from floorplan_engine.electrical.route_bands import opening_strip, wall_strips
+from floorplan_engine.electrical.route_grid import CLEARANCE, STEP, Grid
 from floorplan_engine.model.geometry import (
     RoomGeometry,
     Vec,
@@ -88,7 +83,7 @@ def partition_strips(
     `partition: true` (a plasterboard wall in a bathroom: the same room on both sides, pipes go on
     the floor under it, network.Network.under): a band through the whole wall thickness, without
     windows (a glass partition is not a pass) and without doors (passing them costs more,
-    door_strips). The bands themselves: routing.wall_strips."""
+    door_strips). The bands themselves: route_bands.wall_strips."""
     return wall_strips(geoms, _inner_partition if inner else _is_partition, doors, inner)
 
 

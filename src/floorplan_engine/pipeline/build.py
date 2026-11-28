@@ -16,10 +16,11 @@ from floorplan_engine.electrical.colors import group_colors
 from floorplan_engine.electrical.elevations import elevation_data
 from floorplan_engine.electrical.estimate import Estimate
 from floorplan_engine.electrical.estimate.files import ESTIMATE_CSV, ESTIMATE_MD, ESTIMATE_XLSX
-from floorplan_engine.electrical.panel import BoardPanel, build_panel, write_loads
+from floorplan_engine.electrical.panel import build_panel, write_loads
+from floorplan_engine.electrical.panel_parts import BoardPanel
 from floorplan_engine.electrical.price_list import PriceSource
 from floorplan_engine.electrical.pricing import Prices
-from floorplan_engine.electrical.routing import search_memo
+from floorplan_engine.electrical.route_search import search_memo
 from floorplan_engine.electrical.splices import DEFAULT_SPLICE
 from floorplan_engine.electrical.wiring import box_wiring, estimate_wiring
 from floorplan_engine.electrical.wiring_model import Wiring

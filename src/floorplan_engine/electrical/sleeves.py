@@ -6,13 +6,15 @@ go through the next pass beside it.
 PUE clause 2.1.58: wiring through a wall goes in a pipe, the gaps are sealed with an easily
 removable non-combustible mass that lets the wiring be replaced.
 
-- the sleeve size follows the cables of the pass, like a shared conduit (mounting.conduits):
-  they fill at most SLEEVE_FILL of its inner cross-section (SLEEVE_INNER); the thickest cable
-  first, each into the first sleeve it fits; more than one Ø40 holds — the next pass. Power and
-  low-voltage are in different holes already (chases.wall_holes) and never share a sleeve;
-- a power cable takes its flat size (mounting.cable_area). One with a cross-section the studio
-  sizes do not have (mounting.FLAT_CABLE: 3×10, 5×16 — loads.cable_for goes up to 16 mm²) goes
-  alone, in the sleeve of its conduit (mounting.conduit_diameter; no such sleeve — the largest),
+- the sleeve size follows the cables of the pass, like a shared conduit
+  (mounting_conduits.conduits): they fill at most SLEEVE_FILL of its inner cross-section
+  (SLEEVE_INNER); the thickest cable first, each into the first sleeve it fits; more than one Ø40
+  holds — the next pass. Power and low-voltage are in different holes already (chases.wall_holes)
+  and never share a sleeve;
+- a power cable takes its flat size (mounting_conduits.cable_area). One with a cross-section the
+  studio sizes do not have (mounting_conduits.FLAT_CABLE: 3×10, 5×16 — loads.cable_for goes up to
+  16 mm²) goes alone, in the sleeve of its conduit (mounting_conduits.conduit_diameter; no such
+  sleeve — the largest),
   marked Sleeve.by_section for the estimate note; one without a cross-section — a Ø20 alone;
 - low-voltage cables of a crossing (internet, TV) share sleeves too (decision 2026-11-28), by the
   circle of their typical outer Ø (LOW_CABLE_OD), with the same fill;
@@ -30,7 +32,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
-from floorplan_engine.electrical.mounting import (
+from floorplan_engine.electrical.mounting_conduits import (
     CONDUIT_FILL,
     cable_area,
     cable_section,
@@ -110,8 +112,8 @@ def _pack(runs: Sequence[Run], areas: Mapping[int, float]) -> list[Sleeve]:
 
 def fit_sleeves(runs: Sequence[Run]) -> tuple[Sleeve, ...]:
     """Sleeves of the cables of one pass: power cables with sizes packed (_pack, by
-    mounting.cable_area), low-voltage ones packed apart (by low_cable_area), then each power
-    cable without a size alone — by its conduit if it has a cross-section (section_sleeve,
+    mounting_conduits.cable_area), low-voltage ones packed apart (by low_cable_area), then each
+    power cable without a size alone — by its conduit if it has a cross-section (section_sleeve,
     by_section), a Ø20 if not. Deterministic: ties go by the order of runs."""
     power: dict[int, float] = {}
     low: dict[int, float] = {}

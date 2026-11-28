@@ -16,13 +16,10 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
 
 from floorplan_engine.electrical.anchors import Anchor
-from floorplan_engine.electrical.routing import (
-    CLEARANCE,
-    End,
-    Grid,
-    Router,
-    room_area,
-)
+from floorplan_engine.electrical.route_bands import room_area
+from floorplan_engine.electrical.route_grid import CLEARANCE, Grid
+from floorplan_engine.electrical.route_search import End
+from floorplan_engine.electrical.routing import Router
 from floorplan_engine.model.geometry import RoomGeometry, Vec, WallSegment
 from floorplan_engine.model.scale import sheet
 
