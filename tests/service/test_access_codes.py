@@ -92,7 +92,7 @@ def test_code_expires_and_is_revoked(db: Session) -> None:
     revoked = codes.revoke_code(db, kv1, str(rows[0].id)[:8])
     assert revoked.revoked_at is not None
     assert codes.active_code(db, revoked.id) is None
-    with pytest.raises(acc.AccessError, match=codes.BAD_CODE):
+    with pytest.raises(acc.AccessError, match=codes.REVOKED_CODE):
         codes.use_code(db, fresh)
     with pytest.raises(acc.AccessError, match="нет"):
         codes.revoke_code(db, kv1, "nope")

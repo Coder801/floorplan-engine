@@ -39,6 +39,7 @@ CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 8
 CODE_DAYS = 30
 BAD_CODE = "Код не подходит или срок его истёк"
+REVOKED_CODE = "Ваш код отозван"
 
 
 def normalize_code(value: str) -> str:
@@ -104,10 +105,13 @@ def issue_code(
 
 def use_code(session: Session, value: str) -> AccessCode:
     """Login by code: a valid code bumps the login counter and the log and returns the code row (the
-    project is project_id). Unknown, revoked or expired gives AccessError with one and the same
-    message: someone else's code is not revealed."""
+    project is project_id). Unknown or expired gives AccessError with one and the same message;
+    a revoked one says so: whoever types it already knows the code, and must know why it stopped
+    working (ask the studio for a new one)."""
     wanted = _hash(normalize_code(value))
     row = session.scalar(select(AccessCode).where(AccessCode.code_hash == wanted))
+    if row is not None and row.revoked_at is not None:
+        raise AccessError(REVOKED_CODE)
     if row is None or not _alive(row):
         raise AccessError(BAD_CODE)
     row.uses += 1
@@ -122,6 +126,12 @@ def active_code(session: Session, code_id: uuid.UUID) -> AccessCode | None:
     """Code by id, for checking every request: None if revoked, expired or deleted."""
     row = session.get(AccessCode, code_id)
     return row if row is not None and _alive(row) else None
+
+
+def is_revoked(session: Session, code_id: uuid.UUID) -> bool:
+    """The code in a session cookie was revoked by the studio (not merely expired or deleted)."""
+    row = session.get(AccessCode, code_id)
+    return row is not None and row.revoked_at is not None
 
 
 def _alive(row: AccessCode) -> bool:
