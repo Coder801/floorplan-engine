@@ -209,12 +209,15 @@ def waiting(task: WorkTask, tasks: Iterable[WorkTask]) -> list[WorkTask]:
 
 
 def assignees(session: Session, project: Project) -> list[AppUser]:
-    """Who can be assigned: the people of the project's studio and installers invited to it."""
+    """Who can be assigned: the people of the project's studio and installers invited to it
+    whose access term has not run out."""
     studio = select(Membership.user_id).where(
         Membership.studio_id == project.studio_id, Membership.role.in_(acc.STUDIO_ROLES)
     )
     invited = select(ProjectMember.user_id).where(
-        ProjectMember.project_id == project.id, ProjectMember.role == "installer"
+        ProjectMember.project_id == project.id,
+        ProjectMember.role == "installer",
+        acc.member_alive(),
     )
     return list(
         session.scalars(

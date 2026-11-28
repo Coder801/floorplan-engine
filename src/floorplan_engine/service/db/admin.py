@@ -296,7 +296,9 @@ def user_detail(session: Session, user: AppUser) -> dict[str, Any]:
     return {
         **user_brief(user),
         "space": None if space is None else {**studio_brief(space), "role": role},
-        "projects": [{**project_brief(p), "role": m.role} for m, p in member],
+        "projects": [
+            {**project_brief(p), "role": m.role, "expires": _time(m.expires_at)} for m, p in member
+        ],
         "providers": sorted(
             set(
                 session.scalars(
@@ -337,6 +339,7 @@ def _invite(session: Session, i: Invite) -> dict[str, Any]:
         "state": _state(i.expires_at, i.revoked_at, i.accepted_at),
         "created": _time(i.created_at),
         "expires": _time(i.expires_at),
+        "access_days": i.access_days,  # the member's term on accept; None — no term
         "accepted_by": user_brief(accepted) if accepted is not None else None,
     }
 
@@ -365,7 +368,13 @@ def project_detail(session: Session, project: Project) -> dict[str, Any]:
     return {
         **project_brief(project),
         "members": [
-            {"user": user_brief(u), "role": m.role, "since": _time(m.created_at)} for m, u in rows
+            {
+                "user": user_brief(u),
+                "role": m.role,
+                "since": _time(m.created_at),
+                "expires": _time(m.expires_at),  # access term; None — no term
+            }
+            for m, u in rows
         ],
         "codes": [_code(c) for c in codes],
         "invites": [_invite(session, i) for i in invites],

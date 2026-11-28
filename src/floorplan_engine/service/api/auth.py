@@ -57,8 +57,10 @@ from floorplan_engine.service.api import telegram
 from floorplan_engine.service.api.admin import PREFIX as ADMIN_PREFIX
 from floorplan_engine.service.api.admin import admin_router
 from floorplan_engine.service.api.mail import Mailer, MailError, send_code
+from floorplan_engine.service.api.studio_access import PREFIX as STUDIO_PREFIX
+from floorplan_engine.service.api.studio_access import studio_router
 from floorplan_engine.service.db import access as acc
-from floorplan_engine.service.db import access_codes
+from floorplan_engine.service.db import access_codes, studio_access
 from floorplan_engine.service.db import email_codes as codes
 from floorplan_engine.service.db import telegram_login as tg
 from floorplan_engine.service.db.models import AppUser, Project
@@ -224,6 +226,8 @@ def _user_json(db: Session, user: AppUser) -> dict[str, Any]:
         "superuser": user.is_superuser,
         # The studio price page is open (acc.can_open_prices): the front hides it otherwise
         "prices": acc.can_open_prices(db, user),
+        # The "Команда и доступ" screen is open (studio_access.manager): owner or designer of a firm
+        "access": studio_access.can_manage(db, user),
         "space": None
         if space is None
         else {
@@ -354,6 +358,12 @@ class Auth:
                     return denied(403, "только для владельца платформы")
                 request.state.admin = who.user.id
                 return None
+            if path == STUDIO_PREFIX or path.startswith(STUDIO_PREFIX + "/"):
+                # Team and access of the caller's own firm (api/studio_access.py)
+                if who.user is None or not studio_access.can_manage(db, who.user):
+                    return denied(403, "доступом управляют владелец и дизайнер студии")
+                request.state.studio_user = who.user.id
+                return None
             parts = path.split("/")  # ["", "api", "projects", name, …]
             if path == PRICES_PATH:  # the price list of the caller's own studio
                 return self._prices(db, who, request)
@@ -439,6 +449,7 @@ class Auth:
         )
         app.include_router(self.router())
         app.include_router(admin_router(self))
+        app.include_router(studio_router(self))
         if self.telegram is not None:
             app.router.on_startup.append(self.start_telegram)
 

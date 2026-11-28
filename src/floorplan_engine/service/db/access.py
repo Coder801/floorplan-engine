@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import Select, false, func, or_, select
+from sqlalchemy import ColumnElement, Select, false, func, or_, select
 from sqlalchemy.orm import Session
 
 from floorplan_engine.service.db.models import (
@@ -116,6 +116,9 @@ PRICE_ROLES = frozenset({"owner", "designer"})
 SESSION_DAYS = 30
 INVITE_DAYS = 7
 SUPPORT_HOURS = 72
+# Terms a studio gives project access and access codes for (decision 2026-11-28, "Команда и
+# доступ", db/studio_access.py); a project member may also have no term
+ACCESS_DAYS = (7, 30, 90)
 
 
 class AccessError(ValueError):
@@ -192,7 +195,9 @@ def project_role(session: Session, who: Principal, project: Project | None) -> R
         return studio_role
     member_role = session.scalar(
         select(ProjectMember.role).where(
-            ProjectMember.project_id == project.id, ProjectMember.user_id == user.id
+            ProjectMember.project_id == project.id,
+            ProjectMember.user_id == user.id,
+            member_alive(),
         )
     )
     if member_role in PROJECT_ROLES:
@@ -200,6 +205,13 @@ def project_role(session: Session, who: Principal, project: Project | None) -> R
     if _active_grant(session, project.id, user.id) is not None:
         return "support"
     return None
+
+
+def member_alive() -> ColumnElement[bool]:
+    """A project member whose access term has not run out (project_member.expires_at, NULL — no
+    term): an expired member no longer sees the project, but the row stays until the studio
+    removes it or extends the term."""
+    return or_(ProjectMember.expires_at.is_(None), ProjectMember.expires_at > now())
 
 
 def _studio_role(session: Session, user: AppUser, studio_id: uuid.UUID) -> Role | None:
@@ -244,7 +256,7 @@ def visible_projects(session: Session, who: Principal) -> Select[Project]:
         Membership.user_id == user.id, Membership.role.in_(STUDIO_ROLES)
     )
     members = select(ProjectMember.project_id).where(
-        ProjectMember.user_id == user.id, ProjectMember.role.in_(PROJECT_ROLES)
+        ProjectMember.user_id == user.id, ProjectMember.role.in_(PROJECT_ROLES), member_alive()
     )
     grants = select(SupportGrant.project_id).where(
         SupportGrant.user_id == user.id,
@@ -437,7 +449,9 @@ def own_studio(session: Session, user: AppUser) -> Studio | None:
 
 
 def client_projects(session: Session, user: AppUser) -> int:
-    """How many projects a client has: in the personal workspace and by invite."""
+    """How many projects a client has: in the personal workspace and by invite. A client whose
+    access term ran out still has the project (decision 2026-11-28): the one-project limit is
+    freed only when the studio removes them from it."""
     personal = session.scalar(
         select(func.count(Project.id))
         .join(Studio, Studio.id == Project.studio_id)
@@ -630,11 +644,19 @@ def create_invite(
     studio: Studio | None = None,
     email: str | None = None,
     days: int = INVITE_DAYS,
+    access_days: int | None = None,
 ) -> str:
     """Invite to a project (client, installer) or to a studio (designer, installer).
-    by is who invites (None means a superuser from the command line). Returns the token."""
+    by is who invites (None means a superuser from the command line). access_days — the project
+    access term the member gets on accept (ACCESS_DAYS, None — no term); the link itself is valid
+    days. Returns the token."""
     if (project is None) == (studio is None):
         raise AccessError("приглашение — в проект или в студию")
+    if access_days is not None and (project is None or access_days not in ACCESS_DAYS):
+        raise AccessError(
+            f"срок доступа — {', '.join(map(str, ACCESS_DAYS))} дней или без срока, "
+            "и только в проект"
+        )
     if project is not None and role not in PROJECT_ROLES:
         raise AccessError(f"в проект приглашают как {' или '.join(sorted(PROJECT_ROLES))}")
     if studio is not None and role not in {"designer", "installer"}:
@@ -659,16 +681,18 @@ def create_invite(
             token_hash=token_hash(token),
             invited_by=by.id if by else None,
             expires_at=now() + timedelta(days=days),
+            access_days=access_days,
         )
     )
     session.flush()
-    audit(
-        session,
-        "invite",
-        user=by,
-        project=project,
-        payload={"role": role, "email": email, "studio": str(studio.id) if studio else None},
-    )
+    payload: dict[str, Any] = {
+        "role": role,
+        "email": email,
+        "studio": str(studio.id) if studio else None,
+    }
+    if access_days is not None:
+        payload["access_days"] = access_days
+    audit(session, "invite", user=by, project=project, payload=payload)
     return token
 
 
@@ -701,6 +725,8 @@ def accept_invite(session: Session, user: AppUser, token: str) -> Invite:
         raise AccessError(f"Вы уже в «{space.name}» — в другую фирму нельзя")
     user.account_type = kind
     if invite.project_id is not None:
+        # The term starts on accept; accepting again sets the invite's term anew
+        expires = now() + timedelta(days=invite.access_days) if invite.access_days else None
         exists = session.get(ProjectMember, (invite.project_id, user.id))
         if exists is None:
             session.add(
@@ -709,8 +735,11 @@ def accept_invite(session: Session, user: AppUser, token: str) -> Invite:
                     user_id=user.id,
                     role=invite.role,
                     invited_by=invite.invited_by,
+                    expires_at=expires,
                 )
             )
+        else:
+            exists.expires_at = expires
     else:
         assert invite.studio_id is not None
         if session.get(Membership, (invite.studio_id, user.id)) is None:
