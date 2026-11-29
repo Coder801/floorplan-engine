@@ -8,7 +8,7 @@
 import { FIT_SHRINK, FOCUS_MS, TIP_GAP, VIEW_PAD } from "@/shared/consts";
 import { anchorKey, roundMm, toModel } from "@/shared/notes";
 import { inRings, PageIndex } from "@/shared/page";
-import { view } from "@/shared/store";
+import { notePicking, view } from "@/shared/store";
 import type { Page } from "@/shared/types";
 import { clampStep, Glide, LAST_STEP, PinchSteps, RAIL_PX, stepBelow, WheelSteps, ZOOM_STEPS } from "@/shared/zoom";
 import { freeArea, place, type Corner } from "./fit";
@@ -50,7 +50,7 @@ export class SheetView extends SheetCanvas {
     this.cleanup.push(view.subscribe(() => {
       const s = view.get();
       const now = [s.hover, s.lit, s.selected, s.neighbors, s.hidden, s.extra, s.show3d, s.themeTick, s.filter3d, s.electricalView, s.cables, s.pinned,
-                   s.notes, s.notesClosed, s.noteMode, s.noteOpen];
+                   s.notes, s.notesClosed, s.noteMode, s.noteOpen, s.noteDraft];
       if (now.some((v, i) => v !== seen[i])) { seen = now; this.applyView(); this.draw(); }
     }));
     this.bind();
@@ -252,9 +252,10 @@ export class SheetView extends SheetCanvas {
     });
     // A pinned hint stays when the canvas loses focus (a click in the side panel, on zoom or
     // layers): it is closed by ×, Esc, a click on empty space or a sheet switch
+    // (an open note draft takes Esc itself: NoteComposer)
     this.on("keydown", (ev) => {
-      if (ev.key !== "Escape") return;
-      if (view.get().noteDraft) view.set({ noteDraft: null }); else this.clearSelection();
+      if (ev.key !== "Escape" || view.get().noteDraft) return;
+      this.clearSelection();
     });
     this.on("pointercancel", (ev) => { this.pinch.up(ev); this.stop(); });
     this.on("pointerleave", () => { this.hold(null, null); this.setHover(null); });
@@ -268,12 +269,14 @@ export class SheetView extends SheetCanvas {
   }
 
   // A click: a note pin opens its card (in and out of the notes mode); in the mode a point or a
-  // wall opens the composer at the click, anything else does nothing; out of it — the selection
+  // wall opens the composer panel, anything else does nothing; out of it — the selection. While
+  // the composer is open its anchor is locked (store.notePicking): clicks select as out of the
+  // mode and do not touch the draft
   private click(ev: MouseEvent) {
     const { x, y, mx, my } = this.toSheet(ev);
     const pin = pinAt(this.pins, mx, my, this.scale);
-    if (pin) { view.set({ noteOpen: pin, noteDraft: null }); return; }
-    if (!view.get().noteMode) { this.select(this.objectAt(ev)); return; }
+    if (pin) { view.set({ noteOpen: pin }); return; }
+    if (!notePicking()) { this.select(this.objectAt(ev)); return; }
     const key = this.noteTarget(ev);
     const model = this.drawing.base.model;
     if (!key || !model || !this.page.stage) { view.set({ noteDraft: null }); return; }
@@ -345,8 +348,8 @@ export class SheetView extends SheetCanvas {
   }
 
   private pick(ev: MouseEvent) {
-    // The notes mode: only what takes a pin lights up, and no hint; a pin shows a hand
-    if (view.get().noteMode) {
+    // The notes mode picking an anchor: only what takes a pin lights up, and no hint; a pin shows a hand
+    if (notePicking()) {
       const { mx, my } = this.toSheet(ev);
       const pin = pinAt(this.pins, mx, my, this.scale);
       this.canvas.style.cursor = pin ? "pointer" : "crosshair";

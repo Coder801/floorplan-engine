@@ -1,8 +1,8 @@
 // What is on a wall elevation (ElevationView): the wall itself — chases, edges, openings, panel,
 // boxes, points, cables, water, scales, numbers — flat or in isometry with the neighbouring wall;
-// the note pins on top
+// the note pins and the pin of the open note draft on top
 
-import { paintPins } from "@/engine/sheet/notes";
+import { draftAt, paintPins } from "@/engine/sheet/notes";
 import { wallOf } from "@/shared/notes";
 import { gridStep, paintGrid } from "@/engine/sheet/grid";
 import { palette, refreshPalette, screenColor } from "@/shared/palette";
@@ -11,7 +11,7 @@ import type { ElevWall, XY } from "@/shared/types";
 import { zoomLabel } from "@/shared/zoom";
 import { apply, flatToIso, wallOutline, type IsoScene } from "./iso";
 import { badgePlaces, handleSpan, HANDLE, leader, type Rect } from "./layout";
-import { wallPins } from "./notes";
+import { wallDraft, wallPins } from "./notes";
 import { ElevationCanvas } from "./canvas";
 import { BACK, BADGE_PX, BOX, CABLE_OUT, CABLE_PITCH_MM, CABLE_ROOM, CABLE_W, CHASE, CHASE_LOW, FIXING_ALPHA, FIXING_MM, GLASS, GREY, INK, LABEL_PX, LEADER, LIGHT, LOW, LOW_INK, MIN_R, PITCH_MM, SIDE_ALPHA, SWITCHES, SYMBOL_MM, WATER } from "./style";
 
@@ -31,11 +31,18 @@ export class ElevationPainter extends ElevationCanvas {
     const d = this.data;
     const pins = wallPins(s.notes, d, s.notesClosed);
     this.pins = pins.map((p) => {
-      const b = p.point ? this.blocks.get(p.point) : undefined;
-      const flat: XY = b ? [(b[0] + b[2]) / 2, b[1]] : [this.sx(p.at[0]), this.sy(p.at[1])];
-      const at = this.mainT ? apply(this.mainT, flat[0], flat[1]) : flat;
+      const at = this.pinScreen(p.at, p.point);
       return { id: p.id, number: p.number, at, audience: p.audience, gone: p.gone, applied: p.applied, live: p.live, slot: p.slot };
     });
+    const draft = wallDraft(s.noteDraft, d);
+    this.draft = draft && draftAt(this.pinScreen(draft.at, draft.point), this.pins);
+  }
+
+  // Wall mm (or a point's drawn block) → screen px, through the isometry of the wall when it is on
+  private pinScreen(at: XY, point: string | null): XY {
+    const b = point ? this.blocks.get(point) : undefined;
+    const flat: XY = b ? [(b[0] + b[2]) / 2, b[1]] : [this.sx(at[0]), this.sy(at[1])];
+    return this.mainT ? apply(this.mainT, flat[0], flat[1]) : flat;
   }
 
   protected lit(): Set<string> {
@@ -61,7 +68,7 @@ export class ElevationPainter extends ElevationCanvas {
     if (this.iso) this.paintIso(this.iso, this.lit());
     else this.paintWall(d, this.lit(), { from: 0, to: d.length, outline: null, clip: false, rulers: "right", back: true, alpha: 1, shade: 0 });
     this.placePins();
-    paintPins(ctx, this.pins, 1, view.get().noteOpen, this.font);
+    paintPins(ctx, this.draft ? [...this.pins, this.draft] : this.pins, 1, view.get().noteOpen, this.font);
     this.onZoom({ step: this.step, label: zoomLabel(this.step), pxPerMm: this.scale });
   }
 

@@ -14,7 +14,7 @@ import { lightLinks } from "@/engine/three/lightLinks";
 import { SheetView } from "@/engine/sheet/SheetView";
 import { WALL_MODES } from "@/shared/consts";
 import { groupColors, PageIndex } from "@/shared/page";
-import { useView, view } from "@/shared/store";
+import { notePicking, useView, view } from "@/shared/store";
 import ui from "@/shared/styles/ui.module.scss";
 import type { Page } from "@/shared/types";
 import type { Zoom } from "@/shared/zoom";
@@ -128,7 +128,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
     if (sv.hasPin(noteGoto)) { sv.showNote(noteGoto); view.set({ noteGoto: null }); }
     else if (notes.find((n) => n.id === noteGoto)?.anchor.sheet === page.stage) view.set({ noteGoto: null });
   }, [drawing, page, index, noteGoto, notes]);
-  const noteMode = useView((s) => s.noteMode) && canNote;
+  const noteMode = useView((s) => notePicking(s)) && canNote;  // picking an anchor: the hint of the mode
 
   const toggle3d = () => view.set({ show3d: !show3d });
 

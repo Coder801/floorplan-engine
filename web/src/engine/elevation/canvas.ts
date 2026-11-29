@@ -31,6 +31,7 @@ export class ElevationCanvas {
   // Notes: the pins of the last frame; the elevation wall's own drawing — whether it is being
   // painted, its point blocks, screen → flat (docs/notes-mode.md)
   protected pins: Pin[] = [];
+  protected draft: Pin | null = null;  // the pin of the open note draft, not clickable
   protected painting = false;
   protected blocks = new Map<string, Rect>();
   protected mainInv: Affine | null = null;

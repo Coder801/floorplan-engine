@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { note } from "@/shared/testData";
 import type { Box } from "@/shared/types";
-import { objectBoxes, pinAt, pinCentre, sheetPins } from "./notes";
+import { DRAFT_PIN, draftPin, objectBoxes, pinAt, pinCentre, sheetPins } from "./notes";
 
 // Base sheet: x' = 0.01·x + 10, y' = 300 − 0.01·y
 const model: [number, number, number] = [0.01, 10, 300];
@@ -28,6 +28,16 @@ describe("pins on a sheet", () => {
       note({ id: "b", number: 2, anchor: { key: "wall:kitchen.w1", sheet: "plan", at: { plan: [1000, 29800] }, present: true } }),
     ], model, boxes, false);
     expect(pins.map((p) => [p.id, p.at])).toEqual([["a", [22, 32]], ["b", [20, 2]]]);
+  });
+
+  it("the draft pin: where a note on its element stands, after the pins there; none off the tab", () => {
+    const pins = sheetPins([note({ id: "a" })], model, boxes, false);
+    const point = draftPin({ key: "point:p1", sheet: "electrical", at: { plan: [0, 0] } }, model, boxes, pins);
+    expect(point).toMatchObject({ id: DRAFT_PIN, draft: true, at: [22, 32], slot: 1 });
+    expect(draftPin({ key: "wall:kitchen.w1", sheet: "plan", at: { plan: [1000, 29800] } }, model, boxes, pins)?.at).toEqual([20, 2]);
+    expect(draftPin({ key: "wall:kitchen.w1", sheet: "elevations", at: { wall: "kitchen.w1", x: 10, y: 10 } }, model, boxes, [])?.at).toEqual([50, 2]);
+    expect(draftPin({ key: "point:p9", sheet: "plan", at: { plan: [0, 0] } }, model, boxes, pins)).toBeNull();
+    expect(draftPin(null, model, boxes, pins)).toBeNull();
   });
 
   it("a wall note left on an elevation: at the server's plan point on the face, without it — the middle of the wall", () => {

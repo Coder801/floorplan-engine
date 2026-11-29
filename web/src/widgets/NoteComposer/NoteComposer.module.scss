@@ -1,10 +1,29 @@
-// The note field at the click: a raised card over the drawing, its own width
+// The panel of a new note: slides in from the right over the side panel, under the header panel
+// (Drawer.module.scss, z-index 5: a pin's card opens over it): heading | body
 
 @use "@/shared/styles/mixins" as *;
 
-.composer {
-  position: absolute; z-index: 6; width: 300px; max-width: calc(100% - 16px);
-  display: grid; gap: var(--space-2); padding: var(--space-3);
-  background: var(--raise); border: 1px solid var(--line); box-shadow: var(--shadow-pop);
+.panel {
+  position: absolute; inset: 0; z-index: 4;
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+  background: var(--panel); box-shadow: calc(-1 * var(--px-s)) 0 0 var(--shade);
+  animation: composer-in var(--t-in) var(--ease);
+  @include no-motion;
 }
-.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.out {
+  animation: composer-out var(--t) var(--ease) forwards;
+  @include no-motion;
+}
+// Narrow screen: a sheet at the bottom of the screen, the drawing above it stays in view
+@media (max-width: $narrow) {
+  .panel {
+    position: fixed; inset: auto 0 0; z-index: 29; max-height: 60vh;
+    border-top: 1px solid var(--line); box-shadow: 0 calc(-1 * var(--px-s)) 0 var(--shade);
+    animation-name: composer-up;
+  }
+  .out { animation-name: composer-down; }
+}
+@keyframes composer-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes composer-out { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes composer-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes composer-down { from { transform: none; } to { transform: translateY(100%); } }

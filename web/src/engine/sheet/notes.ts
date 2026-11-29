@@ -4,9 +4,10 @@
 // model mm (a note left on an elevation — at the plan point the server put on the wall face; a
 // build without the face — the middle of the wall); a tab without the element has no pin. An
 // element the latest build no longer has (anchor.present false: deleted point, renamed wall) — a
-// grey pin at the click on the plan.
+// grey pin at the click on the plan. The draft of the open composer panel has its own pin: a
+// "+" in the highlight colour on its element, not clickable (draftPin).
 
-import { gone as isGone, noteLive, planAt, toSheet, type Note } from "@/shared/notes";
+import { gone as isGone, noteLive, planAt, toSheet, type Note, type NoteAnchor } from "@/shared/notes";
 import { palette } from "@/shared/palette";
 import type { Audience, Box, XY } from "@/shared/types";
 
@@ -22,7 +23,10 @@ export interface Pin {
   applied: boolean;    // the edit is in the model, waits for the redraw
   live: boolean;       // not resolved and not closed
   slot: number;        // pins on one element side by side: the k-th one shifted to the right
+  draft?: boolean;     // the anchor of the note being written (the composer panel is open)
 }
+
+export const DRAFT_PIN = "draft";
 
 interface Drawn { o?: string; l: string; box: Box }
 
@@ -65,6 +69,25 @@ export function sheetPins(notes: readonly Note[], model: [number, number, number
   return out;
 }
 
+// The pin of the draft on this tab: where a note on its element would stand (a point — its
+// centre, a wall — the click of the plan, from an elevation — the middle of the wall), after the
+// pins already there; null if the tab does not show the element
+export function draftPin(draft: NoteAnchor | null, model: [number, number, number] | null | undefined,
+                         boxes: Map<string, Box>, pins: readonly Pin[]): Pin | null {
+  if (!draft || !model) return null;
+  const box = boxes.get(draft.key);
+  if (!box) return null;
+  const plan = planAt(draft.at);
+  const at = draft.key.startsWith("wall:") && plan ? toSheet(model, plan) : mid(box);
+  return draftAt(at, pins);
+}
+
+// The draft pin at a place: next slot after the pins standing there
+export const draftAt = (at: XY, pins: readonly Pin[]): Pin => ({
+  id: DRAFT_PIN, number: 0, at, audience: "studio", gone: false, applied: false, live: true, draft: true,
+  slot: pins.filter((p) => p.at[0] === at[0] && p.at[1] === at[1]).length,
+});
+
 // Screen offset of a pin's slot, px: side by side to the right, then up
 export const slotShift = (slot: number): XY => [slot * PIN_PX * 2.2, -PIN_PX * 0.9 * (slot > 0 ? 1 : 0)];
 
@@ -96,6 +119,7 @@ export function paintPins(ctx: CanvasRenderingContext2D, pins: readonly Pin[], s
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (const p of [...pins].sort((a, b) => Number(a.id === open) - Number(b.id === open))) {
     const [cx, cy] = pinCentre(p, scale);
+    if (p.draft) { paintDraft(ctx, p, cx, cy, r, scale, font); continue; }
     const color = pinColor(p);
     ctx.globalAlpha = p.live ? 1 : 0.55;
     ctx.strokeStyle = color; ctx.lineWidth = 1.5 / scale;
@@ -119,4 +143,21 @@ export function paintPins(ctx: CanvasRenderingContext2D, pins: readonly Pin[], s
     ctx.fillText(String(p.number), cx, cy + 0.5 / scale);
   }
   ctx.restore();
+}
+
+// The draft pin: paper with a thick ring and a "+" in the highlight colour, a dashed stem
+function paintDraft(ctx: CanvasRenderingContext2D, p: Pin, cx: number, cy: number, r: number, scale: number, font: string) {
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = palette.hl; ctx.lineWidth = 1.5 / scale;
+  ctx.save();
+  ctx.setLineDash([3 / scale, 2 / scale]);
+  ctx.beginPath(); ctx.moveTo(p.at[0], p.at[1]); ctx.lineTo(cx, cy + r); ctx.stroke();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(p.at[0], p.at[1], 2.5 / scale, 0, 2 * Math.PI); ctx.fillStyle = palette.hl; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+  ctx.fillStyle = palette.paper; ctx.fill();
+  ctx.lineWidth = 2.5 / scale; ctx.stroke();
+  ctx.fillStyle = palette.hl;
+  ctx.font = `700 ${14 / scale}px ${font}`;
+  ctx.fillText("+", cx, cy + 0.5 / scale);
 }

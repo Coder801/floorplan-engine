@@ -15,7 +15,7 @@ import { pinAt } from "@/engine/sheet/notes";
 import { Pinch } from "@/engine/sheet/pinch";
 import { FIT_SHRINK } from "@/shared/consts";
 import { wallOf } from "@/shared/notes";
-import { view } from "@/shared/store";
+import { notePicking, view } from "@/shared/store";
 import type { Elevation, XY } from "@/shared/types";
 import { clampStep, Glide, LAST_STEP, PinchSteps, RAIL_PX, WheelSteps, ZOOM_STEPS } from "@/shared/zoom";
 import { apply, isoBounds, isoScene } from "./iso";
@@ -49,7 +49,7 @@ export class ElevationView extends ElevationPainter {
     let seen: unknown[] = [];
     this.cleanup.push(view.subscribe(() => {
       const s = view.get();
-      const now = [s.hover, s.lit, s.pinned, s.themeTick, s.wallLayers, s.notes, s.notesClosed, s.noteMode, s.noteOpen];
+      const now = [s.hover, s.lit, s.pinned, s.themeTick, s.wallLayers, s.notes, s.notesClosed, s.noteMode, s.noteOpen, s.noteDraft];
       if (now.some((v, i) => v !== seen[i])) { seen = now; this.draw(); }
     }));
     this.bind();
@@ -161,9 +161,10 @@ export class ElevationView extends ElevationPainter {
       }
       const r = this.canvas.getBoundingClientRect();
       const pin = pinAt(this.pins, ev.clientX - r.left, ev.clientY - r.top, 1);
-      // The notes mode: only the wall and its points light up
-      const key = pin ? null : view.get().noteMode ? this.noteTarget(ev)?.key ?? null : this.hitAt(ev);
-      this.canvas.style.cursor = pin || (key && !view.get().noteMode) ? "pointer" : view.get().noteMode ? "crosshair" : "";
+      // The notes mode picking an anchor: only the wall and its points light up
+      const picking = notePicking();
+      const key = pin ? null : picking ? this.noteTarget(ev)?.key ?? null : this.hitAt(ev);
+      this.canvas.style.cursor = pin || (key && !picking) ? "pointer" : picking ? "crosshair" : "";
       if (key !== view.get().hover) view.set({ hover: key });
     });
     const end = () => { this.drag = null; this.canvas.classList.remove("drag"); };
@@ -185,14 +186,15 @@ export class ElevationView extends ElevationPainter {
     });
   }
 
-  // A click: a note pin opens its card; the notes mode — the composer on the wall or its point;
-  // otherwise it pins the object (the panel row) or unpins it
+  // A click: a note pin opens its card; the notes mode — the composer panel on the wall or its
+  // point; otherwise it pins the object (the panel row) or unpins it. While the composer is open
+  // its anchor is locked (store.notePicking): clicks pin objects as out of the mode
   private click(ev: { clientX: number; clientY: number }) {
     const r = this.canvas.getBoundingClientRect();
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
     const pin = pinAt(this.pins, x, y, 1);
-    if (pin) { view.set({ noteOpen: pin, noteDraft: null }); return; }
-    if (!view.get().noteMode) { view.set({ pinned: this.hitAt(ev) }); return; }
+    if (pin) { view.set({ noteOpen: pin }); return; }
+    if (!notePicking()) { view.set({ pinned: this.hitAt(ev) }); return; }
     const target = this.noteTarget(ev);
     const wall = wallOf(this.data.key);
     if (!target || !wall || !this.stage) { view.set({ noteDraft: null }); return; }

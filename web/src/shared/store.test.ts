@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shown3d, toggledGroups } from "./store";
+import { closeNoteDraft, notePicking, resetSelection, shown3d, toggledGroups, view } from "./store";
 
 describe("глазик группы", () => {
   const all = ["QF1", "QF2", "QF3"];
@@ -31,5 +31,28 @@ describe("shown3d", () => {
     expect(shown3d(f, "QF2", "hall")).toBe(true);
     expect(shown3d(f, "QF2", "kitchen")).toBe(false);
     expect(shown3d({ groups: null, room: "hall" }, "QF9", undefined)).toBe(false);
+  });
+});
+
+describe("the note draft", () => {
+  const draft = { key: "point:p1", sheet: "plan", at: { plan: [0, 0] as [number, number] }, x: 0, y: 0 };
+
+  it("the mode picks an anchor only while no draft is open", () => {
+    expect(notePicking({ noteMode: true, noteDraft: null })).toBe(true);
+    expect(notePicking({ noteMode: true, noteDraft: draft })).toBe(false);
+    expect(notePicking({ noteMode: false, noteDraft: null })).toBe(false);
+  });
+
+  it("a sheet switch keeps it; closing it in the mode drops what was selected while writing", () => {
+    view.set({ noteMode: true, noteDraft: draft, pinned: "point:p2" });
+    resetSelection();
+    expect(view.get()).toMatchObject({ noteDraft: draft, pinned: null });
+    view.set({ pinned: "point:p2", selected: new Set(["point:p2"]) });
+    closeNoteDraft();
+    expect(view.get()).toMatchObject({ noteDraft: null, pinned: null, selected: null });
+    view.set({ noteMode: false, noteDraft: draft, pinned: "point:p2" });
+    closeNoteDraft();
+    expect(view.get()).toMatchObject({ noteDraft: null, pinned: "point:p2" });
+    view.set({ pinned: null });
   });
 });

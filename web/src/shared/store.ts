@@ -56,7 +56,8 @@ export interface ViewState {
   wallLayers: WallLayers;           // what is visible on the elevation (the eye in the "On the wall" table)
   // Notes on sheets (shared/notes.ts; the database viewer only): the project's notes for the pins,
   // the notes mode (a click puts a pin), closed and resolved pins shown, the note whose card is
-  // open, the composer at the click, a note to bring into view (from the list)
+  // open, the draft of the composer panel (its anchor is locked while the panel is open), a note
+  // to bring into view (from the list)
   notes: Note[];
   noteMode: boolean;
   notesClosed: boolean;
@@ -93,10 +94,11 @@ export function useView<T>(pick: (s: ViewState) => T): T {
 }
 
 // A new sheet: no selection or hint, not in 3D.
-// keep3d means another tab of the same drawing: 3D and its filter stay, the layers change
+// keep3d means another tab of the same drawing: 3D and its filter stay, the layers change.
+// The note draft stays: its panel is closed only by «Отмена», «Закрыть» or Esc (NoteComposer)
 export function resetSelection(keep3d = false) {
   view.set({
-    hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null, noteDraft: null,
+    hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null,
     ...(keep3d ? {} : { show3d: false, filter3d: { groups: null, room: null } }),
   });
 }
@@ -104,4 +106,16 @@ export function resetSelection(keep3d = false) {
 // The notes mode on or off (widgets/NoteMode): a pinned hint and the selection go, they do not belong to it
 export function setNoteMode(on: boolean) {
   view.set({ noteMode: on, noteDraft: null, pinned: null, selected: null, neighbors: null, tip: null, hover: null });
+}
+
+// A click on the drawing picks the anchor of a new note: the notes mode is on and no draft is
+// open. With the composer panel open the anchor is locked: clicks select and show cards as out of
+// the mode (engine/sheet/SheetView, engine/elevation/ElevationView)
+export const notePicking = (s: Pick<ViewState, "noteMode" | "noteDraft"> = state): boolean => s.noteMode && !s.noteDraft;
+
+// The composer panel closed (sent, «Отмена», «Закрыть», Esc): the anchor is free again; in the
+// notes mode what was selected while writing goes, the next click picks a new element
+export function closeNoteDraft() {
+  if (!state.noteDraft) return;
+  view.set(state.noteMode ? { noteDraft: null, pinned: null, selected: null, neighbors: null, tip: null } : { noteDraft: null });
 }

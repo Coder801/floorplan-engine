@@ -408,10 +408,6 @@ export function Viewer({ account = null }: { account?: Account | null }) {
       </div>
       <main id="stage" className={css.stage}>
         {main}
-        {canNote && project && (
-          <NoteComposer projectKey={project.id} titleOf={titleOf}
-                        onCreated={(n) => { void notes.reload(); view.set({ noteOpen: n.id }); }} />
-        )}
         {download && !downloadInStage && <div className={ui.options}><div className={ui.optionsRow}>{download}</div></div>}
         {curtain.phase !== "idle" && (
           <div className={css.curtain} data-phase={curtain.phase} role="status" aria-live="polite">
@@ -460,6 +456,11 @@ export function Viewer({ account = null }: { account?: Account | null }) {
           <WorkCard key={shownTask.id} task={shownTask} state={work.state} run={work.run} busy={work.busy} error={work.error}
                     onError={work.clearError} me={account?.id ?? null} onClose={closeTask} onOpen={openTask}
                     intent={intent} onIntent={intentUsed} />
+        )}
+        {/* The panel of a new note: over the side panel, under the header panel (a pin's card opens over it) */}
+        {canNote && project && (
+          <NoteComposer projectKey={project.id} titleOf={titleOf}
+                        onCreated={(n) => { void notes.reload(); view.set({ noteOpen: n.id }); }} />
         )}
         {drawer && project && (
           <Drawer tab={drawer} project={project} shownSource={source} onSource={showSource}

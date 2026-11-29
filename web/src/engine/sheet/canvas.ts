@@ -9,7 +9,7 @@ import {
 import { anchorKey } from "@/shared/notes";
 import { expand, filteredKeys, PageIndex } from "@/shared/page";
 import { palette, refreshPalette, screenColor } from "@/shared/palette";
-import { view } from "@/shared/store";
+import { notePicking, view } from "@/shared/store";
 import type { Page } from "@/shared/types";
 import { zoomLabel, type Zoom } from "@/shared/zoom";
 import { isLabel, layerShown, objectLayers, sceneOf, type Drawing, type DrawingItem } from "./drawing";
@@ -17,7 +17,7 @@ import { followsObject, lengthHidden, linkEnds, objectVisible, ownLayers, repeat
 import { FLOOR_ALPHA, FLOOR_FADE_MS, floorPath, stepFades } from "./floors";
 import { gridStep, paintGrid, paperRings } from "./grid";
 import { boxWithin, cardFrames, isBackdrop, isTint, paint, type DrawItem } from "./paint";
-import { objectBoxes, paintPins, sheetPins, type Pin } from "./notes";
+import { draftPin, objectBoxes, paintPins, sheetPins, type Pin } from "./notes";
 import { MARK_MIN_PX, MARK_SHARE, spliceMarks, splicePoints, type SpliceMark } from "./splices";
 import { grownBox, isSymbol, openStacks, pointStacks, symbolCenters, type Stack } from "./stacks";
 import { laneFocus } from "./walls";
@@ -70,6 +70,7 @@ export class SheetCanvas {
   protected readonly paper: Path2D;  // the flat: plain paper, no grid (grid.ts)
   protected marks: SpliceMark<DrawItem>[] = [];  // joint marks of this page's points (splices.ts)
   protected pins: Pin[] = [];  // note pins of this tab (notes.ts)
+  protected draft: Pin | null = null;  // the pin of the open note draft, not clickable
   protected readonly font = getComputedStyle(document.body).fontFamily || "sans-serif";
 
   constructor(protected readonly canvas: HTMLCanvasElement, readonly drawing: Drawing, page: Page, index: PageIndex) {
@@ -122,10 +123,11 @@ export class SheetCanvas {
     this.stacks = this.page.stage === "electrical" ? this.allStacks.filter((s) => this.shown(s.layer)) : [];
     this.stackOf = new Map(this.stacks.flatMap((s) => s.rest.map((k) => [k, s] as const)));
     if (this.held && !this.stacks.some((s) => s.label === this.held)) this.held = null;
-    // Note pins: on what this tab shows; a crosshair in the notes mode
+    // Note pins: on what this tab shows, and the draft's; a crosshair while the notes mode picks
     const boxes = objectBoxes(this.items, (it) => this.shown(it.l) && this.inView(it), (o) => anchorKey(o) === o);
     this.pins = sheetPins(st.notes, this.drawing.base.model, boxes, st.notesClosed);
-    this.canvas.style.cursor = st.noteMode ? "crosshair" : "";
+    this.draft = draftPin(st.noteDraft, this.drawing.base.model, boxes, this.pins);
+    this.canvas.style.cursor = notePicking(st) ? "crosshair" : "";
   }
 
   // Stacks open: towards the wanted ones, smoothly; while one moves, the next frame is requested
@@ -312,7 +314,7 @@ export class SheetCanvas {
     this.paintMarks(ctx, skip);
     this.paintCounts(ctx);
     ctx.restore();
-    paintPins(ctx, this.pins, this.scale, view.get().noteOpen, this.font);
+    paintPins(ctx, this.draft ? [...this.pins, this.draft] : this.pins, this.scale, view.get().noteOpen, this.font);
     // Scale bar in model mm (a sheet without a plan has none)
     const m = this.drawing.base.model?.[0];
     this.onZoom({ step: this.step, label: zoomLabel(this.step), pxPerMm: m ? this.scale * m : null });

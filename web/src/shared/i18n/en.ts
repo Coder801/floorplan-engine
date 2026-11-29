@@ -107,8 +107,9 @@ export const en: Messages = {
   notes: {
     mode: "Notes", modeTitle: "Notes (C): click a point or a wall and write what to change",
     modeHint: "notes mode: click a point or a wall to write a note; C or Esc to leave",
-    composer: "New note", composerFor: "Note — {{what}}", placeholder: "What to change? For example: “move 200 to the right”",
+    composer: "New note", anchor: "Note on", text: "Note text", placeholder: "What to change? For example: “move 200 to the right”",
     send: "Send", cancel: "Cancel", enterHint: "Enter to send, Shift+Enter for a new line",
+    locked: "While the panel is open, clicks on the drawing show element details and do not move the note. Close the panel to pick another place.",
     loading: "Loading notes…", failed: "Could not load notes: {{message}}", retry: "Retry",
     empty: "No notes yet. Turn on “Notes” on a sheet and click a point or a wall.", emptyFilter: "No notes match the filter",
     scope: "Which notes", here: "This sheet", all: "All", open: "Open", mine: "Mine", showClosed: "Show closed",

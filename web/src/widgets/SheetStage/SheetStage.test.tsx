@@ -109,7 +109,10 @@ describe("SheetStage", () => {
     await user.click(screen.getByRole("button", { name: "Заметки" }));
     expect(view.get().noteMode).toBe(true);
     expect(screen.getByText(/режим заметок: нажмите на точку или стену/)).toBeInTheDocument();
-    act(() => view.set({ noteMode: false }));
+    // The composer panel is open: clicks work as out of the mode, so does the hint
+    act(() => view.set({ noteDraft: { key: "point:s1", sheet: "wiring", at: { plan: [0, 0] }, x: 0, y: 0 } }));
+    expect(screen.queryByText(/режим заметок/)).toBeNull();
+    act(() => view.set({ noteMode: false, noteDraft: null }));
   });
 
   it("from the notes list: the pin of the note comes into view", () => {

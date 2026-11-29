@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { ElevationView, type ElevMode } from "@/engine/elevation/ElevationView";
 import { PageIndex } from "@/shared/page";
 import { remember, remembered } from "@/shared/palette";
-import { useView, view } from "@/shared/store";
+import { notePicking, useView, view } from "@/shared/store";
 import ui from "@/shared/styles/ui.module.scss";
 import type { Elevation, Page } from "@/shared/types";
 import type { Zoom } from "@/shared/zoom";
@@ -73,7 +73,7 @@ export function ElevationStage({ elevation, withMap, download, page, canNote = f
   }, [stage]);
   const noteGoto = useView((s) => s.noteGoto);
   useEffect(() => { if (noteGoto) view.set({ noteGoto: null }); }, [noteGoto, elevation]);
-  const noteMode = useView((s) => s.noteMode) && canNote;
+  const noteMode = useView((s) => notePicking(s)) && canNote;  // picking an anchor: the hint of the mode
 
   const toggleIso = () => {
     const next = mode === "iso" ? "flat" : "iso";

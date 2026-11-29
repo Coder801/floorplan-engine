@@ -1,6 +1,6 @@
 // Notes on sheets in the viewer (the database viewer, docs/notes-mode.md): the list for the pins
 // and the panel, a clicked pin opens the notes panel, from the list to its sheet and pin, what a
-// note is pinned on. An older revision only reads: no notes, no pins (they are on the latest build)
+// note is pinned on; a new draft moves the header panel away. An older revision only reads: no notes, no pins (they are on the latest build)
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Drawing } from "@/engine/sheet/drawing";
@@ -35,6 +35,12 @@ export function useViewerNotes(current: string | null, project: Project | null, 
   useEffect(() => {
     if (noteOpen && notesOn) openNotes();
   }, [noteOpen, notesOn]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // A new note draft: its panel takes the place of the header panel (a pin clicked while writing
+  // opens the header panel over it again)
+  const drafting = useView((s) => s.noteDraft !== null);
+  useEffect(() => {
+    if (drafting) closeDrawer();
+  }, [drafting]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // From the notes list to its sheet and pin: an elevation note — to its wall
   const showNote = (n: Note) => {

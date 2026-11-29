@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { note } from "@/shared/testData";
-import { wallMm, wallPins, type PinWall } from "./notes";
+import { wallDraft, wallMm, wallPins, type PinWall } from "./notes";
 
 const wall: PinWall = {
   key: "elevation:kitchen.w1", length: 3600, height: 2700, face: [[0, 0], [3600, 0]],
@@ -29,6 +29,14 @@ describe("pins on an elevation", () => {
       note({ id: "gone", anchor: { key: "point:p1", sheet: "elevations", at: { wall: "kitchen.w1", x: 700, y: 1100 }, present: false } }),
     ], wall, false);
     expect(pins.map((p) => [p.id, p.gone, p.at])).toEqual([["gone", true, [700, 1100]]]);
+  });
+
+  it("the draft on this wall: its point, its click, a plan click on the face; another wall — none", () => {
+    expect(wallDraft({ key: "point:p1", sheet: "electrical", at: { plan: [0, 0] } }, wall)).toEqual({ at: [400, 300], point: "point:p1" });
+    expect(wallDraft({ key: "wall:kitchen.w1", sheet: "elevations", at: { wall: "kitchen.w1", x: 1200, y: 900 } }, wall)).toEqual({ at: [1200, 900], point: null });
+    expect(wallDraft({ key: "wall:kitchen.w1", sheet: "plan", at: { plan: [1500, 0] } }, wall)).toEqual({ at: [1500, 1350], point: null });
+    expect(wallDraft({ key: "wall:kitchen.w2", sheet: "plan", at: { plan: [1500, 0] } }, wall)).toBeNull();
+    expect(wallDraft(null, wall)).toBeNull();
   });
 
   it("closed hidden unless asked; a ceiling view has no pins", () => {
