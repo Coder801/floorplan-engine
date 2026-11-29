@@ -1,3 +1,21 @@
+## v0.28.0 (2026-11-29)
+
+### Feat
+
+- **service,viewer,db**: add question threads, notes mode and revisions
+- **electrical**: count fan and hood outputs, tie switches to controls
+
+### Fix
+
+- **service**: say that a revoked access code was revoked
+
+### Refactor
+
+- **service**: split db models, access, admin, auth, llm analyzer and viewer_db
+- **epd,drawing,model**: split large modules
+- **viewer**: split Viewer page, types and painters
+- **electrical**: split routing, panel, elevations, mounting and floor heating into modules
+
 ## v0.27.0 (2026-11-28)
 
 ### Feat
