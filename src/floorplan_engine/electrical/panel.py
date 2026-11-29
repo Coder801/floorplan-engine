@@ -17,8 +17,10 @@ panel_boxes.py, weak spots in panel_checks.py, device names and titles in panel_
   shared RCD it sits under is loads.shared_rcd_key; rcd from the model wins. A shared RCD is
   40 A, or 63 A when the design current of its groups or its largest breaker is above 40 A
   (`shared_rcd_rating`); groups above 63 A take a second RCD of the same kind ("… (2)",
-  `_rcd_parts`); each bus and each master switch part has its own. A voltage relay is in every
-  scheme (decision 2026-11-01).
+  `_rcd_parts`); each bus and each master switch part has its own. A shared RCD that would
+  protect a single group is not set: that group gets its own RCBO instead (decision 2026-11-29:
+  one device instead of an RCD and a breaker). A voltage relay is in every scheme (decision
+  2026-11-01).
 - Backup (`panel.backup`) is independent of the scheme: if unset, a hybrid inverter is
   assumed and a question is asked. The switch depends on the source: a hybrid inverter
   switches grid and battery itself, so a bypass switch; an inverter without its own switching
@@ -155,8 +157,9 @@ def _group_devices(
     """Group devices of one bus: the protected groups on their own get RCBOs, the rest breakers;
     then the groups behind the shared RCDs (loads.shared_rcd_key: wet zones and floor heating in
     economy; floor heating, the private zone and the public zone in standard), each RCD with its
-    breakers under it, in SHARED_RCD_KEYS order. A three-phase group gets a 3P breaker or a
-    3P+N RCBO, never a shared RCD."""
+    breakers under it, in SHARED_RCD_KEYS order. A shared RCD left with a single group is not
+    set: the group takes its own RCBO (decision 2026-11-29). A three-phase group gets a 3P
+    breaker or a 3P+N RCBO, never a shared RCD."""
     out: list[Device] = []
     under: dict[str, list[PanelGroup]] = {}
     for g in groups:
@@ -164,26 +167,11 @@ def _group_devices(
         if key is not None:
             under.setdefault(key, []).append(g)
             continue
-        kind = DeviceKind.DIFF if g.rcd is not None else DeviceKind.BREAKER
-        label = g.breaker.label + (f" {g.rcd}" if g.rcd else "")
-        poles = (4 if g.rcd is not None else 3) if g.three_phase else 0
-        label += f" {poles}P" if poles else ""
-        out.append(
-            Device(
-                g.group,
-                kind,
-                label,
-                g.purpose,
-                g.group,
-                (),
-                g.breaker.assumed,
-                reserve,
-                poles=poles,
-                phase=g.phase,
-            )
-        )
+        out.append(_own_device(g, reserve))
     for key in SHARED_RCD_KEYS:
-        for n, part in enumerate(_rcd_parts(under.get(key, []), scheme), 1):
+        parts = _rcd_parts(under.get(key, []), scheme)
+        out += [_own_device(part[0], reserve) for part in parts if len(part) == 1]
+        for n, part in enumerate((part for part in parts if len(part) > 1), 1):
             rcds += 1
             rcd_label = f"{shared_rcd_rating(part)} А 30 мА"
             title = text(_shared_rcd_title(key, part), lang) + (f" ({n})" if n > 1 else "")
@@ -210,6 +198,27 @@ def _group_devices(
                     )
                 )
     return out
+
+
+def _own_device(g: PanelGroup, reserve: bool) -> Device:
+    """The device of a group not under a shared RCD: an RCBO if it is protected, else a breaker;
+    a three-phase group 3P (breaker) or 3P+N (RCBO)."""
+    kind = DeviceKind.DIFF if g.rcd is not None else DeviceKind.BREAKER
+    label = g.breaker.label + (f" {g.rcd}" if g.rcd else "")
+    poles = (4 if g.rcd is not None else 3) if g.three_phase else 0
+    label += f" {poles}P" if poles else ""
+    return Device(
+        g.group,
+        kind,
+        label,
+        g.purpose,
+        g.group,
+        (),
+        g.breaker.assumed,
+        reserve,
+        poles=poles,
+        phase=g.phase,
+    )
 
 
 def _rcd_parts(groups: Sequence[PanelGroup], scheme: PanelScheme) -> list[list[PanelGroup]]:

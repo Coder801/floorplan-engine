@@ -25,9 +25,9 @@ material_rough;led_enclosure;Корпус щита блоків живлення
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1;;
 material_finish;relay.63 А;Реле напруги, 63 А;шт;1;;
 material_finish;contactor.63 А 2P;Контактор модульний 63 А 2P;шт;1;;
-material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;5;;
-material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;5;;
-material_finish;breaker.C16;Автомат 1P C16;шт;14;;
+material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;6;;
+material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;4;;
+material_finish;breaker.C16;Автомат 1P C16;шт;13;;
 material_finish;rcd.63 А 30 мА;ПЗВ 2P 63 А 30 мА;шт;1;;
 material_finish;breaker.C32;Автомат 1P C32;шт;1;;
 material_finish;feed.C32 2P;Живлення інвертора (AC IN), C32 2P;шт;1;;
@@ -64,7 +64,7 @@ rough;work.cable_pass;Кабельний прохід;шт;11;300,00;3300,00
 rough;work.socket_box;Свердління і встановлення підрозетника;шт;81;115,00;9315,00
 rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;18;75,00;1350,00
 rough;work.board_install;Встановлення щита;шт;2;2500,00;5000,00
-finish;work.board_module;Збирання щита;мод.;60;120,00;7200,00
+finish;work.board_module;Збирання щита;мод.;59;120,00;7080,00
 finish;work.panel_labels;Маркування апаратів щита наліпками;щит;1;;
 finish;work.mechanism;Встановлення механізмів;шт;81;;
 finish;work.led_psu_din;Встановлення і підключення блока живлення LED у щиті;шт;5;;

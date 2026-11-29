@@ -881,21 +881,18 @@ def _protection_elec(scheme: str, **panel: Any) -> Electrical:
 
 def test_standard_wet_on_rcbos_dry_under_shared_rcds_lighting_without() -> None:
     """Decision 2026-11-16: in standard the bathroom sockets with the towel rail on an RCBO,
-    floor heating under its RCD, the kitchen socket under the public zone RCD; lighting, wet
-    room too, on plain breakers, lighting with an rcd in the model on its own RCBO. The towel
-    rail in the bathroom sockets is no weak spot."""
+    floor heating and the kitchen socket protected; lighting, wet room too, on plain breakers,
+    lighting with an rcd in the model on its own RCBO. Floor heating and the kitchen socket are
+    each the only group of their shared RCD, so RCBOs (decision 2026-11-29). The towel rail in
+    the bathroom sockets is no weak spot."""
     elec = _protection_elec("standard")
     panel = build_panel(_plan(), elec)
     assert panel is not None
     by_id = {d.id: d for d in panel.devices}
-    assert all(by_id[g].kind is DeviceKind.DIFF for g in ("QF4", "QF6"))
+    assert all(by_id[g].kind is DeviceKind.DIFF for g in ("QF1", "QF4", "QF5", "QF6"))
     assert by_id["QF4"].label == "C10 30 мА"
-    rcds = [d for d in panel.devices if d.kind is DeviceKind.RCD]
-    assert [(d.id, d.feeds, d.label, d.title) for d in rcds] == [
-        ("QD1", ("QF5",), "40 А 30 мА", "УЗО тёплого пола"),
-        ("QD2", ("QF1",), "40 А 30 мА", "УЗО розеток: общая зона"),
-    ]
-    assert all(by_id[g].kind is DeviceKind.BREAKER for g in ("QF1", "QF2", "QF3", "QF5"))
+    assert not [d for d in panel.devices if d.kind is DeviceKind.RCD]
+    assert all(by_id[g].kind is DeviceKind.BREAKER for g in ("QF2", "QF3"))
     assert by_id["QF2"].label == by_id["QF3"].label == "C10"  # no "30 мА"
     classes = line_classes(_plan(), elec)
     assert {g for g, c in classes.items() if c.rcd} == {"QF1", "QF4", "QF5", "QF6"}
@@ -992,7 +989,8 @@ def test_standard_zones_floor_heating_and_water_appliances() -> None:
 
 def test_standard_reserve_bus_and_master_parts_have_their_own_shared_rcds() -> None:
     """Each bus and each master switch part has its own RCDs: the kitchen sockets go to the
-    backup bus by default, the groups the master switch cuts get RCDs behind the contactor."""
+    backup bus by default, the groups the master switch cuts get RCDs behind the contactor; a
+    part with a single group takes an RCBO instead (decision 2026-11-29)."""
     panel = build_panel(_zones_plan(), _zones_elec(backup="inverter"))
     assert panel is not None
     rcds = [d for d in panel.devices if d.kind is DeviceKind.RCD]
@@ -1000,37 +998,50 @@ def test_standard_reserve_bus_and_master_parts_have_their_own_shared_rcds() -> N
         ("QD1", ("QF7", "QF8", "QF9", "QF10"), False),
         ("QD2", ("QF3", "QF4"), False),
         ("QD3", ("QF5", "QF6"), False),
-        ("QD4", ("QF1",), True),  # the kitchen socket on the backup bus: its own public RCD
     ]
+    by_id = {d.id: d for d in panel.devices}
+    # the kitchen socket alone on the backup bus: an RCBO, not a public RCD of its own
+    assert (by_id["QF1"].kind, by_id["QF1"].reserve) == (DeviceKind.DIFF, True)
     cut = build_panel(_zones_plan(), _zones_elec(master=True, master_off=["QF3", "QF7"]))
     assert cut is not None
     rcds = [d for d in cut.devices if d.kind is DeviceKind.RCD]
     assert [(d.id, d.feeds, d.master) for d in rcds] == [
         ("QD1", ("QF8", "QF9", "QF10"), False),
-        ("QD2", ("QF4",), False),
-        ("QD3", ("QF1", "QF5", "QF6"), False),
-        ("QD4", ("QF7",), True),
-        ("QD5", ("QF3",), True),
+        ("QD2", ("QF1", "QF5", "QF6"), False),
+    ]
+    by_id = {d.id: d for d in cut.devices}
+    assert [(by_id[g].kind, by_id[g].master) for g in ("QF4", "QF7", "QF3")] == [
+        (DeviceKind.DIFF, False),
+        (DeviceKind.DIFF, True),
+        (DeviceKind.DIFF, True),
     ]
 
 
 def test_standard_shared_rcd_above_63_a_takes_a_second_one() -> None:
     """Groups whose design current passes 63 A are split over two RCDs of the zone, in order,
-    the second labelled "(2)"; economy keeps one RCD as before."""
-    points = [_pt(f"o{k}", "outlet", f"QF{k}", note=f"прибор {k}", power=7000) for k in (1, 2, 3)]
-    cables = {f"QF{k}": "3x6" for k in (1, 2, 3)}
+    the second labelled "(2)"; a part left with one group takes an RCBO instead (decision
+    2026-11-29), and the "(2)" goes to the next shared RCD; economy keeps one RCD as before."""
+    ks = (1, 2, 3, 4)
+    points = [_pt(f"o{k}", "outlet", f"QF{k}", note=f"прибор {k}", power=7000) for k in ks]
+    cables = {f"QF{k}": "3x6" for k in ks}
     panel = build_panel(_plan(), _elec(points, cables, panel={"scheme": "standard"}))
     assert panel is not None
     rcds = [d for d in panel.devices if d.kind is DeviceKind.RCD]
     assert [(d.feeds, d.label, d.title) for d in rcds] == [
         (("QF1", "QF2"), "63 А 30 мА", "УЗО розеток: общая зона"),
-        (("QF3",), "40 А 30 мА", "УЗО розеток: общая зона (2)"),
+        (("QF3", "QF4"), "63 А 30 мА", "УЗО розеток: общая зона (2)"),
     ]
+    cables3 = {g: m for g, m in cables.items() if g != "QF4"}
+    three = build_panel(_plan(), _elec(points[:3], cables3, panel={"scheme": "standard"}))
+    assert three is not None
+    rcds = [d for d in three.devices if d.kind is DeviceKind.RCD]
+    assert [(d.feeds, d.title) for d in rcds] == [(("QF1", "QF2"), "УЗО розеток: общая зона")]
+    assert {d.id: d.kind for d in three.devices}["QF3"] is DeviceKind.DIFF
     wet = [dict(p, room="b") for p in points]
     economy = build_panel(_plan(), _elec(wet, cables, panel={"scheme": "economy"}))
     assert economy is not None
     rcds = [d for d in economy.devices if d.kind is DeviceKind.RCD]
-    assert [(d.feeds, d.label) for d in rcds] == [(("QF1", "QF2", "QF3"), "63 А 30 мА")]
+    assert [(d.feeds, d.label) for d in rcds] == [(("QF1", "QF2", "QF3", "QF4"), "63 А 30 мА")]
 
 
 def test_floor_heating_is_protected_in_economy_under_the_shared_rcd() -> None:
@@ -1047,16 +1058,19 @@ def test_floor_heating_is_protected_in_economy_under_the_shared_rcd() -> None:
 
 
 def test_standard_shared_rcd_is_split_by_the_master_switch() -> None:
-    """Master switch: the sockets it cuts and the floor heating it keeps each under their own
-    RCD; the lighting it cuts needs none."""
+    """Master switch: the sockets it cuts and the floor heating it keeps are protected apart;
+    each is the only group of its part, so an RCBO, not an RCD (decision 2026-11-29); the
+    lighting it cuts needs none."""
     cut = ["QF1", "QF2"]
     panel = build_panel(_plan(), _protection_elec("standard", master=True, master_off=cut))
     assert panel is not None
-    rcds = [d for d in panel.devices if d.kind is DeviceKind.RCD]
-    assert [(d.id, d.feeds, d.master) for d in rcds] == [
-        ("QD1", ("QF5",), False),
-        ("QD2", ("QF1",), True),
+    assert not [d for d in panel.devices if d.kind is DeviceKind.RCD]
+    by_id = {d.id: d for d in panel.devices}
+    assert [(by_id[g].kind, by_id[g].master) for g in ("QF5", "QF1")] == [
+        (DeviceKind.DIFF, False),
+        (DeviceKind.DIFF, True),
     ]
+    assert by_id["QF2"].kind is DeviceKind.BREAKER
 
 
 def test_shared_rcd_rating_by_current_and_largest_breaker() -> None:

@@ -29,11 +29,11 @@ QF5,C10,3x1.5,storage_pendant_1,Комора,Світильник підвісн
 QF6,C16,3x2.5,living_socket_9,Зал-вітальня,Розетка,1,100,typical
 QF6,C16,3x2.5,living_socket_11,Зал-вітальня,Розетка,2,200,typical
 QF6,C16,3x2.5,living_socket_12,Зал-вітальня,TV блок,3,300,typical
-QF7,C16,3x2.5,bedroom_socket_1,Спальня,Розетка,2,200,typical
-QF7,C16,3x2.5,bedroom_socket_2,Спальня,Розетка,2,200,typical
-QF7,C16,3x2.5,bedroom_socket_3,Спальня,Розетка,2,200,typical
-QF7,C16,3x2.5,bedroom_socket_4,Спальня,Розетка,4,400,typical
-QF7,C16,3x2.5,bedroom_socket_5,Спальня,Розетка,1,100,typical
+QF7,C16 30 мА,3x2.5,bedroom_socket_1,Спальня,Розетка,2,200,typical
+QF7,C16 30 мА,3x2.5,bedroom_socket_2,Спальня,Розетка,2,200,typical
+QF7,C16 30 мА,3x2.5,bedroom_socket_3,Спальня,Розетка,2,200,typical
+QF7,C16 30 мА,3x2.5,bedroom_socket_4,Спальня,Розетка,4,400,typical
+QF7,C16 30 мА,3x2.5,bedroom_socket_5,Спальня,Розетка,1,100,typical
 QF8,C16 30 мА,3x2.5,bathroom_socket_1,Санвузол,Розетка,2,200,typical
 QF8,C16 30 мА,3x2.5,bathroom_socket_2,Санвузол,Пральна + сушильна,2,2200,typical
 QF8.2,C16 30 мА,3x2.5,bathroom_socket_3,Санвузол,Бойлер,1,2000,typical

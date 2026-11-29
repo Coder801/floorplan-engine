@@ -242,8 +242,9 @@ def test_viewer_data() -> None:
     assert on is not None
     devices = cast(list[dict[str, Any]], panel_data(on, {}, "ЩР", "ru")["devices"])
     marked = {d["id"] for d in devices if d.get("master")}
-    # standard: the cut sockets have an RCD of their own (QD1 feeds the kept fridge and boiler)
-    assert marked == {"KM2", "QD2", "QF1", "QF2"}
+    # standard: the cut sockets are protected apart from the kept fridge and boiler (QD1); one
+    # group alone, so its own RCBO, no RCD (decision 2026-11-29)
+    assert marked == {"KM2", "QF1", "QF2"}
 
 
 def test_answers_turn_master_on_with_groups(tmp_path: Path) -> None:

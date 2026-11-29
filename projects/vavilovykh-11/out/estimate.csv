@@ -19,10 +19,10 @@ material_rough;board_enclosure;Корпус щита вбудований, 5 р�
 material_rough;dc_enclosure;Корпус щита АКБ Hager Golf VS112PD, 12 мод.;шт;1;;
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1;;
 material_finish;relay.63 А;Реле напруги, 63 А;шт;1;;
-material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;4;;
+material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;5;;
 material_finish;diff.C25 30 мА;Дифавтомат 1P+N C25 30 мА;шт;1;;
-material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;3;;
-material_finish;breaker.C16;Автомат 1P C16;шт;11;;
+material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;2;;
+material_finish;breaker.C16;Автомат 1P C16;шт;10;;
 material_finish;feed.C32 2P;Живлення інвертора (AC IN), C32 2P;шт;1;;
 material_finish;changeover.I-0-II;Обвідний перемикач: мережа / інвертор, I-0-II;шт;1;;
 material_finish;output.C32 2P;Вихід інвертора (AC OUT), C32 2P;шт;1;;
@@ -54,7 +54,7 @@ rough;work.socket_box;Свердління і встановлення підр�
 rough;work.junction_box;Монтаж коробки з опресуванням;шт;11;450,00;4950,00
 rough;work.board_install;Встановлення щита;шт;1;2500,00;2500,00
 rough;work.insulation_test;Вимірювання опору ізоляції з протоколом;гр.;20;150,00;3000,00
-finish;work.board_module;Збирання щита;мод.;44;120,00;5280,00
+finish;work.board_module;Збирання щита;мод.;43;120,00;5160,00
 finish;work.panel_labels;Маркування апаратів щита наліпками;щит;1;;
 finish;work.mechanism;Встановлення механізмів;шт;60;;
 finish;work.led_psu;Встановлення і підключення блока живлення LED біля стрічки;шт;4;;
