@@ -400,6 +400,13 @@
   не над точками, `_ties_of`, `_fixtures`), кабели коробки с одной стороны (`_one_side`,
   `_via_lead`, `BOX_LEAD_MM`, `ONE_SIDE_MAX`), слаботочка в стороне от силовых (`apart`), ручные
   трассы из `wiring.yaml` (`manual_runs`), поворот спуска у проёма (`_turn`);
+- `electrical/wiring_checks.py` — правила монтажа на готовой проводке (решение 2026-11-27, тесты
+  рисования по правилам): трасса сквозь несущую, наружную, толстую стену или окно (`wall_violations`),
+  проход над дверью по потолку и сквозь перегородку без записанного отверстия (`hole_violations`),
+  коробка на чужих линиях своей плоскости (`box_violations`, `box_spots.passing_lines`), слаботочка
+  ближе `APART` к силовой или поперёк не под 90° (`apart_violations`, только под прямыми углами),
+  спуск не от плоскости до высоты точки или сквозь проём (`chase_violations`); всё вместе —
+  `wiring_violations`, нарушение — `Violation` (правило, id линии или коробки, текст по-русски);
 - `electrical/wiring_model.py` — что получилось
   (`JunctionBox`, `Run`, `Chase`, `Hole` с гильзами `Sleeve`, `Wiring`); `electrical/boxes.py` — где стоит
   коробка (стена или потолок, типоразмер, перенос по правке, квадрат коробки `box_square` — не на чужих линиях); `electrical/chases.py` —
@@ -526,7 +533,9 @@
   отчёт, `build.py` — сборка DXF и `.epd` по шагам, `estimates.py` — файлы смет, `prices.py` —
   прайсы и страница цен, `variants.py`, `answers.py` (`save_answers` — несколько ответов одной проверкой, `save_wizard` — ещё и вариант, всё или ничего),
   `printing.py` — альбом, `files.py` — имена файлов в `out/`, `trace.py` — отладка трассировки
-  (`trace_wiring` — проводка с записью событий, `trace_svg` — SVG в `out/debug/`, не для клиента);
+  (`trace_wiring` — проводка с записью событий, `trace_svg` — SVG в `out/debug/`, не для клиента),
+  `rules.py` — правила монтажа проводки проекта (`check_rules`: проводка сметы выбранного варианта,
+  с `neighbours` — и соседних; вызывает `scripts/check_rules.py`);
 - `cli/` — команды: печать и коды выхода поверх `pipeline/`. `__init__.py` — корень `app` и порядок
   команд, `.env`, команды с сервером (`serve`, `view`, `dev`, `dev_viewer`, `_viewer_auth`);
   `documents.py` — папка проекта (ядро), `sources.py` — источники, `access.py` и `projects.py` —

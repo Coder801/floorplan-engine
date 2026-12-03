@@ -219,8 +219,7 @@ def _foreign_hits(
         mine = _box_reach(b.id, runs, ids)  # a set chain behind the box is its own line too
 
         def foreign(i: int, b: JunctionBox = b, mine: set[str] = mine) -> bool:
-            r = runs[keys[i]]
-            return r.route == b.route and b.id != r.target and r.source not in mine
+            return _foreign(b, runs[keys[i]], mine)
 
         square = box_square(b.anchor, size)
         marks = _point_marks(ctx, b.room)
@@ -234,6 +233,40 @@ def _foreign_hits(
         shapely.prepare(area)
         out[b.id] = area
     return out
+
+
+def passing_lines(
+    boxes: Sequence[JunctionBox], runs: Sequence[Run], free: BaseGeometry | None
+) -> dict[str, tuple[str, ...]]:
+    """Box id → the lines of its plane that do not go into it and touch its square, as drawn
+    (bundle lanes, BOX_LINE_CLEAR_MM): what clear_boxes keeps a box off (decision 2026-11-17),
+    on the finished wiring, for the rule checks (wiring_checks.box_violations). Point symbols are
+    not counted: they need the anchors of the build."""
+    paths, _ = lane_paths(runs, free)
+    size, clear = sheet(BOX_SIZE_MM), sheet(BOX_LINE_CLEAR_MM)
+    keys = [k for k in range(len(runs)) if len(paths[k]) > 1]
+    bands = [LineString([p.as_tuple() for p in paths[k]]).buffer(clear) for k in keys]
+    tree = shapely.STRtree(bands)
+    ids = {b.id for b in boxes}
+    out: dict[str, tuple[str, ...]] = {}
+    for b in boxes:
+        mine = _box_reach(b.id, runs, ids)
+        square = box_square(b.anchor, size)
+        hit = sorted(
+            {
+                runs[keys[int(i)]].id
+                for i in tree.query(square, predicate="intersects")
+                if _foreign(b, runs[keys[int(i)]], mine)
+            }
+        )
+        if hit:
+            out[b.id] = tuple(hit)
+    return out
+
+
+def _foreign(b: JunctionBox, r: Run, mine: set[str]) -> bool:
+    """A line of the box's plane that does not go into it (mine: the box and what it feeds)."""
+    return r.route == b.route and b.id != r.target and r.source not in mine
 
 
 def _point_marks(ctx: Context, room: str) -> BaseGeometry:

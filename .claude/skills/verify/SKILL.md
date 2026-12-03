@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Full check of Shtroba changes without an LLM and without looking at images: tests, types, linter, PDF digest regression and sheet layout checked by code. Use it before saying a change is done.
+description: Full check of Shtroba changes without an LLM and without looking at images: tests, types, linter, PDF digest regression and sheet layout and wiring mounting rules checked by code. Use it before saying a change is done.
 ---
 
 # Checking changes
@@ -31,5 +31,13 @@ description: Full check of Shtroba changes without an LLM and without looking at
    ```
    Open sheet images (`render-artifact`) only if the user asks or code cannot find the problem: it
    is expensive.
-4. Report the result: what was checked, what matched, what did not. Do not say "done" if a step was
+4. If wiring changed (`electrical/routing*`, `route_*`, `wiring*.py`, `boxes.py`, `box_spots.py`,
+   `chases.py`, `detours.py`), check the mounting rules of the finished wiring on the projects by
+   code (`electrical/wiring_checks.py`): routes through walls only via openings and recorded holes,
+   boxes off foreign lines, internet and TV apart from power, drops clear of openings. No build
+   needed; exit code 1 on a violation:
+   ```bash
+   uv run python scripts/check_rules.py [<name>…] [--neighbours]
+   ```
+5. Report the result: what was checked, what matched, what did not. Do not say "done" if a step was
    skipped.

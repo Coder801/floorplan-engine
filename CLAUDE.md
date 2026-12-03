@@ -49,6 +49,7 @@ uv run floorplan-engine trace projects/<имя> [--line wire_3 | --group QF3 | -
 TEST_REQUIRE_DB=1 uv run pytest --cov && uv run mypy && uv run ruff check . && uv run ruff format --check . && uv run lint-imports
 uv run python scripts/flow.py feature <имя> | integrate | release [--dry-run]  # ветки и релиз: develop → feature → develop → main (docs/development.md)
 uv run python scripts/flow.py ship [--increment patch] [--no-backup|--no-rebuild|--no-local]  # всё после /commit: вливание, проверки, релиз, бэкап при миграции, пуш, пересборка на сервере и локально
+uv run python scripts/check_rules.py [<имя>…] [--neighbours]  # правила монтажа готовой проводки кодом: стены, отверстия, коробки, слаботочка, спуски (код 1 — нарушение)
 uv run python scripts/server.py check | rebuild [имена] [--wait] | send <проект> room.yaml | studio-prices [--yes] | backup  # боевой сервер через railway ssh; studio-prices — прайс студии с сервера в projects/prices.yaml (рабочая копия, обратно не шлётся); backup — база и файлы в ~/shtroba-backups
 ```
 
@@ -75,8 +76,8 @@ Slash-команды: `/plan`, `/electrical`, `/check`, `/review`, `/commit`, `/
 (тратит токены), картинки листов открываются, только если кодом проблему не найти, тест и
 документация — в том же изменении. Своё у бэка и фронта — в описаниях `backend-developer` и
 `frontend-developer` (раскладка компонентов фронта — там и в `web/README.md`). Скилл `verify` (`.claude/skills/verify/`) — полная проверка
-изменений без LLM: тесты, типы, линтер, регрессия выжимки PDF и раскладка листов кодом
-(`scripts/check_layout.py`).
+изменений без LLM: тесты, типы, линтер, регрессия выжимки PDF, раскладка листов кодом
+(`scripts/check_layout.py`) и правила монтажа проводки (`scripts/check_rules.py`).
 
 ## Правила работы с проектами
 
