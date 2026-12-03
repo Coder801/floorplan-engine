@@ -1,3 +1,15 @@
+## v0.29.0 (2026-12-03)
+
+### Feat
+
+- **drawing**: draw wall hatch in orange as in the reference sets
+- **electrical**: check mounting rules on the finished wiring
+- **viewer**: note composer as a side panel with a pinned anchor
+
+### Fix
+
+- **electrical**: give a lone group under a shared RCD its own RCBO
+
 ## v0.28.0 (2026-11-29)
 
 ### Feat
