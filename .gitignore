@@ -34,3 +34,6 @@ projects/*/prices.yaml
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Reference drawing sets from third parties (Wiren Board PDFs): local only
+refferences/
