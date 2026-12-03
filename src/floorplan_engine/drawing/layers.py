@@ -156,7 +156,9 @@ class LayerSpec:
     plot: bool = True
 
 
-A_WALL = LayerSpec("A-WALL", 7, "Стены: несущие — графит с белой штриховкой, перегородки — сетка")
+A_WALL = LayerSpec(
+    "A-WALL", 7, "Стены: оранжевая штриховка, несущие — накрест, перегородки — диагональ"
+)
 A_DOOR = LayerSpec("A-DOOR", 3, "Двери с дугой открывания")
 A_WIND = LayerSpec("A-WIND", 4, "Окна")
 # Dimensions in technical blue (ACI 152, #0052A5; feedback 2026-11-17: yellow read poorly)

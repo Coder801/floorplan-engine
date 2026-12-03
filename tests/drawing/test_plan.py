@@ -20,8 +20,6 @@ from floorplan_engine.drawing.layers import A_SILL, new_document
 from floorplan_engine.drawing.plan import draw_plan
 from floorplan_engine.drawing.walls import (
     BEARING_STYLE,
-    HATCH_SCALE_BEARING,
-    HATCH_SCALE_PARTITION,
     PARTITION_STYLE,
     wall_pieces,
 )
@@ -121,22 +119,22 @@ def test_shared_partition_is_drawn_once(tmp_path: Path) -> None:
     assert len(inner_top) == 2
 
 
-def test_hatch_density_by_material(tmp_path: Path) -> None:
+def test_hatch_pattern_by_material(tmp_path: Path) -> None:
     _, doc = _wall_lines(tmp_path)
-    scales: dict[str, set[float]] = {}
+    patterns: dict[str, set[tuple[str, float]]] = {}
     for h in doc.modelspace().query("HATCH"):
         if h.dxf.solid_fill:  # the wall colour under the pattern
             continue
         oid = object_id(h)
         assert oid is not None
-        scales.setdefault(oid[1], set()).add(round(h.dxf.pattern_scale, 3))
+        patterns.setdefault(oid[1], set()).add((h.dxf.pattern_name, round(h.dxf.pattern_scale, 3)))
     # The partition is hatched once, in the first room; in the second it is already covered
-    # The hatch step is proportional to the sheet scale, the material ratio is constant
-    (partition,) = scales["a.w3"]
-    (bearing,) = scales["a.w2"]
-    assert "b.w1" not in scales
-    assert partition / bearing == pytest.approx(HATCH_SCALE_PARTITION / HATCH_SCALE_BEARING)
-    assert bearing < partition  # load-bearing is denser
+    ((partition, p_scale),) = patterns["a.w3"]
+    ((bearing, b_scale),) = patterns["a.w2"]
+    assert "b.w1" not in patterns
+    assert bearing == "ANSI37"  # load-bearing: cross-hatch
+    assert partition == "ANSI31"  # partition: single diagonals
+    assert b_scale > p_scale  # the net is sparser: two directions of lines
 
 
 def test_window_to_corner_keeps_square_corner() -> None:

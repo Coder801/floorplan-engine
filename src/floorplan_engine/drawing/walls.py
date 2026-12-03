@@ -3,10 +3,11 @@ material.
 
 The walls of all rooms are merged into one silhouette: a partition shared by two rooms is drawn
 once, and where a partition meets an exterior wall there are no inner lines. The silhouette
-boundary is drawn as segments by coordinates, openings are gaps. Fill (feedback 2026-11-17):
-load-bearing walls are graphite with dense white diagonals, partitions (and walls not marked
-load-bearing) are light grey with a sparse diamond net; where a load-bearing wall meets a
-partition, a material boundary line remains.
+boundary is drawn as segments by coordinates, openings are gaps. Fill (decision 2026-12-03, as in
+the reference ЭОМ sets): white under thin orange lines; load-bearing walls are cross-hatched
+(ANSI37) with a 1.5× step, so the net stays as light as the diagonals; partitions (and walls not
+marked load-bearing) have single diagonals (ANSI31); where a load-bearing wall meets a partition,
+a material boundary line remains.
 """
 
 from __future__ import annotations
@@ -32,9 +33,10 @@ from floorplan_engine.model.schema import Room
 # Hatch scale at 1:50; at another sheet scale it is proportional, so the step on paper
 # stays the same
 HATCH_REF_SCALE = 50.0  # the scale the hatch scales below are given for
-HATCH_SCALE_BEARING = 12.0  # ANSI31 step 3.175 × 12 ≈ 38 mm, 0.8 mm on the sheet
-HATCH_SCALE_PARTITION = 30.0  # ANSI37 net step ≈ 95 mm, 1.9 mm on the sheet
+HATCH_SCALE = 20.0  # ANSI31 line step 3.175 × 20 ≈ 64 mm, 1.3 mm on the sheet
+HATCH_SCALE_CROSS = 30.0  # ANSI37 net step ≈ 95 mm, 1.9 mm on the sheet: two directions, sparser
 WHITE = 0xFFFFFF
+HATCH_ORANGE = 0xFF7F00  # wall hatch lines, as in the reference sets
 
 
 @dataclass(frozen=True)
@@ -47,8 +49,8 @@ class WallStyle:
     scale: float  # pattern scale at HATCH_REF_SCALE
 
 
-BEARING_STYLE = WallStyle(0x5B6670, "ANSI31", WHITE, HATCH_SCALE_BEARING)
-PARTITION_STYLE = WallStyle(0xEEF0F2, "ANSI37", 0x5B6670, HATCH_SCALE_PARTITION)
+BEARING_STYLE = WallStyle(WHITE, "ANSI37", HATCH_ORANGE, HATCH_SCALE_CROSS)  # cross-hatch
+PARTITION_STYLE = WallStyle(WHITE, "ANSI31", HATCH_ORANGE, HATCH_SCALE)  # single diagonals
 GRID = 0.1  # wall coordinate grid, mm: shared faces of neighbouring rooms match exactly
 MIN_AREA = 1.0  # mm²: smaller pieces are noise and are not hatched
 
