@@ -10,7 +10,7 @@ import { anchorKey } from "@/shared/notes";
 import { expand, filteredKeys, PageIndex } from "@/shared/page";
 import { palette, refreshPalette, screenItemColor } from "@/shared/palette";
 import { notePicking, view } from "@/shared/store";
-import type { Page } from "@/shared/types";
+import type { Box, Page } from "@/shared/types";
 import { zoomLabel, type Zoom } from "@/shared/zoom";
 import { isLabel, layerShown, objectLayers, sceneOf, type Drawing, type DrawingItem } from "./drawing";
 import { followsObject, lengthHidden, linkEnds, objectVisible, ownLayers, repeatsNumbers, scoped, wiringChains } from "./views";
@@ -19,7 +19,7 @@ import { gridStep, paintGrid, paperRings } from "./grid";
 import { boxWithin, cardFrames, isBackdrop, isTint, paint, type DrawItem } from "./paint";
 import { draftPin, objectBoxes, paintPins, sheetPins, type Pin } from "./notes";
 import { MARK_MIN_PX, MARK_SHARE, spliceMarks, splicePoints, type SpliceMark } from "./splices";
-import { grownBox, isSymbol, openStacks, pointStacks, symbolCenters, type Stack } from "./stacks";
+import { grownBox, isSymbol, labelGrowth, labelPulls, openStacks, pointStacks, symbolCenters, type Stack } from "./stacks";
 import { laneFocus } from "./walls";
 
 // Primitive path on the drawing: from another sheet, shifted onto sheet base
@@ -67,6 +67,8 @@ export class SheetCanvas {
   protected stackOf = new Map<string, Stack>();
   protected opens = new Map<string, number>(); protected openFrame = 0; protected openAt = 0;
   protected held: string | null = null;
+  protected labelGaps = new Map<string, number>();  // a point label's gap to its symbols on screen (labelGrowth)
+  protected pulled = new Map<DrawItem, Path2D>();  // labels moved to the symbols this view shows (labelPulls)
   protected readonly paper: Path2D;  // the flat: plain paper, no grid (grid.ts)
   protected marks: SpliceMark<DrawItem>[] = [];  // joint marks of this page's points (splices.ts)
   protected pins: Pin[] = [];  // note pins of this tab (notes.ts)
@@ -78,6 +80,8 @@ export class SheetCanvas {
     // (TEXT_GROW), each string about the centre of its box, and outlined (LABEL_BOLD_MM): semi-bold
     const raw = drawing.items.map((i) => ({ ...i, w: i.w && i.w * i.shift.f, path: pathOf(i) }));
     const centers = symbolCenters(raw);
+    const growth = labelGrowth(raw, TEXT_GROW, SYMBOL_GROW);
+    this.labelGaps = new Map([...growth].map(([o, g]) => [o, g.gap]));
     // A card (a frame round its white backdrop: the floor heating zone) grows as one, about its
     // centre — backdrop, frame and text together, so the frame keeps its margin round the text
     const cards = [...cardFrames(raw)].map(({ o, box }) => ({ o, box, mid: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] as [number, number] }));
@@ -92,8 +96,13 @@ export class SheetCanvas {
       const c = isSymbol(it) ? centers.get(it.o!) : undefined;
       if (c) return { ...it, path: movedPath(it.path, SYMBOL_GROW, c[0], c[1]), box: grownBox(it.box, c, SYMBOL_GROW) };
       if (!isLabel(it)) return it;
-      const m: [number, number] = [(it.box[0] + it.box[2]) / 2, (it.box[1] + it.box[3]) / 2];
-      return { ...it, w: LABEL_BOLD_MM * it.shift.f, path: movedPath(it.path, TEXT_GROW, m[0], m[1]), box: grownBox(it.box, m, TEXT_GROW) };
+      // A point label grows away from its symbols (labelGrowth), any other about its centre
+      const g = it.o ? growth.get(it.o) : undefined;
+      const m: [number, number] = g?.at ?? [(it.box[0] + it.box[2]) / 2, (it.box[1] + it.box[3]) / 2];
+      const [dx, dy] = g?.shift ?? [0, 0];
+      const b = grownBox(it.box, m, TEXT_GROW);
+      return { ...it, w: LABEL_BOLD_MM * it.shift.f, path: movedPath(it.path, TEXT_GROW, m[0], m[1], dx, dy),
+               box: [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy] as Box };
     });
     this.frames = cardFrames(this.items);
     this.allStacks = pointStacks(this.items);
@@ -122,6 +131,11 @@ export class SheetCanvas {
     // sheets keep every symbol, a line runs to each
     this.stacks = this.page.stage === "electrical" ? this.allStacks.filter((s) => this.shown(s.layer)) : [];
     this.stackOf = new Map(this.stacks.flatMap((s) => s.rest.map((k) => [k, s] as const)));
+    const pulls = labelPulls(this.items, this.shown, this.labelGaps);
+    this.pulled = new Map(this.items.flatMap((it) => {
+      const d = it.o ? pulls.get(it.o) : undefined;
+      return d ? [[it, movedPath(it.path, 1, 0, 0, d[0], d[1])] as const] : [];
+    }));
     if (this.held && !this.stacks.some((s) => s.label === this.held)) this.held = null;
     // Note pins: on what this tab shows, and the draft's; a crosshair while the notes mode picks
     const boxes = objectBoxes(this.items, (it) => this.shown(it.l) && this.inView(it), (o) => anchorKey(o) === o);
@@ -233,7 +247,10 @@ export class SheetCanvas {
   // from the socket at the wall and shows as the stack opens
   protected look(it: DrawItem): [string, number, number, Path2D?] {
     const st = it.o ? this.stackOf.get(it.o) : undefined;
-    if (!st) return this.lookOf(it);
+    if (!st) {
+      const moved = this.pulled.get(it);
+      return moved ? [...this.lookOf(it), moved] : this.lookOf(it);
+    }
     const share = this.opens.get(st.key) ?? 0;
     if (!share) return ["", 0, 1];
     const [c, alpha, k] = this.lookOf(it);

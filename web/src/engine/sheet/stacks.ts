@@ -39,6 +39,72 @@ export const symbolCenters = (items: readonly Placed[]): Map<string, XY> =>
 export const grownBox = ([x0, y0, x1, y1]: Box, [cx, cy]: XY, f: number): Box =>
   [cx + (x0 - cx) * f, cy + (y0 - cy) * f, cx + (x1 - cx) * f, cy + (y1 - cy) * f];
 
+// How a point label grows on screen (TEXT_GROW): not about its own centre but about its point
+// on the side of its symbols, so it grows away from them; the sheet sets labels close by the
+// symbol (drawing/electrical.py), and a label grown about its centre covered a socket to its left
+// or right. On screen the label keeps the sheet's gap to its symbols, grown with the text (gap):
+// if the grown symbols come closer, it moves off them
+export interface LabelGrowth { at: XY; shift: XY; gap: number }
+
+export function labelGrowth(items: readonly Placed[], textGrow: number, symbolGrow: number): Map<string, LabelGrowth> {
+  const symbols = boxesOf(items, isSymbol);
+  const labels = boxesOf(items, (it) => !!it.o?.startsWith("label:"));
+  const out = new Map<string, LabelGrowth>();
+  for (const [label, box] of labels) {
+    const own = expand(label).map((k) => symbols.get(k)).filter((b): b is Box => !!b);
+    if (!own.length) continue;
+    const near = own.reduce((a, b) => union(a, b));
+    const grownSymbols = own.map((b) => grownBox(b, centerOf(b), symbolGrow)).reduce((a, b) => union(a, b));
+    const [sx, sy] = centerOf(near);
+    const at: XY = [Math.min(Math.max(sx, box[0]), box[2]), Math.min(Math.max(sy, box[1]), box[3])];
+    const gap = Math.max(gapBetween(box, near), 0) * textGrow;
+    const grown = grownBox(box, at, textGrow);
+    const lack = gap - gapBetween(grown, grownSymbols);
+    out.set(label, { at, gap, shift: lack > 1e-6 ? away(box, near, lack) : [0, 0] });
+  }
+  return out;
+}
+
+// Which way a label stands from its symbols: beside them (along x) or above or below (along y)
+function sideOf(l: Box, s: Box): { across: boolean; sign: number } {
+  const [lx, ly] = centerOf(l), [sx, sy] = centerOf(s);
+  const across = Math.abs(lx - sx) >= Math.abs(ly - sy);
+  return { across, sign: Math.sign(across ? lx - sx : ly - sy) || 1 };
+}
+
+// The gap from symbols s to label l on the side the label stands (negative if they overlap)
+function gapBetween(l: Box, s: Box, { across, sign } = sideOf(l, s)): number {
+  if (across) return sign > 0 ? l[0] - s[2] : s[0] - l[2];
+  return sign > 0 ? l[1] - s[3] : s[1] - l[3];
+}
+
+// A move of label l by d farther from symbols s (negative d: towards them)
+function away(l: Box, s: Box, d: number): XY {
+  const { across, sign } = sideOf(l, s);
+  return across ? [sign * d, 0] : [0, sign * d];
+}
+
+// How far a point label moves towards its symbols that a view shows. A shared label stands past
+// all its points (a socket, then the internet socket beside it, then the label); a view that hides
+// some of them (the sockets view hides the comms layer) left a gap where they were. The label
+// comes to the shown ones and keeps its gap (labelGrowth) to them. items are as on screen (grown)
+export function labelPulls(items: readonly Placed[], shown: (layer: string) => boolean,
+                           gaps: ReadonlyMap<string, number>): Map<string, XY> {
+  const all = boxesOf(items, isSymbol);
+  const seen = boxesOf(items, (it) => isSymbol(it) && shown(it.l));
+  const labels = boxesOf(items, (it) => !!it.o?.startsWith("label:"));
+  const out = new Map<string, XY>();
+  for (const [label, l] of labels) {
+    const keys = expand(label).filter((k) => all.has(k));
+    const shownKeys = keys.filter((k) => seen.has(k));
+    if (!shownKeys.length || shownKeys.length === keys.length) continue;
+    const v = shownKeys.map((k) => seen.get(k)!).reduce((p, q) => union(p, q));
+    const pull = gapBetween(l, v) - (gaps.get(label) ?? 0);
+    if (pull > 1e-6) out.set(label, away(l, v, -pull));
+  }
+  return out;
+}
+
 // Layers whose symbols close into stacks
 export const STACK_LAYERS = ["E-SOCKET", "E-SWITCH"] as const;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Box } from "@/shared/types";
-import { grownBox, isSymbol, openStacks, pointStacks, symbolCenters } from "./stacks";
+import { grownBox, isSymbol, labelGrowth, labelPulls, openStacks, pointStacks, symbolCenters } from "./stacks";
 
 // A socket symbol 4×2 mm centred at (x, y)
 const socket = (id: string, x: number, y: number) => ({ o: `point:${id}`, l: "E-SOCKET", box: [x - 2, y - 1, x + 2, y + 1] as Box });
@@ -78,5 +78,72 @@ describe("symbols on screen", () => {
     const c = symbolCenters([socket("a", 10, 20), { o: "point:a", l: "E-SOCKET", box: [8, 21, 12, 23] }]).get("point:a")!;
     expect(c).toEqual([10, 21]);
     expect(grownBox([8, 19, 12, 23], c, 1.25)).toEqual([7.5, 18.5, 12.5, 23.5]);
+  });
+});
+
+describe("labelGrowth", () => {
+  const sym = (o: string, box: Box) => ({ o, l: "E-SOCKET", box });
+  const lab = (o: string, box: Box) => ({ o, l: "E-TEXT", box });
+
+  it("a label right of its socket grows from its left edge, away from the socket", () => {
+    const g = labelGrowth([sym("point:s1", [0, 0, 4, 4]), lab("label:s1", [5, 1, 15, 3])], 1.6, 1.25).get("label:s1")!;
+    expect(g.at).toEqual([5, 2]);
+    expect(grownBox([5, 1, 15, 3], g.at, 1.6)[0]).toBe(5);
+  });
+
+  it("a label left of its socket grows from its right edge", () => {
+    const g = labelGrowth([sym("point:s1", [20, 0, 24, 4]), lab("label:s1", [5, 1, 19, 3])], 1.6, 1.25).get("label:s1")!;
+    expect(g.at).toEqual([19, 2]);
+  });
+
+  it("a label under its socket grows downwards about the socket's axis", () => {
+    const g = labelGrowth([sym("point:s1", [8, 0, 12, 4]), lab("label:s1", [5, 5, 15, 7])], 1.6, 1.25).get("label:s1")!;
+    expect(g.at).toEqual([10, 5]);
+  });
+
+  it("the label keeps the sheet gap, grown with the text, off the grown socket", () => {
+    // The sheet's gap 0.1 is 0.16 on screen; the socket grows 1.25x about its centre, its right edge
+    // goes from 4 to 4.5 over the label's left edge 4.1: the label moves by 0.4 + 0.16
+    const g = labelGrowth([sym("point:s1", [0, 0, 4, 4]), lab("label:s1", [4.1, 1, 14, 3])], 1.6, 1.25).get("label:s1")!;
+    expect(g.gap).toBeCloseTo(0.16);
+    expect(g.shift[0]).toBeCloseTo(0.56);
+    expect(g.shift[1]).toBe(0);
+  });
+
+  it("a shared label holds all its points; a label without a symbol on the sheet is left alone", () => {
+    const items = [sym("point:a", [0, 0, 4, 4]), sym("point:b", [0, 6, 4, 10]), lab("label:a,b", [6, 4, 16, 6]), lab("label:x", [30, 0, 40, 2])];
+    const g = labelGrowth(items, 1.6, 1.25);
+    expect(g.get("label:a,b")!.at).toEqual([6, 5]);
+    expect(g.has("label:x")).toBe(false);
+  });
+});
+
+describe("labelPulls", () => {
+  // A socket at the wall, the internet socket beside it, the shared label past them (the sheet's gap 2)
+  const items = [
+    { o: "point:s", l: "E-SOCKET", box: [0, 0, 2, 4] as Box },
+    { o: "point:d", l: "E-DATA", box: [2.5, 0, 4.5, 4] as Box },
+    { o: "label:s,d", l: "E-TEXT", box: [6.5, 1, 16, 3] as Box },
+  ];
+  const gaps = new Map([["label:s,d", 2]]);  // the gap on screen (labelGrowth)
+
+  it("the sockets view hides the internet socket: the label comes to the socket, keeping its gap", () => {
+    const pulls = labelPulls(items, (l) => l !== "E-DATA", gaps);
+    expect(pulls.get("label:s,d")![0]).toBeCloseTo(-2.5);
+    expect(pulls.get("label:s,d")![1]).toBe(0);
+  });
+
+  it("every point shown, or none: the label stays", () => {
+    expect(labelPulls(items, () => true, gaps).size).toBe(0);
+    expect(labelPulls(items, (l) => l === "E-TEXT", gaps).size).toBe(0);
+  });
+
+  it("a label under its symbols moves up", () => {
+    const below = [
+      { o: "point:s", l: "E-SOCKET", box: [0, 0, 4, 2] as Box },
+      { o: "point:d", l: "E-DATA", box: [0, 2.5, 4, 4.5] as Box },
+      { o: "label:s,d", l: "E-TEXT", box: [-2, 6.5, 6, 8.5] as Box },
+    ];
+    expect(labelPulls(below, (l) => l !== "E-DATA", gaps).get("label:s,d")).toEqual([0, -2.5]);
   });
 });
