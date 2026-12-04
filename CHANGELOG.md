@@ -1,3 +1,9 @@
+## v0.29.2 (2026-12-05)
+
+### Feat
+
+- **viewer**: draw wall hatch in grey-white on the dark theme
+
 ## v0.29.1 (2026-12-04)
 
 ### Fix
