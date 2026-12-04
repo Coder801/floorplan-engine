@@ -113,7 +113,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
 
   useEffect(() => watchBuild(() => setOutdated(true)), []);
 
-  const [theme, setTheme] = useTheme();
+  const [theme, setTheme] = useTheme(!!account?.superuser);
 
   // Another project starts at the first wall; the same project reloaded stays on the same wall
   useEffect(() => setWallKey(null), [current]);

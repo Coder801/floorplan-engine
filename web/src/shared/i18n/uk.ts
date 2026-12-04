@@ -319,7 +319,7 @@ export const uk: Messages = {
       none: "Не обрано", noneNote: "обирається при першому вході",
       code: "За кодом", codeNote: "один проєкт, лише перегляд",
     },
-    themes: { system: "Авто", light: "Світла", dark: "Темна" },
+    themes: { system: "Авто", light: "Світла", dark: "Темна", blueprint: "Синька" },
   },
   welcome: {
     built: "зібрано {{date}}", notBuilt: "не зібрано", questions: "питань: {{n}}", stale: "застарів",

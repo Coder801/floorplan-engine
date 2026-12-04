@@ -56,6 +56,21 @@ describe("Settings", () => {
     expect(props.onTheme).toHaveBeenCalledWith("dark");
   });
 
+  it("only the platform owner is offered Sinka", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "Настройки" }));
+    expect(screen.queryByRole("radio", { name: "Синька" })).toBeNull();
+  });
+
+  it("the platform owner picks Sinka", async () => {
+    const user = userEvent.setup();
+    const props = open({ account: account({ superuser: true }) });
+    await user.click(screen.getByRole("button", { name: "Настройки" }));
+    await user.click(screen.getByRole("radio", { name: "Синька" }));
+    expect(props.onTheme).toHaveBeenCalledWith("blueprint");
+  });
+
   it("studio, feedback and what's new close the panel and open their screen; none without a handler", async () => {
     const user = userEvent.setup();
     const onStudio = vi.fn(), onFeedback = vi.fn(), onChanges = vi.fn();

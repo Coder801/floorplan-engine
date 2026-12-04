@@ -319,7 +319,7 @@ export const en: Messages = {
       none: "Not chosen", noneNote: "chosen at first sign-in",
       code: "By code", codeNote: "one project, view only",
     },
-    themes: { system: "Auto", light: "Light", dark: "Dark" },
+    themes: { system: "Auto", light: "Light", dark: "Dark", blueprint: "Blueprint" },
   },
   welcome: {
     built: "built {{date}}", notBuilt: "not built", questions: "questions: {{n}}", stale: "outdated",

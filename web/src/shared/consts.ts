@@ -15,7 +15,10 @@ export type SideTab = (typeof SIDE_TABS)[number] | (typeof CEILING_TABS)[number]
 export const DRAWER_TABS = ["questions", "notes", "sources", "project"] as const;
 export type DrawerTab = (typeof DRAWER_TABS)[number];
 export const THEMES = ["system", "light", "dark"] as const;
-export type Theme = (typeof THEMES)[number];
+// Themes only the platform owner (superuser) can pick: "Sinka", the muted blueprint, is being tried
+export const ADMIN_THEMES = ["blueprint"] as const;
+export type Theme = (typeof THEMES)[number] | (typeof ADMIN_THEMES)[number];
+export const themesFor = (admin: boolean): Theme[] => (admin ? [...THEMES, ...ADMIN_THEMES] : [...THEMES]);
 
 // The width where the side panel moves under the drawing ($narrow in styles/_mixins.scss)
 export const NARROW_PX = 900;

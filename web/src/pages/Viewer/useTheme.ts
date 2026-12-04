@@ -1,12 +1,14 @@
-// Theme: system → light → dark; canvas and 3D are recoloured
+// Theme: system → light → dark (and the admin themes for a superuser, consts.ADMIN_THEMES); canvas
+// and 3D are recoloured. A saved admin theme without the right falls back to "Auto"
 
 import { useEffect, useState } from "react";
-import type { Theme } from "@/shared/consts";
+import { themesFor, type Theme } from "@/shared/consts";
 import { applyTheme, savedTheme } from "@/shared/palette";
 import { view } from "@/shared/store";
 
-export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(savedTheme);
+export function useTheme(admin = false) {
+  const [saved, setTheme] = useState<Theme>(savedTheme);
+  const theme: Theme = themesFor(admin).includes(saved) ? saved : "system";
   useEffect(() => {
     applyTheme(theme);
     view.set({ themeTick: view.get().themeTick + 1 });

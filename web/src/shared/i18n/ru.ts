@@ -320,7 +320,7 @@ export const ru = {
       none: "Не выбран", noneNote: "выбирается при первом входе",
       code: "По коду", codeNote: "один проект, только просмотр",
     },
-    themes: { system: "Авто", light: "Светлая", dark: "Тёмная" },
+    themes: { system: "Авто", light: "Светлая", dark: "Тёмная", blueprint: "Синька" },
   },
   welcome: {
     built: "собран {{date}}", notBuilt: "не собран", questions: "вопросов: {{n}}", stale: "устарел",

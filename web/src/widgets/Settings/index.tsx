@@ -6,7 +6,7 @@
 
 import { useTranslation } from "react-i18next";
 import type { Space } from "@/shared/auth";
-import { THEMES, type Theme } from "@/shared/consts";
+import { themesFor, type Theme } from "@/shared/consts";
 import { cx } from "@/shared/cx";
 import { LANGUAGES, setLanguage } from "@/shared/i18n";
 import { UI_MODES, type UiMode } from "@/shared/mode";
@@ -33,6 +33,7 @@ export interface Account {
   firm?: Space | null;    // the firm's profile for the studio settings (kind "studio" only)
   prices?: boolean;       // may see the studio price list (User.prices: owner, designer, superuser); installers may not
   access?: boolean;       // may give access in the studio settings (User.access: owner and designer of a firm)
+  superuser?: boolean;    // the platform owner (User.superuser): also the admin themes (consts.ADMIN_THEMES)
   visitor: boolean;
   code?: boolean;         // logged in by a project access code (no account)
   feedback?: boolean;     // the server takes product feedback (Me.feedback): "Leave feedback"
@@ -104,7 +105,7 @@ export function Settings({ account, theme, onTheme, mode, onMode, onStudio, onFe
           <section>
             <Heading level={3} size="caps">{t("settings.theme")}</Heading>
             <SegmentedControl fill label={t("settings.theme")} value={theme} onChange={onTheme}
-                              options={THEMES.map((th) => ({ value: th, label: t(`settings.themes.${th}`) }))} />
+                              options={themesFor(!!account?.superuser).map((th) => ({ value: th, label: t(`settings.themes.${th}`) }))} />
           </section>
           <section>
             <Heading level={3} size="caps">{t("settings.language")}</Heading>

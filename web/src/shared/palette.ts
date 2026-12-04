@@ -1,6 +1,6 @@
 // Theme colours for the canvas and 3D, read from CSS variables once per frame
 
-import { THEMES, type Theme } from "./consts";
+import { themesFor, type Theme } from "./consts";
 
 export const palette = {
   ink: "none", paper: "#ffffff", hl: "#e63c00", pin: "#1d5fd0", wallHatch: "none",
@@ -58,7 +58,8 @@ export function remember(key: string, value: string) {
 
 export function savedTheme(): Theme {
   const t = remembered("theme");
-  return (THEMES as readonly string[]).includes(t || "") ? (t as Theme) : "system";  // "Auto" by default, as in the system
+  // "Auto" by default, as in the system; an admin theme is kept here, useTheme checks who may use it
+  return (themesFor(true) as string[]).includes(t || "") ? (t as Theme) : "system";
 }
 
 export function applyTheme(theme: Theme) {

@@ -22,8 +22,8 @@
   color-scheme: dark;
 }
 
-// "Sinka" is kept as colours only: it is not in THEMES (shared/consts.ts), so nothing in the
-// interface switches to it. To look at it: document.documentElement.dataset.theme = "blueprint"
+// "Sinka" is not offered to everyone: only the platform owner (superuser) picks it in the settings
+// (shared/consts.ts, ADMIN_THEMES), while it is being tried
 @mixin blueprint {
   --bg: #0e1a2b; --panel: #132238; --raise: #192c46; --text: #cdd8e8; --muted: #8192ab;
   --line: #263a5a; --soft: #1c304e; --accent: #dfe8f5; --accent-text: #0e1a2b;
