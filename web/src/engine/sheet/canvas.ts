@@ -8,7 +8,7 @@ import {
 } from "@/shared/consts";
 import { anchorKey } from "@/shared/notes";
 import { expand, filteredKeys, PageIndex } from "@/shared/page";
-import { palette, refreshPalette, screenColor } from "@/shared/palette";
+import { palette, refreshPalette, screenItemColor } from "@/shared/palette";
 import { notePicking, view } from "@/shared/store";
 import type { Page } from "@/shared/types";
 import { zoomLabel, type Zoom } from "@/shared/zoom";
@@ -246,7 +246,7 @@ export class SheetCanvas {
     const o = it.o;
     // A floor under the cursor is shown by its fill: its outline (along the walls) and label stay
     const floorHover = !!o && o === view.get().hover && o in this.index.floors;
-    const c = screenColor(it.c);
+    const c = screenItemColor(it);
     // A white fill is a backdrop (the frame under a cable length label, the inside of a fixture):
     // lit, it keeps the paper colour, or it would cover its own text with the highlight
     // A see-through area (the heated floor) stays see-through, in the highlight colour, as a

@@ -14,6 +14,9 @@
   --signal: #ffd400; --signal-text: #121314; --signal-line: #ffd400;
   --hl: #48a0c7; --hl-row: #1d3946; --pin: #e3b341; --badge: #d43a2f;
   --paper: #121314; --ink: #d4d4d4; --shade: #060606;
+  // Wall hatch lines on screen: grey-white, dimmer than the wall outline (--ink); the sheet's orange
+  // (drawing/walls.py) glares on the dark paper and competes with the electrical colours
+  --wall-hatch: #a3a8ae;
   --critical: #f48771; --major: #cd861a; --warn: #e3b341; --warn-text: #e3b341; --minor: #8c8c8c; --ok: #86cf86;
   --note-studio: #b08cf0; --note-client: #6fcf97; --note-installer: #e5a04b; --note-gone: #6b6f75; --note-ink: #121314;
   color-scheme: dark;
@@ -26,7 +29,7 @@
   --line: #263a5a; --soft: #1c304e; --accent: #dfe8f5; --accent-text: #0e1a2b;
   --signal: #ffd400; --signal-text: #0e1a2b; --signal-line: #ffd400;
   --hl: #ff6a2b; --hl-row: #3d2c33; --pin: #e3b341; --badge: #e5402f;
-  --paper: #10203a; --ink: #dfe8f5; --shade: #060d18;
+  --paper: #10203a; --ink: #dfe8f5; --shade: #060d18; --wall-hatch: #8fa3c0;
   --critical: #ff8f7a; --major: #e0a030; --warn: #e3b341; --warn-text: #e3b341; --minor: #8192ab; --ok: #7fd49a;
   --note-studio: #b08cf0; --note-client: #6fcf97; --note-installer: #e5a04b; --note-gone: #6b7c95; --note-ink: #0e1a2b;
   color-scheme: dark;
@@ -59,7 +62,7 @@
   --line: #ccd4de; --soft: #ebeff4; --accent: #14213a; --accent-text: #f5f7fa;
   --signal: #ffd400; --signal-text: #14213a; --signal-line: #14213a;
   --hl: #e63c00; --hl-row: #ffe7dc; --pin: #1d5fd0; --badge: #c62828;
-  --paper: #ffffff; --ink: none; --shade: #a9b3c2;
+  --paper: #ffffff; --ink: none; --shade: #a9b3c2; --wall-hatch: none;  // the sheet's own colour
   --critical: #b3261e; --major: #9a5b00; --warn: #f0b429; --warn-text: #8a5d00; --minor: #5a667e; --ok: #2e6b45;
   // Note pins by the side of the author (studio, client, installer), the element is gone, the number
   --note-studio: #6b3fc0; --note-client: #1f7a4d; --note-installer: #b0600a; --note-gone: #9aa3b1; --note-ink: #ffffff;
