@@ -22,7 +22,10 @@ export function inView(page: Page, box: Box): boolean {
 
 // Layers the screen draws bolder (bold in paint): everything but the building (walls, openings,
 // dimensions, sheet frame) and the furniture under it
-export const boldLayer = (l: string) => !l.startsWith("A-") && l !== "F-FURN" && l !== "0";
+export const boldLayer = (l: string) => !isBuilding(l) && l !== "F-FURN" && l !== "0";
+
+// A layer of the building itself: walls, openings, dimensions (A-WALL, A-DOOR, A-DIMS…)
+const isBuilding = (l: string) => l.startsWith("A-");
 
 // A white fill of the sheet: the background under a label or inside a symbol, not the object itself
 export const isBackdrop = (it: Item): boolean => it.k === "f" && /^#ffffff/i.test(it.c);
@@ -35,9 +38,11 @@ export const boxWithin = (a: Box, b: Box, tol = 0.3) =>
   a[0] >= b[0] - tol && a[1] >= b[1] - tol && a[2] <= b[2] + tol && a[3] <= b[3] + tol;
 
 // Frames of cards: a line of an object around its own white backdrop (the floor heating zone
-// card). Lit, such a frame is not thickened, or it would spread over the card's text
+// card). Lit, such a frame is not thickened, or it would spread over the card's text. The building
+// (A-… layers) has no cards: a wall piece is a white fill with its hatch over it (2026-12-03), the
+// same shape, and growing it as a card would push the hatch out of the wall
 export function cardFrames<T extends Item & { box: Box }>(items: readonly T[], tol = 0.3): Set<T> {
-  const backs = items.filter((it) => it.o && isBackdrop(it));
+  const backs = items.filter((it) => it.o && isBackdrop(it) && !isBuilding(it.l));
   const near = (a: Box, b: Box) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   return new Set(items.filter((it) => it.k === "s" && it.o && backs.some((b) => b.o === it.o && near(b.box, it.box))));
 }

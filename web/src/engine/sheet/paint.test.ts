@@ -60,6 +60,10 @@ describe("cardFrames", () => {
     const other = at("s", "#d32f2f", [10, 10, 40, 22], "heating:z2");
     expect(cardFrames([back, frame, zone, other])).toEqual(new Set([frame]));
   });
+  it("a wall piece is no card: its white fill and hatch share the object and the box", () => {
+    const wall = (k: "f" | "s", c: string) => ({ k, c, l: "A-WALL", d: "M0 0", o: "wall:bath.w1", box: [10, 10, 40, 14] as Box });
+    expect(cardFrames([wall("f", "#ffffff"), wall("s", "#ff7f00"), wall("s", "#000000")])).toEqual(new Set());
+  });
 });
 
 describe("partInView", () => {
