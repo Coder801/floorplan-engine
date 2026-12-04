@@ -1,3 +1,13 @@
+## v0.29.3 (2026-12-05)
+
+### Feat
+
+- **viewer**: offer the blueprint theme to the platform owner
+
+### Fix
+
+- **viewer**: keep point labels off their sockets on screen
+
 ## v0.29.2 (2026-12-05)
 
 ### Feat
