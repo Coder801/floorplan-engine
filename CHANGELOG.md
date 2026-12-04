@@ -1,3 +1,9 @@
+## v0.29.1 (2026-12-04)
+
+### Fix
+
+- **viewer**: do not grow wall pieces as cards
+
 ## v0.29.0 (2026-12-03)
 
 ### Feat
