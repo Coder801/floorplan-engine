@@ -82,19 +82,28 @@ LENGTH_KIND = "wire_len"  # object type of a length label, its id is the bundle 
 FRAME_PAD_MM = 0.4  # from the length label text to its frame
 LENGTH_SLOTS = (0.5, 0.3, 0.7, 0.15, 0.85)  # label spots along the piece, fractions of length
 POINT_CLEAR_MM = 2.5  # no labels around a connection point
+ROUTE_CLEAR_MM = 0.6  # point labels keep this far off a cable line, on the sheet (route_areas)
 
 
 def draw_wiring(
-    msp: Modelspace, wiring: Wiring, elec: Electrical, classes: dict[str, LineClass]
+    msp: Modelspace,
+    wiring: Wiring,
+    elec: Electrical,
+    classes: dict[str, LineClass],
+    keep_off: Sequence[BaseGeometry] = (),
 ) -> list[str]:
     """classes: what each group is (panel.line_classes), it gives the cable layer. Labels go
     by priority, each taking its spot from the next: drops at the points, the rise at the panel,
-    line marks "QF3 3×1,5" (wiring_marks), bundle lengths. Returns the groups no line mark found
-    room for (none on a sheet with any space)."""
+    line marks "QF3 3×1,5" (wiring_marks), bundle lengths. keep_off: areas the labels keep off if
+    they can, the point labels of the electrical sheet: the sockets view shows both (2026-12-05);
+    a label with no other spot still goes there, the printed wiring sheet loses nothing.
+    Returns the groups no line mark found room for (none on a sheet with any space)."""
     colors = group_colors(elec)
     layers = [cable_layer(r, classes) for r in wiring.runs]
     paths, plane_bundles = lay_out(wiring)
     labels = _Labels(paths)
+    for area in keep_off:
+        labels.avoid(area)
     size = sheet(BOX_SIZE_MM)
     for b in wiring.boxes:
         labels.block(Point(_box_center(b, size).as_tuple()).buffer(size))
@@ -105,6 +114,23 @@ def draw_wiring(
     _draw_bundle_lengths(msp, wiring, plane_bundles, layers, labels, colors)
     _draw_boxes(msp, wiring)
     return missing
+
+
+def route_areas(wiring: Wiring, classes: dict[str, LineClass], light: bool) -> list[BaseGeometry]:
+    """Cable lines as drawn (lay_out) with a margin, for the point labels to keep off
+    (2026-12-05): the electrical views lay the wiring sheet's lines over the point labels. light
+    picks the lines of the lighting view (W-CABLE-LIGHT…), else the rest: sockets, appliances,
+    low voltage."""
+    paths, _ = lay_out(wiring)
+    margin = sheet(ROUTE_CLEAR_MM)
+    return [
+        LineString([p.as_tuple() for p in path]).buffer(margin)
+        for run, path in zip(wiring.runs, paths, strict=True)
+        if len(path) > 1 and cable_layer(run, classes).startswith(LIGHT_CABLE) == light
+    ]
+
+
+LIGHT_CABLE = "W-CABLE-LIGHT"  # the layers of lighting lines (layers.W_CABLES)
 
 
 def lay_out(wiring: Wiring) -> tuple[list[list[Vec]], list[Bundle]]:
@@ -310,12 +336,18 @@ class _Labels:
         self.taken: list[BaseGeometry] = [
             Point(path[-1].as_tuple()).buffer(sheet(POINT_CLEAR_MM)) for path in paths if path
         ]
+        self.soft: list[BaseGeometry] = []
         self.h = sheet(LENGTH_MM)
         self.descender = sheet(text_descender(LENGTH_MM))
         self.gap = sheet(LENGTH_OFFSET_MM)
 
     def block(self, area: BaseGeometry) -> None:
         self.taken.append(area)
+
+    def avoid(self, area: BaseGeometry) -> None:
+        """An area a label keeps off if it has another spot (soft): the point labels of the
+        electrical sheet, which the sockets view lays over this one."""
+        self.soft.append(area)
 
     def _rect(self, text: str, center: Vec, along: Vec) -> BaseGeometry:
         """The real extents of centred text: half the height above the centre, half the height
@@ -335,10 +367,12 @@ class _Labels:
             max(c.y for c in corners),
         )
 
-    def _free(self, rect: BaseGeometry, own: BaseGeometry | None = None) -> bool:
+    def _free(self, rect: BaseGeometry, own: BaseGeometry | None = None, soft: bool = True) -> bool:
         """Nothing taken touches rect, and no route crosses it (but inside own: the bundle a
-        framed label sits on)."""
+        framed label sits on); with soft, no soft area either (avoid)."""
         if any(rect.intersects(t) for t in self.taken):
+            return False
+        if soft and any(rect.intersects(t) for t in self.soft):
             return False
         for i in self.lines.query(rect):
             line = self.lines.geometries[i]
@@ -364,13 +398,15 @@ class _Labels:
         candidates: Iterable[tuple[Vec, Vec]],
         inside: BaseGeometry | None = None,
     ) -> Label | None:
-        for center, along in candidates:
-            rect = self._rect(text, center, along)
-            if inside is not None and not inside.contains(rect):
-                continue
-            if self._free(rect):
-                self.taken.append(rect)
-                return text, center, math.degrees(math.atan2(along.y, along.x))
+        spots = list(candidates)
+        for soft in (True, False):  # off the soft areas first, then anywhere free
+            for center, along in spots:
+                rect = self._rect(text, center, along)
+                if inside is not None and not inside.contains(rect):
+                    continue
+                if self._free(rect, soft=soft):
+                    self.taken.append(rect)
+                    return text, center, math.degrees(math.atan2(along.y, along.x))
         return None
 
     def place_bundle(self, text: str, b: Bundle) -> tuple[Label, BaseGeometry] | None:
@@ -394,11 +430,12 @@ class _Labels:
         spots: list[tuple[Vec, Vec, BaseGeometry | None]]
         spots = [(at(pos) + across * mid, along, corridor) for pos in slots]
         spots += [(at(pos) + side, along, None) for pos in slots for side in sides]
-        for center, d, own in spots:
-            frame = self._rect(text, center, d).buffer(pad, join_style="mitre")
-            if self._free(frame, own):
-                self.taken.append(frame)
-                return (text, center, math.degrees(math.atan2(d.y, d.x))), frame
+        for soft in (True, False):  # off the soft areas first, then anywhere free
+            for center, d, own in spots:
+                frame = self._rect(text, center, d).buffer(pad, join_style="mitre")
+                if self._free(frame, own, soft):
+                    self.taken.append(frame)
+                    return (text, center, math.degrees(math.atan2(d.y, d.x))), frame
         return None
 
     def place_end(self, path: Sequence[Vec], text: str, at_end: bool) -> Label | None:

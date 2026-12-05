@@ -33,6 +33,9 @@ HIT_ZONE = 3_000.0  # door, LED strip
 HIT_FRAME = 6_000.0  # label leaves the plan frame: inflates the view and changes the sheet scale
 HIT_LEADER = 2_000.0  # leader crosses a label or someone else's symbol
 HIT_ROOM = 1_500.0  # label enters another room: the installer looks for it in the wrong place
+# A cable line the view lays over the label (2026-12-05): worth a few steps aside, not a leader;
+# with no clear spot near the symbol the label stays and the line crosses it
+HIT_ROUTE = 12.0
 PAD = 0.3  # margin around a label, fraction of line height: neighbours do not touch
 ON_WALL = 2_500.0  # label touches a wall
 ON_WALL_AREA = 4_000.0  # plus × fraction of the block area on walls
@@ -84,7 +87,8 @@ class LabelPlacer:
     symbols are symbol extents (neither label nor leader touches them); zones are where a label
     may not go but a leader may cross: door swings, LED strips at walls; frame is the frame a
     label must stay inside (plan extent plus a band); rooms are rooms by id: a label does not
-    enter another room (outside the flat outline is allowed)."""
+    enter another room (outside the flat outline is allowed); routes are cable lines a label
+    steps aside from if it can do so nearby (HIT_ROUTE)."""
 
     def __init__(
         self,
@@ -94,6 +98,7 @@ class LabelPlacer:
         metrics: Metrics,
         frame: BaseGeometry | None = None,
         rooms: Mapping[str, BaseGeometry] | None = None,
+        routes: Sequence[BaseGeometry] = (),
     ) -> None:
         self.walls = walls
         self.frame = frame
@@ -104,6 +109,8 @@ class LabelPlacer:
         self.symbol_tree = STRtree(self.symbols)
         self.zones = list(zones)
         self.zone_tree = STRtree(self.zones)
+        self.routes = list(routes)
+        self.route_tree = STRtree(self.routes)
         self.taken: list[BaseGeometry] = []
         self.m = metrics
 
@@ -195,6 +202,8 @@ class LabelPlacer:
                 break
         if any(b.intersection(self.zones[j]).area > 0 for j in self.zone_tree.query(b)):
             cost += HIT_ZONE
+        if any(b.intersects(self.routes[j]) for j in self.route_tree.query(b)):
+            cost += HIT_ROUTE
         if self.frame is not None and not b.within(self.frame):
             cost += HIT_FRAME
         if not self.walls.is_empty:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
 
 from floorplan_engine.drawing.labels import Align, LabelPlacer, Metrics, door_swing
 from floorplan_engine.model.geometry import Vec
@@ -63,3 +63,20 @@ def test_label_prefers_own_room() -> None:
     p = placer(rooms={"a": left, "b": right})
     out = p.place(["h300 розетка"], [30.0], Vec(50, 30), Vec(-1, 0), 2.0, room="a")
     assert box(*out.rect).intersection(right).area == 0
+
+
+def test_label_steps_aside_from_a_cable_line_nearby() -> None:
+    """A cable line the view lays over the label (2026-12-05): the label moves a few steps along
+    the wall off it, without a leader."""
+    line = LineString([(0, 30), (60, 30)]).buffer(0.5)  # the socket's own cable, into the room
+    out = placer(routes=[line]).place(["h300"], [8.0], Vec(0, 30), Vec(1, 0), 2.0)
+    assert not box(*out.rect).intersects(line)
+    assert out.leader is None
+
+
+def test_label_crosses_a_cable_line_rather_than_going_far() -> None:
+    """Lines everywhere near the symbol: the label stays by it, a line crosses it, no leader."""
+    lines = [LineString([(0, y), (60, y)]).buffer(0.5) for y in range(10, 52, 2)]
+    out = placer(routes=lines).place(["h300"], [8.0], Vec(0, 30), Vec(1, 0), 2.0)
+    assert out.leader is None
+    assert out.rect[0] == 3.0
