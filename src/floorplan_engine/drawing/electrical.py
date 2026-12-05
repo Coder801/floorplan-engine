@@ -190,9 +190,10 @@ def label_placer(
     geoms: Sequence[RoomGeometry],
     symbols: Sequence[BaseGeometry],
     strips: Sequence[BaseGeometry] = (),
+    routes: Sequence[BaseGeometry] = (),
 ) -> LabelPlacer:
     """Place the sheet labels: symbols block both the label and its leader, openings and LED strips
-    block only the label."""
+    block only the label; a label steps aside from cable lines (routes) if it can nearby."""
     metrics = Metrics(
         line_h=sheet(TEXT_SMALL_MM),
         step=sheet(LINE_STEP_MM),
@@ -209,7 +210,7 @@ def label_placer(
         sheet(LABEL_BAND_MM), join_style="mitre"
     )
     rooms = {g.room.id: Polygon([v.as_tuple() for v in g.contour.vertices]) for g in geoms}
-    return LabelPlacer(walls, symbols, zones, metrics, frame, rooms)
+    return LabelPlacer(walls, symbols, zones, metrics, frame, rooms, routes)
 
 
 ALIGN = {
@@ -383,9 +384,12 @@ def draw_electrical(
     contours: dict[str, Contour],
     elec: Electrical,
     keep_off: Sequence[BaseGeometry] = (),
-) -> None:
+    routes: Sequence[BaseGeometry] = (),
+) -> list[BaseGeometry]:
     """keep_off: areas the point labels do not go on, as LED strips: the junction box squares of
-    the wiring sheet, which are white and would hide them (2026-11-18)."""
+    the wiring sheet, which are white and would hide them (2026-11-18); routes: the cable lines the
+    sockets view lays over the labels, a label steps aside from them if it can nearby
+    (2026-12-05). Returns the areas the labels took."""
     geoms_list = room_geometries(plan, contours)
     geoms = {g.room.id: g for g in geoms_list}
     for strip in elec.led_strips:
@@ -412,7 +416,7 @@ def draw_electrical(
     }
     symbols = [symbol_area(a) for a in anchors] + list(cabinet_area.values())
     strips = [strip_area(strip, geoms) for strip in elec.led_strips]
-    placer = label_placer(geoms_list, symbols, [*strips, *keep_off])
+    placer = label_placer(geoms_list, symbols, [*strips, *keep_off], routes)
     numbers = number_points(plan, elec)
     for cluster in label_clusters(elec.points):
         # Numbers and the mounting height "h=300" (decision 2026-11-28; the kind is in the
@@ -446,3 +450,4 @@ def draw_electrical(
             )
             area = cabinet_area[key]
             place_label(msp, placer, [b.name, f"{HEIGHT}{b.height:g}"], anchor, area, b.room)
+    return list(placer.taken)

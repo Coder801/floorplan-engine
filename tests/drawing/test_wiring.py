@@ -143,3 +143,38 @@ def test_to_walls_keeps_boxes_ceiling_points_and_ends_without_a_drop() -> None:
     assert _to_walls(path, {"p1": 60.0}, to_box) == list(path)
     no_drop = Run("w", "QF1", "3x1.5", False, "p1", "p2", path, 940.0, 0.0, 0.0, 0.0)
     assert _to_walls(path, {"p1": 60.0, "p2": 60.0}, no_drop) == list(path)
+
+
+def test_labels_keep_off_soft_areas_but_not_at_any_cost() -> None:
+    """The point labels of the electrical sheet (avoid): a wiring label takes another spot if it
+    has one, and still goes there when it has none, so the printed sheet loses nothing."""
+    from shapely.geometry import box
+
+    from floorplan_engine.drawing.wiring import _Labels
+
+    labels = _Labels([])
+    first, second = (Vec(0, 0), Vec(1, 0)), (Vec(0, 100), Vec(1, 0))
+    labels.avoid(box(-50, -50, 50, 50))
+    placed = labels.place("↓h1,0", [first, second])
+    assert placed is not None and placed[1] == second[0]
+    alone = _Labels([])
+    alone.avoid(box(-50, -50, 50, 50))
+    assert alone.place("↓h1,0", [first]) is not None
+
+
+def test_route_areas_split_lighting_from_the_rest() -> None:
+    """Cable lines for the point labels to keep off: the lighting sheet takes the light lines, the
+    electrical sheet the rest (route_areas)."""
+    from floorplan_engine.drawing.wiring import route_areas
+    from floorplan_engine.electrical.panel_parts import LineClass
+
+    def run(group: str, y: float) -> Run:
+        path = (Vec(0, y), Vec(1000, y))
+        return Run(group, group, "3x1.5", False, "board", group, path, 1000.0, 0.0, 0.0, 0.0)
+
+    wiring = Wiring(2700.0, False, (), (run("QF1", 0), run("QF2", 500)))
+    classes = {"QF1": LineClass("light", False), "QF2": LineClass("socket", False)}
+    light = route_areas(wiring, classes, light=True)
+    rest = route_areas(wiring, classes, light=False)
+    assert len(light) == 1 and abs(light[0].centroid.y) < 1e-6
+    assert len(rest) == 1 and abs(rest[0].centroid.y - 500) < 1e-6

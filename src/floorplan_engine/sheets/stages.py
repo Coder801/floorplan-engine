@@ -10,6 +10,7 @@ from dataclasses import replace
 from ezdxf.document import Drawing
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Modelspace, Paperspace
+from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.drawing.ceilings import ceiling_panel, fixing_bands
 from floorplan_engine.drawing.electrical import (
@@ -67,7 +68,13 @@ from floorplan_engine.drawing.schedules import (
 )
 from floorplan_engine.drawing.symbols import define_blocks
 from floorplan_engine.drawing.tables import Table, draw_table, room_schedule
-from floorplan_engine.drawing.wiring import cable_layer, draw_wiring, lay_out, wiring_notes
+from floorplan_engine.drawing.wiring import (
+    cable_layer,
+    draw_wiring,
+    lay_out,
+    route_areas,
+    wiring_notes,
+)
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
 from floorplan_engine.electrical.ceilings import ceiling_views
 from floorplan_engine.electrical.colors import group_colors
@@ -294,10 +301,14 @@ def draw_stages(
     ]
     if elec is not None:
         wiring = box_wiring(plan, contours, elec, edits)
-        # The point numbers keep off the junction boxes: white squares on the wiring sheet
+        classes = line_classes(plan, elec)
+        # The point numbers keep off the junction boxes (white squares on the wiring sheet) and
+        # off the cable lines the views lay over them (2026-12-05)
         size = sheet(BOX_SIZE_MM)
         boxes = [box_square(b.anchor, size) for b in wiring.boxes] if wiring is not None else []
-        draw_electrical(msp, plan, contours, elec, boxes)
+        routes = route_areas(wiring, classes, light=False) if wiring is not None else []
+        lit = route_areas(wiring, classes, light=True) if wiring is not None else []
+        point_labels = draw_electrical(msp, plan, contours, elec, boxes, routes)
         has_points = points_table(plan, elec) is not None
         lines = general_notes(plan, elec, build_panel(plan, elec), points_sheet=has_points)
 
@@ -314,11 +325,11 @@ def draw_stages(
                 notes=notes("electrical"),
             )
         )
-        lighting = lighting_spec(msp, plan, contours, elec)
+        lighting = lighting_spec(msp, plan, contours, elec, lit)
         if lighting is not None:
             specs.append(lighting)
         if wiring is not None:
-            draw_wiring(msp, wiring, elec, line_classes(plan, elec))
+            draw_wiring(msp, wiring, elec, classes, point_labels)
             specs.append(
                 SheetSpec(
                     "tab_wiring",
@@ -428,13 +439,17 @@ def floor_heating_spec(
 
 
 def lighting_spec(
-    msp: Modelspace, plan: Plan, contours: dict[str, Contour], elec: Electrical
+    msp: Modelspace,
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical,
+    routes: Sequence[BaseGeometry] = (),
 ) -> SheetSpec | None:
     """The "Lighting" sheet, right after electrical: switch links and the "Switches" table, a
     legend of lights only. No lights, no sheet."""
     if not any(p.type in LIGHT_TYPES for p in elec.points):
         return None
-    draw_lighting(msp, plan, contours, elec)
+    draw_lighting(msp, plan, contours, elec, routes)
     lang = plan.language
     tables: list[Panel] = []
     built = switch_table(plan, elec)

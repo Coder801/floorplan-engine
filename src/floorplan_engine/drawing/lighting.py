@@ -135,10 +135,15 @@ def chain(start: Vec, targets: Sequence[tuple[str, Vec]]) -> list[tuple[str, Vec
 
 
 def draw_lighting(
-    msp: Modelspace, plan: Plan, contours: dict[str, Contour], elec: Electrical
+    msp: Modelspace,
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical,
+    routes: Sequence[BaseGeometry] = (),
 ) -> None:
     """Switch links and light numbers on their own layers (symbols come from the electrical
-    sheet).
+    sheet). routes: the lighting cable lines the lighting view lays over the numbers, a number
+    steps aside from them if it can nearby (2026-12-05).
     """
     geoms_list = room_geometries(plan, contours)
     geoms = {g.room.id: g for g in geoms_list}
@@ -179,7 +184,7 @@ def draw_lighting(
     lights = [p for p in elec.points if is_lighting(p)]
     symbols = [symbol_area(anchors[p.id]) for p in lights]
     strips = [strip_area(s, geoms) for s in elec.led_strips]
-    placer = label_placer(geoms_list, symbols, strips)
+    placer = label_placer(geoms_list, symbols, strips, routes)
     numbers = number_points(plan, elec)
     for cluster in label_clusters(lights):
         ids = [lights[k].id for k in cluster]
