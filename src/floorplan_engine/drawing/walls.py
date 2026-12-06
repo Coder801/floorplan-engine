@@ -33,8 +33,9 @@ from floorplan_engine.model.schema import Room
 # Hatch scale at 1:50; at another sheet scale it is proportional, so the step on paper
 # stays the same
 HATCH_REF_SCALE = 50.0  # the scale the hatch scales below are given for
-HATCH_SCALE = 20.0  # ANSI31 line step 3.175 × 20 ≈ 64 mm, 1.3 mm on the sheet
-HATCH_SCALE_CROSS = 30.0  # ANSI37 net step ≈ 95 mm, 1.9 mm on the sheet: two directions, sparser
+HATCH_SCALE = 24.0  # ANSI31 line step 3.175 × 24 ≈ 76 mm, 1.5 mm on the sheet
+HATCH_SCALE_CROSS = 36.0  # ANSI37 net step ≈ 114 mm, 2.3 mm on the sheet: two directions, sparser
+HATCH_LINEWEIGHT = 35  # hatch lines 0.35 mm (DXF hundredths of a mm)
 WHITE = 0xFFFFFF
 HATCH_ORANGE = 0xFF7F00  # wall hatch lines, as in the reference sets
 
@@ -220,7 +221,13 @@ def wall_fill(
     rings = [list(area.exterior.coords)[:-1], *(list(r.coords)[:-1] for r in area.interiors)]
     solid = layout.add_hatch(dxfattribs={"layer": A_WALL.name, "true_color": style.fill})
     solid.set_solid_fill(rgb=RGB.from_hex(f"#{style.fill:06x}"))
-    pattern = layout.add_hatch(dxfattribs={"layer": A_WALL.name, "true_color": style.color})
+    pattern = layout.add_hatch(
+        dxfattribs={
+            "layer": A_WALL.name,
+            "true_color": style.color,
+            "lineweight": HATCH_LINEWEIGHT,
+        }
+    )
     pattern.set_pattern_fill(style.pattern, scale=style.scale * scale / HATCH_REF_SCALE)
     for hatch in (solid, pattern):
         hatch.paths.add_polyline_path(rings[0], is_closed=True)
