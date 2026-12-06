@@ -4,3 +4,4 @@ dist/
 src/**/*.module.scss.d.ts
 coverage/
 storybook-static/
+shots/
