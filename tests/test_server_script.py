@@ -439,3 +439,26 @@ def test_main_studio_prices(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(server, "studio_prices", lambda **kw: seen.update(kw))
     assert server.main(["studio-prices", "--yes"]) == 0
     assert seen == {"yes": True}
+
+
+def test_studio_prices_bring_the_core_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Decision 2026-12-05: the core studio's list comes too (projects/prices.core.yaml), one ssh;
+    a core file the server no longer gives is removed — a stale layer would skew folder builds."""
+    path = _studio(tmp_path, monkeypatch, "items: {}\n")
+    core = path.parent / "prices.core.yaml"
+    calls: list[str] = []
+
+    def remote(script: str, capture: bool = False) -> str:
+        calls.append(script)
+        own, base = (base64.b64encode(t.encode()).decode("ascii") for t in served)
+        nxt = server.FILE_NEXT
+        return f"{server.FILE_START}\n{own}\n{nxt}\n{base}\n{nxt}\n{server.FILE_END}\n"
+
+    monkeypatch.setattr(server, "remote", remote)
+    served = ("items: {}\n", "items:\n  work.chase: 150\n")
+    server.studio_prices(yes=True)
+    assert core.read_text(encoding="utf-8") == "items:\n  work.chase: 150\n"
+    assert len(calls) == 1 and "prices.core.yaml" in calls[0]
+    served = ("items: {}\n", "")
+    server.studio_prices(yes=True)
+    assert not core.exists() and path.read_text(encoding="utf-8") == "items: {}\n"
