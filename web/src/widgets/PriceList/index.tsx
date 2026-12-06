@@ -7,9 +7,14 @@
 // a project's own list changes only the keys it names. Above the tables — how wires
 // are joined in the flush boxes of switches (splice: Wago clamps or crimping), saved with the
 // prices by the same button.
+// Inheritance (decision 2026-12-05): a studio list holds only the prices it changed; a row without
+// an own price takes the core studio's price (base, Shtroba) and shows it muted, "as in Shtroba".
+// Typing makes the price the studio's own; an own price unlike the base can be returned to it
+// (an empty field — null on save). The core studio's own page says its prices are the base.
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { shortDate } from "@/shared/access";
 import { getPrices, savePrices } from "@/shared/api";
 import { cx } from "@/shared/cx";
 import { locale } from "@/shared/i18n";
@@ -28,6 +33,8 @@ import css from "./PriceList.module.scss";
 // Prices with kopecks; the currency is in the column heading
 const money = (v: number) => moneyText(v, "", locale());
 const SPLICE: SpliceMethod[] = ["wago", "crimp"];
+// The core studio's name when the server sent rows with base but no list header
+const CORE_NAME = "Shtroba";
 
 // onDirty — whether there are unsaved prices (the settings page asks before leaving)
 export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
@@ -80,18 +87,47 @@ export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
   // An older server sends works only, without kind
   const works = data?.rows.filter((r) => (r.kind ?? "work") === "work") ?? [];
   const materials = data?.rows.filter((r) => r.kind === "material") ?? [];
+  const coreName = data?.base?.name || CORE_NAME;
+  // The own price with the edits: a typed field, else the saved one; null — none (inherits the
+  // base, if any); undefined — a wrong number typed
+  const ownOf = (r: PriceRow) => (r.key in draft ? parseMoney(draft[r.key]) : r.price);
+  // The price the estimate takes: own, else the core studio's; null — none
+  const effective = (r: PriceRow) => {
+    const own = r.key in changes ? changes[r.key] : r.price;
+    return own ?? r.base ?? null;
+  };
 
-  // The studio price cell: an input for the studio, the number for others; no own price — "—"
-  // (the estimate leaves the item out of the total)
+  // The studio price cell: an input for the studio, the number for others. No own price — the
+  // core studio's price muted, "as in Shtroba"; nothing at all — "—" (the estimate leaves the
+  // item out of the total). An own price unlike the base: "own" and a way back to the base
   const priceCell = (r: PriceRow) => {
+    const base = r.base ?? null;
+    const own = ownOf(r);
+    const inherits = own === null && base !== null;
+    const overridden = typeof own === "number" && base !== null && own !== base;
     const value = draft[r.key] ?? amountText(r.price, locale());
     return (
       <td className={css.num}>
-        {data?.editable ? (
-          <input className={css.input} inputMode="decimal" value={value} aria-label={t("prices.priceOf", { name: name(r) })}
-                 placeholder="—"
-                 onChange={(e) => edit(r.key, e.target.value)} onBlur={() => tidy(r)} />
-        ) : r.price !== null ? money(r.price) : "—"}
+        <div className={css.priceCell}>
+          {data?.editable ? (
+            <input className={css.input} inputMode="decimal" value={value} aria-label={t("prices.priceOf", { name: name(r) })}
+                   placeholder={base !== null ? amountText(base, locale()) : "—"}
+                   onChange={(e) => edit(r.key, e.target.value)} onBlur={() => tidy(r)} />
+          ) : r.price !== null ? money(r.price) : base !== null ? <span className="muted">{money(base)}</span> : "—"}
+          {inherits && <span className={css.mark}>{t("prices.inherited", { name: coreName })}</span>}
+          {overridden && (
+            <span className={css.mark}>
+              {t("prices.own")}
+              {data?.editable && (
+                <button type="button" className={css.take} onClick={() => edit(r.key, "")}
+                        title={t("prices.toBaseNote", { name: coreName, price: money(base!) })}
+                        aria-label={t("prices.toBaseNote", { name: coreName, price: money(base!) })}>
+                  {t("prices.toBase")}
+                </button>
+              )}
+            </span>
+          )}
+        </div>
       </td>
     );
   };
@@ -102,6 +138,14 @@ export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
         <header className={css.head}>
           <Heading level={2} size="title" id="prices-title">{t("prices.title")}</Heading>
           <Text tone="muted">{t("prices.lead", { region: market?.region ?? "" })}</Text>
+          {data?.core && <Text size="small" tone="muted">{t("prices.coreNote")}</Text>}
+          {!data?.core && data?.base && (
+            <Text size="small" tone="muted">
+              {data.base.date
+                ? t("prices.baseNote", { name: data.base.name, date: shortDate(data.base.date, lng) })
+                : t("prices.baseNoteUndated", { name: data.base.name })}
+            </Text>
+          )}
         </header>
 
         {error && <ErrorState>{error}</ErrorState>}
@@ -131,7 +175,7 @@ export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
               </thead>
               <tbody>
                 {works.map((r) => {
-                  const current = r.key in changes ? changes[r.key] : r.price;
+                  const current = effective(r);
                   const dev = deviation(current, r.market?.median);
                   const shown = open === r.key && r.market;
                   return (

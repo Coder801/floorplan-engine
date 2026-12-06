@@ -373,6 +373,10 @@ export const en: Messages = {
     places: { below: "cheaper than all lists", low: "in the market's lower quarter", mid: "in the market's middle half", high: "in the market's upper quarter", above: "dearer than all lists" },
     invalid: "A price is a number not below 0", saved: "Saved to the studio price list — estimates are recalculated at the build",
     reset: "Reset", save: "Save", saving: "Saving…",
+    inherited: "as in {{name}}", own: "own", toBase: "use base", toBaseNote: "Return to the {{name}} price: {{price}}",
+    baseNote: "This list is based on the {{name}} prices of {{date}}: items without an own price take them and follow their changes. An own price replaces the base one.",
+    baseNoteUndated: "This list is based on the {{name}} prices: items without an own price take them and follow their changes. An own price replaces the base one.",
+    coreNote: "These are the base prices: every studio without its own price takes them, and so do “My renovation” estimates.",
     splice: {
       title: "Joints in switch flush boxes", wago: "Wago clamps", crimp: "Crimping",
       hint: "Changes the flush box joint work and its price in the estimate, and the estimate note. Looped sockets are not affected: they use jumpers through the double terminals. Estimates are recalculated at the next build.",
