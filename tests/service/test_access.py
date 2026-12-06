@@ -367,3 +367,23 @@ def test_same_name_in_two_studios(db: Session) -> None:
     with pytest.raises(acc.AccessError, match="несколько"):
         acc.project_by_slug(db, "kv1")
     assert acc.project_by_slug(db, "kv1", acc.own_studio(db, b)) is pb
+
+
+def test_one_core_studio(db: Session) -> None:
+    """Decision 2026-12-05: one core studio at a time (its price list is the base of the others);
+    a new one takes over, "Мой ремонт" cannot be it; the database refuses a second one too."""
+    a = acc.register_firm(db, user(db, "a"), "А", "electric")
+    b = acc.register_firm(db, user(db, "b"), "Б", "design")
+    assert acc.core_studio(db) is None
+    acc.set_core(db, a)
+    acc.set_core(db, a)  # again: nothing changes
+    assert acc.core_studio(db) is a
+    acc.set_core(db, b)
+    assert acc.core_studio(db) is b and a.core is False
+    flat = acc.user_space(db, user(db, "flat", "client"))
+    assert flat is not None
+    with pytest.raises(acc.AccessError, match="главной может быть только студия"):
+        acc.set_core(db, flat)
+    a.core = True
+    with pytest.raises(IntegrityError):
+        db.flush()

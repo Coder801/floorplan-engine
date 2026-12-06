@@ -31,6 +31,8 @@ projects/*/out/artifact/
 projects/prices.yaml
 projects/studio.yaml
 projects/*/prices.yaml
+projects/prices.core.yaml
+projects/*/prices.core.yaml
 
 # Claude Code agent worktrees
 .claude/worktrees/

@@ -260,13 +260,21 @@ def test_migration_fills_the_tables(pg: Engine, tmp_path: Path) -> None:
     try:
         with Session(pg) as db:
             # Only the columns 0016 has: the model of today has more (project.services, 0018)
-            pid = uuid.uuid4()
+            # studio too: the model has studio.core (0026)
+            pid, sid = uuid.uuid4(), uuid.uuid4()
+            db.execute(
+                text(
+                    "INSERT INTO studio (id, name, kind, city, phone, created_at)"
+                    " VALUES (:s, 'С', 'studio', '', '', now())"
+                ),
+                {"s": sid},
+            )
             db.execute(
                 text(
                     "INSERT INTO project (id, studio_id, name, state, message, round, created_at,"
                     " updated_at) VALUES (:id, :s, 'Кв', 'created', '', 0, now(), now())"
                 ),
-                {"id": pid, "s": repo.create_studio(db, "С").id},
+                {"id": pid, "s": sid},
             )
             for number, answers in ((1, ANSWERS), (2, "answers:\n  q1: 160\n")):
                 db.execute(

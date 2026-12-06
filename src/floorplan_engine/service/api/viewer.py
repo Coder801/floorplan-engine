@@ -388,7 +388,8 @@ def _edit_routes(
 
 def _price_routes(app: FastAPI, root: Path, studio_dir: Callable[[Request], Path]) -> None:
     """The studio price page, read only: the price list lives in the database (decision
-    2026-11-27), here its working copy is shown (prices.yaml from `studio pull`)."""
+    2026-11-27), here its working copy is shown (prices.yaml from `studio pull`, over the core
+    studio's prices.core.yaml if it lies next to it)."""
 
     @app.get("/api/prices")
     def prices(request: Request) -> dict[str, Any]:

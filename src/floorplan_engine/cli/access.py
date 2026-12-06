@@ -1,4 +1,5 @@
-"""Group `access`: tying a project folder to the database, invitations, access codes."""
+"""Group `access`: tying a project folder to the database, invitations, access codes, the core
+studio."""
 
 from __future__ import annotations
 
@@ -8,7 +9,14 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from floorplan_engine.cli.common import ProjectArg, database, exit_on, fail, find_project
+from floorplan_engine.cli.common import (
+    ProjectArg,
+    database,
+    exit_on,
+    fail,
+    find_project,
+    owner_studio,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -16,7 +24,8 @@ if TYPE_CHECKING:
     from floorplan_engine.service.db.models import Project
 
 access_app = typer.Typer(
-    help="Доступ к проектам просмотра: связь папки с базой, приглашения, коды доступа."
+    help="Доступ к проектам просмотра: связь папки с базой, приглашения, коды доступа, главная "
+    "студия."
 )
 
 
@@ -149,3 +158,28 @@ def access_revoke_code(
             row = access_codes.revoke_code(db, target, code_id)
         db.commit()
     typer.echo(f"Код {str(row.id)[:8]} отозван")
+
+
+@access_app.command("core")
+def access_core(
+    owner: Annotated[
+        str | None,
+        typer.Option(help="Почта или телефон владельца студии; нет — показать главную студию"),
+    ] = None,
+) -> None:
+    """Главная студия: её прайс — основа прайсов остальных студий (ключ, которого у студии нет,
+    берётся из него) и единственный прайс «Моего ремонта». С --owner — сделать главной студию
+    владельца (прежняя перестаёт ею быть); без — показать, какая главная сейчас."""
+    from floorplan_engine.service.db import access as acc
+
+    with database() as db:
+        if owner is None:
+            core = acc.core_studio(db)
+            typer.echo(f"Главная студия — «{core.name}»" if core else "Главной студии нет")
+            return
+        studio = owner_studio(db, owner)
+        assert studio is not None
+        with exit_on(acc.AccessError):
+            acc.set_core(db, studio)
+        db.commit()
+    typer.echo(f"Главная студия — «{studio.name}»")

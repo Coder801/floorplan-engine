@@ -125,9 +125,10 @@ classDiagram
         log: кто, когда
     }
     class Studio {
-        studio.yaml, prices.yaml
+        studio.yaml, prices.yaml, prices.core.yaml
         организация, стадия, подписи
         прайс работ и материалов
+        поверх прайса главной студии
     }
     Electrical ..> Plan : points.wall → walls.id
     Electrical ..> Electrical : cables.from, to → points.id

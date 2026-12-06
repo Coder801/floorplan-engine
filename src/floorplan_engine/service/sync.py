@@ -10,9 +10,9 @@
 - The folder remembers where it came from in a hidden `.shtroba.yaml` (project id and version):
   push refuses if the database got a newer version meanwhile (an answer on the server — pull
   first), pull refuses to overwrite local edits that were never pushed (unless forced).
-- Studio files next to the projects (prices.yaml, studio.yaml): only pull_studio — working copies
-  for a folder build; the database is their only truth (decision 2026-11-27), nothing reads
-  them back into it.
+- Studio files next to the projects (prices.yaml, prices.core.yaml, studio.yaml): only
+  pull_studio — working copies for a folder build; the database is their only truth (decision
+  2026-11-27), nothing reads them back into it.
 
 Functions take an open Session and do not commit.
 """
@@ -28,7 +28,7 @@ import yaml
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from floorplan_engine.electrical.price_list import PRICES_FILE, cents_items
+from floorplan_engine.electrical.price_list import CORE_PRICES_FILE, PRICES_FILE, cents_items
 from floorplan_engine.pipeline import OUT_DIR
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.db import access as acc
@@ -349,11 +349,16 @@ def pull(
 
 
 def pull_studio(session: Session, studio: Studio, root: Path) -> list[str]:
-    """The studio's price list and profile → root/prices.yaml and root/studio.yaml."""
+    """The studio's price list and profile → root/prices.yaml and root/studio.yaml, the core
+    studio's list under it → root/prices.core.yaml (not for the core studio itself): a folder
+    build then prices as the database one. No core list for this studio — a prices.core.yaml left
+    in root is removed, so a stale one does not stay a price layer."""
     root.mkdir(parents=True, exist_ok=True)
     files = ps.studio_files(session, studio.id)
     for name, text in files.items():
         (root / name).write_text(text, "utf-8")
+    if CORE_PRICES_FILE not in files:
+        (root / CORE_PRICES_FILE).unlink(missing_ok=True)
     return sorted(files)
 
 
@@ -361,7 +366,7 @@ def ensure_owner(session: Session, owner: str, firm: str = "Shtroba") -> Studio:
     """The studio of the projects' owner (SHTROBA_OWNER: an e-mail or a phone "+380…"), created if
     there is none: a user with that e-mail or phone and their firm. When the owner later logs in
     with Google (the same confirmed e-mail) or Telegram (the same phone), it is the same user
-    (access.oauth_login)."""
+    (access.oauth_login). With no core studio yet, the owner's firm becomes it (access.set_core)."""
     value = owner.strip()
     phone = tg.normalize_phone(value) if tg.is_phone(value) else None
     email = None if phone else value.lower()
@@ -378,4 +383,6 @@ def ensure_owner(session: Session, owner: str, firm: str = "Shtroba") -> Studio:
     studio = acc.own_studio(session, user)
     if studio is None:
         studio = acc.register_firm(session, user, firm, "electric")
+    if studio.kind == "studio" and acc.core_studio(session) is None:
+        acc.set_core(session, studio, user)  # the operator's prices are the base (2026-12-05)
     return studio

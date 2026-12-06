@@ -113,3 +113,23 @@ def find_project(db: Session, key: str, studio: Studio | None = None) -> Project
         if project is None:
             project = acc.project_by_slug(db, key, studio)
     return project
+
+
+def owner_studio(db: Session, owner: str | None) -> Studio | None:
+    """The studio of its owner by e-mail or phone; None without --owner; exit with a hint if there
+    is none."""
+    from sqlalchemy import func, or_, select
+
+    from floorplan_engine.service.db import access as acc
+    from floorplan_engine.service.db.models import AppUser
+
+    if owner is None:
+        return None
+    key = owner.strip().lower()
+    user = db.scalar(
+        select(AppUser).where(or_(func.lower(AppUser.email) == key, AppUser.phone == key))
+    )
+    studio = acc.own_studio(db, user) if user is not None else None
+    if studio is None:
+        fail(f"Нет студии у {owner} — пусть войдёт и выберет тип")
+    return studio

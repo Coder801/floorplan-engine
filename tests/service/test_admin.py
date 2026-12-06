@@ -217,7 +217,8 @@ def test_clients_of_three_kinds(auth: Auth, tmp_path: Path) -> None:
 
 def test_studio_detail_shows_prices_and_profile(auth: Auth, tmp_path: Path) -> None:
     """The studio card shows its price list as written and its profile, read-only; a studio
-    without them gets null text and null profile."""
+    without them gets null text and null profile. The core studio is marked; the others name it
+    as the base their prices fall back to (decision 2026-12-05)."""
     owner, other = _login(auth, "owner"), _login(auth, "other")
     with auth.db() as db:
         o, x = acc.session_user(db, owner), acc.session_user(db, other)
@@ -227,10 +228,17 @@ def test_studio_detail_shows_prices_and_profile(auth: Auth, tmp_path: Path) -> N
         sync.put_price_list(db, {"studio_id": firm.id}, "currency: грн\nitems:\n  work.chase: 5\n")
         db.add(StudioProfile(studio_id=firm.id, organization="ООО Искра", stage="Р"))
         firm_id = str(firm.id)
+        acc.set_core(db, firm)
     boss = _client(auth, tmp_path, _login(auth, "boss"))
     detail = boss.get(f"/api/admin/studios/{firm_id}").json()
     assert detail["prices"]["text"] == "currency: грн\nitems:\n  work.chase: 5\n"
     assert detail["prices"]["updated"] is not None
     assert detail["profile"] == {"organization": "ООО Искра", "stage": "Р", "signatures": []}
     empty = boss.get(f"/api/admin/studios/{bare}").json()
-    assert empty["prices"] == {"text": None, "updated": None} and empty["profile"] is None
+    assert empty["prices"] == {
+        "text": None,
+        "updated": None,
+        "base": {"id": firm_id, "name": "Искра"},
+    }
+    assert empty["profile"] is None and empty["core"] is False
+    assert detail["core"] is True and detail["prices"]["base"] is None

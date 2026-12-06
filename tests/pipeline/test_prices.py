@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from floorplan_engine.pipeline import find_prices, load_price_layers
-from floorplan_engine.pipeline.prices import price_page, save_prices
+from floorplan_engine.pipeline.prices import price_files, price_page, save_prices
 
 
 def test_studio_prices_used_when_project_has_none(tmp_path: Path) -> None:
@@ -150,3 +150,61 @@ def test_plumbing_items_on_the_price_page(tmp_path: Path) -> None:
     assert "work.wall_hole: 140" in text and "sewer.pipe50: 90" in text
     (bad,) = save_prices(tmp_path, {"items": {"work.wall_hole": -1}})
     assert bad.path == "items.work.wall_hole"
+
+
+def test_core_list_is_the_bottom_layer(tmp_path: Path) -> None:
+    """Decision 2026-12-05: prices.core.yaml (the core studio's list) lies under the studio list;
+    a key the studio does not name comes from it, the project list stays on top; head fields
+    inherit the same way. Without a studio list the core one alone prices the estimate."""
+    project = tmp_path / "kv"
+    project.mkdir()
+    (tmp_path / "prices.core.yaml").write_text(
+        'date: "2026-12"\nsplice: crimp\nitems:\n  work.cable: 40\n  work.chase: 150\n', "utf-8"
+    )
+    assert find_prices(project) == tmp_path / "prices.core.yaml"
+    core, issues = load_price_layers(project)
+    assert issues == [] and core is not None and core.items == {"work.cable": 40, "work.chase": 150}
+    (tmp_path / "prices.yaml").write_text("items:\n  work.chase: 170\n", "utf-8")
+    (project / "prices.yaml").write_text("items:\n  work.cable: 45\n", "utf-8")
+    assert price_files(project) == [
+        tmp_path / "prices.core.yaml",
+        tmp_path / "prices.yaml",
+        project / "prices.yaml",
+    ]
+    merged, issues = load_price_layers(project)
+    assert issues == [] and merged is not None
+    assert merged.items == {"work.cable": 45, "work.chase": 170}
+    assert (merged.splice, merged.date) == ("crimp", "2026-12")  # nobody above sets them
+    (tmp_path / "prices.core.yaml").write_text("items:\n  no.such: 1\n", "utf-8")
+    broken, issues = load_price_layers(project)
+    assert broken is None and issues[0].file == "prices.core.yaml"
+
+
+def test_price_page_shows_own_price_over_the_core_one(tmp_path: Path) -> None:
+    """A row keeps the studio's own price and the core one as "base"; a key with a parameter the
+    core list names is a row too; core=True (the core studio's own page) reads no base."""
+    (tmp_path / "prices.core.yaml").write_text(
+        'date: "2026-12-01"\nsplice: crimp\nitems:\n  work.chase: 150\n  socket_box: 20\n'
+        "  cable.3x1.5:\n    price: 30\n    name: ВВГнг 3x1.5\n",
+        "utf-8",
+    )
+    (tmp_path / "prices.yaml").write_text(
+        'date: "2026-12-03"\nitems:\n  work.chase: 170\n', "utf-8"
+    )
+    page = price_page(tmp_path, core_name="Shtroba")
+    rows = {r["key"]: r for r in page["rows"]}
+    assert (rows["work.chase"]["price"], rows["work.chase"]["base"]) == (170, 150)
+    assert (rows["socket_box"]["price"], rows["socket_box"]["base"]) == (None, 20)
+    assert rows["cable.3x1.5"]["name"]["ru"] == "ВВГнг 3x1.5" and rows["cable.3x1.5"]["base"] == 30
+    assert page["core"] is False and page["base"] == {"name": "Shtroba", "date": "2026-12-01"}
+    assert page["date"] == "2026-12-03" and page["splice"] == "crimp"  # splice inherits
+    assert price_page(tmp_path)["base"]["name"] == "Главная студия"
+    own = price_page(tmp_path, core=True)
+    assert own["core"] is True and own["base"] is None and own["splice"] == "wago"
+    assert {r["key"]: r["base"] for r in own["rows"]}["work.chase"] is None
+    assert "cable.3x1.5" not in {r["key"] for r in own["rows"]}
+    # Saving touches only the studio's own file: None removes its price, the core one shows
+    assert save_prices(tmp_path, {"items": {"work.chase": None}}) == []
+    rows = {r["key"]: r for r in price_page(tmp_path)["rows"]}
+    assert (rows["work.chase"]["price"], rows["work.chase"]["base"]) == (None, 150)
+    assert "work.chase" in (tmp_path / "prices.core.yaml").read_text("utf-8")

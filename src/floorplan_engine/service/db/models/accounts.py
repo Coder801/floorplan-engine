@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -31,6 +32,10 @@ class Studio(Base):
     owner (`personal`, one project). The access boundary is the studio."""
 
     __tablename__ = "studio"
+    # At most one core studio (decision 2026-12-05)
+    __table_args__ = (
+        Index("uq_studio_one_core", "core", unique=True, postgresql_where=text("core")),
+    )
     id: Mapped[uuid.UUID] = _id()
     name: Mapped[str] = mapped_column(String(200))
     kind: Mapped[str] = mapped_column(String(20), default="studio")  # studio | personal | unowned
@@ -41,6 +46,9 @@ class Studio(Base):
     # Folder of the studio's projects in the viewer root (access.studio_folder): None — its own
     # folder named by id, "" — the root itself (the operator's projects/, access.claim_root)
     folder: Mapped[str | None] = mapped_column(String(100))
+    # The core studio (the operator's, decision 2026-12-05): its price list is the base layer of
+    # every other studio's and the only one of "Мой ремонт" (access.core_studio, set_core)
+    core: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created()
     profile: Mapped[StudioProfile | None] = relationship(back_populates="studio")
     projects: Mapped[list[Project]] = relationship(back_populates="studio")
