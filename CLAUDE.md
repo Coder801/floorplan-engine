@@ -30,6 +30,7 @@ uv run floorplan-engine view                                 # только API 
 uv run floorplan-engine access link projects/<имя> --owner <email>  # связать папку с базой (вход)
 uv run floorplan-engine access invite projects/<имя> --role client  # ссылка-приглашение
 uv run floorplan-engine access code projects/<имя> --label "Иван" [--role client_code]  # код доступа без учётки: просмотр или заказчик — настраивает проект (codes, revoke-code)
+uv run floorplan-engine access core [--owner <email>]       # главная студия: её прайс — основа прайсов остальных студий и «Моего ремонта»; без --owner — показать
 uv run floorplan-engine project push projects/<имя> [--owner <email>]   # папку — в базу: новая версия модели, исходники, сборка (правда — база)
 uv run floorplan-engine project pull <имя> [--to projects] [--force]    # из базы — в папку: модель, исходники, out/ последней сборки
 uv run floorplan-engine project build [<имя>…] [--owner <email> | --all]  # пересобрать из базы текущим кодом: модель не меняется, без имён — все проекты студии или базы
@@ -37,6 +38,8 @@ uv run floorplan-engine project import projects --owner <email>         # пер
 cd web && npm install && npm run dev                    # только страница просмотра (API — view)
 cd web && npm run build                                 # сборка фронта в web/dist (выкладка — README в web/)
 cd web && npm run storybook                          # Storybook: компоненты по отдельности, http://127.0.0.1:6006
+uv run python scripts/showcase.py projects/<имя>          # фикстура витрины Storybook (кадры лендинга) из out/project.epd, без штампа с адресом
+cd web && npm run shots -- --out <папка> [--lang uk,ru,en]  # кадры лендинга из витрины: план, 3D, смета (правки — web/src/pages/Showcase/content.ts)
 cd web && npm run check && npm test                     # типы TypeScript и тесты фронта (vitest); покрытие — npm run coverage
 cd admin && npm install && npm run dev                  # админка платформы http://127.0.0.1:5174/admin/ (API — view, вход — в просмотре)
 uv run floorplan-engine analyze projects/<имя>               # LLM-анализ source/ → YAML (подписка)
@@ -50,7 +53,7 @@ TEST_REQUIRE_DB=1 uv run pytest --cov && uv run mypy && uv run ruff check . && u
 uv run python scripts/flow.py feature <имя> | integrate | release [--dry-run]  # ветки и релиз: develop → feature → develop → main (docs/development.md)
 uv run python scripts/flow.py ship [--increment patch] [--no-backup|--no-rebuild|--no-local]  # всё после /commit: вливание, проверки, релиз, бэкап при миграции, пуш, пересборка на сервере и локально
 uv run python scripts/check_rules.py [<имя>…] [--neighbours]  # правила монтажа готовой проводки кодом: стены, отверстия, коробки, слаботочка, спуски (код 1 — нарушение)
-uv run python scripts/server.py check | rebuild [имена] [--wait] | send <проект> room.yaml | studio-prices [--yes] | backup  # боевой сервер через railway ssh; studio-prices — прайс студии с сервера в projects/prices.yaml (рабочая копия, обратно не шлётся); backup — база и файлы в ~/shtroba-backups
+uv run python scripts/server.py check | rebuild [имена] [--wait] | send <проект> room.yaml | studio-prices [--yes] | backup  # боевой сервер через railway ssh; studio-prices — прайс студии с сервера в projects/prices.yaml и прайс главной студии в projects/prices.core.yaml (рабочая копия, обратно не шлётся); backup — база и файлы в ~/shtroba-backups
 ```
 
 Slash-команды: `/plan`, `/electrical`, `/check`, `/review`, `/commit`, `/release` (в `.claude/commands/`).
