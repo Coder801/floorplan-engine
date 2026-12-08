@@ -1,0 +1,47 @@
+{
+  "project": "Демо-квартира, 2 кімнати",
+  "answers_digest": "44136fa355b3678a",
+  "stages": [
+    {
+      "stage": "plan",
+      "status": "ready",
+      "builds": true,
+      "reason": "",
+      "weight": 0,
+      "questions": []
+    },
+    {
+      "stage": "electrical",
+      "status": "ready",
+      "builds": true,
+      "reason": "",
+      "weight": 0,
+      "questions": []
+    },
+    {
+      "stage": "furniture",
+      "status": "absent",
+      "builds": false,
+      "reason": "демо: меблів немає",
+      "weight": 0,
+      "questions": []
+    },
+    {
+      "stage": "plumbing",
+      "status": "absent",
+      "builds": false,
+      "reason": "демо: тільки електрика",
+      "weight": 0,
+      "questions": []
+    }
+  ],
+  "questions": [],
+  "issues": [
+    {
+      "file": "electrical.yaml",
+      "path": "panel",
+      "severity": "warning",
+      "message": "Марок кабелей в модели нет (4 групп): приняты типовые, помечены * — если проложен другой кабель, задайте его в cables"
+    }
+  ]
+}

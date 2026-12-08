@@ -1,0 +1,16 @@
+kind,room,wall,offset_mm,length_m,cables,width,route,circuit,points
+point,bath,w3,1464,1.60,1,narrow,ceiling,power,bath_socket_1
+point,bedroom,w2,1186,1.80,1,narrow,ceiling,power,bedroom_switch_1
+point,bedroom,w3,1336,2.40,1,narrow,ceiling,power,bedroom_socket_1
+point,bedroom,w3,3336,2.40,1,narrow,ceiling,power,bedroom_socket_2
+point,hall,w1,2064,1.80,1,narrow,ceiling,power,hall_switch_1
+point,hall,w3,1614,1.80,1,narrow,ceiling,power,hall_switch_2
+point,kitchen,w2,1129,1.60,1,narrow,ceiling,power,kitchen_socket_1
+point,kitchen,w2,2564,2.40,1,narrow,ceiling,power,kitchen_socket_2
+point,kitchen,w3,2014,1.80,1,narrow,ceiling,power,kitchen_switch_1
+point,living,w1,2329,2.40,1,narrow,ceiling,power,living_socket_1
+point,living,w2,3014,1.80,1,narrow,ceiling,power,living_switch_1
+point,living,w3,2471,2.40,1,narrow,ceiling,power,living_socket_2
+board,hall,w1,2550,1.00,4,wide,ceiling,power,
+board,hall,w1,2550,1.00,4,wide,ceiling,power,
+board,hall,w1,2550,1.00,1,narrow,ceiling,power,

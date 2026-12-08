@@ -1,0 +1,30 @@
+# Демо-квартира: мінімум точок для скриншотів лендингу. Усі місця й висоти вигадані (тестовий проєкт).
+# Груп у джерелі немає — розкладка mode: economy (найменше автоматів):
+# QF1 — усе світло (і санвузла); QF2 — розетки кухні; QF3 — решта розеток; QF4 — розетка санвузла (ПЗВ).
+units: mm
+mode: economy
+board: { room: hall, wall: w1, offset: 2550, height: 1700, width: 300 }   # біля входу
+panel: { phases: 1, input: 40, backup: none, master: false }   # демо: одна фаза, ввід 40 А, без резерву і майстер-вимикача
+points:
+  # --- Передпокій
+  - { id: hall_light_1, room: hall, ceiling: [1200, 1500], type: light, group: QF1 }
+  - { id: hall_switch_1, room: hall, wall: w1, offset: 2100, type: switch, height: 900, controls: [hall_light_1], group: QF1 }
+  - { id: hall_switch_2, room: hall, wall: w3, offset: 1650, type: switch, height: 900, note: "світло санвузла", controls: [bath_light_1], group: QF1 }
+  # --- Кухня
+  - { id: kitchen_light_1, room: kitchen, ceiling: [1500, 1500], type: light, group: QF1 }
+  - { id: kitchen_switch_1, room: kitchen, wall: w3, offset: 2050, type: switch, height: 900, controls: [kitchen_light_1], group: QF1 }
+  - { id: kitchen_socket_1, room: kitchen, wall: w2, offset: 1200, type: socket, height: 1100, count: 2, note: "стільниця", group: QF2 }
+  - { id: kitchen_socket_2, room: kitchen, wall: w2, offset: 2600, type: socket, height: 300, note: "холодильник", group: QF2 }
+  # --- Вітальня
+  - { id: living_light_1, room: living, ceiling: [2100, 2400], type: light, group: QF1 }
+  - { id: living_switch_1, room: living, wall: w2, offset: 3050, type: switch, height: 900, controls: [living_light_1], group: QF1 }
+  - { id: living_socket_1, room: living, wall: w1, offset: 2400, type: socket, height: 300, count: 2, note: "ТВ", group: QF3 }
+  - { id: living_socket_2, room: living, wall: w3, offset: 2400, type: socket, height: 300, count: 2, group: QF3 }
+  # --- Спальня
+  - { id: bedroom_light_1, room: bedroom, ceiling: [1650, 2400], type: light, group: QF1 }
+  - { id: bedroom_switch_1, room: bedroom, wall: w2, offset: 1150, type: switch, height: 900, controls: [bedroom_light_1], group: QF1 }
+  - { id: bedroom_socket_1, room: bedroom, wall: w3, offset: 1300, type: socket, height: 300, group: QF3 }
+  - { id: bedroom_socket_2, room: bedroom, wall: w3, offset: 3300, type: socket, height: 300, group: QF3 }
+  # --- Санвузол
+  - { id: bath_light_1, room: bath, ceiling: [990, 1500], type: light, group: QF1 }
+  - { id: bath_socket_1, room: bath, wall: w3, offset: 1500, type: socket, height: 1100, note: "умивальник", group: QF4 }
