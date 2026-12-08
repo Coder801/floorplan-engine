@@ -53,9 +53,20 @@ describe("Threads", () => {
     expect(await screen.findByText("ждут вашего ответа")).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).toBeNull();
     const row = screen.getByRole("button", { name: /Где будет телевизор/ });
-    expect(row).toHaveTextContent("ждёт вас");
+    // Every live row waits for the client: the badge would tell nothing apart
+    expect(row).not.toHaveTextContent("ждёт вас");
     await userEvent.click(row);
     expect(await screen.findByRole("textbox", { name: "Сообщение" })).toBeInTheDocument();
+  });
+
+  it("question ids only in the engineering interface", async () => {
+    stubApi({ [`GET ${T}`]: listOf(THREADS) });
+    const { unmount } = setup(STUDIO);
+    const first = await screen.findByRole("button", { name: /Где будет телевизор в гостиной/ });
+    expect(first.textContent).toMatch(/ · q\d+/);
+    unmount();
+    setup(STUDIO, { ids: false });
+    expect((await screen.findByRole("button", { name: /Где будет телевизор в гостиной/ })).textContent).not.toMatch(/ · q\d+/);
   });
 
   it("the question panel adds its form above the feed of an opened thread", async () => {

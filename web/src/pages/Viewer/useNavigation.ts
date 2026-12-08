@@ -95,13 +95,13 @@ export function useNavigation({ pages, sheet, mode, hasLow, source, estimate, in
   // A section opens where it was left (the open tab), else on its first tab
   const openSection = (s: Section) => openTab(s === section && tab ? tab : s.tabs[0]);
   // (floor heating stands among the views, before "Wiring": shared/domains.ts BEFORE_VIEW; until
-  // its release it is greyed out and inert: COMING_SOON)
+  // its release it is greyed out and inert: COMING_SOON; the simple interface does not show it)
   const subItems = !section?.domain ? [] : placeAmongViews(withComingSoon(section.tabs.flatMap((tb): SubItem[] => (tb.views
     ? viewsOf(tb).map((v) => ({ key: `view:${v.key}`, view: v.key, label: v.label, current: tb === tab && shownView === v.key, onClick: () => pickView(v) }))
     : [{
         key: `tab:${tb.pages[0]}`, stage: tb.stage, current: tb === tab, onClick: () => openTab(tb),
         label: tb.stage === section.key ? t("app.domainSheet") : tabLabel(tb),
-      }])), section.key, (stage) => ({ key: `soon:${stage}`, stage, soon: true, current: false, onClick: () => {}, label: label("stage", stage) })));
+      }])), section.key, (stage) => ({ key: `soon:${stage}`, stage, soon: true, current: false, onClick: () => {}, label: label("stage", stage) }), mode === "engineering"));
   // The simple mode was switched on over a sheet it hides (wiring, panel), or a link opened a sheet
   // held back until the next release (an old build's floor heating): to the first tab it shows
   const hidden = !source && !estimate && !info && !workTab && sheet !== null

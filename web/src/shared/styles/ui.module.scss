@@ -39,6 +39,7 @@
 .home.home:disabled { color: var(--muted); opacity: 1; }
 .zoomValue { display: flex; align-items: center; padding: 0 8px; }
 .hint { @include type(small); flex: 1 1 0; min-width: 0; color: var(--muted); }  // shrinks: the scale bar is on the right
+.help { display: inline-flex; }  // "?" with how to move the drawing (a mouse hint)
 
 // Narrow screen: buttons in one scrolling strip, the mouse hint is not needed
 @media (max-width: $narrow) {
@@ -50,7 +51,7 @@
     pointer-events: auto;
     > * { flex: none; }
   }
-  .hint { display: none; }
+  .hint, .help { display: none; }
 }
 
 // Wiring 3D on top of the sheet canvas

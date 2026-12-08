@@ -1,4 +1,4 @@
-// Zoom scale on the right of the drawing: interactive (clicks, drag, arrows), at the ends
+// Zoom buttons on the right of the drawing: interactive (+, −, fit), at the ends
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { LAST_STEP, zoomLabel } from "@/shared/zoom";

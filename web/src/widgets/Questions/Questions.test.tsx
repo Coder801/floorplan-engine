@@ -49,6 +49,13 @@ describe("Questions", () => {
     expect(onAnswer).toHaveBeenCalledWith("q1", 2750.5);
   });
 
+  it("the question id is for the engineering interface only", () => {
+    const { rerender } = setup(withQuestions([question()]));
+    expect(screen.getByText("· q1")).toBeInTheDocument();
+    rerender({ engineering: false });
+    expect(screen.queryByText("· q1")).toBeNull();
+  });
+
   it("keeps the assumption by one button", async () => {
     const { onAnswer } = setup(withQuestions([question()]));
     await userEvent.click(screen.getByRole("button", { name: "Оставить 2700 мм" }));

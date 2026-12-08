@@ -8,7 +8,7 @@ import { cx } from "@/shared/cx";
 import { locale } from "@/shared/i18n";
 import { money } from "@/shared/money";
 import type { WorkState } from "@/shared/types";
-import { behalfText, ordered, planNeed, progressOf, splitText, taskNeed, type WorkRun } from "@/shared/work";
+import { behalfText, modelChanged, ordered, planNeed, progressOf, splitText, taskNeed, type WorkRun } from "@/shared/work";
 import { Card } from "@/ui/Card";
 import { Heading } from "@/ui/Heading";
 import { Text } from "@/ui/Text";
@@ -36,6 +36,8 @@ export function WorkList({ state, run, busy, open, onOpen }: Props) {
     <div className={css.list}>
       <header className={css.head}>
         <Heading level={1}>{t("work.title")}</Heading>
+        {modelChanged(state) && <Text size="small" tone="major">{t("work.modelChanged", { plan: plan.model_version, now: state.model_version })}</Text>}
+        {/* The sums: on a wide screen they are in the side panel (WorkSummary), here only on a narrow one */}
         <dl className={css.sums}>
           <dt>{t("work.card.work")}</dt><dd>{m(plan.totals.work)}</dd>
           <dt>{t("work.card.materials")}</dt><dd>{m(plan.totals.material)}</dd>

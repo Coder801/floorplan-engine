@@ -80,28 +80,41 @@ describe("OverviewStage", () => {
 });
 
 describe("OverviewSummary", () => {
-  it("lists the setup steps: an open one opens the wizard on it, a declined one is struck", async () => {
+  it("lists the setup steps: an open one opens the wizard on it, a declined one says no", async () => {
     const user = userEvent.setup();
-    const onWizard = vi.fn(), onDrawer = vi.fn();
+    const onWizard = vi.fn();
     render(<OverviewSummary setup={{ total: 3, open: ["route"], steps: ["route", "rough", "labels"], declined: ["rough"] }}
                             questions={[question({ severity: "critical" }), question({ id: "q2", severity: "minor" })]}
-                            onWizard={onWizard} onDrawer={onDrawer} />);
+                            onWizard={onWizard} />);
     expect(screen.getByRole("img", { name: "не решено" })).toBeInTheDocument();
     expect(screen.getAllByRole("img", { name: "решено" })).toHaveLength(2);
     expect(screen.getByText("Решено 2 из 3")).toBeInTheDocument();
+    expect(screen.getByText(/ — нет$/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Трасса кабеля" }));
     expect(onWizard).toHaveBeenCalledWith("route");
     await user.click(screen.getByRole("button", { name: "Настроить проект" }));
     expect(onWizard).toHaveBeenLastCalledWith();
     expect(screen.getAllByText("1", { selector: "dd" })).toHaveLength(2);  // critical and minor
-    await user.click(screen.getByRole("button", { name: "Вопросы" }));
-    expect(onDrawer).toHaveBeenCalledWith("questions");
+    // The drawer opens from the header tabs: no copies of them here
+    expect(screen.queryByRole("button", { name: "Вопросы" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Исходники" })).toBeNull();
   });
 
-  it("all decided and no questions; read only without the wizard", () => {
-    render(<OverviewSummary setup={{ total: 1, open: [], steps: ["route"], declined: [] }} questions={[]} onDrawer={vi.fn()} />);
-    expect(screen.getByText("Всё решено: смета и щит — по вашим ответам")).toBeInTheDocument();
-    expect(screen.getByText("Открытых вопросов нет")).toBeInTheDocument();
+  it("all decided: one line and a secondary Change, no yellow button", async () => {
+    const user = userEvent.setup();
+    const onWizard = vi.fn();
+    render(<OverviewSummary setup={{ total: 2, open: [], steps: ["route", "rough"], declined: [] }} questions={[]} onWizard={onWizard} />);
+    expect(screen.getByText("Решено 2 из 2")).toBeInTheDocument();
+    expect(screen.queryByRole("listitem")).toBeNull();
     expect(screen.queryByRole("button", { name: "Настроить проект" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Изменить" }));
+    expect(onWizard).toHaveBeenCalledWith();
+    expect(screen.getByText("Открытых вопросов нет")).toBeInTheDocument();
+  });
+
+  it("read only without the wizard", () => {
+    render(<OverviewSummary setup={{ total: 1, open: [], steps: ["route"], declined: [] }} questions={[]} />);
+    expect(screen.getByText("Решено 1 из 1")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

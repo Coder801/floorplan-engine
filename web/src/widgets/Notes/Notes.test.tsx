@@ -31,9 +31,16 @@ describe("Notes", () => {
     expect(rows().map((r) => r.textContent?.match(/^\d+/)?.[0])).toEqual(["1", "2", "3", "5"]);
     expect(rows()[3]).toHaveTextContent("элемента больше нет");
     expect(rows()[2]).toHaveTextContent("ждёт перерисовки");
+    expect(rows()[0]).toHaveTextContent("ждёт вас");  // waiting and not waiting mixed: the badge tells them apart
     await user.click(screen.getByLabelText("Показать закрытые"));
     expect(view.get().notesClosed).toBe(true);
     expect(rows()).toHaveLength(5);
+  });
+
+  it("no «ждёт вас» when every live note waits for you: it would tell nothing apart", () => {
+    const all = NOTES.filter((n) => n.id === "n1" || n.id === "n4");
+    panel({ list: noteList(all) });
+    expect(rows()[0]).not.toHaveTextContent("ждёт вас");
   });
 
   it("filters: this sheet, open, mine", async () => {

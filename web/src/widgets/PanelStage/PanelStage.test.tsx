@@ -37,7 +37,10 @@ describe("PanelStage", () => {
     const { onMode } = stage();
     const v = views.at(-1)!;
     expect(screen.getByLabelText("Щит в лицо")).toBeInTheDocument();
-    expect(screen.getByText(/5,40 кВт установлено · 3,20 кВт \/ 16 А расчётно · ввод C40\* · слабых мест: 1/)).toBeInTheDocument();
+    expect(screen.getByText(/5,40 кВт установлено · 3,20 кВт \/ 16 А расчётно · ввод C40\* · слабых мест: 1$/)).toBeInTheDocument();
+    // How to move the panel is behind "?", not in the line
+    await user.click(screen.getByRole("button", { name: "Как управлять щитом" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/^Колесо — масштаб по шагам/);
     act(() => v.onZoom?.({ step: 2, label: "200%", pxPerMm: 1 }));
     await user.click(screen.getByRole("button", { name: "Уменьшить" }));
     expect(v.zoomTo).toHaveBeenCalledWith(1);

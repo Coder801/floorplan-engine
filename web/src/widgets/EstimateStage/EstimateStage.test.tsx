@@ -24,7 +24,7 @@ describe("EstimateStage", () => {
                                   { table: { ...electrical, title: "Смета сантехники", rows: [] }, xlsx: null }]} />);
     expect(screen.getByRole("heading", { level: 1, name: "Смета электрики" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Смета сантехники" })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Скачать Excel" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Скачать Excel" })).toHaveLength(1);  // without a kind: the plain name
     expect(screen.getAllByRole("row", { name: /Итого/ })[0]).toHaveTextContent("10 080");
     expect(screen.getAllByText("Цены — прайс студии")).toHaveLength(2);
   });
@@ -36,6 +36,13 @@ describe("EstimateStage", () => {
     expect(pdf).toHaveLength(1);
     await userEvent.click(pdf[0]);
     expect(screen.getByRole("dialog", { name: "Смета для печати" })).toBeInTheDocument();
+  });
+
+  it("two estimates: each Excel says whose it is", () => {
+    render(<EstimateStage items={[{ table: electrical, xlsx: "/e.xlsx", kind: "electrical" },
+                                  { table: { ...electrical, title: "Смета сантехники" }, xlsx: "/p.xlsx", kind: "plumbing" }]} />);
+    expect(screen.getByRole("link", { name: "Excel электрики" })).toHaveAttribute("href", "/e.xlsx");
+    expect(screen.getByRole("link", { name: "Excel сантехники" })).toHaveAttribute("href", "/p.xlsx");
   });
 
   it("with a report, Excel opens the section choice instead of the file link", async () => {

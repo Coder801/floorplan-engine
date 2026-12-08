@@ -78,7 +78,7 @@ describe("Viewer", () => {
     await user.click(within(tabs).getByRole("button", { name: "Смета" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Смета электрики" })).toBeInTheDocument();
     // The electrical estimate: Excel and PDF open the section choice (ReportDialog), not a file link
-    expect(screen.getByRole("button", { name: "Скачать Excel" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Excel электрики" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Скачать PDF" })).toBeInTheDocument();
   });
 
@@ -127,7 +127,7 @@ describe("Viewer", () => {
     // The overview remounts once the sheet under it is loaded (its Boundary appears): wait for it
     await waitFor(() => expect(sent.some((r) => r.path === `${P}/sheets/0`)).toBe(true));
     await act(() => new Promise((r) => setTimeout(r, 0)));
-    await user.click(screen.getAllByRole("button", { name: "Настроить проект" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "Изменить" })[0]);  // every step is decided in the fixture
     const wizard = await screen.findByRole("dialog", { name: "Настройка проекта" });
     await user.click(within(wizard).getByRole("radio", { name: /По полу/ }));
     await user.click(within(wizard).getByRole("button", { name: "Итог" }));

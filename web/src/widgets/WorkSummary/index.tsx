@@ -1,11 +1,12 @@
 // Side panel of the "Tasks" tab: the plan in numbers — state, who approved and when, model
-// version, work / materials / total / paid, accepted tasks, lines without a price
+// version, work / materials / total / paid, accepted tasks, lines without a price. The only place
+// of the sums on a wide screen; "the model changed after the plan" is the banner over the tasks
 
 import { useTranslation } from "react-i18next";
 import { locale } from "@/shared/i18n";
 import { money } from "@/shared/money";
 import type { WorkState } from "@/shared/types";
-import { behalfText, day, modelChanged } from "@/shared/work";
+import { behalfText, day } from "@/shared/work";
 import { Text } from "@/ui/Text";
 import css from "./WorkSummary.module.scss";
 
@@ -35,7 +36,6 @@ export function WorkSummary({ state }: { state: WorkState | null }) {
         {plan.model_version !== null && <><dt>{t("work.summary.version")}</dt><dd>{plan.model_version}</dd></>}
         <dt>{t("work.accepted")}</dt><dd>{t("work.ofN", { n: tt.accepted, m: tt.tasks })}</dd>
       </dl>
-      {modelChanged(state) && <Text size="small" tone="major">{t("work.modelChanged", { plan: plan.model_version, now: state.model_version })}</Text>}
       <dl className={css.totals}>
         <dt>{t("work.card.work")}</dt><dd>{m(tt.work)}</dd>
         <dt>{t("work.card.materials")}</dt><dd>{m(tt.material)}</dd>

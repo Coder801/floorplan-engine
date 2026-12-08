@@ -23,9 +23,10 @@ describe("ElevationStage", () => {
     const { unmount } = render(<ElevationStage elevation={elevation()} withMap={false} />);
     const v = views.at(-1)!;
     expect(screen.getByLabelText("Развёртка: Кухня · стена 1")).toBeInTheDocument();
-    expect(screen.getByText(/потолок 2700\* — допущение/)).toBeInTheDocument();
+    expect(screen.getByText("потолок 2700* — допущение")).toBeInTheDocument();  // how to move it is behind "?"
+    await user.click(screen.getByRole("button", { name: "Как управлять развёрткой" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/^Колесо — масштаб по шагам/);
     act(() => v.onZoom?.({ step: 1, label: "150%", pxPerMm: 0.1 }));
-    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "1");
     expect(screen.getByLabelText(/^Линейка:/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Увеличить" }));
     expect(v.zoomTo).toHaveBeenCalledWith(2);
@@ -68,7 +69,7 @@ describe("ElevationStage", () => {
     const page: Page = { name: "09 Развёртки", format: "A3", size: [420, 297], background: "#fff", items: [], stage: "elevations" };
     render(<ElevationStage elevation={elevation()} withMap={false} page={page} canNote />);
     expect(views.at(-1)!.setNotes).toHaveBeenLastCalledWith("elevations");
-    await user.click(screen.getByRole("button", { name: "Заметки" }));
+    await user.click(screen.getByRole("button", { name: "Добавить заметку" }));
     expect(screen.getByText(/режим заметок/)).toBeInTheDocument();
     act(() => view.set({ noteMode: false }));
   });

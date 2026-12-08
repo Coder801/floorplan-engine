@@ -1,4 +1,4 @@
-// A "?" icon with a tooltip below it, aligned to the right edge (the icon sits at the card
+// A "?" icon with a tooltip below it (or above), aligned to the right edge (the icon sits at the card
 // edge, so the tooltip does not overflow it)
 
 .wrap { position: relative; display: inline-flex; }
@@ -17,3 +17,4 @@
   font-weight: 400; text-align: left; white-space: normal;
 }
 .left { right: auto; left: 0; }
+.above { top: auto; bottom: calc(100% + 8px); }

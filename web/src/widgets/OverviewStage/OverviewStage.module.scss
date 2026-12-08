@@ -58,14 +58,16 @@
 .sideBody { display: grid; gap: var(--space-5); }
 .block {
   display: grid; gap: var(--space-3);
-  .actions button { flex: 1 1 auto; }
 }
 // Every row is the same height: an open step is a button, a decided one is text
 .steps {
   display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none;
   li { display: grid; grid-template-columns: 16px 1fr; align-items: center; gap: var(--space-2); color: var(--muted); }
   .todo { color: var(--text); }
-  .declined { text-decoration: line-through; }  // decided as "there will be none": a check, the name struck
+}
+// Every step decided: one line, the way back into the wizard is secondary
+.settled {
+  display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: var(--space-2);
 }
 // The way into the wizard is the main action of the side panel: the full width, the marking
 // yellow of the main action (Button primary)

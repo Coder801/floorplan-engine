@@ -35,12 +35,13 @@ interface Props {
   onUnavailable: () => void;
   onSettled: () => void;
   api?: ThreadsApi;
+  ids?: boolean;                                       // question ids (q1…) for the studio: the engineering interface only
 }
 
 const SEVERITY: Record<string, string | undefined> = { critical: css.critical, major: css.major, minor: css.minor };
 const draftKey = (id: string) => `thread:${id}`;
 
-export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory, onUnavailable, onSettled, api = threadsApi }: Props) {
+export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory, onUnavailable, onSettled, api = threadsApi, ids = true }: Props) {
   const { t } = useTranslation();
   const studio = p.can?.review === true;
   const [found, setFound] = useState<ThreadList | null>(null);
@@ -96,6 +97,8 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
   const shown = threadOrder(studio ? threads.filter((x) => audienceOf(x) === shownTab) : threads);
   const waiting = found.waiting_for_you;
   const live = shown.filter((x) => isLive(x.state));
+  // "Waiting for you" tells rows apart: only when the list holds both kinds
+  const marked = live.some((x) => x.waiting_for_you) && live.some((x) => !x.waiting_for_you);
   const done = shown.filter((x) => !isLive(x.state));
 
   const open = (id: string) => {
@@ -106,7 +109,7 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
 
   const row = (x: Thread) => {
     return (
-      <Row key={x.id} thread={x} studio={studio} open={openId === x.id} onToggle={() => setOpenId(openId === x.id ? null : x.id)}>
+      <Row key={x.id} thread={x} ids={studio && ids} marked={marked} open={openId === x.id} onToggle={() => setOpenId(openId === x.id ? null : x.id)}>
         <ThreadCard projectKey={p.id} summary={x} can={p.can} extra={x.question ? extraFor(x.question.id) : null} api={api}
                     draft={drafts[draftKey(x.id)] ?? ""} onDraft={(text) => onDraft(draftKey(x.id), text)}
                     onChanged={() => void load()} onOpen={open} />
@@ -158,7 +161,9 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
   );
 }
 
-function Row({ thread: x, studio, open, onToggle, children }: { thread: Thread; studio: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
+interface RowProps { thread: Thread; ids: boolean; marked: boolean; open: boolean; onToggle: () => void; children: ReactNode }
+
+function Row({ thread: x, ids, marked, open, onToggle, children }: RowProps) {
   const { t } = useTranslation();
   const q = x.question;
   const mine = x.waiting_for_you;
@@ -171,11 +176,11 @@ function Row({ thread: x, studio, open, onToggle, children }: { thread: Thread; 
           <span className={q?.severity ? `sev-${q.severity}` : undefined}>
             {[q?.severity && label("severity", q.severity), q?.stage && label("stage", q.stage)].filter(Boolean).join(" · ")}
             {x.chain > 1 && ` · ${t("threads.chain", { n: x.chain })}`}
-            {studio && q && <span className={cx(css.id, "mono muted")}>{` · ${q.id}`}</span>}
+            {ids && q && <span className={cx(css.id, "mono muted")}>{` · ${q.id}`}</span>}
           </span>
           <span className={css.marks}>
             {x.state !== "open" && <span className={cx(css.word, css[x.state])}>{t(`threads.state.${x.state}`)}</span>}
-            {mine && <Tag tone="accent">{t("threads.waitingYou")}</Tag>}
+            {mine && marked && <Tag tone="accent">{t("threads.waitingYou")}</Tag>}
             {!mine && turn && x.state === "open" && (
               <span className={cx(css.word, "muted")}>{t(turn === "studio" ? "threads.waitingStudio" : "threads.waitingAddressee")}</span>
             )}

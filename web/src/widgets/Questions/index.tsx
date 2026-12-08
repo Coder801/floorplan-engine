@@ -37,6 +37,7 @@ interface Props {
   onShow: (to: { stage: string; key: string | null }) => void;
   memory: React.MutableRefObject<QuestionsMemory>;  // the panel closes, this stays
   onSettled?: () => void;  // threads: the AI check of an answer ended — read the project again
+  engineering?: boolean;   // the engineering interface (shared/mode.ts): the studio sees question ids
 }
 
 type Failure = AnswerRefused | string;
@@ -47,6 +48,7 @@ interface CardProps {
   status: Status;
   can: boolean;       // this person may answer
   studio: boolean;    // ids, field paths, whole check messages
+  ids: boolean;       // the question id (q1…): the studio in the engineering interface
   reviewer: boolean;  // takes client answers into account or sends them back
   busy: boolean;
   working: boolean;   // this question's answer is being checked and the project rebuilt
@@ -63,7 +65,7 @@ interface CardProps {
   onReview: (outcome: ReviewOutcome, comment?: string) => void;
 }
 
-export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled }: Props) {
+export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled, engineering = true }: Props) {
   const { t } = useTranslation();
   const qs = p.report?.questions ?? [];
   const can = p.can?.answer === true;
@@ -155,7 +157,7 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
   };
 
   const rowProps = (q: Question): RowProps => ({
-    q, answer: p.answers[q.id], status: status(q.id), can, studio, reviewer,
+    q, answer: p.answers[q.id], status: status(q.id), can, studio, ids: studio && engineering, reviewer,
     busy, working: working === q.id, editing: editing === q.id, asking: asking === q.id,
     draft: drafts[q.id], failure: failures[q.id],
     open: expanded === q.id,
@@ -198,7 +200,7 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
       <Threads project={p} notice={bands} memory={memory} drafts={drafts}
                onDraft={(key, text) => setDrafts((all) => ({ ...all, [key]: text }))}
                extraFor={(qid) => { const q = byId.get(qid); return q ? <Extra {...rowProps(q)} /> : null; }}
-               onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} />
+               onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} ids={engineering} />
     );
   }
 
@@ -257,7 +259,7 @@ interface RowProps extends CardProps {
 }
 
 function Card(props: RowProps) {
-  const { q, answer, status, can, studio, reviewer, working, failure, open, onToggle, shows, onShow } = props;
+  const { q, answer, status, can, studio, ids, reviewer, working, failure, open, onToggle, shows, onShow } = props;
   const { t } = useTranslation();
   const word = working ? "rebuilding" : status === "open" ? null : status;
   const comment = returnedComment(answer);
@@ -269,7 +271,7 @@ function Card(props: RowProps) {
           <span className={`sev-${q.severity}`}>
             {`${label("severity", q.severity)} · ${label("stage", q.stage)}`}
             {studio && clarifies(q) && ` · ${t(forClient(q) ? "questions.forClient" : "questions.forInstaller")}`}
-            {studio && <span className={cx(css.id, "mono muted")}>{` · ${q.id}`}</span>}
+            {ids && <span className={cx(css.id, "mono muted")}>{` · ${q.id}`}</span>}
           </span>
           {word && <span className={cx(css.word, css[word])}>{t(`questions.status.${word}`)}</span>}
         </span>

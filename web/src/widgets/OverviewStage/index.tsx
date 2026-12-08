@@ -112,7 +112,9 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
             // On a wide screen the side panel lists what is left and opens the wizard (OverviewSummary)
             <div className={cx(css.setup, css.narrowOnly)}>
               {setup && setup.open.length > 0 && <SetupNote {...setup} />}
-              <Button variant="primary" className={css.primary} onClick={onWizard} data-tour="setup-page">{t("wizard.open")}</Button>
+              {setup && setup.total > 0 && setup.open.length === 0
+                ? <Button onClick={onWizard} data-tour="setup-page">{t("overview.progress.edit")}</Button>
+                : <Button variant="primary" className={css.primary} onClick={onWizard} data-tour="setup-page">{t("wizard.open")}</Button>}
             </div>
           )}
         </header>
@@ -284,46 +286,57 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
 
 // Tab side panel (decision 2026-11-11): what is left to do, always in sight while the page
 // scrolls: the setup progress (wizard steps, an open one opens the wizard on it) and the
-// unresolved questions by weight. Below the narrow breakpoint the panel folds under the drawing,
-// so the page keeps its own note and "Source data" card there
+// unresolved questions by weight (the drawer opens from the header tabs). When every step is
+// decided, the list folds into one line with a secondary "Change" (decision 2026-12-08); the
+// yellow "Set up the project" is there only while steps are open. Below the narrow breakpoint
+// the panel folds under the drawing, so the page keeps its own note and "Source data" card there
 interface SummaryProps {
   setup: SetupProgress | null;
   questions: Question[];
   onWizard?: (step?: StepId) => void;  // none: no right to choose, the list is read only
-  onDrawer: (tab: "questions" | "sources") => void;
   refreshing?: boolean;
 }
 
-export function OverviewSummary({ setup, questions, onWizard, onDrawer, refreshing = false }: SummaryProps) {
+export function OverviewSummary({ setup, questions, onWizard, refreshing = false }: SummaryProps) {
   const { t } = useTranslation();
   const say = anyKey(t);  // a key built from a step, as in Wizard
   const counts = questionCounts(questions);
   const open = SEVERITIES.reduce((n, s) => n + counts[s], 0);
   const done = setup ? setup.total - setup.open.length : 0;
+  const settled = !!setup && setup.open.length === 0;
   return (
     <div className={cx(css.sideBody, refreshing && css.skeleton)}>
       {setup && setup.total > 0 && (
         <section className={css.block}>
           <Heading level={3}>{t("overview.progress.title")}</Heading>
-          <ul className={css.steps}>
-            {setup.steps.map((id) => {
-              const todo = setup.open.includes(id);
-              const name = say(`wizard.steps.${id}.short`);
-              return (
-                <li key={id} className={cx(todo && css.todo)}>
-                  <StepMark done={!todo} label={t(todo ? "overview.progress.open" : "overview.progress.decided")} />
-                  {todo && onWizard
-                    ? <Button variant="link" className={css.stepLink} onClick={() => onWizard(id)}>{name}</Button>
-                    : <span className={cx(setup.declined.includes(id) && css.declined)}>{name}</span>}
-                </li>
-              );
-            })}
-          </ul>
-          <Text size="small" tone="muted">
-            {setup.open.length ? t("overview.progress.done", { done, total: setup.total }) : t("overview.progress.all")}
-          </Text>
-          {onWizard && (
-            <Button variant="primary" size="lg" block className={css.wizardOpen} onClick={() => onWizard()} data-tour="setup">{t("wizard.open")}</Button>
+          {settled ? (
+            <div className={css.settled}>
+              <StepMark done label={t("overview.progress.decided")} />
+              <Text size="small">{t("overview.progress.done", { done, total: setup.total })}</Text>
+              {onWizard && <Button onClick={() => onWizard()} data-tour="setup">{t("overview.progress.edit")}</Button>}
+            </div>
+          ) : (
+            <>
+              <ul className={css.steps}>
+                {setup.steps.map((id) => {
+                  const todo = setup.open.includes(id);
+                  const name = say(`wizard.steps.${id}.short`);
+                  return (
+                    <li key={id} className={cx(todo && css.todo)}>
+                      <StepMark done={!todo} label={t(todo ? "overview.progress.open" : "overview.progress.decided")} />
+                      {todo && onWizard
+                        ? <Button variant="link" className={css.stepLink} onClick={() => onWizard(id)}>{name}</Button>
+                        // Decided as "there will be none": the word, not a strike-through
+                        : <span>{name}{setup.declined.includes(id) && <> — {t("overview.progress.no")}</>}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+              <Text size="small" tone="muted">{t("overview.progress.done", { done, total: setup.total })}</Text>
+              {onWizard && (
+                <Button variant="primary" size="lg" block className={css.wizardOpen} onClick={() => onWizard()} data-tour="setup">{t("wizard.open")}</Button>
+              )}
+            </>
           )}
         </section>
       )}
@@ -337,10 +350,6 @@ export function OverviewSummary({ setup, questions, onWizard, onDrawer, refreshi
             ])}
           </dl>
         )}
-        <div className={css.actions}>
-          <Button onClick={() => onDrawer("questions")}>{t("overview.openQuestions")}</Button>
-          <Button onClick={() => onDrawer("sources")}>{t("overview.openSources")}</Button>
-        </div>
       </section>
     </div>
   );

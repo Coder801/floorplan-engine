@@ -1,4 +1,5 @@
-// Drawing area: the sheet in canvas (SheetView) or the wiring 3D, options at the top right, the hint below.
+// Drawing area: the sheet in canvas (SheetView) or the wiring 3D, options at the top right, below — "?"
+// with how to move the drawing (a tooltip, not a line of text) and what the mode or 3D says.
 // Sheets with a plan share one drawing (drawing): a tab changes layers, the canvas and zoom stay.
 // Routes are shown as the build computed them: there is no route editing in the viewer
 // (decision 2026-11-16). Notes on sheets (docs/notes-mode.md): with the right note — the «Notes»
@@ -20,6 +21,7 @@ import type { Page } from "@/shared/types";
 import type { Zoom } from "@/shared/zoom";
 import { ButtonGroup, GroupButton } from "@/ui/ButtonGroup";
 import { EmptyState } from "@/ui/EmptyState";
+import { HelpTip } from "@/ui/HelpTip";
 import { Icon } from "@/ui/Icon";
 import { ScaleBar } from "@/ui/ScaleBar";
 import { ZoomRail } from "@/ui/ZoomRail";
@@ -134,12 +136,15 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
 
   const fit = () => (in3d ? scene.current?.fit() : sheet.current?.fit());
 
-  let hint = noteMode ? t("notes.modeHint") : `${page.format || ""} · ${t("sheet.hint")}`;
+  // How to move the drawing is behind "?"; the line keeps only what this moment says: the note
+  // mode, the assumptions of 3D
+  const help = in3d ? t("sheet.hint3d") : t("sheet.hint");
+  let hint = noteMode ? t("notes.modeHint") : "";
   if (in3d) {
     const a = scene3d!.assumed, notes = [];
     if (a.ceiling) notes.push(t("sheet.ceiling3d", { h: scene3d!.ceiling }));
     if (a.openings.length) notes.push(t("sheet.openings3d", { n: a.openings.length }));
-    hint = [t("sheet.hint3d"), ...notes].join(" · ");
+    hint = notes.join(" · ");
   }
 
   return (
@@ -191,6 +196,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
         )}
       </div>
       <div className={ui.toolbar}>
+        <span className={ui.help}><HelpTip label={t("sheet.help")} text={help} side="above" align="left" size={22} /></span>
         <span className={ui.hint}>{hint}</span>
         {!in3d && <ScaleBar zoom={zoom} />}
       </div>

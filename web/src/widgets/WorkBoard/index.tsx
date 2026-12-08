@@ -1,5 +1,6 @@
-// The studio's board of the "Tasks" tab (work_manage or work_do): on top — the plan state,
-// progress (accepted N of M, paid X of Y), the domain switch and the plan buttons; below —
+// The studio's board of the "Tasks" tab (work_manage or work_do): on top — the plan state, the
+// "model changed" warning, progress "accepted N of M" without money (the sums — in the side
+// panel, WorkSummary), the domain switch and the plan buttons; below —
 // columns by task status. A plan not approved yet is one column in work order. A tile opens the
 // task card (widgets/WorkCard). "Add task" opens a short form: title, description, domain, photo;
 // prices and lines are added in the card while the client has not agreed.
@@ -86,14 +87,10 @@ export function WorkBoard({ state, run, busy, open, onOpen }: Props) {
           <span className={css.state} data-state={plan.state}>{t(`work.plan.${plan.state}`)}</span>
           {plan.approved_on_behalf && <span className={css.behalf}>{behalfText(plan.approved_on_behalf, "plan")}</span>}
         </div>
+        {/* The sums are in the side panel (WorkSummary): said once, decision 2026-12-08; here only
+            how far the work is, without money */}
         {working && <Progress state={state} />}
-        {!working && (
-          <Text tone="muted" className={css.lead}>
-            {plan.state === "draft" ? t("work.draftLead") : t("work.proposedLead")}{" "}
-            <b>{money(plan.totals.total, plan.currency, locale())}</b>
-          </Text>
-        )}
-        <Text size="small" tone="muted" className={css.split}>{splitText(plan.totals.work, plan.totals.material, plan.currency)}</Text>
+        {!working && <Text tone="muted">{plan.state === "draft" ? t("work.draftLead") : t("work.proposedLead")}</Text>}
         {modelChanged(state) && (
           <Text size="small" tone="major">{t("work.modelChanged", { plan: plan.model_version, now: state.model_version })}</Text>
         )}
@@ -147,25 +144,17 @@ export function WorkBoard({ state, run, busy, open, onOpen }: Props) {
 }
 
 // Accepted N of M, paid X of Y: two thin bars
+// Progress over the columns: accepted N of M with a bar, no money (the sums are in WorkSummary)
 function Progress({ state }: { state: WorkState }) {
   const { t } = useTranslation();
-  const plan = state.plan!;
-  const p = progressOf(plan.totals);
-  const m = (v: number) => money(v, plan.currency, locale());
+  const p = progressOf(state.plan!.totals);
+  const text = t("work.progress.accepted", { n: p.accepted, m: p.tasks });
   return (
     <div className={css.progress}>
-      <div>
-        <span>{t("work.progress.accepted", { n: p.accepted, m: p.tasks })}</span>
-        <span className={css.bar} role="progressbar" aria-valuemin={0} aria-valuemax={p.tasks} aria-valuenow={p.accepted}>
-          <i style={{ width: `${p.done * 100}%` }} />
-        </span>
-      </div>
-      <div>
-        <span>{t("work.progress.paid", { paid: m(p.paid), total: m(p.total) })}</span>
-        <span className={css.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.money * 100)}>
-          <i style={{ width: `${p.money * 100}%` }} />
-        </span>
-      </div>
+      <span>{text}</span>
+      <span className={css.bar} role="progressbar" aria-label={text} aria-valuemin={0} aria-valuemax={p.tasks} aria-valuenow={p.accepted}>
+        <i style={{ width: `${p.done * 100}%` }} />
+      </span>
     </div>
   );
 }

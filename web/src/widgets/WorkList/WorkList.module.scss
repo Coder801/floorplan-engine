@@ -9,6 +9,7 @@
 .sums {
   @include pairs(var(--space-1) var(--space-4));
   dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (min-width: $narrow + 1) { display: none; }  // the side panel has them
 }
 // "Approve the plan": a card with the button
 .ask { gap: var(--space-2); padding: var(--space-4); border-color: var(--accent); border-radius: var(--radius-xl); }

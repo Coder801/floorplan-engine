@@ -1,4 +1,5 @@
-// Wall elevation: its own canvas (ElevationView) from the elevation data, zoom buttons;
+// Wall elevation: its own canvas (ElevationView) from the elevation data, zoom buttons, "?" with
+// how to move it (a tooltip);
 // "Isometry" shows the wall at 45° with part of the neighbouring one at the corner (the choice
 // is remembered in the browser). Not the shared drawing of plan sheets: no sheet layers, no
 // wall and room highlighting, no 3D; electrical and water are toggled with the eye in "On the
@@ -19,6 +20,7 @@ import ui from "@/shared/styles/ui.module.scss";
 import type { Elevation, Page } from "@/shared/types";
 import type { Zoom } from "@/shared/zoom";
 import { ButtonGroup, GroupButton } from "@/ui/ButtonGroup";
+import { HelpTip } from "@/ui/HelpTip";
 import { ScaleBar } from "@/ui/ScaleBar";
 import { ZoomRail } from "@/ui/ZoomRail";
 import { NoteMode } from "@/widgets/NoteMode";
@@ -96,9 +98,13 @@ export function ElevationStage({ elevation, withMap, download, page, canNote = f
         </div>
       </div>
       <div className={ui.toolbar}>
+        {/* How to move it is behind "?"; the line keeps what this moment says: the assumption, the note mode */}
+        <span className={ui.help}>
+          <HelpTip label={t("elevation.help")} text={mode === "iso" ? t("elevation.isoHint") : t("elevation.hint")} side="above" align="left" size={22} />
+        </span>
         <span className={ui.hint}>
-          {elevation.height_assumed ? t("elevation.ceiling", { h: elevation.height }) : ""}
-          {noteMode ? t("notes.modeHint") : mode === "iso" ? t("elevation.isoHint") : t("elevation.hint")}
+          {[elevation.height_assumed && t("elevation.ceiling", { h: elevation.height }), noteMode && t("notes.modeHint")]
+            .filter(Boolean).join(" · ")}
         </span>
         {/* In isometry screen mm differ by axis, so there is no scale bar */}
         {mode === "flat" && <ScaleBar zoom={zoom} />}
