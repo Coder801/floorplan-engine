@@ -31,6 +31,21 @@ const version = (): Plugin => ({
   },
 });
 
+// The version and "What's new" are read once, when the config loads: a release (cz bump rewrites
+// CHANGELOG.md and package.json) restarts the dev server, otherwise a long-running `dev` keeps
+// showing the release it was started on
+const releaseFiles = [changelogFile, new URL("./package.json", import.meta.url)].map((u) => fileURLToPath(u));
+const releaseWatch = (): Plugin => ({
+  name: "release-watch",
+  apply: "serve",
+  configureServer(server) {
+    server.watcher.add(releaseFiles);
+    server.watcher.on("change", (file) => {
+      if (releaseFiles.includes(file)) void server.restart();
+    });
+  },
+});
+
 // A .scss change in development rewrites the module types (scripts/css-types.mjs): a new class
 // shows up in the editor at once, a typo is an error
 const cssTypes = (): Plugin => ({
@@ -43,7 +58,7 @@ const cssTypes = (): Plugin => ({
 
 export default defineConfig({
   // uiNames: data-ui="Компонент" on the root of every block, for debugging (scripts/uiNames.ts)
-  plugins: [uiNames(), react(), version(), cssTypes()],
+  plugins: [uiNames(), react(), version(), releaseWatch(), cssTypes()],
   // @/… is relative to src: components by group (pages, widgets, ui), shared code (shared), canvases (engine)
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   define: {
