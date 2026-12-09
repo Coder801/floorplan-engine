@@ -1,8 +1,0 @@
-# Тестовий проєкт для скриншотів лендингу: креслення немає, модель написана вручну, питань немає.
-sources: []
-stages:
-  plan: { status: found, note: "демо: розміри вигадані" }
-  electrical: { status: found, note: "демо: мінімум точок, mode: economy" }
-  plumbing: { status: absent, note: "демо: тільки електрика" }
-  furniture: { status: absent, note: "демо: меблів немає" }
-questions: []
