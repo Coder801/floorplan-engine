@@ -26,6 +26,14 @@ Variant rules:
   the switches that turn it on stays in one box, so a switch and its light never sit in
   different boxes; box size is the smallest for the number of lines
   (box_size, the feeds to the next boxes count), 190×140 only as a last resort;
+- in an open-plan room with zones (room.yaml, rooms[].zones; decision 2026-12-09, _zone_parts)
+  the points of one box are from one zone (model/zones.place_of: a wall point — the zone of its
+  wall, a ceiling point — the zone whose outline holds it): the hall's switch and lights get a
+  box in the hall, not in the living room. A unit (_units) that spans zones — a two-key switch
+  on the boundary with a light on each side — stays whole, in the zone of most of its points
+  (a tie — the zone first in room.yaml). A zone with no light and a single point gets no box of
+  its own: the point joins the nearest zone, as a lone point of a room would go into its box;
+  a zone without points of the group gets no box. A room without zones is split as before;
 - from a junction box a two-key or a pass switch takes a 4-core cable (decision 2026-11-28,
   box_joints.box_switch_mark: an assumption unless the group cable has four cores or more), each
   pass switch of a pair a line of its own from the box; which core joins which in the box —
@@ -83,6 +91,7 @@ from floorplan_engine.electrical.wiring_context import (
 from floorplan_engine.electrical.wiring_model import Circuit, JunctionBox, Route
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Cable, Electrical, ElectricalPoint, PointType, Room
+from floorplan_engine.model.zones import place_of
 
 HEAVY_SECTION = 4.0  # mm²: from this cross-section a line goes from the panel without boxes
 # A group made only of these goes from the panel to each point without boxes: appliance and fan
@@ -235,6 +244,54 @@ def _units(
         rest = sum(1 for i in members if here[i].id not in sets)
         out.append((members, len(keys) + rest))
     return out
+
+
+def _centre(nodes: Sequence[Vec]) -> Vec:
+    return Vec(sum(v.x for v in nodes) / len(nodes), sum(v.y for v in nodes) / len(nodes))
+
+
+def _zone_parts(
+    ctx: Context,
+    room: Room,
+    here: Sequence[ElectricalPoint],
+    units: Sequence[tuple[list[int], int]],
+) -> list[list[int]]:
+    """Units (_units) of a room by zone (decision 2026-12-09): the units of each zone, zones in
+    room.yaml order, the points on walls of no zone last. A unit spanning zones goes to the zone
+    of most of its points (a tie — the first zone). A zone with no light and a single point
+    joins the zone with the nearest centre: it gets no box of its own. A room without zones is
+    one part, as before."""
+    if not room.zones:
+        return [list(range(len(units)))]
+    order = list(dict.fromkeys([*(z.name for z in room.zones), room.name]))
+    place = {p.id: place_of(ctx.plan, p) for p in here}
+    by: dict[str, list[int]] = {}
+    for u, (members, _) in enumerate(units):
+        names = [place[here[i].id] for i in members]
+        best = min(order, key=lambda n: (-names.count(n), order.index(n)))
+        by.setdefault(best, []).append(u)
+    parts = [by[n] for n in order if n in by]
+
+    def points(part: list[int]) -> list[ElectricalPoint]:
+        return [here[i] for u in part for i in units[u][0]]
+
+    def lone(part: list[int]) -> bool:
+        pts = points(part)
+        return len(pts) < 2 and not any(p.type in LIGHT_TYPES for p in pts)
+
+    keep = [part for part in parts if not lone(part)]
+    if not keep:
+        return [sorted(u for part in parts for u in part)]
+
+    def centre(part: list[int]) -> Vec:
+        return _centre([ctx.anchors[p.id].node for p in points(part)])
+
+    for part in parts:
+        if lone(part):
+            c = centre(part)
+            near = min(range(len(keep)), key=lambda k: ((centre(keep[k]) - c).length(), k))
+            keep[near] = sorted(keep[near] + part)
+    return keep
 
 
 def _box_feeders(
@@ -500,20 +557,19 @@ class _Group:
         cap = BOX_BRANCHES - 1 if one_feed(self.elec) and total > BOX_BRANCHES else BOX_BRANCHES
         # A switch stays in the box of its lights (_units); a unit too big for a box is split
         # by points as before
-        centres = []
-        for members, _ in units:
-            nodes = [ctx.anchors[here[i].id].node for i in members]
-            centres.append(
-                Vec(sum(v.x for v in nodes) / len(nodes), sum(v.y for v in nodes) / len(nodes))
-            )
+        centres = [_centre([ctx.anchors[here[i].id].node for i in m]) for m, _ in units]
         zones: list[list[int]] = []
-        for zone in split_weighted(centres, [w for _, w in units], cap):
-            members = sorted(i for u in zone for i in units[u][0])
-            if len(zone) == 1 and units[zone[0]][1] > cap:
-                nodes = [ctx.anchors[here[i].id].node for i in members]
-                zones += [[members[k] for k in z] for z in split_points(nodes, cap)]
-            else:
-                zones.append(members)
+        # Points of one box are from one zone of the room (decision 2026-12-09, _zone_parts)
+        for in_zone in _zone_parts(ctx, room, here, units):
+            weights = [units[u][1] for u in in_zone]
+            for split in split_weighted([centres[u] for u in in_zone], weights, cap):
+                zone = [in_zone[k] for k in split]
+                members = sorted(i for u in zone for i in units[u][0])
+                if len(zone) == 1 and units[zone[0]][1] > cap:
+                    nodes = [ctx.anchors[here[i].id].node for i in members]
+                    zones += [[members[k] for k in z] for z in split_points(nodes, cap)]
+                else:
+                    zones.append(members)
         made: list[tuple[JunctionBox, list[ElectricalPoint]]] = []
         for zone in zones:
             part = [here[i] for i in zone]
