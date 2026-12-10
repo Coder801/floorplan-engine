@@ -1,6 +1,6 @@
 {
   "project": "Квартира, вул. Вавилових, 11",
-  "answers_digest": "bdfb57b1c03101eb",
+  "answers_digest": "f9a7ccc4048a2d05",
   "stages": [
     {
       "stage": "plan",
@@ -55,18 +55,14 @@
       "status": "questions",
       "builds": true,
       "reason": "",
-      "weight": 18,
+      "weight": 14,
       "questions": [
-        "panel_backup",
-        "panel_phases",
-        "panel_input",
         "panel_backup_power",
         "panel_npe",
         "panel_inverter",
         "panel_battery",
         "panel_pv",
         "panel_dc_place",
-        "panel_master",
         "panel_split_QF8",
         "panel_cable_QF13"
       ]
@@ -329,36 +325,7 @@
       },
       "assumption": "inverter",
       "severity": "minor",
-      "state": "open"
-    },
-    {
-      "id": "panel_phases",
-      "stage": "panel",
-      "audience": "studio",
-      "text": "Скільки фаз на вводі за техумовами? Зараз 1 фаза, 230 В (припущення). На трьох фазах групи розкладаються по фазах, варильна панель і електрокотел — на три фази",
-      "target": "panel.phases",
-      "also": [],
-      "answer": "value",
-      "options": [],
-      "option_labels": {},
-      "assumption": 1.0,
-      "severity": "minor",
-      "state": "open"
-    },
-    {
-      "id": "panel_input",
-      "stage": "panel",
-      "audience": "studio",
-      "text": "Вступний автомат за техумовами? Зараз 63 А (припущення); розрахунковий струм квартири 59,0 А",
-      "target": "panel.input",
-      "also": [],
-      "answer": "value",
-      "unit": "А",
-      "options": [],
-      "option_labels": {},
-      "assumption": 63.0,
-      "severity": "minor",
-      "state": "open"
+      "state": "accepted"
     },
     {
       "id": "panel_backup_power",
@@ -457,26 +424,6 @@
       "state": "open"
     },
     {
-      "id": "panel_master",
-      "stage": "panel",
-      "audience": "studio",
-      "text": "Чи потрібен майстер-вимикач біля входу — однією клавішею знеструмити світло й розетки, коли йдете? Холодильник, котел, роутер, насос і сигналізація залишаються під напругою",
-      "target": "panel.master",
-      "also": [],
-      "answer": "choice",
-      "options": [
-        "yes",
-        "no"
-      ],
-      "option_labels": {
-        "yes": "Так, біля входу",
-        "no": "Не потрібен"
-      },
-      "assumption": "no",
-      "severity": "minor",
-      "state": "open"
-    },
-    {
       "id": "panel_split_QF8",
       "stage": "panel",
       "audience": "studio",
@@ -499,6 +446,35 @@
       "option_labels": {},
       "severity": "major",
       "state": "open"
+    },
+    {
+      "id": "panel_phases",
+      "stage": "panel",
+      "audience": "studio",
+      "text": "Скільки фаз на вводі за техумовами? Зараз 1 фаза, 230 В (припущення). На трьох фазах групи розкладаються по фазах, варильна панель і електрокотел — на три фази",
+      "target": "panel.phases",
+      "also": [],
+      "answer": "value",
+      "options": [],
+      "option_labels": {},
+      "assumption": 1.0,
+      "severity": "minor",
+      "state": "answered"
+    },
+    {
+      "id": "panel_input",
+      "stage": "panel",
+      "audience": "studio",
+      "text": "Вступний автомат за техумовами? Зараз 63 А (припущення); розрахунковий струм квартири 59,0 А",
+      "target": "panel.input",
+      "also": [],
+      "answer": "value",
+      "unit": "А",
+      "options": [],
+      "option_labels": {},
+      "assumption": 63.0,
+      "severity": "minor",
+      "state": "answered"
     },
     {
       "id": "panel_reserve",
@@ -530,6 +506,26 @@
         "QF20"
       ],
       "option_labels": {},
+      "severity": "minor",
+      "state": "answered"
+    },
+    {
+      "id": "panel_master",
+      "stage": "panel",
+      "audience": "studio",
+      "text": "Чи потрібен майстер-вимикач біля входу — однією клавішею знеструмити світло й розетки, коли йдете? Холодильник, котел, роутер, насос і сигналізація залишаються під напругою",
+      "target": "panel.master",
+      "also": [],
+      "answer": "choice",
+      "options": [
+        "yes",
+        "no"
+      ],
+      "option_labels": {
+        "yes": "Так, біля входу",
+        "no": "Не потрібен"
+      },
+      "assumption": "no",
       "severity": "minor",
       "state": "answered"
     }
@@ -564,12 +560,6 @@
       "path": "panel",
       "severity": "warning",
       "message": "Расчётный ток 64,4 А (Kс 0,60 от 24,70 кВт) больше вводного автомата 63 А — проверьте техусловия: выделенная мощность и фазы, или задайте Kс (panel.demand)"
-    },
-    {
-      "file": "electrical.yaml",
-      "path": "panel",
-      "severity": "warning",
-      "message": "Вводной автомат 63 А — допущение: уточните по техусловиям (panel.input)"
     },
     {
       "file": "electrical.yaml",

@@ -26,7 +26,7 @@ points:
   - { id: living_socket_12, room: living, wall: w8, offset: 2333, type: socket, height: 1400, count: 3, note: "TV блок", group: QF6 }  # 1265/1265: середина между дверями + PDF
   - { id: living_data_1, room: living, wall: w8, offset: 2493, type: data, height: 1400 }  # середина между дверями
   - { id: living_socket_13, room: living, wall: w5, offset: 160, type: socket, height: 300, group: QF20 }  # PDF; коридор
-  - { id: living_switch_4, room: living, wall: w5, offset: 160, type: switch, height: 900, note: "коридор", group: QF1 }  # PDF
+  - { id: living_switch_4, room: living, wall: w5, offset: 160, type: switch, height: 900, note: "коридор", controls: [living_downlight_1, living_downlight_2], group: QF1 }  # PDF; только свет коридора — заметка №2 студии, 2026-12-09
   - { id: living_switch_5, room: living, wall: w6, offset: 200, type: switch, height: 900, note: "комора", group: QF5 }  # PDF, от откоса
   - { id: living_switch_6, room: living, wall: w4, offset: 860, type: switch, height: 900, note: "санвузол", group: QF3 }  # 140 от откоса (PDF), со стороны ручки: x = 1450 + 140
   # Тёплый пол (изменения заказчика 2026-10-28): регуляторы коридора и санвузла, место и высота — допущение (q7–q9)
@@ -58,9 +58,9 @@ points:
   - { id: bedroom_sconce_1, room: bedroom, wall: w2, offset: 1442, type: sconce, height: 1300, group: QF2 }  # текст: 400 + 2000
   - { id: bedroom_sconce_2, room: bedroom, wall: w2, offset: 3442, type: sconce, height: 1300, group: QF2 }  # текст: 400
   - { id: bedroom_socket_1, room: bedroom, wall: w2, offset: 1360, type: socket, height: 700, count: 2, group: QF7 }  # PDF; H текст
-  - { id: bedroom_pass_switch_1, room: bedroom, wall: w2, offset: 1440, type: pass_switch, height: 700, note: "стеля", group: QF2 }  # PDF; H текст
+  # bedroom_pass_switch_1 («стеля», w2, 1440) убран — заметка №3 студии, 2026-12-09: проходного выключателя не будет
+  # bedroom_switch_2 («бра», w2, 3370) убран — заметка №1 студии, 2026-12-09: в этой зоне только выключатели бра
   - { id: bedroom_switch_1, room: bedroom, wall: w2, offset: 1520, type: switch, height: 700, note: "бра", group: QF2 }  # PDF; H текст
-  - { id: bedroom_switch_2, room: bedroom, wall: w2, offset: 3370, type: switch, height: 700, note: "бра", group: QF2 }  # PDF; H текст
   - { id: bedroom_pass_switch_2, room: bedroom, wall: w2, offset: 3450, type: pass_switch, height: 700, note: "стеля", group: QF2 }  # PDF; H текст
   - { id: bedroom_socket_2, room: bedroom, wall: w2, offset: 3530, type: socket, height: 700, count: 2, group: QF7 }  # PDF; H текст
   - { id: bedroom_switch_3, room: bedroom, wall: w1b, offset: 920, type: switch, height: 1100, group: QF2 }  # 1200 текст (центр) + PDF
@@ -89,7 +89,7 @@ cables:
   # QF1 — світло: зал, кухня, коридор
   - { id: cable_1, from: board, to: [living_switch_4, living_downlight_1, living_downlight_2, living_switch_3, living_downlight_3, living_downlight_9, living_downlight_4, living_pendant_2, living_pendant_1, living_switch_2, living_downlight_6, living_downlight_8, living_downlight_7, living_downlight_5, living_switch_1, living_led_output_1], group: QF1, cable: "3x1.5", route: ceiling }
   # QF2 — світло: спальня
-  - { id: cable_2, from: board, to: [bedroom_switch_3, bedroom_led_output_1, bedroom_downlight_1, bedroom_pass_switch_1, bedroom_switch_1, bedroom_sconce_1, bedroom_downlight_3, bedroom_switch_2, bedroom_pass_switch_2, bedroom_sconce_2, bedroom_downlight_4, bedroom_switch_4, bedroom_downlight_2], group: QF2, cable: "3x1.5", route: ceiling }
+  - { id: cable_2, from: board, to: [bedroom_switch_3, bedroom_led_output_1, bedroom_downlight_1, bedroom_switch_1, bedroom_sconce_1, bedroom_downlight_3, bedroom_pass_switch_2, bedroom_sconce_2, bedroom_downlight_4, bedroom_switch_4, bedroom_downlight_2], group: QF2, cable: "3x1.5", route: ceiling }
   # QF3 — світло: санвузол
   - { id: cable_3, from: board, to: [bathroom_downlight_3, bathroom_switch_1, bathroom_led_output_1, bathroom_downlight_2, bathroom_downlight_1, living_switch_6], group: QF3, cable: "3x1.5", route: ceiling }
   # QF4 — світло: балкон
