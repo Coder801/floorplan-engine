@@ -5,6 +5,11 @@ The link comes from the switch's `controls` (only from the source). Without it, 
 guessed by group and room: a switch belongs to the group of the lights it controls (CLAUDE.md
 rule) and turns on the lights of its group in its room. Such a link is an assumption marked
 "*": for a two-key switch the code does not know which key does what.
+
+A light named in the `controls` of a plain switch is not guessed onto another switch (decision
+2026-12-09): the source said which switch turns it on, so a switch without `controls` takes the
+rest ("кухня / зал" in the hall no longer takes the hall lights of the hall switch). A pass
+switch's `controls` claim nothing: the other switch of its pair turns on the same lights.
 """
 
 from __future__ import annotations
@@ -61,7 +66,8 @@ def switch_links(elec: Electrical) -> list[SwitchLink]:
     """What each switch turns on. From controls, as is. Otherwise an assumption: the lights of its
     group in its room; if the switch label hints at a kind or a shared word ("бра", "стеля",
     "підсвітка кухні"), only those lights; switches without a hint take whatever the hinted ones
-    did not take (and if everything is taken, all lights of the group).
+    did not take (and if everything is taken, all lights of the group). Lights named in the
+    controls of a plain switch are left out, unless nothing else is left (decision 2026-12-09).
     A switch whose group has no light in its room (by the door outside, decision 2026-11-28)
     takes, by the same rules, the lights of its group in the rooms with no switch of that group:
     the wiring taps it into the box of those lights (wiring_links.group_links).
@@ -71,6 +77,8 @@ def switch_links(elec: Electrical) -> list[SwitchLink]:
     pending: list[tuple[ElectricalPoint, str, list[ElectricalPoint]]] = []
     claimed: dict[tuple[str, str], set[str]] = {}
     switched_rooms = {(p.group, p.room) for p in elec.points if p.type in SWITCH_TYPES}
+    # Lights a plain switch turns on by the source (decision 2026-12-09): not guessed onto another
+    named = {c for s in elec.points if s.type is PointType.SWITCH for c in s.controls}
     for s in elec.points:
         if s.type not in SWITCH_TYPES:
             continue
@@ -94,6 +102,7 @@ def switch_links(elec: Electrical) -> list[SwitchLink]:
                 and p.group == s.group
                 and (p.group, p.room) not in switched_rooms
             ]
+        candidates = [c for c in candidates if c.id not in named] or candidates
         hinted = _by_note(s, candidates)
         if hinted:
             out.append(SwitchLink(s.id, tuple(hinted), True))
