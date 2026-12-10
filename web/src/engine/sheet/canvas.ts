@@ -19,7 +19,7 @@ import { gridStep, paintGrid, paperRings } from "./grid";
 import { boxWithin, cardFrames, isBackdrop, isTint, paint, type DrawItem } from "./paint";
 import { draftPin, objectBoxes, paintPins, sheetPins, type Pin } from "./notes";
 import { MARK_MIN_PX, MARK_SHARE, spliceMarks, splicePoints, type SpliceMark } from "./splices";
-import { grownBox, isSymbol, labelGrowth, labelPulls, openStacks, pointStacks, symbolCenters, type Stack } from "./stacks";
+import { grownBox, isSymbol, labelGrowth, labelPulls, leaderEnd, openStacks, pointStacks, symbolCenters, type Stack } from "./stacks";
 import { laneFocus } from "./walls";
 
 // Primitive path on the drawing: from another sheet, shifted onto sheet base
@@ -39,6 +39,9 @@ function movedPath(p: Path2D, f: number, cx: number, cy: number, dx = 0, dy = 0)
 }
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+type XY = [number, number];
+const LEADER_GAP = 0.4;  // sheet mm between the end of a leader and its symbol
 
 // Objects of a ceiling (floor) view pinned by a click without selecting a line: its lanes and boxes
 export const onView = (o: string) => o.startsWith("lane:") || o.startsWith("vbox:");
@@ -60,10 +63,11 @@ export class SheetCanvas {
   protected fades = new Map<string, number>(); protected fadeFrame = 0; protected fadeAt = 0;
   protected readonly layerOf: Map<string, string>;
   protected readonly lines: Record<string, string[]>;
-  // Socket stacks (stacks.ts): all of the drawing, those of this view, a hidden socket → its
-  // stack, the open share of each stack, its frame and the last step time, the one the pointer holds
-  protected readonly allStacks: Stack[];
+  // Places with several symbols (stacks.ts): those of this view (counted once per set of shown
+  // layers), a symbol or a label moved with it → its place, the open share of each place, its
+  // frame and the last step time, the one the pointer holds
   protected stacks: Stack[] = [];
+  private readonly stackCache = new Map<string, Stack[]>();
   protected stackOf = new Map<string, Stack>();
   protected opens = new Map<string, number>(); protected openFrame = 0; protected openAt = 0;
   protected held: string | null = null;
@@ -105,7 +109,6 @@ export class SheetCanvas {
                box: [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy] as Box };
     });
     this.frames = cardFrames(this.items);
-    this.allStacks = pointStacks(this.items);
     this.has3d = !!sceneOf(drawing);
     this.paper = floorPath(paperRings(drawing));
     this.layerOf = objectLayers(drawing);
@@ -127,16 +130,23 @@ export class SheetCanvas {
   protected applyView() {
     const st = view.get();
     this.own = ownLayers(this.drawing, this.page, st.electricalView, st.cables) ?? new Set(this.items.map((i) => i.l));
-    // Sockets and switches close into stacks on the electrical views; the wiring and lighting
-    // sheets keep every symbol, a line runs to each
-    this.stacks = this.page.stage === "electrical" ? this.allStacks.filter((s) => this.shown(s.layer)) : [];
-    this.stackOf = new Map(this.stacks.flatMap((s) => s.rest.map((k) => [k, s] as const)));
+    // Places of the symbols this view shows. Stacks close on the electrical views; the wiring and
+    // lighting sheets keep every symbol, a line runs to each: there a place only opens apart
+    const close = this.page.stage === "electrical";
+    const cacheKey = `${close}|${[...new Set(this.items.map((i) => i.l))].filter(this.shown).join(",")}`;
+    let stacks = this.stackCache.get(cacheKey);
+    if (!stacks) {
+      stacks = pointStacks(this.items.filter((it) => this.shown(it.l) && this.inView(it)), { close });
+      this.stackCache.set(cacheKey, stacks);
+    }
+    this.stacks = stacks;
+    this.stackOf = new Map(stacks.flatMap((s) => [...s.members, ...Object.keys(s.push)].map((k) => [k, s] as const)));
     const pulls = labelPulls(this.items, this.shown, this.labelGaps);
     this.pulled = new Map(this.items.flatMap((it) => {
       const d = it.o ? pulls.get(it.o) : undefined;
       return d ? [[it, movedPath(it.path, 1, 0, 0, d[0], d[1])] as const] : [];
     }));
-    if (this.held && !this.stacks.some((s) => s.label === this.held)) this.held = null;
+    if (this.held && !this.stacks.some((s) => s.key === this.held)) this.held = null;
     // Note pins: on what this tab shows, and the draft's; a crosshair while the notes mode picks
     const boxes = objectBoxes(this.items, (it) => this.shown(it.l) && this.inView(it), (o) => anchorKey(o) === o);
     this.pins = sheetPins(st.notes, this.drawing.base.model, boxes, st.notesClosed);
@@ -156,7 +166,7 @@ export class SheetCanvas {
     }
   }
 
-  // Closed stacks: a count on the socket at the wall, fading as the stack opens
+  // Closed places: a count on the symbol at the wall (or the corner of a crowd), fading as it opens
   protected paintCounts(ctx: CanvasRenderingContext2D) {
     const r = 7 / this.scale;
     ctx.save();
@@ -171,7 +181,54 @@ export class SheetCanvas {
       ctx.fillStyle = palette.pin;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
       ctx.fillStyle = palette.paper;
-      ctx.fillText(String(st.rest.length + 1), x, y + 0.5 / this.scale);
+      ctx.fillText(String(st.members.length), x, y + 0.5 / this.scale);
+    }
+    ctx.restore();
+  }
+
+  // Where a symbol of a place (or a label moved with it) stands now: closed — in the anchor
+  // (shift), open — at its place or apart in the row (spread, push), in between while it moves
+  protected offsetOf(o: string | null | undefined): XY {
+    const st = o ? this.stackOf.get(o) : undefined;
+    if (!st) return [0, 0];
+    const e = easeOut(this.opens.get(st.key) ?? 0);
+    const [cx, cy] = st.shift[o!] ?? [0, 0], [ox, oy] = st.spread[o!] ?? st.push[o!] ?? [0, 0];
+    return [cx + (ox - cx) * e, cy + (oy - cy) * e];
+  }
+
+  // A symbol hidden in its closed stack: not drawn, not under the cursor
+  protected hiddenIn(o: string | null | undefined, below = 0.5): boolean {
+    const st = o ? this.stackOf.get(o) : undefined;
+    return !!st && st.rest.includes(o!) && (this.opens.get(st.key) ?? 0) < below;
+  }
+
+  // A symbol laid out apart in an open place: drawn over the rest
+  protected isApart(it: DrawItem): boolean {
+    const st = it.o ? this.stackOf.get(it.o) : undefined;
+    return !!st && !!st.spread[it.o!] && (this.opens.get(st.key) ?? 0) > 0;
+  }
+
+  // A leader from where a symbol laid out apart stands on the sheet, so its lines (links, cables)
+  // still lead to it; fading with the place. No paper under the symbol: the sheet shows through
+  protected paintApart(ctx: CanvasRenderingContext2D, off: Set<string>) {
+    ctx.save();
+    for (const st of this.stacks) {
+      const share = this.opens.get(st.key) ?? 0;
+      if (!share) continue;
+      for (const [k, [sx, sy]] of Object.entries(st.spread)) {
+        if (off.has(k) || !this.shown(this.layerOf.get(k) ?? "")) continue;
+        const [x0, y0, x1, y1] = st.boxes[k];
+        const [dx, dy] = this.offsetOf(k);
+        const hw = (x1 - x0) / 2 + LEADER_GAP, hh = (y1 - y0) / 2 + LEADER_GAP;
+        const p: XY = [(x0 + x1) / 2, (y0 + y1) / 2], c: XY = [p[0] + dx, p[1] + dy];
+        ctx.globalAlpha = share;
+        const end = leaderEnd(p, c, hw, hh);
+        if (!end || Math.hypot(sx, sy) < 1e-6) continue;
+        ctx.strokeStyle = palette.pin; ctx.fillStyle = palette.pin;
+        ctx.lineWidth = 1 / this.scale;
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(end[0], end[1]); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p[0], p[1], 2 / this.scale, 0, 2 * Math.PI); ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -182,11 +239,12 @@ export class SheetCanvas {
     if (!this.marks.length) return;
     ctx.save();
     for (const m of this.marks) {
-      if (off.has(m.key) || !this.shown(m.item.l)) continue;
+      if (off.has(m.key) || !this.shown(m.item.l) || this.hiddenIn(m.key, 1)) continue;
       const [c, alpha, k] = this.lookOf(m.item);
       const r = Math.max(m.size * MARK_SHARE, MARK_MIN_PX / this.scale) * (k > 1 ? 1.2 : 1);
+      const [dx, dy] = this.offsetOf(m.key);  // with its symbol of an open place
       ctx.globalAlpha = alpha;
-      ctx.beginPath(); ctx.arc(m.at[0], m.at[1], r, 0, 2 * Math.PI);
+      ctx.beginPath(); ctx.arc(m.at[0] + dx, m.at[1] + dy, r, 0, 2 * Math.PI);
       ctx.fillStyle = c; ctx.fill();
       ctx.lineWidth = 1.2 / this.scale; ctx.strokeStyle = palette.paper; ctx.stroke();
     }
@@ -243,20 +301,20 @@ export class SheetCanvas {
     }
   }
 
-  // How to draw a primitive: colour, opacity, how much thicker; a socket of a stack slides out
-  // from the socket at the wall and shows as the stack opens
+  // How to draw a primitive: colour, opacity, how much thicker; a symbol of a stack slides out
+  // from the symbol at the wall and shows as the stack opens, a symbol of an open place moves
+  // apart from the others (offsetOf)
   protected look(it: DrawItem): [string, number, number, Path2D?] {
+    const moved = this.pulled.get(it);
     const st = it.o ? this.stackOf.get(it.o) : undefined;
-    if (!st) {
-      const moved = this.pulled.get(it);
-      return moved ? [...this.lookOf(it), moved] : this.lookOf(it);
-    }
+    if (!st) return moved ? [...this.lookOf(it), moved] : this.lookOf(it);
     const share = this.opens.get(st.key) ?? 0;
-    if (!share) return ["", 0, 1];
+    const hidden = st.rest.includes(it.o!);
+    if (hidden && !share) return ["", 0, 1];
     const [c, alpha, k] = this.lookOf(it);
-    if (share >= 1) return [c, alpha, k];
-    const [dx, dy] = st.shift[it.o!], back = 1 - easeOut(share);
-    return [c, alpha * share, k, movedPath(it.path, 1, 0, 0, dx * back, dy * back)];
+    const [dx, dy] = this.offsetOf(it.o);
+    const path = dx || dy ? movedPath(moved ?? it.path, 1, 0, 0, dx, dy) : moved;
+    return [c, hidden ? alpha * Math.min(share, 1) : alpha, k, path];
   }
 
   protected lookOf(it: DrawItem): [string, number, number] {
@@ -327,7 +385,15 @@ export class SheetCanvas {
       && !lengthHidden(it.o, selected, skip));
     this.paintFloors(ctx);
     this.stepStacks();
-    paint(ctx, items, k, (it) => this.look(it), this.shown, CABLE_MIN_PX * this.dpr, SCREEN_BOLD, LINE_MIN_PX * this.dpr);
+    // Symbols laid out apart go last, over the drawing and their leaders
+    const apart = items.filter((it) => this.isApart(it));
+    const look = (it: DrawItem) => this.look(it);
+    const bold = [CABLE_MIN_PX * this.dpr, SCREEN_BOLD, LINE_MIN_PX * this.dpr] as const;
+    paint(ctx, apart.length ? items.filter((it) => !this.isApart(it)) : items, k, look, this.shown, ...bold);
+    if (apart.length) {
+      this.paintApart(ctx, skip);
+      paint(ctx, apart, k, look, this.shown, ...bold);
+    }
     this.paintMarks(ctx, skip);
     this.paintCounts(ctx);
     ctx.restore();

@@ -1,10 +1,11 @@
-// Symbols on screen: a little larger than on the printed sheet (SYMBOL_GROW), and a stack of
-// sockets (or of switches) at one place of a wall as one symbol. The sheet draws such a stack
-// from the wall into the room, one symbol after another, with one shared label past the last one
-// (drawing/electrical.py, label_clusters). The screen shows only the symbol nearest the wall and
-// a count; on hover, selection or a lit table row the stack opens: the symbols slide out to
-// their places (SheetView). Sockets and switches of one place are two stacks under one label,
-// they open together. Pure functions: the paths are moved by SheetView.
+// Symbols on screen: a little larger than on the printed sheet (SYMBOL_GROW), and the places of a
+// wall with several symbols (Stack). The sheet draws a stack of points from the wall into the room,
+// one symbol after another, with one shared label past the last one (drawing/electrical.py,
+// label_clusters); on the electrical views the screen shows only the symbol nearest the wall and
+// a count. Symbols the sheet draws one over another (a sconce over the switch under it) are a
+// place too. On hover, selection or a lit table row a place opens: the symbols slide out to their
+// places, and if those overlap, apart in a row, each with a leader to where it stands (SheetView).
+// Pure functions: the paths are moved by SheetView.
 
 import { expand } from "@/shared/page";
 import type { Box } from "@/shared/types";
@@ -105,68 +106,195 @@ export function labelPulls(items: readonly Placed[], shown: (layer: string) => b
   return out;
 }
 
-// Layers whose symbols close into stacks
-export const STACK_LAYERS = ["E-SOCKET", "E-SWITCH"] as const;
+// Point symbols that make places: sockets, switches, lights (a sconce on the wall), LED outputs,
+// internet and TV sockets
+export const STACK_LAYERS = ["E-SOCKET", "E-SWITCH", "E-LIGHT", "E-LED", "E-DATA"] as const;
+export const SPREAD_GAP = 1;  // sheet mm between the symbols of an open place laid out apart
 
+// A place of a wall with several symbols. Two kinds, joined when they share a symbol:
+// - a stack: the sheet draws the symbols from the wall into the room, one after another, with
+//   one shared label past the last one; on the electrical views it closes into the symbol at the
+//   wall with a count (close), on the other sheets it stays as drawn (a line runs to each);
+// - a crowd: symbols whose boxes overlap on screen (a sconce over the switch under it, a socket
+//   beside them a few mm along the wall). One under another cannot be pointed at.
+// Open (hover, selection, a lit table row), a place whose symbols overlap lays them out apart in
+// a row (spread): a stack along its axis from the wall, a crowd along the wall; each keeps its
+// place across the row, a leader runs from where it stands on the sheet (SheetCanvas)
 export interface Stack {
-  key: string;                  // the stack: label and layer (label:a,b,c|E-SOCKET)
-  label: string;                // the shared label (label:a,b,c): one per place of a wall
-  layer: string;                // what it stacks: sockets or switches
-  anchor: string;               // the symbol nearest the wall: shown while the stack is closed
-  count: XY;                    // where the count stands: the corner of the anchor on the room side
-  rest: string[];               // the sockets after it, from the wall into the room
-  shift: Record<string, XY>;    // from a socket of rest to the anchor: where it hides
-  box: Box;                     // all its sockets: the pointer inside keeps the stack open
+  key: string;                  // the place: place:a,b,c over its symbols
+  labels: string[];             // labels of its symbols (label:a,b,c): one under the cursor opens it
+  members: string[];            // its symbols
+  anchor: string;               // the symbol shown while the place is closed (the one at the wall)
+  rest: string[];               // hidden in the anchor while closed; none: the place does not close
+  shift: Record<string, XY>;    // closed: from a symbol of rest to the anchor
+  spread: Record<string, XY>;   // open: from its place on the sheet to its place in the row; none: they do not overlap
+  push: Record<string, XY>;     // open: a label past the row moves on with it
+  boxes: Record<string, Box>;   // each symbol where it stands on the sheet (as on screen)
+  count: XY;                    // where the count stands: a corner of the anchor (stack) or of the place
+  box: Box;                     // all its symbols, closed and open: the pointer inside keeps it open
 }
 
-// Stacks of the sheet, sockets and switches apart. The label stands past the symbol farthest
-// from the wall, so the symbol at the wall is the one farthest from the label; the stack is the
-// symbols of the layer on the line from it to the label. Symbols side by side along the wall
-// stay apart: they are other places
-export function pointStacks(items: readonly Placed[], layers: readonly string[] = STACK_LAYERS): Stack[] {
-  return layers.flatMap((layer) => layerStacks(items, layer));
-}
+interface Row { anchor: string; label: string; u: XY; members: string[] }
 
-function layerStacks(items: readonly Placed[], layer: string): Stack[] {
-  const sockets = boxesOf(items, (it) => it.l === layer && !!it.o?.startsWith("point:"));
-  const labels = boxesOf(items, (it) => !!it.o?.startsWith("label:") && it.o.includes(","));
-  const out: Stack[] = [];
-  for (const [label, labelBox] of labels) {
-    const members = expand(label).filter((k) => sockets.has(k));
-    if (members.length < 2) continue;
-    const [lx, ly] = centerOf(labelBox);
-    const at = (k: string) => centerOf(sockets.get(k)!);
-    const far = (k: string) => Math.hypot(at(k)[0] - lx, at(k)[1] - ly);
-    const anchor = members.reduce((a, b) => (far(b) > far(a) + 1e-6 ? b : a));
-    const [ax, ay] = at(anchor), len = far(anchor);
-    if (len < 1e-6) continue;
-    const ux = (lx - ax) / len, uy = (ly - ay) / len;
-    const ab = sockets.get(anchor)!;
-    const tol = Math.min(ab[2] - ab[0], ab[3] - ab[1]) / 2;
-    // On the axis from the wall to the label, ordered from the wall
-    const rest = members
-      .filter((k) => k !== anchor && Math.abs((at(k)[0] - ax) * uy - (at(k)[1] - ay) * ux) <= tol)
-      .sort((a, b) => ((at(a)[0] - ax) * ux + (at(a)[1] - ay) * uy) - ((at(b)[0] - ax) * ux + (at(b)[1] - ay) * uy));
-    if (!rest.length) continue;
-    const shift: Record<string, XY> = {};
-    let box = ab;
-    for (const k of rest) {
-      shift[k] = [ax - at(k)[0], ay - at(k)[1]];
-      box = union(box, sockets.get(k)!);
+const overlaps = (a: Box, b: Box) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1e-6
+  && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1e-6;
+
+// Half the extent of a box along a unit direction
+const halfAlong = (b: Box, [ux, uy]: XY) => (Math.abs(ux) * (b[2] - b[0]) + Math.abs(uy) * (b[3] - b[1])) / 2;
+
+const dot = ([x, y]: XY, [ux, uy]: XY) => x * ux + y * uy;
+
+// Places of the sheet over its symbols of the layers (items as on screen, of the shown layers).
+// close: stacks close (the electrical views); then a stack is a place even if nothing overlaps
+export function pointStacks(items: readonly Placed[], { close = true, layers = STACK_LAYERS as readonly string[] } = {}): Stack[] {
+  const symbols = boxesOf(items, (it) => layers.includes(it.l) && !!it.o?.startsWith("point:"));
+  const labels = boxesOf(items, (it) => !!it.o?.startsWith("label:"));
+  const rows = [...labels].flatMap(([label, box]) => rowOf(symbols, label, box));
+  // Places: symbols joined by a stack or by overlapping boxes (sweep along x)
+  const parent = new Map([...symbols.keys()].map((k) => [k, k]));
+  const root = (k: string): string => { const p = parent.get(k)!; return p === k ? k : root(p); };
+  const join = (a: string, b: string) => { const ra = root(a), rb = root(b); if (ra !== rb) parent.set(rb, ra); };
+  for (const r of rows) for (const k of r.members) join(r.anchor, k);
+  const keys = [...symbols.keys()].sort((a, b) => symbols.get(a)![0] - symbols.get(b)![0]);
+  const crowded = new Set<string>();
+  for (let i = 0; i < keys.length; i++) {
+    const a = symbols.get(keys[i])!;
+    for (let j = i + 1; j < keys.length && symbols.get(keys[j])![0] < a[2]; j++) {
+      if (!overlaps(a, symbols.get(keys[j])!)) continue;
+      join(keys[i], keys[j]);
+      crowded.add(keys[i]); crowded.add(keys[j]);
     }
-    // The corner towards the room (the stack goes there); along the wall, the upper or left one
-    const count: XY = [ux < -0.3 ? ab[0] : ab[2], uy > 0.3 ? ab[3] : ab[1]];
-    out.push({ key: `${label}|${layer}`, label, layer, anchor, count, rest, shift, box });
+  }
+  const groups = new Map<string, string[]>();
+  for (const k of symbols.keys()) groups.set(root(k), [...(groups.get(root(k)) ?? []), k]);
+  const out: Stack[] = [];
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    const row = rows.filter((r) => members.includes(r.anchor)).sort((a, b) => b.members.length - a.members.length)[0];
+    const overlapping = members.some((k) => crowded.has(k));
+    const closes = close && !!row;
+    if (!closes && !overlapping) continue;
+    out.push(placeOf(members.sort(), symbols, labels, row, closes, overlapping));
   }
   return out;
 }
 
-// Stack keys to open: the pointer holds a place (its label), or a symbol of the place (or its
-// label) is under the cursor, selected or lit by a table row; the stacks of one place open together
+// The stack of a shared label: the label stands past the symbol farthest from the wall, so the
+// symbol at the wall is the one farthest from the label; the stack is the symbols on the line from
+// it to the label, each a step farther than the one at the wall. Symbols side by side along the
+// wall stay apart: they are other places; a symbol at the same spot as the one at the wall is not
+// behind it but over it (a crowd). The axis is the stack's own, from the wall to its last symbol
+function rowOf(symbols: Map<string, Box>, label: string, labelBox: Box): Row[] {
+  if (!label.includes(",")) return [];
+  const own = expand(label).filter((k) => symbols.has(k));
+  if (own.length < 2) return [];
+  const [lx, ly] = centerOf(labelBox);
+  const at = (k: string) => centerOf(symbols.get(k)!);
+  const far = (k: string) => Math.hypot(at(k)[0] - lx, at(k)[1] - ly);
+  const anchor = own.reduce((a, b) => (far(b) > far(a) + 1e-6 ? b : a));
+  const [ax, ay] = at(anchor), len = far(anchor);
+  if (len < 1e-6) return [];
+  const toLabel: XY = [(lx - ax) / len, (ly - ay) / len];
+  const ab = symbols.get(anchor)!;
+  const tol = Math.min(ab[2] - ab[0], ab[3] - ab[1]) / 2;
+  const rel = (k: string): XY => [at(k)[0] - ax, at(k)[1] - ay];
+  const members = own.filter((k) => k !== anchor && Math.abs(rel(k)[0] * toLabel[1] - rel(k)[1] * toLabel[0]) <= tol
+    && dot(rel(k), toLabel) >= tol);
+  if (!members.length) return [];
+  const last = members.reduce((a, b) => (dot(rel(b), toLabel) > dot(rel(a), toLabel) ? b : a));
+  const [dx, dy] = rel(last), d = Math.hypot(dx, dy);
+  return [{ anchor, label, u: [dx / d, dy / d], members }];
+}
+
+function placeOf(members: string[], symbols: Map<string, Box>, labels: Map<string, Box>,
+                 row: Row | undefined, closes: boolean, overlapping: boolean): Stack {
+  const at = (k: string) => centerOf(symbols.get(k)!);
+  // The row: a stack along its axis from the symbol at the wall; a crowd along the wall — the long
+  // side of a half-circle symbol (a socket, a sconce) lies on it; without one, along the wider spread
+  const u: XY = row?.u ?? alongWall(members.map((k) => symbols.get(k)!));
+  const anchor = row?.anchor ?? members.reduce((a, b) => (area(symbols.get(b)!) > area(symbols.get(a)!) + 1e-6 ? b : a));
+  const spread: Record<string, XY> = {};
+  const push: Record<string, XY> = {};
+  if (overlapping) {
+    const order = [...members].sort((a, b) => (row && a === anchor ? -1 : row && b === anchor ? 1 : dot(at(a), u) - dot(at(b), u)));
+    const sizes = order.map((k) => halfAlong(symbols.get(k)!, u));
+    const total = sizes.reduce((s, h) => s + 2 * h, 0) + SPREAD_GAP * (order.length - 1);
+    const ends = members.map((k) => dot(at(k), u));
+    const sheetEnd = Math.max(...members.map((k) => dot(at(k), u) + halfAlong(symbols.get(k)!, u)));
+    // A stack keeps the symbol at the wall where it is; a crowd lays out about its middle
+    let pos = row ? dot(at(anchor), u) - sizes[0] : (Math.min(...ends) + Math.max(...ends)) / 2 - total / 2;
+    order.forEach((k, i) => {
+      const d = pos + sizes[i] - dot(at(k), u);
+      if (Math.abs(d) > 1e-6) spread[k] = [u[0] * d, u[1] * d];
+      pos += 2 * sizes[i] + SPREAD_GAP;
+    });
+    const beyond = pos - SPREAD_GAP - sheetEnd;
+    if (row && beyond > 1e-6) push[row.label] = [u[0] * beyond, u[1] * beyond];
+  }
+  const rest = closes ? members.filter((k) => k !== anchor) : [];
+  const [ax, ay] = at(anchor);
+  const shift = Object.fromEntries(rest.map((k) => [k, [ax - at(k)[0], ay - at(k)[1]] as XY]));
+  let box = members.map((k) => symbols.get(k)!).reduce((a, b) => union(a, b));
+  const sheetBox = box;
+  for (const [k, [dx, dy]] of Object.entries(spread)) {
+    const b = symbols.get(k)!;
+    box = union(box, [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]);
+  }
+  // The count: on a closed stack, the corner of the anchor towards the room (the stack goes there;
+  // along the wall, the upper or left one); on a crowd, the upper left corner of the place (the
+  // upper right one of a symbol holds its joint mark, splices.ts)
+  const ab = symbols.get(anchor)!;
+  const count: XY = closes && row
+    ? [row.u[0] < -0.3 ? ab[0] : ab[2], row.u[1] > 0.3 ? ab[3] : ab[1]]
+    : [sheetBox[0], sheetBox[1]];
+  const own = new Set(members);
+  const placeLabels = [...labels.keys()].filter((l) => expand(l).some((k) => own.has(k)));
+  return { key: `place:${members.map((k) => k.slice(6)).join(",")}`, labels: placeLabels, members, anchor, rest,
+           shift, spread, push, boxes: Object.fromEntries(members.map((k) => [k, symbols.get(k)!])), count, box };
+}
+
+const area = (b: Box) => (b[2] - b[0]) * (b[3] - b[1]);
+
+function alongWall(boxes: Box[]): XY {
+  const flat = boxes.map((b) => [b[2] - b[0], b[3] - b[1]]).filter(([w, h]) => Math.max(w, h) > 1.3 * Math.min(w, h));
+  if (flat.length) {
+    const wide = flat.filter(([w, h]) => w > h).length;
+    return wide * 2 >= flat.length ? [1, 0] : [0, 1];
+  }
+  const cs = boxes.map(centerOf);
+  const span = (i: 0 | 1) => Math.max(...cs.map((c) => c[i])) - Math.min(...cs.map((c) => c[i]));
+  return span(0) >= span(1) ? [1, 0] : [0, 1];
+}
+
+// Where the leader of a symbol moved to c (its box half-sizes hw, hh) from its place p meets
+// its box; null when p is inside it
+export function leaderEnd(p: XY, c: XY, hw: number, hh: number): XY | null {
+  const dx = c[0] - p[0], dy = c[1] - p[1];
+  const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+  if (!(t < 1)) return null;
+  return [c[0] - dx * t, c[1] - dy * t];
+}
+
+// The pointer is in the area of an open place: its symbols where they stood and where they stand
+// apart, the gaps between them and the way between both, with a margin (pad, sheet mm). While
+// it is there the place stays open, wherever exactly the pointer is
+export const inPlace = (st: Stack, x: number, y: number, pad: number): boolean =>
+  x >= st.box[0] - pad && x <= st.box[2] + pad && y >= st.box[1] - pad && y <= st.box[3] + pad;
+
+// The symbol of an open place nearest to the pointer (by the edge of its box where it stands open):
+// in a gap between symbols the hover stays on one of them instead of going out and back
+export function nearestMember(st: Stack, x: number, y: number): string {
+  const gap = (k: string) => {
+    const [dx, dy] = st.spread[k] ?? [0, 0], b = st.boxes[k];
+    return Math.hypot(Math.max(b[0] + dx - x, 0, x - b[2] - dx), Math.max(b[1] + dy - y, 0, y - b[3] - dy));
+  };
+  return st.members.reduce((a, b) => (gap(b) < gap(a) - 1e-9 ? b : a));
+}
+
+// Places to open: the pointer holds one (its key), or a symbol of the place (or its label) is
+// under the cursor, selected or lit by a table row
 export function openStacks(stacks: readonly Stack[], held: string | null,
                            marked: readonly (ReadonlySet<string> | string | null | undefined)[]): Set<string> {
   const has = (k: string) => marked.some((m) => (typeof m === "string" ? m === k : !!m?.has(k)));
-  const hit = (s: Stack) => has(s.label) || has(s.anchor) || s.rest.some(has);
-  const places = new Set(stacks.filter((s) => s.label === held || hit(s)).map((s) => s.label));
-  return new Set(stacks.filter((s) => places.has(s.label)).map((s) => s.key));
+  return new Set(stacks.filter((s) => s.key === held || s.labels.some(has) || s.members.some(has)).map((s) => s.key));
 }
