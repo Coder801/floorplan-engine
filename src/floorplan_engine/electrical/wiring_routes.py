@@ -10,7 +10,9 @@
 - of routes of equal cost a line takes the one over no other ceiling point, crossing fewer lines
   of other groups and running on the cells of the lines of its own group routed before it on the
   plane (decision 2026-11-28, route_ties.py, _ties_of): the cables of one line lie together and
-  make one bundle; the cost of no route changes. Not at any angle;
+  make one bundle; the cost of no route changes. Not at any angle. Since 2026-12-10 a line also
+  lies along the lines of other groups of its circuit (route_ties ALONG), except lines to lights
+  (_shares): parallel cables of different groups make one bundle up to the turn;
 - a 12 V LED line from the panel is searched with a heavier metre (Link.weight, routing.Router
   weight, decision 2026-11-23): it takes a pass or a turn sooner than a detour; the order of the
   lines is by the cost without the weight, so a 230 V line changes only when it goes into a hole
@@ -54,6 +56,7 @@ from floorplan_engine.electrical.wiring_context import END_ALLOWANCE, Context, L
 from floorplan_engine.electrical.wiring_model import Circuit, JunctionBox, Route, Run
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import WireEdit
+from floorplan_engine.model.schema.electrical import LIGHT_TYPES
 
 # A box on the ceiling (floor) with this many cables or fewer takes them all from one side
 # (decision 2026-11-18, _one_side): they leave it together, straight, for BOX_LEAD_MM
@@ -166,6 +169,7 @@ def route_runs(
     for k, ln in todo:
         by_source.setdefault(ln.source, []).append((k, ln))
     found: dict[int, tuple[Run, tuple[Router, End, Ties | None] | None]] = {}
+    placed: dict[int, _Placed] = {}  # routed lines in order, for _retie
     # Sorted when the source's turn comes: by the holes the sources before it made
     queue = (
         (k, ln)
@@ -177,7 +181,7 @@ def route_runs(
         target, end = routers.target_of(ln)
         start = routers.drops.get((ln.source, ln.route)) if ln.source_rise > 0 else None
         path: tuple[Vec, ...]
-        ties = None if ctx.any_angle else _ties_of(ln, laid, fixtures)
+        ties = None if ctx.any_angle else _ties_of(ctx, ln, laid, fixtures)
         if ln.wall:  # one frame: the cable does not leave the wall, no lane on the route grid
             path = (ctx.anchors[ln.source].node, ln.target_anchor.node)
         else:
@@ -191,12 +195,57 @@ def route_runs(
             ):
                 path = tuple(router.weighted(ln.weight).route(target, pick=ties))
             routers.note_holes(ln, path, router.bands)
-            laid.add(ln.route, ln.group, path)
+            placed[k] = _Placed(len(laid.runs), ln, router, target, start, end)
+            laid.add(ln.route, ln.group, path, _lay(ln), _shares(ctx, ln))
         way = None if ln.wall else (router, target, ties)
         found[k] = (_run_of(ctx, k, ln, path, start, end), way)
+    if not ctx.any_angle:
+        _retie(ctx, laid, placed, found, fixtures)
     runs = [found[k][0] for k, _ in todo]
     ways = [found[k][1] for k, _ in todo]  # each run's router and target, for _one_side
     return _one_side(boxes, runs, ways) if beside is None else runs
+
+
+@dataclass(frozen=True)
+class _Placed:
+    """A routed line for _retie: its index in Laid, the link, its router and ends."""
+
+    laid: int
+    ln: Link
+    router: Router
+    target: End
+    start: Drop | None
+    end: Drop | None
+
+
+def _retie(
+    ctx: Context,
+    laid: Laid,
+    placed: dict[int, _Placed],
+    found: dict[int, tuple[Run, tuple[Router, End, Ties | None] | None]],
+    fixtures: dict[str, Vec],
+) -> None:
+    """Every line chooses once more among its routes of equal cost, now seeing all the other
+    lines, the later ones too (decision 2026-12-10): a line routed first could not know that a
+    later parallel cable would come, so they could lie side by side a cell apart. The cost does
+    not change; a new route is taken only if it crosses walls and openings at the same holes,
+    since the later lines were routed through those (Router holes)."""
+    for k, p in placed.items():
+        old = laid.runs[p.laid][2]
+        ties = _ties_of(ctx, p.ln, laid, fixtures, p.laid)
+        path = tuple(p.router.weighted(p.ln.weight).route(p.target, pick=ties))
+        if path == old or not _same_holes(old, path, p.router.bands):
+            continue
+        laid.move(p.laid, path)
+        found[k] = (_run_of(ctx, k, p.ln, path, p.start, p.end), (p.router, p.target, ties))
+
+
+def _same_holes(old: Sequence[Vec], new: Sequence[Vec], bands: Sequence[Polygon]) -> bool:
+    """Both routes cross the walls and openings at the same places, within 1 mm."""
+    a, b = crossings(old, bands), crossings(new, bands)
+    return len(a) == len(b) and all(
+        ((p + q) * 0.5 - (r + s) * 0.5).length() <= 1.0 for (p, q), (r, s) in zip(a, b, strict=True)
+    )
 
 
 def _fixtures(ctx: Context, boxes: Sequence[JunctionBox]) -> dict[str, Vec]:
@@ -206,13 +255,21 @@ def _fixtures(ctx: Context, boxes: Sequence[JunctionBox]) -> dict[str, Vec]:
     return out | {b.id: b.anchor.node for b in boxes if b.on_ceiling}
 
 
-def _ties_of(ln: Link, laid: Laid, fixtures: dict[str, Vec]) -> Ties:
+def _ties_of(ctx: Context, ln: Link, laid: Laid, fixtures: dict[str, Vec], skip: int = -1) -> Ties:
     """The line's choice among equal routes (decision 2026-11-28): beside its group's cables on
     its plane, off other lines, and on the ceiling not over a point other than its own ends."""
     over = [] if ln.route != "ceiling" else [
         v for pid, v in sorted(fixtures.items()) if pid not in (ln.source, ln.target)
     ]  # fmt: skip
-    return laid.ties(ln.route, ln.group, over)
+    return laid.ties(ln.route, ln.group, over, _lay(ln), _shares(ctx, ln), skip)
+
+
+def _shares(ctx: Context, ln: Link) -> bool:
+    """The line lies along the lines of other groups of its circuit and they along it (decision
+    2026-12-10, route_ties ALONG): every line but one to a light (lamp, sconce, LED output),
+    which goes on its own."""
+    point = ctx.points.get(ln.target)
+    return point is None or point.type not in LIGHT_TYPES
 
 
 def _source_rank(boxes: Sequence[JunctionBox], sources: set[str]) -> dict[str, int]:
