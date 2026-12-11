@@ -10,6 +10,9 @@ line or box id. scripts/check_rules.py runs it on the projects.
 - hole: a ceiling route past a door or opening lower than the ceiling has the Hole of that
   passage; a route across a drillable wall has a "wall:…" Hole near the crossing;
 - box: a box square touches no foreign line of its plane, as drawn (box_spots.passing_lines);
+- wet: no box inside a wet room that has a door (or a passage) into a dry room (decision
+  2026-12-11, wet_rooms.wet_exits): its boxes stand outside by that door; a box left inside
+  because the wall by the door is taken shows here too, to be looked at;
 - apart: internet and TV keep APART from power lines of their plane and cross them at right
   angles; only at right angles (path "right": on the shortest path the build does not keep them
   apart, wiring_routes.apart), not within PANEL_FREE of the panel or the low-voltage cabinet
@@ -47,13 +50,14 @@ from floorplan_engine.electrical.route_bands import (
 )
 from floorplan_engine.electrical.route_grid import APART, STEP
 from floorplan_engine.electrical.route_search import PANEL_FREE, WALL_HOLE_SHARE
+from floorplan_engine.electrical.wet_rooms import wet_exits
 from floorplan_engine.electrical.wiring_context import rise_from
 from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Contour, RoomGeometry, Vec, room_geometries
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
 
-Rule = Literal["wall", "hole", "box", "apart", "chase"]
-RULES: tuple[Rule, ...] = ("wall", "hole", "box", "apart", "chase")
+Rule = Literal["wall", "hole", "box", "wet", "apart", "chase"]
+RULES: tuple[Rule, ...] = ("wall", "hole", "box", "wet", "apart", "chase")
 
 WALL_TOL = 1.0  # mm of a route outside the passable area that still counts as touching a wall
 APART_TOL = 1.0  # mm of a low-voltage line beside power that still counts as touching
@@ -83,6 +87,7 @@ def wiring_violations(
         *wall_violations(geoms, wiring),
         *hole_violations(geoms, wiring),
         *box_violations(wiring),
+        *wet_violations(geoms, wiring),
         *apart_violations(wiring, elec.shortest_path),
         *chase_violations(geoms, elec.points, wiring),
     ]
@@ -191,6 +196,28 @@ def box_violations(wiring: Wiring) -> list[Violation]:
         )
         for box, lines in passing_lines(wiring.boxes, wiring.runs, wiring.free).items()
     ]
+
+
+def wet_violations(geoms: Sequence[RoomGeometry], wiring: Wiring) -> list[Violation]:
+    """Boxes inside a wet room that has a door into a dry room (wet_rooms.wet_exits)."""
+    by_id = {g.room.id: g for g in geoms}
+    out: list[Violation] = []
+    for b in wiring.boxes:
+        g = by_id.get(b.room)
+        if g is None or not g.room.wet:
+            continue
+        exits = wet_exits(by_id, b.room)
+        if exits:
+            out.append(
+                Violation(
+                    "wet",
+                    b.id,
+                    f"коробка {b.label} ({b.group}) стоит в мокром помещении {b.room}, а у него "
+                    f"есть дверь в {exits[0].room} (стена {exits[0].wall}): коробка — снаружи у "
+                    "двери",
+                )
+            )
+    return out
 
 
 def _comms(r: Run) -> bool:

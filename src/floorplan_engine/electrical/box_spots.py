@@ -13,6 +13,13 @@
   wall, along its wall, at least BOX_CLEARANCE from corners; on the ceiling, inside the room),
   its lines without a manual route are routed again from the new spot. An edit whose id now
   means another box is not applied (edit_notes);
+- the boxes of a wet room stand outside it (decision 2026-12-11, outside_spot, wet_rooms.py): on
+  the wall with its door in the dry room it leads to, else on a wall next to it at its corner,
+  under the ceiling (a floor route: BOX_ABOVE_FLOOR), at most WET_BOX_REACH from the door edge
+  along the walls, off the point symbols
+  of that room; a box of their own, not joined with that room's boxes. The box is in that room
+  (JunctionBox.room: the sheets, elevations and the estimate show it where it stands), serves
+  names the wet room. With no door into a dry room or no spot by it, inside as above, IP44;
 - box size is the smallest for the final number of lines (sized, boxes.box_size: the feed, the
   branches, the feeds to the next boxes and the switches behind the door), 190×140 only as a
   last resort.
@@ -37,9 +44,11 @@ from floorplan_engine.electrical.boxes import (
     moved_anchor,
     place_box,
     place_ceiling_box,
+    place_door_box,
 )
 from floorplan_engine.electrical.bundles import lane_paths
 from floorplan_engine.electrical.route_bands import room_area
+from floorplan_engine.electrical.wet_rooms import wet_exits
 from floorplan_engine.electrical.wiring_context import Context, Link
 from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run
 from floorplan_engine.model.geometry import Vec
@@ -56,6 +65,8 @@ BOX_LINE_CLEAR_MM = 0.3
 # symbol is at least POINT_HALF_MM wide on each side of its axis
 POINT_MARK_MM = 1.5
 POINT_HALF_MM = 2.0
+# mm: the box of a wet room outside stands at most this far from the edge of its door
+WET_BOX_REACH = 1000.0
 
 Reroute = Callable[[Sequence[JunctionBox], Sequence[Link]], list[Run]]
 
@@ -81,6 +92,44 @@ def box_spot(
     if route == "floor":
         return place_box(g, ctx.from_source("board", "floor"), reach, taken, avoid)
     return place_ceiling_box(g, reach, targets, taken, sheet(BOX_SIZE_MM), avoid)
+
+
+def outside_spot(
+    ctx: Context,
+    wet: str,
+    part: Sequence[ElectricalPoint],
+    boxes: Sequence[JunctionBox],
+    avoid: BaseGeometry | None = None,
+    own: str = "",
+) -> tuple[str, Anchor] | None:
+    """Spot of a box for points of the wet room outside it (decision 2026-12-11): on the wall
+    with a door of the wet room in the dry room beyond (wet_rooms.wet_exits), beside the door,
+    else on a wall next to it at its corner, within WET_BOX_REACH of the door edge along the
+    walls (boxes.place_door_box), off avoid and the point symbols of that room. Of several doors,
+    a door wall before a wall next to a door, then the shortest way from the box through the
+    door to the points (Manhattan, the door middle). Returns the room the box stands in and the
+    spot; None when no door has a free spot. own is the box being moved: its old spot does not
+    count as taken."""
+    if not part:
+        return None
+    targets = [ctx.anchors[p.id].node for p in part]
+    best: tuple[tuple[int, float, str, str], str, Anchor] | None = None
+    for ex in wet_exits(ctx.geoms, wet):
+        g = ctx.geoms[ex.room]
+        seg = g.contour.segment(ex.wall)
+        taken = [b.anchor.node for b in boxes if b.room == ex.room and b.id != own]
+        marks = _point_marks(ctx, ex.room)
+        keep_off = marks if avoid is None else shapely.unary_union([avoid, marks])
+        found = place_door_box(g, seg, ex.span, WET_BOX_REACH, taken, keep_off)
+        if found is None:
+            continue
+        rank, gap, spot = found
+        door = seg.point_at((ex.span[0] + ex.span[1]) / 2)
+        way = gap + sum(abs(t.x - door.x) + abs(t.y - door.y) for t in targets)
+        key = (rank, round(way, 3), ex.room, ex.wall)
+        if best is None or key < best[0]:
+            best = (key, ex.room, spot)
+    return None if best is None else (best[1], best[2])
 
 
 def sized(boxes: Sequence[JunctionBox], links: Sequence[Link]) -> list[JunctionBox]:
@@ -151,19 +200,19 @@ def clear_boxes(
     drawn (bundles.lane_paths), are checked after routing; a box on them gets the nearest
     spot by the usual rule among those off them (box_spot with avoid), and all lines are
     routed again, at most BOX_CLEAR_ROUNDS times (a moved box changes the lanes). A box moved
-    by hand in wiring.yaml stays. A box still on foreign lines stays where it is, with a
-    warning (box id, what was done) for the report."""
+    by hand in wiring.yaml stays. A box with no free spot in a round is tried again in the next
+    one (decision 2026-12-11): the boxes moved in it may have freed a spot. A box still on
+    foreign lines stays where it is, with a warning (box id, what was done) for the report."""
     boxes, links, runs = list(boxes), list(links), list(runs)
-    tried: set[str] = set()  # boxes with no free spot left
+    tried: set[str] = set()  # boxes with no free spot left in the last round
     for _ in range(BOX_CLEAR_ROUNDS):
         hits = _foreign_hits(ctx, boxes, runs)
-        moved: dict[str, Anchor] = {}
+        tried = set()
+        moved: dict[str, tuple[str, Anchor]] = {}
         for b in boxes:
             if b.id not in hits or f"box:{b.id}" in edited or b.id in tried:
                 continue
-            spot = box_spot(
-                ctx, b.room, _box_targets(ctx, b, links), boxes, b.route, hits[b.id], b.id
-            )
+            spot = _new_spot(ctx, b, _box_targets(ctx, b, links), boxes, hits[b.id])
             if spot is None:
                 tried.add(b.id)
                 continue
@@ -173,12 +222,30 @@ def clear_boxes(
         if trace.on():
             for b in boxes:
                 if b.id in moved:
-                    trace.emit(BoxMove(b.id, b.anchor.node, moved[b.id].node, hits[b.id]))
-        boxes = [replace(b, anchor=moved[b.id]) if b.id in moved else b for b in boxes]
-        links = _led_to(links, moved)
+                    trace.emit(BoxMove(b.id, b.anchor.node, moved[b.id][1].node, hits[b.id]))
+        boxes = [
+            replace(b, room=moved[b.id][0], anchor=moved[b.id][1]) if b.id in moved else b
+            for b in boxes
+        ]
+        links = _led_to(links, {bid: spot for bid, (_, spot) in moved.items()})
         runs = route(boxes, links)
     left = _foreign_hits(ctx, boxes, runs)
     return boxes, links, runs, _stay_notes(boxes, left, edited, tried)
+
+
+def _new_spot(
+    ctx: Context,
+    b: JunctionBox,
+    part: Sequence[ElectricalPoint],
+    boxes: Sequence[JunctionBox],
+    avoid: BaseGeometry,
+) -> tuple[str, Anchor] | None:
+    """Spot off avoid by the rule of the box: a box of a wet room outside by its door
+    (outside_spot), any other in its room (box_spot); with the room it stands in."""
+    if b.serves:
+        return outside_spot(ctx, b.serves, part, boxes, avoid, b.id)
+    spot = box_spot(ctx, b.room, part, boxes, b.route, avoid, b.id)
+    return None if spot is None else (b.room, spot)
 
 
 def _stay_notes(

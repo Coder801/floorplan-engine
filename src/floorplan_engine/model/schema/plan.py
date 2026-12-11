@@ -101,7 +101,9 @@ class Room(StrictModel):
     walls: list[Wall] = Field(min_length=3)
     openings: list[Opening] = Field(default_factory=list)
     wet: bool = Field(
-        default=False, description="Влажное помещение (санузел, ванная, прачечная): коробки IP44"
+        default=False,
+        description="Влажное помещение (санузел, ванная, прачечная): распаечные коробки — "
+        "снаружи у двери; внутри (IP44) — только если там нет места",
     )
     zones: list[Zone] = Field(
         default_factory=list,

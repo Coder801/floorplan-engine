@@ -5,7 +5,7 @@ The build (box_wiring) goes in stages, each in its module:
   routers from it (wiring_context.py, Context; a line before routing is a Link);
 - the lines of each panel group: through boxes, in a daisy chain or straight from the panel
   (wiring_links.py), light in a chain without boxes (light_chains.py), where a box stands
-  (box_spots.py);
+  (box_spots.py; a wet room's boxes outside by its door, wet_rooms.py);
 - lines outside the groups' boxes: the master switch control cable (_control_link), internet and
   TV without a group, the 12 V lines of LED supplies in the panel (low_links.py);
 - the routes: every line searched in a fixed order, with the ready holes, the box leads, the
@@ -92,6 +92,7 @@ from floorplan_engine.electrical.low_links import led_link, led_sections, low_fe
 from floorplan_engine.electrical.master import CONTROL_ID, CONTROL_MARK, master_point
 from floorplan_engine.electrical.route_bands import ceiling_passes, drillable_walls, free_area
 from floorplan_engine.electrical.sleeves import with_sleeves
+from floorplan_engine.electrical.wet_rooms import wet_exits, wet_note
 from floorplan_engine.electrical.wiring_context import Context, Link, rise
 from floorplan_engine.electrical.wiring_links import group_links
 from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, Wiring
@@ -143,6 +144,7 @@ def box_wiring(
     if edits is not None:
         boxes, links = moved_boxes(ctx, boxes, links, edits, edited, notes)
     boxes, runs, box_notes, wire_notes = _routed(ctx, boxes, links, edits, edited)
+    box_notes += _wet_notes(ctx, boxes)
     notes += wire_notes
     if led:
         runs = led_sections(runs, elec)
@@ -199,6 +201,21 @@ def _topology(
     weights = {ld.point: length_weight(ld.current) for ld in led_loads(elec)} if led else {}
     links += [led_link(ctx, elec, p, weights[p.id]) for p in led]
     return sized(boxes, links), links
+
+
+def _wet_notes(ctx: Context, boxes: Sequence[JunctionBox]) -> Notes:
+    """A box left inside a wet room (decision 2026-12-11, wet_rooms.py): why, IP44 and access to
+    it, for the report."""
+    rooms = {r.id: r for r in ctx.plan.rooms}
+    notes: Notes = []
+    for b in boxes:
+        room = rooms.get(b.room)
+        if room is None or not room.wet:
+            continue
+        height = b.rise_mm if b.route == "floor" else ctx.ceiling - b.rise_mm
+        has_exit = bool(wet_exits(ctx.geoms, b.room))
+        notes.append((b.id, wet_note(b.label, b.group, room.name, has_exit, height)))
+    return notes
 
 
 def _control_link(ctx: Context, elec: Electrical, p: ElectricalPoint) -> Link:

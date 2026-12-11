@@ -480,6 +480,10 @@ def test_boxes_in_wet_rooms_marked() -> None:
     data["rooms"][0]["wet"] = True
     w = wiring_of(Plan.model_validate(data), base_elec())
     assert w.boxes and all(b.wet for b in w.boxes)
+    # No door into a dry room: inside (decision 2026-12-11), with a warning for each box
+    notes = dict(w.box_notes)
+    assert set(notes) == {b.id for b in w.boxes}
+    assert all("двери в сухое помещение у него нет" in t and "люк" in t for t in notes.values())
 
 
 def test_lanes_keep_clear_of_walls() -> None:

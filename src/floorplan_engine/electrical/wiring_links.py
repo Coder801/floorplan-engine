@@ -15,10 +15,13 @@ Variant rules:
   as they are;
 - a room is its own zone: a box sits in the room and feeds only its points, its cables do not
   leave the walls; cable reaches another room from the panel through door openings
-  (routing.py). The exception is a switch: it is tapped into the box of its light, and if a
-  group has only switches in a room (by a door outside), the branch to them comes from the box
-  of their lights (switch_links, decision 2026-11-28), without a link from the group's nearest
-  box, through the opening; they get no box or panel line of their own (decision 2026-10-25);
+  (routing.py). A wet room is the exception (decision 2026-12-11, box_spots.outside_spot): its
+  boxes stand outside, by its door, and their branches go in through the door; inside only if
+  there is no spot. The other exception is a switch: it is tapped into the box of its light,
+  and if a group has only switches in a room (by a door outside), the branch to them comes from
+  the box of their lights (switch_links, decision 2026-11-28), without a link from the group's
+  nearest box, through the opening; they get no box or panel line of their own (decision
+  2026-10-25);
 - a box per group per room if the group has any light there, or two points or more; a single
   socket of a group in a room is fed directly from the panel; lines in a box (feed +
   branches) are at most the entries of a 150×110 (BOX_SIZES, low end); with more lines the
@@ -64,7 +67,7 @@ from dataclasses import dataclass, field, replace
 
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.box_joints import box_switch_mark
-from floorplan_engine.electrical.box_spots import box_spot
+from floorplan_engine.electrical.box_spots import box_spot, outside_spot
 from floorplan_engine.electrical.boxes import (
     BOX_BRANCHES,
     anchor_end,
@@ -365,9 +368,8 @@ def group_links(
         if near is None:  # group has no box: switch from the panel
             g.direct(p)
             continue
-        g.to_point(
-            near.id, _box_height(near, ctx.ceiling), near.rise_mm, p, cross=True, from_box=True
-        )
+        height = _box_height(near, ctx.ceiling)  # a wet room's box may be outside, by p
+        g.to_point(near.id, height, near.rise_mm, p, cross=near.room != p.room, from_box=True)
     return g.links
 
 
@@ -530,11 +532,15 @@ class _Group:
             if src is None:
                 self.link("board", box.id, box.anchor, ctx.source_rise(self.route), box.rise_mm)
             else:  # the group's cable is already in the room: from the box it came to
-                self.link(src.id, box.id, box.anchor, src.rise_mm, box.rise_mm)
+                self.link(
+                    src.id, box.id, box.anchor, src.rise_mm, box.rise_mm, src.room != box.room
+                )
             for run in _lamp_runs(ctx, box, part, sets):
                 head = run[0]
                 height = _box_height(box, ctx.ceiling)
-                self.to_point(box.id, height, box.rise_mm, head, from_box=True)
+                # A wet room's box outside: its branches go in through the door
+                cross = box.room != head.room
+                self.to_point(box.id, height, box.rise_mm, head, cross, from_box=True)
                 if len(run) > 1:  # a light set: the cable goes on from light to light
                     self.links[-1] = replace(self.links[-1], ends=END_ALLOWANCE + _lamp_end(head))
                     for a, b in itertools.pairwise(run):
@@ -573,16 +579,17 @@ class _Group:
         made: list[tuple[JunctionBox, list[ElectricalPoint]]] = []
         for zone in zones:
             part = [here[i] for i in zone]
-            spot = box_spot(ctx, room.id, part, boxes, self.route)
+            # A wet room's box outside, by its door (decision 2026-12-11); inside only if not
+            out = outside_spot(ctx, room.id, part, boxes) if room.wet else None
+            there, spot = out or (room.id, box_spot(ctx, room.id, part, boxes, self.route))
             if spot is None:  # no wall space for a box: each point from the panel
                 for p in part:
                     self.direct(p)
                 continue
             n = len(boxes) + 1
             size = box_size(len(part) + 1)
-            box = JunctionBox(
-                f"box_{n}", f"К{n}", room.id, self.group, spot, self.route, room.wet, size
-            )
+            box = JunctionBox(f"box_{n}", f"К{n}", there, self.group, spot, self.route,
+                              room.wet and out is None, size, room.id if out else "")  # fmt: skip
             boxes.append(box)
             made.append((box, part))
             self.box_of |= {p.id: box.id for p in part}

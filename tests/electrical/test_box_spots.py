@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from shapely.geometry import LineString, Point, Polygon
@@ -10,12 +10,14 @@ from shapely.geometry import LineString, Point, Polygon
 from floorplan_engine.electrical import box_spots as box_spots_module
 from floorplan_engine.electrical import boxes as boxes_module
 from floorplan_engine.electrical import wiring_routes as wiring_routes_module
-from floorplan_engine.electrical.boxes import BOX_CLEARANCE, BOX_SIZE_MM, box_square
+from floorplan_engine.electrical.boxes import BOX_CLEARANCE, BOX_SIZE_MM, box_square, box_wall
 from floorplan_engine.electrical.bundles import lane_paths
 from floorplan_engine.electrical.wiring_model import Wiring
+from floorplan_engine.model.geometry import room_geometries
 from floorplan_engine.model.scale import sheet
 from floorplan_engine.model.schema import Electrical
-from tests.conftest import make_plan
+from floorplan_engine.validation.plan import validate_plan
+from tests.conftest import make_flat, make_plan
 from tests.electrical.conftest import (
     DOOR,
     RECT,
@@ -184,3 +186,125 @@ def test_box_without_a_free_spot_stays_with_a_warning(monkeypatch: pytest.Monkey
     assert len(w.box_notes) == 1
     box, text = w.box_notes[0]
     assert box == "box_1" and "К1" in text and "нет места" in text
+
+
+def _bath_elec() -> Electrical:
+    """make_flat: a light, its switch and two sockets in the bathroom, the panel in the kitchen."""
+
+    def bath(pid: str, kind: str, wall: str, offset: float, height: float, group: str) -> Any:
+        return {"id": pid, "room": "bath", "type": kind, "wall": wall, "offset": offset,
+                "height": height, "group": group}  # fmt: skip
+
+    return Electrical.model_validate(
+        {
+            "points": [
+                {
+                    "id": "l1",
+                    "room": "bath",
+                    "type": "downlight",
+                    "ceiling": [1000, 1250],
+                    "group": "QF1",
+                },
+                bath("k1", "switch", "w3", 1100, 900, "QF1"),
+                bath("s1", "socket", "w1", 1000, 1100, "QF2"),
+                bath("s2", "socket", "w2", 1000, 1100, "QF2"),
+            ],
+            "board": {"room": "kitchen", "wall": "w3", "offset": 1250, "height": 1700},
+        }
+    )
+
+
+def test_wet_room_box_stands_outside_by_its_door() -> None:
+    """Decision 2026-12-11: the boxes of a wet room stand in the dry room its door leads to, on
+    the wall with the door, beside it; they are not IP44, serve the bathroom and their branches
+    go in through the door."""
+    w = wiring_of(make_flat(), _bath_elec())
+    assert {b.group for b in w.boxes} == {"QF1", "QF2"}
+    plan = make_flat()
+    _, contours = validate_plan(plan)
+    kitchen = next(g for g in room_geometries(plan, contours) if g.room.id == "kitchen")
+    door_wall = kitchen.contour.segment("w1")  # the kitchen opening 300…1000 is the bath door
+    for b in w.boxes:
+        assert (b.room, b.serves, b.wet, b.on_ceiling) == ("kitchen", "bath", False, False)
+        assert box_wall(kitchen, b.anchor) == door_wall
+        offset = (b.anchor.pos - door_wall.start).dot(door_wall.direction)
+        gap = max(300 - offset, offset - 1000)
+        assert BOX_CLEARANCE <= gap <= box_spots_module.WET_BOX_REACH
+        branches = [r for r in w.runs if r.source == b.id]
+        assert branches  # into the bathroom through the door
+    assert not w.box_notes  # nothing left inside
+    a, b = w.boxes
+    assert abs(a.anchor.pos.y - b.anchor.pos.y) >= 200  # two boxes, apart (BOX_SPACING)
+    again = wiring_of(make_flat(), _bath_elec())
+    assert [(b.id, b.room, b.anchor) for b in again.boxes] == [
+        (b.id, b.room, b.anchor) for b in w.boxes
+    ]  # deterministic
+
+
+def test_wet_room_box_inside_when_no_spot_outside(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No free spot by the door: the box goes inside as before, IP44, with a warning about
+    access to it."""
+    monkeypatch.setattr(box_spots_module, "place_door_box", lambda *a, **k: None)
+    w = wiring_of(make_flat(), _bath_elec())
+    assert w.boxes and all((b.room, b.serves, b.wet) == ("bath", "", True) for b in w.boxes)
+    notes = dict(w.box_notes)
+    assert set(notes) == {b.id for b in w.boxes}
+    for text in notes.values():
+        assert "снаружи у двери нет свободного места" in text
+        assert "IP44" in text and "люк" in text
+
+
+def test_door_wall_taken_box_goes_round_the_corner() -> None:
+    """Decision 2026-12-11: no spot on the wall with the bathroom door (here all of it is on
+    foreign lines) — the box goes to a wall next to it at its corner, within WET_BOX_REACH of
+    the door edge along the walls; the wall with the door goes first when it has a spot."""
+    plan = make_flat()
+    _, contours = validate_plan(plan)
+    kitchen = next(g for g in room_geometries(plan, contours) if g.room.id == "kitchen")
+    door_wall = kitchen.contour.segment("w1")  # x = 2100, the door 300…1000 from its start
+    reach = box_spots_module.WET_BOX_REACH
+    free = boxes_module.place_door_box(kitchen, door_wall, (300.0, 1000.0), reach, [])
+    assert free is not None and free[0] == 0 and box_wall(kitchen, free[2]) == door_wall
+    along = Polygon([(2000, -100), (2350, -100), (2350, 2600), (2000, 2600)])  # lines along w1
+    found = boxes_module.place_door_box(kitchen, door_wall, (300.0, 1000.0), reach, [], along)
+    assert found is not None
+    rank, gap, spot = found
+    wall = box_wall(kitchen, spot)
+    assert rank == 1 and wall is not None and wall.id == "w4"  # the bottom wall, at the corner
+    assert gap <= reach and not box_square(spot, sheet(BOX_SIZE_MM)).intersects(along)
+    # the far wall w2 is beyond reach (1500 from the door edge to its corner)
+    everywhere = Polygon([(2000, -100), (5300, -100), (5300, 2600), (2000, 2600)])
+    assert boxes_module.place_door_box(kitchen, door_wall, (300.0, 1000.0), reach, [],
+                                       everywhere) is None  # fmt: skip
+
+
+def test_box_without_a_spot_is_tried_again_after_others_moved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Decision 2026-12-11: a box with no free spot in a round is tried again in the next one,
+    the boxes moved in the round may have freed a spot (two bathroom boxes by one door)."""
+    from floorplan_engine.electrical.anchors import Anchor
+    from floorplan_engine.electrical.wiring_model import JunctionBox
+    from floorplan_engine.model.geometry import Vec
+
+    def box(bid: str, x: float) -> JunctionBox:
+        return JunctionBox(bid, bid, "r", "QF1", Anchor(Vec(x, 0), None, None, 1.0))
+
+    a, b = box("a", 0), box("b", 500)
+    hits = iter([{"a": Point(0, 0), "b": Point(500, 0)}, {"b": Point(500, 0)}, {}, {}])
+    monkeypatch.setattr(box_spots_module, "_foreign_hits", lambda *args: next(hits))
+    calls: list[str] = []
+
+    def spot(ctx: Any, bx: JunctionBox, *args: Any) -> Any:
+        calls.append(bx.id)
+        if bx.id == "b" and calls.count("b") == 1:
+            return None  # no spot while a still stands there
+        return ("r", Anchor(bx.anchor.pos + Vec(0, 1000), None, None, 1.0))
+
+    monkeypatch.setattr(box_spots_module, "_new_spot", spot)
+    boxes, _, _, notes = box_spots_module.clear_boxes(
+        cast(Any, None), [a, b], [], [], lambda bs, ls: [], set()
+    )
+    assert calls == ["a", "b", "b"]
+    assert [bx.anchor.pos for bx in boxes] == [Vec(0, 1000), Vec(500, 1000)]
+    assert notes == []

@@ -40,8 +40,11 @@ class JunctionBox:
     group: str
     anchor: Anchor
     route: Route = "ceiling"
-    wet: bool = False  # IP44 box in a wet room
+    wet: bool = False  # IP44 box inside a wet room (wet_rooms.py: only when outside has no spot)
     size: str = "100x100"  # size by number of lines (box_size), a BOX_SIZES key
+    # The wet room whose points the box feeds when it stands outside it, by its door, in room
+    # (decision 2026-12-11, box_spots.outside_spot); "" — the box feeds the points of room
+    serves: str = ""
 
     @property
     def on_ceiling(self) -> bool:
@@ -204,8 +207,9 @@ class Wiring:
     shared_rises: frozenset[str] = field(default=frozenset())
     # Floor heating zones (floor_heating.py): heating cable, sensor and its conduit for the estimate
     heating: tuple[HeatingZone, ...] = field(default=(), compare=False, repr=False)
-    # Boxes left on lines that do not go into them (decision 2026-11-17, box_spots.clear_boxes):
-    # (box id, what was done), warnings in the report
+    # Boxes left on lines that do not go into them (decision 2026-11-17, box_spots.clear_boxes)
+    # and boxes left inside a wet room (decision 2026-12-11, wet_rooms.wet_note): (box id, what
+    # was done), warnings in the report
     box_notes: tuple[tuple[str, str], ...] = field(default=())
     # Where the cable goes into a wall mechanism's frame (frames.entries, decision 2026-11-17):
     # (point id, wall offset), at the side of the block, not above its middle
