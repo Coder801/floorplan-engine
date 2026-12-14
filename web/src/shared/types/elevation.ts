@@ -42,13 +42,15 @@ export interface ElevWall {
   key: string;            // elevation:<room>.<wall>
   length: number;
   openings: { kind: string; x0: number; x1: number; y0: number; y1: number; assumed: boolean; hinge?: "start" | "end" }[];
-  // x1: a horizontal piece at height y0 from x to x1 — the turn past an opening (older .epd: none)
+  // x1: a piece from (x, y0) to (x1, y1) — horizontal (y0 = y1), the turn past an opening, or at
+  // 45°, the entry into a wall light (older .epd: none)
   chases: { x: number; y0: number; y1: number; wide: boolean; low: boolean; x1?: number }[];
   // Fixings on the cable drops (older .epd: none); n is how many clips or pads stand there in one line
   fixings?: { x: number; y: number; n?: number }[];
   // Cables along the wall from the ceiling (floor) to their point (older .epd: none), line key wire:<id>
-  // x1: the turn past an opening, horizontal at height y0 from the drop at x to the point at x1;
-  // r: its bend radius on the cable axis, mm (none: a cable without sizes, a sharp corner)
+  // x1: from the foot of the drop (x, y0) to the point (x1, y1): horizontal (y0 = y1), the turn past
+  // an opening, or at 45°, the entry into a wall light; r: the turn's bend radius on the cable
+  // axis, mm (none: a cable without sizes, a sharp corner; a 45° entry has none)
   cables?: { key: string; x: number; y0: number; y1: number; x1?: number; r?: number; color: string | null }[];
   boxes: ElevBox[];
   points: ElevPoint[];

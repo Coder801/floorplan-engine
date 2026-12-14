@@ -78,7 +78,7 @@ export class ElevationCanvas {
     const corners = new Map<string, { x: number; y: number; vx: number; vy: number; cs: typeof cables }>();
     for (const c of cables) {
       const v = verticals.get(`${c.key}@${c.x}`);
-      if (c.x1 === undefined || !v) continue;
+      if (c.x1 === undefined || c.y1 !== c.y0 || !v) continue;  // a 45° entry is no turn
       const up = v.y1 > c.y0 + 0.5, vx = c.x1 > c.x ? 1 : -1, vy = up ? -1 : 1;  // screen y down
       const id = `${c.x}|${c.y0}|${vx}|${vy}`;
       const g = corners.get(id) ?? { x: c.x, y: c.y0, vx, vy, cs: [] };

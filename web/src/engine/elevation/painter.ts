@@ -116,6 +116,13 @@ export class ElevationPainter extends ElevationCanvas {
     for (const c of elec ? e.chases : []) {
       const half = Math.max(((c.wide ? 50 : 30) / 2) * s, 1.5);
       ctx.fillStyle = screenColor(c.low ? CHASE_LOW : CHASE);
+      if (c.x1 !== undefined && c.y1 !== c.y0) {  // the 45° entry into a wall light
+        ctx.save();
+        ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 2 * half; ctx.lineCap = "butt";
+        ctx.beginPath(); ctx.moveTo(this.fx(c.x), this.sy(c.y0)); ctx.lineTo(this.fx(c.x1), this.sy(c.y1)); ctx.stroke();
+        ctx.restore();
+        continue;
+      }
       if (c.x1 !== undefined) {  // the turn past an opening, along the wall
         const a = Math.min(this.fx(c.x), this.fx(c.x1)), b = Math.max(this.fx(c.x), this.fx(c.x1));
         ctx.fillRect(a - half, this.sy(c.y0) - half, b - a + 2 * half, 2 * half);
@@ -146,6 +153,12 @@ export class ElevationPainter extends ElevationCanvas {
     placed.clear();
     for (const c of cables) {
       const turn = turns.get(`${c.key}@${c.x}`);
+      if (c.x1 !== undefined && c.y1 !== c.y0) {  // into a wall light at 45°, no bend radius
+        const ax = this.fx(c.x), ay = this.sy(c.y0), bx = this.fx(c.x1), by = this.sy(c.y1);
+        this.line(ax, ay, bx, by, c.color ?? INK, CABLE_W);
+        taken.push([Math.min(ax, bx) - CABLE_ROOM, Math.min(ay, by), Math.max(ax, bx) + CABLE_ROOM, Math.max(ay, by)]);
+        continue;
+      }
       if (c.x1 !== undefined) {
         if (!turn) continue;
         const { cx, cy, kx, ky, r: rr } = turn;
