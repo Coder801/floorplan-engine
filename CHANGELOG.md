@@ -1,3 +1,30 @@
+## v0.30.0 (2026-12-14)
+
+### Feat
+
+- **viewer**: draw the 45° sconce entry on the elevation canvas
+- **electrical,drawing,viewer**: bend sconce drops at 45° and feed sconces from their switch
+- **electrical**: warn about one frame written with two offsets
+- **viewer**: paint cables, boxes and point symbols in the theme ink
+- **drawing**: draw cable lines in one graphite ink, told by weight
+- **electrical**: put wet-room boxes on the dry room ceiling by the door
+- **electrical**: run cables of a ceiling box to one wall as one line
+- **electrical**: put wet-room boxes outside by the door, add wet check
+- **viewer**: open any place of several symbols on hover
+- **electrical**: lay parallel cables of one circuit side by side
+- **viewer**: declutter the viewer screens
+- **viewer**: add the Storybook showcase and landing screenshots
+- **viewer**: show the core studio price as the base in the price list
+- **deploy**: studio-prices also pulls the core studio's price list
+- **service**: core studio price list is the base of every studio
+- **drawing**: keep point labels off cable lines
+
+### Fix
+
+- **electrical**: do not guess lights named in a plain switch's controls
+- **electrical**: split junction boxes by room zones
+- **drawing**: thicker wall hatch lines at a sparser step
+
 ## v0.29.3 (2026-12-05)
 
 ### Feat
