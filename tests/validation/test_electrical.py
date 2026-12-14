@@ -265,3 +265,17 @@ def test_long_led_strip_is_a_warning_on_its_entry(supply: str) -> None:
             "лента 24 В или участки со своим блоком",
         )
     ]
+
+
+def test_frames_too_close_are_a_warning_on_the_right_offset() -> None:
+    switch = REG | {"id": "k1", "type": "switch", "offset": 1450, "height": 700}
+    socket = switch | {"id": "s1", "type": "socket", "offset": 1530, "count": 2}
+    plan = make_plan(ROOM)
+    _, contours = validate_plan(plan)
+    elec = Electrical.model_validate({"points": [switch, socket]})
+    (issue,) = [i for i in validate_electrical(elec, plan, contours) if "рамки" in i.message]
+    assert issue.severity is Severity.WARNING
+    assert issue.path == "points[1].offset"
+    assert "44.5 мм — коробки налезают" in issue.message
+    same = Electrical.model_validate({"points": [switch, socket | {"offset": 1450}]})
+    assert not [i for i in validate_electrical(same, plan, contours) if "рамки" in i.message]

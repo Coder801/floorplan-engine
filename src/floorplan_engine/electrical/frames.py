@@ -61,6 +61,41 @@ def frames(points: Sequence[ElectricalPoint]) -> list[list[ElectricalPoint]]:
     return [sorted(same, key=lambda p: p.type in LOW_VOLTAGE) for same in by_spot.values()]
 
 
+def post_offsets(frame: Sequence[ElectricalPoint]) -> list[tuple[ElectricalPoint, float]]:
+    """Post centres of a frame along the wall, left to right: (point, mm from the wall start).
+    The frame is centred on its offset, a point of `count` posts takes `count` of them."""
+    total = sum(posts(p) for p in frame)
+    left = (frame[0].offset or 0.0) - total * POST_PITCH_MM / 2
+    out: list[tuple[ElectricalPoint, float]] = []
+    for p in frame:
+        for _ in range(posts(p)):
+            out.append((p, left + (len(out) + 0.5) * POST_PITCH_MM))
+    return out
+
+
+def close_frames(
+    points: Sequence[ElectricalPoint],
+) -> list[tuple[ElectricalPoint, ElectricalPoint, float]]:
+    """Frames of mechanisms on one wall at about one height (closer than a post) whose nearest
+    posts are less than two posts apart: their boxes overlap (under a post) or leave a part of a
+    post between them: likely one frame written with two offsets (a source symbol «socket ×2»
+    taken for the middle of its block). (nearer point of the left frame, of the right one, mm
+    between their post centres), left to right."""
+    by_wall: dict[tuple[str, str], list[list[ElectricalPoint]]] = defaultdict(list)
+    for frame in frames([p for p in points if p.type in MECHANISMS]):
+        by_wall[(frame[0].room, frame[0].wall or "")].append(frame)
+    out: list[tuple[ElectricalPoint, ElectricalPoint, float]] = []
+    for same in by_wall.values():
+        same.sort(key=lambda f: f[0].offset or 0.0)
+        for a, b in itertools.combinations(same, 2):
+            if abs((a[0].height or 0.0) - (b[0].height or 0.0)) >= POST_PITCH_MM:
+                continue
+            (p, x), (q, y) = post_offsets(a)[-1], post_offsets(b)[0]
+            if y - x < 2 * POST_PITCH_MM:
+                out.append((p, q, round(y - x, 1)))
+    return out
+
+
 def entries(
     points: Sequence[ElectricalPoint], runs: Sequence[Run], wall_dirs: Mapping[str, Vec]
 ) -> dict[str, float]:

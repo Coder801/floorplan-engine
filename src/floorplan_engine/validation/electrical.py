@@ -1,5 +1,6 @@
 """Electrical check (electrical.yaml): references to rooms and walls, anchoring points to walls
-and heights (a point above the ceiling is a warning), the panel, switch `controls`, groups
+and heights (a point above the ceiling is a warning), frames of mechanisms too close to each
+other (a warning), the panel, switch `controls`, groups
 spanning several rooms in standard and proper modes, LED strips too long for 12 V from one end
 (a warning). Floor heating zones are checked in floor_heating.py."""
 
@@ -8,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
+from floorplan_engine.electrical.frames import BOX_HALF_MM, POST_PITCH_MM, close_frames
 from floorplan_engine.electrical.led_supply import STRIP_MAX_M, long_strips, strip_metres
 from floorplan_engine.electrical.low_links import is_low
 from floorplan_engine.electrical.panel_text import text
@@ -74,6 +76,33 @@ def _above_ceiling(elec: Electrical, plan: Plan, file: str) -> list[Issue]:
         for k, pt in enumerate(elec.points)
         if pt.wall is not None and pt.height is not None and pt.height > ceiling
     ]
+
+
+def _check_frames(elec: Electrical, file: str) -> list[Issue]:
+    """Two frames of mechanisms on one wall at one height closer than two posts: their boxes
+    overlap or a part of a post is left between them. Usually one frame written with two
+    offsets: a symbol «socket ×2» in a row of symbols taken for the middle of its block (a
+    warning on the right point's offset)."""
+    index = {p.id: k for k, p in enumerate(elec.points)}
+    out: list[Issue] = []
+    for p, q, gap in close_frames(elec.points):
+        how = (
+            "коробки налезают друг на друга"
+            if gap < 2 * BOX_HALF_MM
+            else f"меньше двух постов ({2 * POST_PITCH_MM:g} мм) — похоже на одну рамку"
+        )
+        out.append(
+            Issue(
+                file,
+                f"points[{index[q.id]}].offset",
+                f"рамки {p.id} и {q.id} на стене {q.wall} ({q.room}, высота {q.height:g} мм): "
+                f"между центрами ближайших постов {gap:g} мм — {how}. Если это одна рамка — "
+                "дайте точкам общий offset (середина рамки): посты встанут подряд в порядке "
+                "строк, слаботочка справа",
+                Severity.WARNING,
+            )
+        )
+    return out
 
 
 def check_wall_anchor(
@@ -200,6 +229,7 @@ def validate_electrical(
     for k, pt in enumerate(elec.points):
         issues += _check_point(plan, contours, pt, f"points[{k}]", file)
     issues += _above_ceiling(elec, plan, file)
+    issues += _check_frames(elec, file)
     issues += _check_controls(elec, file)
     for path, board in (("board", elec.board), ("media", elec.media)):
         if board is not None:
