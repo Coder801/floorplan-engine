@@ -17,7 +17,7 @@ import { cx } from "@/shared/cx";
 import { label } from "@/shared/i18n";
 import { rowKind, totals } from "@/shared/estimate";
 import { expand, rowPicked, rowSelection } from "@/shared/page";
-import { refreshPalette, screenColor } from "@/shared/palette";
+import { refreshPalette, sheetColor } from "@/shared/palette";
 import { toggledGroups, useView, view, type WallLayers } from "@/shared/store";
 import ui from "@/shared/styles/ui.module.scss";
 import { Button } from "@/ui/Button";
@@ -250,7 +250,7 @@ function Layers({ page, drawing }: { page: Page | null; drawing: Drawing | null 
     return (
       <div key={l} className={cx(css.layer, grouped && css.grouped, !shown && css.hiddenLayer)} onClick={() => setShown([l], !shown)}>
         <EyeToggle on={shown} what={label("layer", l)} onToggle={() => setShown([l], !shown)} />
-        <span className={css.swatch} aria-hidden="true" style={{ background: screenColor(rows.get(l)!) }} />
+        <span className={css.swatch} aria-hidden="true" style={{ background: sheetColor({ c: rows.get(l)!, l, k: "s" }, page?.stage) }} />
         {label("layer", l)}
         <span className={cx(css.code, "mono")}>{l}</span>
       </div>

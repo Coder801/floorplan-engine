@@ -13,7 +13,7 @@ import { apply, flatToIso, wallOutline, type IsoScene } from "./iso";
 import { badgePlaces, handleSpan, HANDLE, leader, type Rect } from "./layout";
 import { wallDraft, wallPins } from "./notes";
 import { ElevationCanvas } from "./canvas";
-import { BACK, BADGE_PX, BOX, CABLE_OUT, CABLE_PITCH_MM, CABLE_ROOM, CABLE_W, CHASE, CHASE_LOW, FIXING_ALPHA, FIXING_MM, GLASS, GREY, INK, LABEL_PX, LEADER, LIGHT, LOW, LOW_INK, MIN_R, PITCH_MM, SIDE_ALPHA, SWITCHES, SYMBOL_MM, WATER } from "./style";
+import { BACK, BADGE_PX, CABLE_OUT, CABLE_PITCH_MM, CABLE_ROOM, CABLE_W, CHASE, CHASE_LOW, FIXING_ALPHA, FIXING_MM, GLASS, GREY, INK, LABEL_PX, LEADER, LIGHT, LOW, LOW_INK, MIN_R, PITCH_MM, SIDE_ALPHA, SWITCHES, SYMBOL_MM, WATER } from "./style";
 
 // How to draw a wall: visible part from…to (mm), outline (mm; the neighbour has the wavy cut)
 // and whether to clip by it, dimension scales and which side heights go on (null means no
@@ -253,7 +253,7 @@ export class ElevationPainter extends ElevationCanvas {
       const on = lit.has(b.key);
       ctx.fillStyle = palette.paper || "#ffffff";
       ctx.fillRect(cx - half, cy - half, 2 * half, 2 * half);
-      ctx.strokeStyle = on ? palette.hl : BOX; ctx.lineWidth = on ? 3 : 1.6;
+      ctx.strokeStyle = on ? palette.hl : palette.sheetBox; ctx.lineWidth = on ? 3 : 1.6;
       ctx.strokeRect(cx - half, cy - half, 2 * half, 2 * half);
       const box: Rect = [cx - half, cy - half, cx + half, cy + half];
       taken.push(box);
@@ -314,7 +314,7 @@ export class ElevationPainter extends ElevationCanvas {
     ctx.font = `600 ${BADGE_PX}px ${this.font}`;
     const labels = [
       ...points.map((p) => ({ key: p.key, text: String(p.n), color: p.color || INK, box: false, anchor: blocks.get(p.key)! })),
-      ...boxes.map((b) => ({ key: b.key, text: b.label, color: BOX, box: true, anchor: boxRects.get(b.key)! })),
+      ...boxes.map((b) => ({ key: b.key, text: b.label, color: palette.sheetBox, box: true, anchor: boxRects.get(b.key)! })),
       ...[...fixtures.values()].map((f) => ({ key: f.key, text: `${f.n}${f.assumed ? "*" : ""}`, color: WATER.sewer, box: false, anchor: f.rect })),
     ].map((l) => ({ ...l, w: ctx.measureText(l.text).width + 10 }));
     const places = badgePlaces(labels, BADGE_PX + 6, taken);
@@ -327,7 +327,7 @@ export class ElevationPainter extends ElevationCanvas {
     for (const l of last(labels.map((l, k) => ({ ...l, at: places[k].at, far: places[k].far })))) {
       const on = lit.has(l.key);
       if (l.far) this.line(...leader(l.at, l.anchor), LEADER, 0.8, [3, 3]);
-      if (l.box) this.text(l.text, (l.at[0] + l.at[2]) / 2, (l.at[1] + l.at[3]) / 2, BADGE_PX, on ? palette.hl : BOX, "center");
+      if (l.box) this.text(l.text, (l.at[0] + l.at[2]) / 2, (l.at[1] + l.at[3]) / 2, BADGE_PX, on ? palette.hl : palette.sheetBox, "center");
       else this.badge(l.text, l.at, on ? palette.hl : l.color, on);
       this.hit(l.key, l.at);
     }

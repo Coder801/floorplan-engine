@@ -8,7 +8,7 @@ import {
 } from "@/shared/consts";
 import { anchorKey } from "@/shared/notes";
 import { expand, filteredKeys, PageIndex } from "@/shared/page";
-import { palette, refreshPalette, screenItemColor } from "@/shared/palette";
+import { palette, refreshPalette, sheetColor } from "@/shared/palette";
 import { notePicking, view } from "@/shared/store";
 import type { Box, Page } from "@/shared/types";
 import { zoomLabel, type Zoom } from "@/shared/zoom";
@@ -321,7 +321,7 @@ export class SheetCanvas {
     const o = it.o;
     // A floor under the cursor is shown by its fill: its outline (along the walls) and label stay
     const floorHover = !!o && o === view.get().hover && o in this.index.floors;
-    const c = screenItemColor(it);
+    const c = sheetColor(it, this.page.stage);
     // A white fill is a backdrop (the frame under a cable length label, the inside of a fixture):
     // lit, it keeps the paper colour, or it would cover its own text with the highlight
     // A see-through area (the heated floor) stays see-through, in the highlight colour, as a
@@ -343,7 +343,9 @@ export class SheetCanvas {
     const ends = linkEnds(o);
     if (ends) return selected.has(o!) || ends.some((e) => selected.has(e)) ? [c, 1, 1.8] : [c, DIM_ALPHA, 1];
     if (!this.index.interactive(o)) return [c, 1, 1];
-    if (selected.has(o)) return [c, 1, 1.8];
+    // The selected line in the highlight colour: cables are one ink, their colour does not tell
+    // the group (a backdrop keeps the paper, or it would cover its own text)
+    if (selected.has(o)) return isBackdrop(it) ? [c, 1, 1] : [palette.hl, 1, 1.8];
     return neighbors && neighbors.has(o) ? [c, NEIGHBOR_ALPHA, 1] : [c, DIM_ALPHA, 1];
   }
 

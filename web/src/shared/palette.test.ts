@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { palette, screenColor, screenItemColor } from "./palette";
+import { palette, screenColor, screenItemColor, sheetColor } from "./palette";
 
 const light = { ...palette };
-const dark = () => Object.assign(palette, { ink: "#d4d4d4", paper: "#121314", wallHatch: "#a3a8ae" });
+const dark = () => Object.assign(palette, {
+  ink: "#d4d4d4", paper: "#121314", wallHatch: "#a3a8ae", sheetCable: "#b9c0c9", sheetBox: "#b9c0c9", sheetSymbol: "#7a8089",
+});
 
 afterEach(() => { Object.assign(palette, light); });
 
@@ -37,5 +39,39 @@ describe("screenItemColor", () => {
 
   it("in the light theme the hatch keeps the sheet's orange", () => {
     expect(screenItemColor(hatch)).toBe("#ff7f00");
+  });
+});
+
+describe("sheetColor", () => {
+  const cable = { c: "#f28e2b", l: "W-CABLE-LIGHT", k: "s" };
+
+  it("a cable, its label and the legend sample take the theme's cable ink, whatever the sheet says", () => {
+    expect(sheetColor(cable)).toBe("#34465a");
+    dark();
+    expect(sheetColor(cable)).toBe("#b9c0c9");
+    expect(sheetColor({ c: "#34465a", l: "W-CABLE-SOCKET-RCD-FLOOR", k: "f" })).toBe("#b9c0c9");
+    expect(sheetColor({ c: "#4e79a7", l: "W-TEXT", k: "s" })).toBe("#b9c0c9");
+  });
+
+  it("a box takes the box ink, its white inside and a label backdrop stay paper", () => {
+    dark();
+    expect(sheetColor({ c: "#ff0000", l: "W-BOX", k: "s" })).toBe("#b9c0c9");
+    expect(sheetColor({ c: "#ffffff", l: "W-BOX", k: "f" })).toBe("#121314");
+    expect(sheetColor({ c: "#ffffff", l: "W-CABLE-LIGHT", k: "f" })).toBe("#121314");
+  });
+
+  it("point symbols are muted on the wiring tab only", () => {
+    const socket = { c: "#ff0000", l: "E-SOCKET", k: "s" };
+    expect(sheetColor(socket, "wiring")).toBe("#8a9099");
+    expect(sheetColor(socket, "electrical")).toBe("#ff0000");
+    dark();
+    expect(sheetColor(socket, "wiring")).toBe("#7a8089");
+  });
+
+  it("a layer without a token keeps the sheet colour, as screenItemColor", () => {
+    dark();
+    expect(sheetColor({ c: "#000000", l: "A-WALL", k: "s" }, "wiring")).toBe("#d4d4d4");
+    expect(sheetColor({ c: "#ff7f00", l: "A-WALL", k: "s" }, "wiring")).toBe("#a3a8ae");
+    expect(sheetColor({ c: "#3f6fb5", l: "A-TEXT", k: "f" }, "wiring")).toBe("#3f6fb5");
   });
 });

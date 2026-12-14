@@ -27,6 +27,6 @@ export const LOW = new Set(["data", "tv"]);
 
 export const INK = "#29251f", GREY = "#9a9288", LIGHT = "#d9d3c8", BACK = "#b0a99d";
 export const GLASS = "#a9d3f2";
-export const CHASE = "#e4ded3", CHASE_LOW = "#cfe3f3", BOX = "#b3261e", LOW_INK = "#1f6fb2";
+export const CHASE = "#e4ded3", CHASE_LOW = "#cfe3f3", LOW_INK = "#1f6fb2";
 // Plumbing: network colours, as on the "Plumbing" sheet (drawing/plumbing.COLORS)
 export const WATER: Record<PipeKind, string> = { cold: "#1f77b4", hot: "#d62728", sewer: "#8c564b" };

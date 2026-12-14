@@ -157,7 +157,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
       )}
       <Tip index={index} onWall={onWall} colors={colors} canOpen={canOpen} hoverSplice={page.stage === "wiring"} />
       {!in3d && legend.length > 0 && (
-        <Legend entries={legend.filter((e) => !own || legendShown(e, own))} language={language} onBox={onLegend} />
+        <Legend entries={legend.filter((e) => !own || legendShown(e, own))} language={language} stage={page.stage} onBox={onLegend} />
       )}
       <ZoomRail zoom={in3d ? zoom3d : zoom} onFit={fit} fitLabel={t("sheet.fit")}
                 onStep={(s) => (in3d ? scene.current?.zoomTo(s) : sheet.current?.zoomTo(s))} />
