@@ -3,16 +3,18 @@ routing.CLEARANCE from walls (place_ceiling_box); for floor routes, on a wall (s
 at least BOX_CLEARANCE from corners, place_box). Branch reach along the route
 (branch_reach), box size by number of lines (box_size), splitting points into zones
 (split_points, split_weighted), moving a box after an edit in the viewer (moved_anchor). A box
-keeps off the that do not go into it (decision 2026-11-17): the placing functions take `avoid`, the
-lanes of the other lines, and skip spots whose square (box_square) touches them. A box of a wet
-room stands on the wall with its door outside (decision 2026-12-11, place_door_box)."""
+keeps off the lines that do not go into it (decision 2026-11-17): the placing functions take
+`avoid`, the lanes of the other lines, and skip spots whose square (box_square) touches them. A
+box of a wet room stands outside by its door: on the ceiling of the dry room (decision 2026-12-14,
+place_ceiling_door_box), for a floor route on the wall with the door (decision 2026-12-11,
+place_door_box)."""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
 
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
 
@@ -172,6 +174,36 @@ def place_door_box(
             if best is None or key < best[0]:
                 best = (key, cand)
     return None if best is None else (best[0][0], best[0][1], best[1])
+
+
+def place_ceiling_door_box(
+    g: RoomGeometry,
+    door: tuple[Vec, Vec],
+    reach: float,
+    targets: Sequence[Vec],
+    taken: Sequence[Vec],
+    avoid: BaseGeometry | None = None,
+) -> tuple[float, Anchor] | None:
+    """Ceiling box of a wet room in the dry room by its door (decision 2026-12-14): a spot on the
+    ceiling of g (at least CLEARANCE from its walls) at most reach from the door span (its ends on
+    the wall of g), BOX_SPACING from the boxes taken, not on avoid; the one nearest to the door,
+    of equal ones the shortest way to the points (targets, Manhattan), then by x and y. Returns
+    the distance from the door and the spot."""
+    a, b = door
+    span = LineString([a.as_tuple(), b.as_tuple()])
+    depth = sheet(BOX_SIZE_MM)
+    best: tuple[tuple[float, float, float, float], Anchor] | None = None
+    for p in Grid.of(room_area(g)).free_points():
+        gap = span.distance(Point(p.x, p.y))
+        if gap > reach or any(_manhattan(p, t) < BOX_SPACING for t in taken):
+            continue
+        cand = Anchor(p, None, None, depth)
+        if not _clear(cand, avoid):
+            continue
+        key = (round(gap, 3), round(sum(_manhattan(p, t) for t in targets), 3), p.x, p.y)
+        if best is None or key < best[0]:
+            best = (key, cand)
+    return None if best is None else (best[0][0], best[1])
 
 
 def box_size(lines: int) -> str:

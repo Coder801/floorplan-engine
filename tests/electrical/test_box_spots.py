@@ -12,6 +12,7 @@ from floorplan_engine.electrical import boxes as boxes_module
 from floorplan_engine.electrical import wiring_routes as wiring_routes_module
 from floorplan_engine.electrical.boxes import BOX_CLEARANCE, BOX_SIZE_MM, box_square, box_wall
 from floorplan_engine.electrical.bundles import lane_paths
+from floorplan_engine.electrical.route_bands import room_area
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.model.geometry import room_geometries
 from floorplan_engine.model.scale import sheet
@@ -214,39 +215,61 @@ def _bath_elec() -> Electrical:
     )
 
 
-def test_wet_room_box_stands_outside_by_its_door() -> None:
-    """Decision 2026-12-11: the boxes of a wet room stand in the dry room its door leads to, on
-    the wall with the door, beside it; they are not IP44, serve the bathroom and their branches
-    go in through the door."""
-    w = wiring_of(make_flat(), _bath_elec())
-    assert {b.group for b in w.boxes} == {"QF1", "QF2"}
+def _kitchen() -> Any:
     plan = make_flat()
     _, contours = validate_plan(plan)
-    kitchen = next(g for g in room_geometries(plan, contours) if g.room.id == "kitchen")
+    return next(g for g in room_geometries(plan, contours) if g.room.id == "kitchen")
+
+
+def test_wet_room_box_stands_on_the_ceiling_outside_by_its_door() -> None:
+    """Decision 2026-12-14 (on 2026-12-11): the boxes of a wet room stand in the dry room its door
+    leads to, on its ceiling by the door, at most WET_BOX_REACH from the door span; they are not
+    IP44, serve the bathroom and their branches go in through the door."""
+    w = wiring_of(make_flat(), _bath_elec())
+    assert {b.group for b in w.boxes} == {"QF1", "QF2"}
+    kitchen = _kitchen()
     door_wall = kitchen.contour.segment("w1")  # the kitchen opening 300…1000 is the bath door
+    door = LineString([door_wall.point_at(300).as_tuple(), door_wall.point_at(1000).as_tuple()])
     for b in w.boxes:
-        assert (b.room, b.serves, b.wet, b.on_ceiling) == ("kitchen", "bath", False, False)
-        assert box_wall(kitchen, b.anchor) == door_wall
-        offset = (b.anchor.pos - door_wall.start).dot(door_wall.direction)
-        gap = max(300 - offset, offset - 1000)
-        assert BOX_CLEARANCE <= gap <= box_spots_module.WET_BOX_REACH
+        assert (b.room, b.serves, b.wet, b.on_ceiling) == ("kitchen", "bath", False, True)
+        gap = door.distance(Point(b.anchor.node.as_tuple()))
+        assert gap <= box_spots_module.WET_BOX_REACH
+        assert room_area(kitchen).contains(Point(b.anchor.node.as_tuple()))
         branches = [r for r in w.runs if r.source == b.id]
         assert branches  # into the bathroom through the door
     assert not w.box_notes  # nothing left inside
     a, b = w.boxes
-    assert abs(a.anchor.pos.y - b.anchor.pos.y) >= 200  # two boxes, apart (BOX_SPACING)
+    assert abs(a.anchor.node.x - b.anchor.node.x) + abs(a.anchor.node.y - b.anchor.node.y) >= 200
     again = wiring_of(make_flat(), _bath_elec())
     assert [(b.id, b.room, b.anchor) for b in again.boxes] == [
         (b.id, b.room, b.anchor) for b in w.boxes
     ]  # deterministic
 
 
+def test_wet_room_box_on_a_floor_route_stands_on_the_door_wall() -> None:
+    """A floor route keeps the rule of 2026-12-11: the socket box on the kitchen wall with the
+    bathroom door, beside it, low on the wall; the light stays on the ceiling."""
+    data = _bath_elec().model_dump(mode="json", by_alias=True, exclude_none=True)
+    w = wiring_of(make_flat(), Electrical.model_validate({**data, "route": "floor"}))
+    kitchen = _kitchen()
+    door_wall = kitchen.contour.segment("w1")
+    floor = [b for b in w.boxes if b.route == "floor"]
+    assert floor and all(b.on_ceiling for b in w.boxes if b.route == "ceiling")
+    for b in floor:
+        assert (b.room, b.serves, b.on_ceiling) == ("kitchen", "bath", False)
+        assert box_wall(kitchen, b.anchor) == door_wall
+        offset = (b.anchor.pos - door_wall.start).dot(door_wall.direction)
+        assert BOX_CLEARANCE <= max(300 - offset, offset - 1000) <= box_spots_module.WET_BOX_REACH
+
+
 def test_wet_room_box_inside_when_no_spot_outside(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No free spot by the door: the box goes inside as before, IP44, with a warning about
-    access to it."""
-    monkeypatch.setattr(box_spots_module, "place_door_box", lambda *a, **k: None)
+    """No free spot by the door: the box goes inside, on the ceiling of the bathroom, IP44, with
+    a warning about access to it."""
+    monkeypatch.setattr(box_spots_module, "place_ceiling_door_box", lambda *a, **k: None)
     w = wiring_of(make_flat(), _bath_elec())
-    assert w.boxes and all((b.room, b.serves, b.wet) == ("bath", "", True) for b in w.boxes)
+    assert w.boxes and all(
+        (b.room, b.serves, b.wet, b.on_ceiling) == ("bath", "", True, True) for b in w.boxes
+    )
     notes = dict(w.box_notes)
     assert set(notes) == {b.id for b in w.boxes}
     for text in notes.values():
@@ -254,10 +277,30 @@ def test_wet_room_box_inside_when_no_spot_outside(monkeypatch: pytest.MonkeyPatc
         assert "IP44" in text and "люк" in text
 
 
+def test_ceiling_door_box_is_nearest_to_the_door_within_reach() -> None:
+    """place_ceiling_door_box: the free ceiling spot nearest to the door span, off avoid and the
+    boxes taken; None when everything within reach is taken."""
+    kitchen = _kitchen()
+    w1 = kitchen.contour.segment("w1")
+    door = (w1.point_at(300), w1.point_at(1000))
+    reach = box_spots_module.WET_BOX_REACH
+    found = boxes_module.place_ceiling_door_box(kitchen, door, reach, [], [])
+    assert found is not None
+    gap, spot = found
+    assert spot.inward is None and gap <= 250  # in front of the door, CLEARANCE off the wall
+    block = Point(spot.node.as_tuple()).buffer(300)
+    other = boxes_module.place_ceiling_door_box(kitchen, door, reach, [], [], block)
+    assert other is not None and other[0] >= gap
+    assert not box_square(other[1], sheet(BOX_SIZE_MM)).intersects(block)
+    everything = Point(door[0].as_tuple()).buffer(3000)
+    assert boxes_module.place_ceiling_door_box(kitchen, door, reach, [], [], everything) is None
+
+
 def test_door_wall_taken_box_goes_round_the_corner() -> None:
-    """Decision 2026-12-11: no spot on the wall with the bathroom door (here all of it is on
-    foreign lines) — the box goes to a wall next to it at its corner, within WET_BOX_REACH of
-    the door edge along the walls; the wall with the door goes first when it has a spot."""
+    """Decision 2026-12-11 (a floor route): no spot on the wall with the bathroom door (here all of
+    it is on foreign lines) — the box goes to a wall next to it at its corner, within
+    WET_BOX_REACH of the door edge along the walls; the wall with the door goes first when it has
+    a spot."""
     plan = make_flat()
     _, contours = validate_plan(plan)
     kitchen = next(g for g in room_geometries(plan, contours) if g.room.id == "kitchen")
@@ -308,3 +351,28 @@ def test_box_without_a_spot_is_tried_again_after_others_moved(
     assert calls == ["a", "b", "b"]
     assert [bx.anchor.pos for bx in boxes] == [Vec(0, 1000), Vec(500, 1000)]
     assert notes == []
+
+
+def test_boxes_moved_in_one_round_see_each_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two boxes on foreign lines in one round: the second is placed with the first already at
+    its new spot, so they do not both take the same free spot (two bathroom boxes by one door,
+    vavilovykh-11, 2026-12-14)."""
+    from floorplan_engine.electrical.anchors import Anchor
+    from floorplan_engine.electrical.wiring_model import JunctionBox
+    from floorplan_engine.model.geometry import Vec
+
+    def box(bid: str, x: float) -> JunctionBox:
+        return JunctionBox(bid, bid, "r", "QF1", Anchor(Vec(x, 0), None, None, 1.0))
+
+    hits = iter([{"a": Point(0, 0), "b": Point(500, 0)}, {}, {}])
+    monkeypatch.setattr(box_spots_module, "_foreign_hits", lambda *args: next(hits))
+    seen: dict[str, list[Vec]] = {}
+
+    def spot(ctx: Any, bx: JunctionBox, part: Any, boxes: Any, avoid: Any) -> Any:
+        seen[bx.id] = [o.anchor.pos for o in boxes]
+        return ("r", Anchor(Vec(0, 1000) if bx.id == "a" else Vec(500, 1000), None, None, 1.0))
+
+    monkeypatch.setattr(box_spots_module, "_new_spot", spot)
+    box_spots_module.clear_boxes(cast(Any, None), [box("a", 0), box("b", 500)], [], [],
+                                 lambda bs, ls: [], set())  # fmt: skip
+    assert seen["b"] == [Vec(0, 1000), Vec(500, 0)]  # a at its new spot already

@@ -16,12 +16,12 @@ Variant rules:
 - a room is its own zone: a box sits in the room and feeds only its points, its cables do not
   leave the walls; cable reaches another room from the panel through door openings
   (routing.py). A wet room is the exception (decision 2026-12-11, box_spots.outside_spot): its
-  boxes stand outside, by its door, and their branches go in through the door; inside only if
-  there is no spot. The other exception is a switch: it is tapped into the box of its light,
-  and if a group has only switches in a room (by a door outside), the branch to them comes from
-  the box of their lights (switch_links, decision 2026-11-28), without a link from the group's
-  nearest box, through the opening; they get no box or panel line of their own (decision
-  2026-10-25);
+  boxes stand outside, by its door (on the ceiling of the dry room, decision 2026-12-14), and
+  their branches go in through the door; inside only if there is no spot. The other exception
+  is a switch: it is tapped into the box of its light, and if a group has only switches in a
+  room (by a door outside), the branch to them comes from the box of their lights (switch_links,
+  decision 2026-11-28), without a link from the group's nearest box, through the opening; they
+  get no box or panel line of their own (decision 2026-10-25);
 - a box per group per room if the group has any light there, or two points or more; a single
   socket of a group in a room is fed directly from the panel; lines in a box (feed +
   branches) are at most the entries of a 150×110 (BOX_SIZES, low end); with more lines the
@@ -580,7 +580,7 @@ class _Group:
         for zone in zones:
             part = [here[i] for i in zone]
             # A wet room's box outside, by its door (decision 2026-12-11); inside only if not
-            out = outside_spot(ctx, room.id, part, boxes) if room.wet else None
+            out = outside_spot(ctx, room.id, part, boxes, self.route) if room.wet else None
             there, spot = out or (room.id, box_spot(ctx, room.id, part, boxes, self.route))
             if spot is None:  # no wall space for a box: each point from the panel
                 for p in part:

@@ -1,5 +1,6 @@
 """Junction boxes of a wet room (`wet: true`: a bathroom, a shower room; decision 2026-12-11)
-stand outside it, by its door, in the dry room the door leads to: IEC 60364-7-701 (ДСТУ HD
+stand outside it, by its door, in the dry room the door leads to (on its ceiling, decision
+2026-12-14; on the wall with the door for a floor route): IEC 60364-7-701 (ДСТУ HD
 60364-7-701) bans junction boxes in zones 0–2, the walls of a bathroom go under tiles and the
 ceiling under a stretch ceiling (no access to a box), and there is condensation.
 
@@ -7,10 +8,11 @@ ceiling under a stretch ceiling (no access to a box), and there is condensation.
   room's wall and the door span on it; the door may be recorded in either room (the other one
   then has an `opening` there or nothing). The box spot by the door is chosen by
   box_spots.outside_spot;
-- a box inside a wet room is the fallback (no door into a dry room, or no free spot by it): it is
-  IP44 and gets a warning for the report (wet_note): access to it (a hatch), and, below
-  ZONE_TOP_MM from the floor, a check that it is out of zones 0–2 of the bath and the shower (the
-  wiring knows nothing of the bath: it is in plumbing.yaml, a layer above).
+- a box inside a wet room is the fallback (no door into a dry room, or no free spot by it): on
+  its ceiling (on a wall for a floor route), it is IP44 and gets a warning for the report
+  (wet_note): access to it (a hatch), and, below ZONE_TOP_MM from the floor, a check that it is
+  out of zones 0–2 of the bath and the shower (the wiring knows nothing of the bath: it is in
+  plumbing.yaml, a layer above).
 """
 
 from __future__ import annotations
