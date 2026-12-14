@@ -57,7 +57,7 @@ TEXTS: dict[str, dict[Language, str]] = {
         "uk": "Вивід під вентиляцію / витяжку",
     },
     "legend_led_strip": {"ru": "LED-подсветка", "uk": "LED-підсвітка"},
-    "legend_wires": {"ru": "Цвета линий", "uk": "Кольори ліній"},
+    "legend_wires": {"ru": "Линии кабелей", "uk": "Лінії кабелів"},
     "wires_light": {"ru": "Освещение", "uk": "Освітлення"},
     "wires_sockets": {"ru": "Розетки", "uk": "Розетки"},
     "wires_heavy": {

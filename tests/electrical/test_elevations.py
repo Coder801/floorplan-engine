@@ -591,3 +591,41 @@ def test_cable_between_points_on_one_vertical_is_drawn_up_the_wall() -> None:
     mine = [c for c in w3.cables if c.run == jumper.id]
     assert len(mine) == 1
     assert (mine[0].y0, mine[0].y1) == (900 + BOX_HALF_MM, 1700 - BOX_HALF_MM)
+
+
+def test_elevation_cables_and_boxes_are_drawn_as_on_the_wiring_sheet() -> None:
+    """Graphite (2026-12-10): a cable down the wall in the wiring ink with its line's weight and
+    pattern (low voltage a short dash), not in its group colour, on its plan cable layer: the
+    viewer recolours W-CABLE-* for its theme."""
+    from ezdxf.filemanagement import new as ezdxf_new
+
+    from floorplan_engine.drawing.layers import LOW_LINETYPE, WIRE_INK, new_document
+    from floorplan_engine.drawing.wire_style import run_looks
+    from floorplan_engine.drawing.wiring import cable_layer
+    from floorplan_engine.electrical.colors import group_families
+    from floorplan_engine.electrical.panel import line_classes
+    from floorplan_engine.model.geometry import Vec
+
+    plan = make_plan(WALLS, [DOOR])
+    _, contours = validate_plan(plan)
+    elec = _elec(
+        [
+            {**SOCKETS, "id": "s1", "offset": 1000, "height": 300},
+            {"id": "d1", "room": "r", "wall": "w2", "type": "data", "offset": 2500, "height": 300},
+        ]
+    )
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    (e,) = [x for x in wall_elevations(plan, contours, elec, wiring) if x.wall == "w2"]
+    looks = run_looks(wiring.runs, group_families(elec))
+    classes = line_classes(plan, elec)
+    layers = {r.id: cable_layer(r, classes) for r in wiring.runs}
+    psp = new_document().layouts.new("t")
+    elevation_panel(e, 50, "ru", looks, layers).draw(psp, Vec(0, 0))
+    cables = [ln for ln in psp.query("LINE") if ln.dxf.true_color == WIRE_INK]
+    assert cables and all(ln.dxf.layer.startswith("W-CABLE-") for ln in cables)
+    assert {ln.dxf.lineweight for ln in cables} == {30, 18}
+    assert any(ln.dxf.linetype == LOW_LINETYPE for ln in cables)
+    bare = ezdxf_new().paperspace()
+    elevation_panel(e, 50, "ru").draw(bare, Vec(0, 0))  # without looks: thin and solid
+    assert all(ln.dxf.linetype == "BYLAYER" for ln in bare.query("LINE"))

@@ -6,7 +6,6 @@ import pytest
 from ezdxf import bbox
 from ezdxf.document import Drawing
 from ezdxf.entities.lwpolyline import LWPolyline
-from ezdxf.filemanagement import new as ezdxf_new
 from ezdxf.filemanagement import readfile
 
 from floorplan_engine.drawing.electrical import (
@@ -16,10 +15,15 @@ from floorplan_engine.drawing.electrical import (
     wiring_legend_rows,
 )
 from floorplan_engine.drawing.ids import object_id
+from floorplan_engine.drawing.layers import (
+    LED_WIRE_LINETYPE,
+    LOW_LINETYPE,
+    WIRE_INK,
+    new_document,
+)
 from floorplan_engine.drawing.lighting import lighting_model
 from floorplan_engine.drawing.symbols import BLOCK_FAN, BLOCK_THERMOSTAT, SYMBOLS
 from floorplan_engine.electrical.anchors import FAN_DEPTH, THERMOSTAT_SIDE, WALL_GAP
-from floorplan_engine.electrical.colors import FAMILIES, rgb
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import SCALES
 from floorplan_engine.model.schema import Electrical
@@ -215,17 +219,41 @@ def test_wiring_legend_colour_families() -> None:
     )
     rows = wiring_legend_rows(elec, "uk")
     assert [(r.tag, r.text) for r in rows] == [
-        (None, "Кольори ліній"),
+        (None, "Лінії кабелів"),
         ("wires_light", "Освітлення"),
         ("wires_sockets", "Розетки"),
     ]
-    assert len(rows[2].colors) == 4
-    doc = ezdxf_new()
+    doc = new_document()
     psp = doc.paperspace()
     draw_legend(psp, rows, Vec(0, 100))
-    lines = psp.query("LINE")
-    sockets = {rgb(c) for c in FAMILIES["sockets"][:3]}  # three shades at most in the sample
-    assert {ln.dxf.true_color for ln in lines} == {rgb(FAMILIES["light"][0])} | sockets
+    # Graphite (2026-12-10): one sample per kind, in the wiring ink, told by its weight
+    lines = {object_id(ln): ln for ln in psp.query("LINE")}
+    light, sockets = lines[("legend", "wires_light")], lines[("legend", "wires_sockets")]
+    assert len(lines) == 2 and {ln.dxf.true_color for ln in lines.values()} == {WIRE_INK}
+    assert (light.dxf.lineweight, sockets.dxf.lineweight) == (25, 30)
+
+
+def test_wiring_legend_samples_are_drawn_as_the_sheet_draws_the_lines() -> None:
+    """Low voltage a short dash, 12 V LED lines dash-dot-dot, heavy lines the thickest."""
+    points = [
+        {"id": "c", "room": "r", "wall": "w1", "offset": 500, "height": 850,
+         "type": "outlet", "group": "QF1", "note": "бойлер", "power": 2000},
+        {"id": "d", "room": "r", "wall": "w1", "offset": 900, "height": 300,
+         "type": "data", "group": "D1"},
+        {"id": "o", "room": "r", "wall": "w2", "offset": 500, "height": 1400,
+         "type": "led_output", "group": "QF2"},
+    ]  # fmt: skip
+    cables = [{"id": "c1", "from": "board", "to": ["c"], "group": "QF1", "cable": "3x4"}]
+    elec = Electrical.model_validate({"points": points, "cables": cables, "led_supply": "board"})
+    rows = wiring_legend_rows(elec, "ru")
+    assert [r.tag for r in rows[1:]] == ["wires_light", "wires_heavy", "wires_low", "wires_led"]
+    psp = new_document().paperspace()
+    draw_legend(psp, rows, Vec(0, 100))
+    lines = {oid[1]: ln for ln in psp.query("LINE") if (oid := object_id(ln))}
+    assert lines["wires_heavy"].dxf.lineweight == 40
+    assert lines["wires_low"].dxf.linetype == LOW_LINETYPE
+    assert lines["wires_low"].dxf.lineweight == 18
+    assert lines["wires_led"].dxf.linetype == LED_WIRE_LINETYPE
 
 
 @pytest.mark.parametrize(

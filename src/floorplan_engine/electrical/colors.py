@@ -1,8 +1,10 @@
 """Group colours by group kind (decision 2026-11-11): lighting is warm, sockets are cool, heavy
 lines (cooker, boiler, air conditioner) are red, low-voltage lines are green. The colour tells the
-kind at a glance on the wiring, the panel and the colour stickers; the line itself is told by
-its mark (QF4). Within a family groups take shades in number order and repeat them in a circle
-when there are more groups than shades.
+kind at a glance on the panel, the colour stickers and in 3D; the line itself is told by its mark
+(QF4). The sheets draw cable lines in one ink, the family by the line weight and pattern
+(decision 2026-12-10, drawing/wire_style.py): the families are the same. Within a family
+groups take shades in number order and repeat them in a circle when there are more groups than
+shades.
 
 Soft RGB (true color in DXF), readable as a thin line on white (decision 2026-10-25); no greys:
 the dark viewer theme recolours grey into ink.
@@ -10,10 +12,8 @@ the dark viewer theme recolours grey into ink.
 
 from __future__ import annotations
 
-from collections import Counter
-
 from floorplan_engine.electrical.groups import group_key
-from floorplan_engine.electrical.loads import Kind, group_kind
+from floorplan_engine.electrical.loads import LOW_TYPES, Kind, group_kind
 from floorplan_engine.model.schema import Electrical, PointType
 
 LOW_VOLTAGE = "low"  # family of groups that are not in the panel (data, TV)
@@ -48,8 +48,7 @@ FAMILIES: dict[str, tuple[str, ...]] = {
 }
 
 
-LED_FAMILY = "led"  # 12 V lines from the LED supplies in the panel: one colour for all
-LED_LINE = "#9b59d0"  # violet: no group family uses it
+LED_FAMILY = "led"  # 12 V lines from the LED supplies in the panel: a line kind of their own
 
 
 def rgb(hex_color: str) -> int:
@@ -83,18 +82,15 @@ def group_colors(elec: Electrical) -> dict[str, int]:
     return out
 
 
-def family_colors(elec: Electrical) -> dict[str, tuple[int, ...]]:
-    """Families present in the project, in FAMILIES order, with the shades their groups use (for
-    the wiring legend)."""
-    count = Counter(group_families(elec).values())
-    out = {
-        name: tuple(rgb(c) for c in shades[: count[name]])
-        for name, shades in FAMILIES.items()
-        if count[name]
-    }
-    if led_lines_drawn(elec):
-        out[LED_FAMILY] = (rgb(LED_LINE),)
-    return out
+def line_families(elec: Electrical) -> tuple[str, ...]:
+    """Line kinds present in the project, in FAMILIES order, and LED_FAMILY if it has 12 V lines
+    from the panel (for the wiring legend). A low-voltage point without a group has a line of its
+    own too (wiring.box_wiring)."""
+    present = set(group_families(elec).values())
+    if any(p.type in LOW_TYPES for p in elec.points):
+        present.add(LOW_VOLTAGE)
+    out = tuple(name for name in FAMILIES if name in present)
+    return (*out, LED_FAMILY) if led_lines_drawn(elec) else out
 
 
 def led_lines_drawn(elec: Electrical) -> bool:

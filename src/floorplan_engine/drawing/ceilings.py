@@ -2,11 +2,11 @@
 room's walls, seen from above as on the plan, at the set's scale (electrical/ceilings.py:
 ceiling_views; a floor route plane is drawn the same way).
 
-The room: the inner outline thick, its walls light, wall codes outside, as on the elevations.
-The lines of the plane: each on its own lane of the bundle (drawing/wiring.lay_out, as on the
-wiring sheet), in its group colour, cut by the room with its walls (a passage through a wall
-shows up to the neighbour). Fixings: one line across the bundle — the conduit clips snap
-together, the pads stand side by side (electrical/mounting.plan_fixings) — with the number of
+The room: the inner outline thick, its walls light, wall codes outside, as on the elevations. The
+lines of the plane: each on its own lane of the bundle (drawing/wiring.lay_out, as on the wiring
+sheet), in the wiring ink (layers.WIRE_INK, 2026-12-10), cut by the room with its walls (a passage
+through a wall shows up to the neighbour). Fixings: one line across the bundle — the conduit clips
+snap together, the pads stand side by side (electrical/mounting.plan_fixings) — with the number of
 fixings, "×5", once per bundle piece. A turn is drawn round with the radius the cable takes
 (drawing/mounting.lane_turns; the lanes of a bundle concentric), signed at a bundle turn with the
 radii of the inner and the outer line, "R130–160", at a single line's turn with its radius, "R115",
@@ -57,10 +57,12 @@ from floorplan_engine.drawing.layers import (
     M_FIX,
     MIN_TEXT_MM,
     W_BOX,
+    WIRE_INK,
     add_text,
     text_width,
 )
 from floorplan_engine.drawing.mounting import Turns, bend_label, rounded
+from floorplan_engine.drawing.wire_style import LW_BOX, WireLook
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM
 from floorplan_engine.electrical.bundles import Bundle
 from floorplan_engine.electrical.ceilings import (
@@ -93,7 +95,8 @@ CODE_PAD = CODE_GAP + 2 * LABEL_MM  # room around the walls for the codes, sheet
 DASH, DASH_GAP = 0.8, 0.6  # dashed leaders to the scales, sheet mm (as on the elevations)
 STROKE_HALF = 0.8  # half a fixing line beyond the outermost cables, sheet mm
 END_R = 0.7  # line end marker radius, sheet mm
-LW_CABLE = 25  # line weight of a cable, 1/100 mm
+SOLID = "Continuous"  # whatever the layer: the cable layers are dashed in the screed
+DEFAULT_LOOK = WireLook(SOLID, 25)  # a line without a look of its own
 LW_OUTLINE = 70  # the room's inner outline: thicker than the cables
 BEND_GAP = 2.0  # from the corner to the radius label, sheet mm
 SAME_RADIUS_MM = 12.0  # a single line's radius is not signed again this close, sheet mm
@@ -131,14 +134,15 @@ def ceiling_panel(
     wiring: Wiring,
     paths: Sequence[Sequence[Vec]],
     turns: Turns,
-    colors: Mapping[str, int],
     cable_layers: Mapping[str, str],
+    looks: Mapping[str, WireLook],
     fixings: Sequence[Spot],
     scale: float,
     language: Language,
 ) -> ElevationPanel:
     """The view of one plane of one room at 1:scale; paths are the line lanes (lay_out), turns
     their radii and fillets (lane_turns), cable_layers the layer of each line (wiring.cable_layer),
+    looks its weight and pattern as on the wiring sheet (wire_style.run_looks),
     fixings the plan fixing spots (fixing_bands), all of the whole wiring; draw is from the
     block's top-left corner."""
     xs, ys = view_offsets(view, wiring)
@@ -155,7 +159,7 @@ def ceiling_panel(
         origin = Vec(top_left.x + CODE_PAD, top_left.y - HEAD - CODE_PAD - h)
         with tagged(psp, "elevation", f"{view.room}.{view.plane}"):
             lanes = _draw(
-                psp, view, wiring, paths, turns, colors, cable_layers, fixings, scale, language,
+                psp, view, wiring, paths, turns, cable_layers, looks, fixings, scale, language,
                 top_left, origin,
             )  # fmt: skip
         # Each line's lanes are an object of their own (lane_key): its row in the side panel
@@ -204,16 +208,18 @@ class _Pen:
         return Vec(o.x + (p.x - self.x0) * k, o.y + (p.y - self.y0) * k)
 
     def line(self, a: Vec, b: Vec, lw: int = LW_THIN, color: int = DARK) -> None:
-        self.psp.add_line(
-            a.as_tuple(),
-            b.as_tuple(),
-            dxfattribs={"layer": self.layer, "lineweight": lw, "true_color": color},
-        )
+        attribs = {"layer": self.layer, "lineweight": lw, "true_color": color, "linetype": SOLID}
+        self.psp.add_line(a.as_tuple(), b.as_tuple(), dxfattribs=attribs)
 
-    def poly(self, pts: Sequence[Vec], lw: int, color: int, close: bool = False) -> LWPolyline:
-        # Solid, whatever the layer (decision 2026-11-17): the cable layers are dashed for the
-        # wiring sheet, here the group colour tells the cables apart, the floor has its own view,
-        # and dashes of a dense bundle merge into ripples
+    def poly(
+        self,
+        pts: Sequence[Vec],
+        lw: int,
+        color: int,
+        close: bool = False,
+        linetype: str = SOLID,
+    ) -> LWPolyline:
+        # Solid whatever the layer, but a cable: it is drawn as on the wiring sheet (2026-12-10)
         return self.psp.add_lwpolyline(
             [p.as_tuple() for p in pts],
             close=close,
@@ -221,12 +227,12 @@ class _Pen:
                 "layer": self.layer,
                 "lineweight": lw,
                 "true_color": color,
-                "linetype": "Continuous",
+                "linetype": linetype,
             },
         )
 
     def circle(self, c: Vec, r: float, color: int, lw: int = LW_WALL) -> None:
-        attribs = {"layer": self.layer, "lineweight": lw, "true_color": color}
+        attribs = {"layer": self.layer, "lineweight": lw, "true_color": color, "linetype": SOLID}
         self.psp.add_circle(c.as_tuple(), r, dxfattribs=attribs)
 
     def label(
@@ -248,8 +254,8 @@ def _draw(
     wiring: Wiring,
     paths: Sequence[Sequence[Vec]],
     turns: Turns,
-    colors: Mapping[str, int],
     cable_layers: Mapping[str, str],
+    looks: Mapping[str, WireLook],
     fixings: Sequence[Spot],
     scale: float,
     language: Language,
@@ -287,9 +293,10 @@ def _draw(
         if len(lane) < 2:
             continue
         pen.layer = cable_layers.get(rid, E_ELEV.name)
-        color = colors.get(wiring.runs[k].group, DARK)
+        look = looks.get(rid, DEFAULT_LOOK)
         for part in _parts(LineString([p.as_tuple() for p in lane]).intersection(view.clip)):
-            poly = pen.poly([at(Vec(x, y)) for x, y in part.coords], LW_CABLE, color)
+            pts = [at(Vec(x, y)) for x, y in part.coords]
+            poly = pen.poly(pts, look.lineweight, WIRE_INK, linetype=look.linetype)
             lanes.append((poly, lane_key(view, rid)))
 
     # Fixings: one line across the bundle, the number of clips or pads once per bundle piece
@@ -315,7 +322,7 @@ def _draw(
         back = psp.add_hatch(dxfattribs={"layer": pen.layer, "true_color": 0xFFFFFF})
         back.set_solid_fill(rgb=RGB(255, 255, 255))
         back.paths.add_polyline_path([p.as_tuple() for p in _corners(rect)], is_closed=True)
-        pen.poly(_corners(rect), LW_WALL, BOX, close=True)
+        pen.poly(_corners(rect), LW_BOX, BOX, close=True)
         centred = TextEntityAlignment.MIDDLE_CENTER
         add_text(psp, b.label, c, BOX_TEXT_MM, pen.layer, align=centred, color=BOX, scale=1.0)
         taken.append(rect)
@@ -324,7 +331,7 @@ def _draw(
     for end in view.ends:
         first = end.runs[0] if end.runs else ""
         pen.layer = W_BOX.name if end.kind == "board" else cable_layers.get(first, E_ELEV.name)
-        _draw_end(pen, end, at(end.at), taken, colors)
+        _draw_end(pen, end, at(end.at), taken)
 
     # Turn radii inside the turn: a bundle's always; a single line's where there is room and the
     # same radius is not signed close by
@@ -412,12 +419,10 @@ def _dashed(pen: _Pen, a: Vec, b: Vec) -> None:
         t += DASH + DASH_GAP
 
 
-def _draw_end(
-    pen: _Pen, end: CeilingEnd, c: Vec, taken: list[Box], colors: Mapping[str, int]
-) -> None:
+def _draw_end(pen: _Pen, end: CeilingEnd, c: Vec, taken: list[Box]) -> None:
     """A drop: a ring with a dot (the cable goes down); a ceiling point: a ring with a cross;
     the panel: a square. The label is the point numbers and the groups."""
-    color = colors.get(end.groups[0], DARK) if end.groups else DARK
+    color = WIRE_INK if end.groups else DARK
     r = END_R
     if end.kind == "board":
         pen.poly(_corners((c.x - r, c.y - r, c.x + r, c.y + r)), LW_WALL, DARK, close=True)
@@ -432,7 +437,7 @@ def _draw_end(
     arrow = "↓" if end.kind == "drop" else ""
     nums = ranges(list(end.numbers)) if end.numbers else ""
     groups = ", ".join(end.groups)
-    _place(f"{arrow}{nums} · {groups}" if nums else groups, c, r, taken, pen.label, DARK)
+    _place(f"{arrow}{nums} · {groups}" if nums else groups, c, r, taken, pen.label, WIRE_INK)
     taken.append((c.x - r, c.y - r, c.x + r, c.y + r))
 
 

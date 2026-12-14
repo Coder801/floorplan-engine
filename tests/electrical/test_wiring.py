@@ -13,7 +13,7 @@ from shapely.geometry import Point
 from shapely.geometry import box as shapely_box
 
 from floorplan_engine.drawing.ids import object_id
-from floorplan_engine.drawing.layers import BOX_TEXT_MM, W_BOX, W_TEXT, new_document
+from floorplan_engine.drawing.layers import BOX_TEXT_MM, W_BOX, W_TEXT, WIRE_INK, new_document
 from floorplan_engine.drawing.wiring import (
     cable_layer,
     draw_wiring,
@@ -237,7 +237,11 @@ def test_wiring_sheet_box_is_its_square_and_name_only() -> None:
         (back,) = [e for e in own if e.dxftype() == "HATCH"]
         assert back.dxf.true_color == 0xFFFFFF
         (label,) = [e for e in own if e.dxftype() == "TEXT"]
-        assert label.dxf.layer == W_BOX.name  # red, as the square
+        assert label.dxf.layer == W_BOX.name
+        # Graphite (2026-12-10): the outline and the label in the wiring ink, not red
+        (outline,) = [e for e in own if e.dxftype() == "LWPOLYLINE"]
+        assert outline.dxf.true_color == label.dxf.true_color == WIRE_INK
+        assert outline.dxf.lineweight == 35
         assert label.dxf.height == pytest.approx(sheet(BOX_TEXT_MM))
         square = box_square(b.anchor, sheet(BOX_SIZE_MM))
         assert square.contains(Point(label.dxf.align_point.x, label.dxf.align_point.y))

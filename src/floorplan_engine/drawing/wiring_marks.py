@@ -14,7 +14,7 @@ left without any mark is tried again on all its lines with more spots and wider 
 every group is marked at least once when the sheet has any room at all (`draw_marks` returns
 the groups it could not mark).
 The mark is part of the line's object (tagged wire:<id>): it is always shown and highlights
-with the line; it is on the line's layer and in its colour.
+with the line; it is on the line's layer, in the wiring ink (layers.WIRE_INK, 2026-12-10).
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.drawing.callouts import reading
 from floorplan_engine.drawing.ids import tagged
-from floorplan_engine.drawing.layers import add_text, text_descender, text_width
+from floorplan_engine.drawing.layers import WIRE_INK, add_text, text_descender, text_width
 from floorplan_engine.electrical.bundles import Bundle
 from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Vec
@@ -135,7 +135,6 @@ def draw_marks(
     bundles: Sequence[Bundle],
     layers: Sequence[str],
     labels: Placer,
-    colors: dict[str, int],
 ) -> list[str]:
     """Marks of the lines (marked_runs); returns the groups left without any mark."""
     marked: set[str] = set()
@@ -147,7 +146,7 @@ def draw_marks(
             return False
         text, at, angle = placed
         with tagged(msp, "wire", run.id):
-            add_text(msp, text, at, MARK_MM, layers[k], angle, color=colors.get(run.group))
+            add_text(msp, text, at, MARK_MM, layers[k], angle, color=WIRE_INK)
         marked.add(run.group)
         return True
 

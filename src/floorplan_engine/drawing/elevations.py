@@ -21,9 +21,11 @@ from floorplan_engine.drawing.layers import (
     MIN_TEXT_MM,
     TEXT_DIM_MM,
     TEXT_SMALL_MM,
+    WIRE_INK,
     add_text,
     text_width,
 )
+from floorplan_engine.drawing.wire_style import LW_BOX, SOLID, WireLook
 from floorplan_engine.electrical.elevations import (
     WallElevation,
     behind_text,
@@ -41,7 +43,7 @@ CHASE = 0xE4DED3
 CHASE_LOW = 0xCFE3F3
 BACK = 0xB0A99D  # outlets on the far side of the wall are drawn faint
 LOW = 0x1F6FB2  # low-voltage
-BOX = 0xB3261E
+BOX = WIRE_INK  # junction boxes and cables as on the wiring sheet (decision 2026-12-10)
 WATER = {"cold": 0x1F77B4, "hot": 0xD62728, "sewer": 0x8C564B}  # as on the "Plumbing" sheet
 
 LW_FLOOR = 50
@@ -52,7 +54,8 @@ HANDLE_INSET_MM, HANDLE_END_MM = 60.0, 180.0  # handle from the free edge of the
 LW_THIN = 13
 FIXING_HALF_MM = 1.6  # half the fixing stroke across a cable drop, sheet mm
 CABLE_PITCH_SHEET = 0.9  # cables of one drop side by side on the sheet, mm
-LW_CABLE = 15  # cables along the wall, 1/100 mm
+LW_CABLE = 15  # cables along the wall without a look of their own, 1/100 mm
+DEFAULT_LOOK = WireLook(SOLID, LW_CABLE)
 CABLE_OUT = 2.0  # a cable from the ceiling or floor goes on past the wall edge, sheet mm
 FIXING_ALPHA = 0.5  # fixings are half transparent: the cables show through them
 CABLE_ROOM = 0.5  # either side of a cable that labels keep off, sheet mm
@@ -93,10 +96,17 @@ class ElevationPanel:
 
 
 def elevation_panel(
-    e: WallElevation, scale: float, language: Language, colors: Mapping[str, int] | None = None
+    e: WallElevation,
+    scale: float,
+    language: Language,
+    looks: Mapping[str, WireLook] | None = None,
+    cable_layers: Mapping[str, str] | None = None,
 ) -> ElevationPanel:
-    """Elevation of wall e on the sheet at 1:scale; draw is from the block's top-left corner;
-    colors are the group colours of the cables (group_colors), dark without."""
+    """Elevation of wall e on the sheet at 1:scale; draw is from the block's top-left corner.
+    Cables and boxes in the wiring ink (layers.WIRE_INK, decision 2026-12-10); looks: the weight
+    and pattern of each line by its id, as on the wiring sheet (wire_style.run_looks), thin and
+    solid without; cable_layers: the layer of each line (wiring.cable_layer), as on the plan: the
+    viewer recolours W-CABLE-* for its theme, E-ELEV without."""
     w, h = e.length / scale, e.top / scale
     right = _ord_width([*e.heights(), e.height])
     bottom = _ord_width([*e.offsets(), 0.0, e.length])
@@ -109,7 +119,7 @@ def elevation_panel(
 
     def draw(psp: Paperspace, top_left: Vec) -> None:
         with tagged(psp, "elevation", e.key):
-            _draw(psp, e, scale, language, top_left, w, h, colors or {})
+            _draw(psp, e, scale, language, top_left, w, h, looks or {}, cable_layers or {})
 
     return ElevationPanel(width, height, draw)
 
@@ -138,7 +148,8 @@ def _draw(
     top_left: Vec,
     w: float,
     h: float,
-    colors: Mapping[str, int],
+    looks: Mapping[str, WireLook],
+    cable_layers: Mapping[str, str],
 ) -> None:
     x0 = top_left.x
     floor = top_left.y - HEAD - h
@@ -156,12 +167,18 @@ def _draw(
         """Spot of a chase, cable or fixing: at a frame's side where the frame is drawn."""
         return Vec(x0 + in_frame(x), floor + y / scale)
 
-    def line(a: Vec, b: Vec, lw: int = LW_THIN, color: int = DARK) -> None:
-        psp.add_line(
-            a.as_tuple(),
-            b.as_tuple(),
-            dxfattribs={"layer": E_ELEV.name, "lineweight": lw, "true_color": color},
-        )
+    def line(
+        a: Vec,
+        b: Vec,
+        lw: int = LW_THIN,
+        color: int = DARK,
+        linetype: str = SOLID,
+        layer: str = E_ELEV.name,
+    ) -> None:
+        attribs = {"layer": layer, "lineweight": lw, "true_color": color}
+        if linetype != SOLID or layer != E_ELEV.name:  # a cable layer may be dashed
+            attribs["linetype"] = linetype
+        psp.add_line(a.as_tuple(), b.as_tuple(), dxfattribs=attribs)
 
     def rect(b: Box, lw: int = LW_THIN, color: int = DARK, fill: int | None = None) -> None:
         bx0, by0, bx1, by1 = b
@@ -241,7 +258,10 @@ def _draw(
     turns = cable_turns(e, by_x, lane, scale, on_wall)
     cable_boxes: list[Box] = []
     for cable in e.cables:
-        color = colors.get(cable.group, DARK)
+        color = WIRE_INK
+        look = looks.get(cable.run, DEFAULT_LOOK)
+        lw, lt = look.lineweight, look.linetype
+        layer = cable_layers.get(cable.run, E_ELEV.name)
         turn = turns.get((cable.run, cable.x))
         if cable.x1 is not None:
             if turn is None:
@@ -251,9 +271,14 @@ def _draw(
                 centre.as_tuple(),
                 radius,
                 *quarter_arc(corner - centre),
-                dxfattribs={"layer": E_ELEV.name, "lineweight": LW_CABLE, "true_color": color},
+                dxfattribs={
+                    "layer": layer,
+                    "lineweight": lw,
+                    "true_color": color,
+                    "linetype": lt,
+                },
             )
-            line(Vec(centre.x, corner.y), end, LW_CABLE, color)
+            line(Vec(centre.x, corner.y), end, lw, color, lt, layer)
             room = CABLE_ROOM
             cable_boxes += [
                 (
@@ -276,7 +301,7 @@ def _draw(
                 lo = turn[0].y
             else:
                 hi = turn[0].y
-        line(Vec(a.x + dx, lo), Vec(b.x + dx, hi), LW_CABLE, color)
+        line(Vec(a.x + dx, lo), Vec(b.x + dx, hi), lw, color, lt, layer)
         cable_boxes.append((a.x + dx - CABLE_ROOM, lo, a.x + dx + CABLE_ROOM, hi))
     bends = bend_labels(e, turns)
     counts: list[tuple[str, Vec, float]] = []  # fixing counts: label, stroke middle, half
@@ -340,7 +365,7 @@ def _draw(
     for bx in e.boxes:
         c = at(bx.x, bx.y)
         half = max(bx.size / 2 / scale, 0.8)
-        rect((c.x - half, c.y - half, c.x + half, c.y + half), LW_WALL, BOX, 0xFFFFFF)
+        rect((c.x - half, c.y - half, c.x + half, c.y + half), LW_BOX, BOX, 0xFFFFFF)
         taken.append((c.x - half, c.y - half, c.x + half, c.y + half))
         place_label(bx.label, c, half, taken, text, BOX, lead)
 

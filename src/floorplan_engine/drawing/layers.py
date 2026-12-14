@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from ezdxf.colors import int2rgb
 from ezdxf.document import Drawing
 from ezdxf.entities.insert import Insert
 from ezdxf.entities.mtext import MText
@@ -24,7 +25,7 @@ from ezdxf.layouts.base import BaseLayout
 from floorplan_engine.drawing.callouts import readable_angle
 from floorplan_engine.drawing.ids import register_app
 from floorplan_engine.model.geometry import Vec
-from floorplan_engine.model.scale import sheet, sheet_scale
+from floorplan_engine.model.scale import sheet_scale
 
 DXF_VERSION = "R2018"
 INSUNITS_MM = 4
@@ -131,6 +132,20 @@ CABLE_LINETYPE = "E_CABLE_DASH"
 LED_LINETYPE = "E_LED_DASH"
 FLOOR_LINETYPE = "W_FLOOR_DASHDOT"
 SURFACE_LINETYPE = "P_SURFACE_DASH"  # sewer along the wall above the floor (in a box)
+LOW_LINETYPE = "W_LOW_DASH"  # low-voltage cable on the wiring sheet (decision 2026-12-10)
+LED_WIRE_LINETYPE = "W_LED_DASHDOTDOT"  # 12 V line from an LED supply in the panel (2026-12-10)
+# Line type patterns, sheet mm: dash, -gap, ... (a dot is a short dash). Sheet mm, not model mm
+# (2026-12-10): a viewport scales a model line type by its scale (AutoCAD with $PSLTSCALE = 1
+# and the ezdxf drawing engine of the preview and the .epd alike), so a pattern given in model
+# mm came out 25 times longer, metres of dash, and every dashed line read as solid
+LINETYPES: dict[str, tuple[str, tuple[float, ...]]] = {
+    CABLE_LINETYPE: ("Трасса __ __ __", (6.0, -3.0)),
+    LED_LINETYPE: ("LED - - - -", (2.0, -1.0)),
+    SURFACE_LINETYPE: ("Над полом у стены — — —", (3.0, -1.2)),
+    FLOOR_LINETYPE: ("По полу __ . __ . __", (6.0, -1.5, 0.5, -1.5)),
+    LOW_LINETYPE: ("Слаботочка - - - -", (2.0, -1.0)),
+    LED_WIRE_LINETYPE: ("LED 12 В __ . . __ . .", (4.0, -1.0, 0.5, -1.0, 0.5, -1.0)),
+}
 
 TEXT_DIM_MM = 1.8  # dimensions (GOST 2.304 minimum)
 TEXT_SMALL_MM = 1.8  # electrical labels, areas (GOST 2.304 minimum)
@@ -154,6 +169,7 @@ class LayerSpec:
     description: str
     linetype: str = "Continuous"
     plot: bool = True
+    rgb: int | None = None  # true color (0xRRGGBB) over the ACI colour, for CAD
 
 
 A_WALL = LayerSpec(
@@ -180,16 +196,25 @@ E_BOARD = LayerSpec("E-BOARD", 1, "Электрощит")
 E_TEXT = LayerSpec("E-TEXT", 7, "Группы, высоты, сечения")
 E_DATA = LayerSpec("E-DATA", 140, "Связь: интернет и TV")
 E_LED = LayerSpec("E-LED", 221, "LED-подсветка и выводы под неё", LED_LINETYPE)
-W_BOX = LayerSpec("W-BOX", 1, "Распаечные коробки (проводка через коробки)")
+# Wiring sheet in one ink, "Graphite" (decision 2026-12-10): cables, boxes and their labels; the
+# kind of a line is told by its weight and pattern (drawing/wire_style.py), a group by its mark
+WIRE_INK = 0x34465A
+W_BOX = LayerSpec("W-BOX", 7, "Распаечные коробки (проводка через коробки)", rgb=WIRE_INK)
 # Cables: a layer per line purpose, protection (-RCD: RCBO or RCD) and route (-FLOOR: in the screed)
 CABLE_PURPOSES = {"light": "свет", "socket": "розетки", "device": "приборы", "low": "связь"}
 
 
 def _cable_spec(purpose: str, rcd: bool, floor: bool) -> LayerSpec:
+    """On the ceiling solid (2026-12-10), low voltage a short dash, in the screed dash-dot."""
     name = f"W-CABLE-{purpose.upper()}{'-RCD' if rcd else ''}{'-FLOOR' if floor else ''}"
     note = f"Кабели: {CABLE_PURPOSES[purpose]}{', с дифом/УЗО' if rcd else ''}"
     note += ", по полу (в стяжке)" if floor else ""
-    return LayerSpec(name, 1, note, FLOOR_LINETYPE if floor else CABLE_LINETYPE)
+    linetype = "Continuous"
+    if floor:
+        linetype = FLOOR_LINETYPE
+    elif purpose == "low":
+        linetype = LOW_LINETYPE
+    return LayerSpec(name, 7, note, linetype, rgb=WIRE_INK)
 
 
 W_CABLES = {
@@ -273,6 +298,7 @@ def new_document(layers: tuple[LayerSpec, ...] = ALL_LAYERS) -> Drawing:
     doc.header["$MEASUREMENT"] = 1  # metric
     doc.header["$LUNITS"] = 2  # decimal
     doc.header["$LTSCALE"] = 1.0
+    doc.header["$PSLTSCALE"] = 1  # line types in viewports in sheet mm (LINETYPES)
     register_app(doc)
     _add_linetypes(doc)
     _add_text_style(doc)
@@ -280,40 +306,18 @@ def new_document(layers: tuple[LayerSpec, ...] = ALL_LAYERS) -> Drawing:
     for spec in layers:
         layer = doc.layers.add(spec.name, color=spec.color, linetype=spec.linetype)
         layer.description = spec.description
+        if spec.rgb is not None:
+            layer.rgb = int2rgb(spec.rgb)
         if not spec.plot:
             layer.dxf.plot = 0
     return doc
 
 
 def _add_linetypes(doc: Drawing) -> None:
-    if CABLE_LINETYPE not in doc.linetypes:
-        dash, gap = sheet(6.0), sheet(3.0)
-        doc.linetypes.add(
-            CABLE_LINETYPE,
-            pattern=[dash + gap, dash, -gap],
-            description="Трасса __ __ __",
-        )
-    if LED_LINETYPE not in doc.linetypes:
-        dash, gap = sheet(2.0), sheet(1.0)
-        doc.linetypes.add(
-            LED_LINETYPE,
-            pattern=[dash + gap, dash, -gap],
-            description="LED - - - -",
-        )
-    if SURFACE_LINETYPE not in doc.linetypes:
-        dash, gap = sheet(3.0), sheet(1.2)
-        doc.linetypes.add(
-            SURFACE_LINETYPE,
-            pattern=[dash + gap, dash, -gap],
-            description="Над полом у стены — — —",
-        )
-    if FLOOR_LINETYPE not in doc.linetypes:
-        dash, dot, gap = sheet(6.0), sheet(0.5), sheet(1.5)
-        doc.linetypes.add(
-            FLOOR_LINETYPE,
-            pattern=[dash + dot + 2 * gap, dash, -gap, dot, -gap],
-            description="По полу __ . __ . __",
-        )
+    for name, (description, body) in LINETYPES.items():
+        if name not in doc.linetypes:
+            pattern = [sum(abs(x) for x in body), *body]
+            doc.linetypes.add(name, pattern=pattern, description=description)
 
 
 def _add_text_style(doc: Drawing) -> None:

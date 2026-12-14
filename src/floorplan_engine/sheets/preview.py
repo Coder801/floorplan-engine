@@ -18,8 +18,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from ezdxf.addons.drawing.backend import BackendInterface
 from ezdxf.addons.drawing.config import Configuration, LineweightPolicy
-from ezdxf.addons.drawing.frontend import Frontend
+from ezdxf.addons.drawing.frontend import UniversalFrontend
 from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
+from ezdxf.addons.drawing.pipeline import RenderPipeline2d
 from ezdxf.addons.drawing.properties import LayoutProperties, RenderContext
 from ezdxf.document import Drawing
 from ezdxf.layouts.layout import Paperspace
@@ -72,13 +73,23 @@ def sheet_layouts(doc: Drawing) -> list[Paperspace]:
     return [doc.paperspace(name) for name in doc.layout_names_in_taborder() if name != "Model"]
 
 
+class SheetPipeline(RenderPipeline2d):
+    """The ezdxf 2D pipeline with line types in sheet mm inside viewports, as AutoCAD draws them
+    with $PSLTSCALE = 1 (layers.LINETYPES, 2026-12-10). ezdxf maps a viewport's entities onto the
+    sheet before the line type stage and then scales the pattern by 1 / viewport scale once more:
+    at 1:25 a 2 mm dash came out 50 mm long, and every dashed line in a viewport read as solid."""
+
+    def get_vp_ltype_scale(self) -> float:
+        return 1.0
+
+
 def draw_sheet_layout(
     doc: Drawing, layout: Paperspace, backend: BackendInterface, config: Configuration
 ) -> None:
     """Draw a sheet with the ezdxf engine into any backend, the same for PNG and for the artifact:
     white background, dark variants of light colours, viewport layer freezing also inside blocks."""
     register_fonts()
-    frontend = Frontend(RenderContext(doc), backend, config=config)
+    frontend = UniversalFrontend(RenderContext(doc), SheetPipeline(backend), config=config)
     frontend.push_property_override_function(_darken_colors)
     frontend.push_property_override_function(_hide_layers(layout, frozen_in_viewports(layout)))
     props = LayoutProperties.from_layout(layout)

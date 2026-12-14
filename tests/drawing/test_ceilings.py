@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from floorplan_engine.drawing.ceilings import ceiling_panel, fixing_bands
 from floorplan_engine.drawing.ids import object_id
-from floorplan_engine.drawing.layers import E_ELEV, M_FIX, new_document
+from floorplan_engine.drawing.layers import E_ELEV, M_FIX, WIRE_INK, new_document
 from floorplan_engine.drawing.mounting import lane_turns
+from floorplan_engine.drawing.wire_style import run_looks
 from floorplan_engine.drawing.wiring import cable_layer, lay_out
 from floorplan_engine.electrical.ceilings import ceiling_views
-from floorplan_engine.electrical.colors import group_colors
+from floorplan_engine.electrical.colors import group_families
 from floorplan_engine.electrical.panel import line_classes
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.model.geometry import Vec
@@ -29,9 +30,8 @@ def test_ceiling_is_one_elevation_object_with_layers() -> None:
     fixings = fixing_bands(wiring, plane_bundles, elec.conduit_level)
     classes = line_classes(plan, elec)
     layers = {r.id: cable_layer(r, classes) for r in wiring.runs}
-    panel = ceiling_panel(
-        view, wiring, paths, turns, group_colors(elec), layers, fixings, 40.0, "ru"
-    )
+    looks = run_looks(wiring.runs, group_families(elec))
+    panel = ceiling_panel(view, wiring, paths, turns, layers, looks, fixings, 40.0, "ru")
     assert panel.width > view.size.x / 40 and panel.height > view.size.y / 40
     doc = new_document()
     psp = doc.layouts.new("t")
@@ -58,7 +58,21 @@ def test_ceiling_is_one_elevation_object_with_layers() -> None:
     for e in psp.query("LINE"):
         for p in (e.dxf.start, e.dxf.end):
             assert -1 <= p.x <= panel.width + 1 and -panel.height - 1 <= p.y <= 1
-    # The cables are solid on the dashed cable layers (decision 2026-11-17)
+    # The cables as on the wiring sheet (2026-12-10): in the wiring ink, each with its weight and
+    # pattern; the line ends solid whatever the layer
     cables = [e for e in psp.query("LWPOLYLINE") if e.dxf.layer in set(layers.values())]
-    assert cables and all(e.dxf.linetype == "Continuous" for e in cables)
+    assert cables and {e.dxf.true_color for e in cables} == {WIRE_INK}
+    by_run = {object_id(e)[1].rsplit(".", 1)[1]: e for e in cables}  # type: ignore[index]
+    for rid, e in by_run.items():
+        assert (e.dxf.linetype, e.dxf.lineweight) == (looks[rid].linetype, looks[rid].lineweight)
+    ends = [e for e in psp.query("CIRCLE") if e.dxf.layer in set(layers.values())]
+    assert ends and all(e.dxf.linetype == "Continuous" for e in ends)
+    # the end labels ("↓5 · QF1") on the line's cable layer too, in the wiring ink: the viewer
+    # recolours W-CABLE-* for its theme
+    labels = [t for t in psp.query("TEXT") if "QF" in t.dxf.text]
+    assert labels and all(t.dxf.layer.startswith("W-CABLE-") for t in labels)
+    assert {t.dxf.true_color for t in labels} == {WIRE_INK}
+    # Boxes: the outline and the label in the wiring ink, not red
+    square = [e for e in psp.query("LWPOLYLINE") if (object_id(e) or ("",))[0] == "vbox"]
+    assert square and all(e.dxf.true_color == WIRE_INK and e.dxf.lineweight == 35 for e in square)
     assert all((object_id(e) or ("", ""))[0] == "lane" for e in cables)
