@@ -270,9 +270,10 @@ class Router:
         middle = self.grid.pull(cells) if self.any_angle else cells
         head = _join(self.source.node, middle[0], self.source.vertical_wall)
         tail = list(reversed(_join(target.node, middle[-1], target.vertical_wall)))
-        out = simplify([*before, *head, *middle, *tail, *after])
-        if not self.any_angle:
+        out = simplify([*head, *middle, *tail])
+        if not self.any_angle:  # the leads before and after stay as given: not slid
             out = slide_jog(out, self.grid)
+        out = simplify([*before, *out, *after])
         if trace.on():
             trace.emit(
                 RouteTrace(
