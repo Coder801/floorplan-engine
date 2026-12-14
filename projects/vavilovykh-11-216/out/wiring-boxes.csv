@@ -1,7 +1,7 @@
 id,label,group,mark,from,to,route,plan_m,vertical_m,ends_m,length_m
 wire_1,"QF1: Вимикач прохідний, Спальня → Вимикач прохідний, Спальня",QF1,4x1.5,bedroom_pass_switch_1,bedroom_pass_switch_2,ceiling,2.19,3.90,0.40,6.49
 wire_2,"QF1: Вимикач прохідний, Спальня → Вимикач прохідний, Спальня",QF1,4x1.5,bedroom_pass_switch_2,bedroom_pass_switch_3,ceiling,3.13,4.20,0.40,7.73
-wire_3,"QF1: Вимикач прохідний, Спальня → Бра, Спальня",QF1,3x1.5,bedroom_pass_switch_3,bedroom_sconce_2,ceiling,3.15,3.60,0.40,7.15
+wire_3,"QF1: Вимикач прохідний, Спальня → Бра, Спальня",QF1,3x1.5,bedroom_pass_switch_3,bedroom_sconce_2,ceiling,3.05,3.64,0.40,7.09
 wire_4,"QF1: Вимикач, Спальня → Світильник точковий, Спальня",QF1,3x1.5,bedroom_switch_2,bedroom_downlight_5,ceiling,1.62,1.80,0.80,4.22
 wire_5,"QF1: Світильник точковий, Спальня → Світильник точковий, Спальня",QF1,3x1.5,bedroom_downlight_5,bedroom_downlight_3,ceiling,1.60,0.00,0.60,2.20
 wire_6,"QF1: Світильник точковий, Спальня → Світильник точковий, Спальня",QF1,3x1.5,bedroom_downlight_3,bedroom_downlight_2,ceiling,1.37,0.00,0.60,1.97
@@ -23,7 +23,7 @@ wire_21,"QF3: Вимикач прохідний, Лоджія → Світиль
 wire_22,"QF3: Світильник точковий, Кімната (кабінет) → Світильник точковий, Кімната (кабінет)",QF3,3x1.5,cabinet_downlight_3,cabinet_downlight_4,ceiling,1.34,0.00,0.60,1.94
 wire_23,"QF3: Світильник точковий, Кімната (кабінет) → Світильник точковий, Кімната (кабінет)",QF3,3x1.5,cabinet_downlight_4,cabinet_downlight_2,ceiling,1.64,0.00,0.60,2.24
 wire_24,"QF3: Світильник точковий, Кімната (кабінет) → Світильник точковий, Кімната (кабінет)",QF3,3x1.5,cabinet_downlight_2,cabinet_downlight_1,ceiling,1.34,0.00,0.60,1.94
-wire_25,"QF3: Вимикач, Кімната (кабінет) → Бра, Кімната (кабінет)",QF3,3x1.5,cabinet_switch_1,cabinet_sconce_1,ceiling,2.16,3.60,0.40,6.16
+wire_25,"QF3: Вимикач, Кімната (кабінет) → Бра, Кімната (кабінет)",QF3,3x1.5,cabinet_switch_1,cabinet_sconce_1,ceiling,2.10,3.62,0.40,6.12
 wire_26,"QF3: ЩР → Вимикач прохідний, Передпокій",QF3,3x1.5,board,hall_pass_switch_1,ceiling,3.11,2.80,1.90,7.81
 wire_27,"QF3: ЩР → Вимикач, Кімната (кабінет)",QF3,3x1.5,board,cabinet_switch_1,ceiling,1.74,3.10,1.90,6.74
 wire_28,"QF4: ЩР → Розетка із заземленням, Кімната (кабінет)",QF4,3x2.5,board,cabinet_socket_3,ceiling,1.76,3.10,1.90,6.76

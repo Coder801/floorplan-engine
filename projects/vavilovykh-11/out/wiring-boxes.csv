@@ -18,8 +18,8 @@ wire_16,"QF1: Світильник точковий, Зал-вітальня →
 wire_17,"QF1: К2 → Світильник підвісний, Зал-вітальня",QF1,3x1.5,box_2,living_pendant_1,ceiling,0.33,0.00,0.80,1.13
 wire_18,"QF1: Світильник підвісний, Зал-вітальня → Світильник підвісний, Зал-вітальня",QF1,3x1.5,living_pendant_1,living_pendant_2,ceiling,0.78,0.00,0.60,1.38
 wire_19,QF2: ЩР → К3,QF2,3x1.5,board,box_3,ceiling,6.52,1.00,1.90,9.42
-wire_20,"QF2: К3 → Бра, Спальня",QF2,3x1.5,box_3,bedroom_sconce_1,ceiling,1.20,1.40,0.40,3.00
-wire_21,"QF2: Бра, Спальня → Бра, Спальня",QF2,3x1.5,bedroom_sconce_1,bedroom_sconce_2,ceiling,2.38,2.80,0.40,5.58
+wire_20,"QF2: Вимикач, Спальня → Бра, Спальня",QF2,3x1.5,bedroom_switch_1,bedroom_sconce_1,ceiling,0.02,0.86,0.40,1.28
+wire_21,"QF2: Вимикач, Спальня → Бра, Спальня",QF2,3x1.5,bedroom_switch_1,bedroom_sconce_2,ceiling,2.26,3.44,0.40,6.10
 wire_22,"QF2: К3 → Вимикач, Спальня",QF2,3x1.5,box_3,bedroom_switch_1,ceiling,1.18,2.00,0.40,3.58
 wire_23,"QF2: К3 → Вимикач прохідний, Спальня",QF2,4x1.5,box_3,bedroom_pass_switch_2,ceiling,2.36,2.00,0.40,4.76
 wire_24,"QF2: К3 → Вимикач, Спальня",QF2,3x1.5,box_3,bedroom_switch_3,ceiling,2.42,1.60,0.40,4.42

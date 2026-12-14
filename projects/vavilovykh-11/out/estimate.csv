@@ -1,10 +1,10 @@
 ﻿section;key;name;unit;qty;price;total
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;157,5;45,00;7087,50
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;156,1;45,00;7024,50
 material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;225,1;70,00;15757,00
 material_rough;cable.3x4;Кабель ВВГнг 3×4;м;13;;
 material_rough;cable.4x1.5;Кабель ВВГнг 4×1,5;м;12,1;;
 material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;33,3;;
-material_rough;conduit.20;Гофротруба ПВХ Ø20;м;294,6;;
+material_rough;conduit.20;Гофротруба ПВХ Ø20;м;294,3;;
 material_rough;conduit.25;Гофротруба ПВХ Ø25;м;12,8;;
 material_rough;conduit.32;Гофротруба ПВХ Ø32;м;48,9;;
 material_rough;conduit_joint.20;Муфта з'єднувальна для гофри Ø20;шт;6;;
@@ -18,8 +18,8 @@ material_rough;socket_box;Підрозетник;шт;58;20,00;1160,00
 material_rough;junction_box.80;Коробка розподільча 80×80;шт;2;60,00;120,00
 material_rough;junction_box.100x100;Коробка розподільча 100×100;шт;7;60,00;420,00
 material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;2;60,00;120,00
-material_rough;crimp;Гільза і термоусадка (опресування);шт;44;8,00;352,00
-material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;447;;
+material_rough;crimp;Гільза і термоусадка (опресування);шт;43;8,00;344,00
+material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;446;;
 material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;29;;
 material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;114;;
 material_rough;board_enclosure;Корпус щита вбудований, 5 рядів, 60 мод.;шт;1;6000,00;6000,00
@@ -53,13 +53,14 @@ material_finish;led_output;Вивід для підсвітки;шт;4;;
 material_finish;thermostat;Регулятор теплої підлоги;шт;2;;
 material_finish;led_strip;LED-підсвітка;м;7,84;;
 material_finish;led_psu;Блок живлення LED 12 В;шт;4;;
-rough;work.cable;Прокладання кабелю;м;383,4;45,00;17253,00
-rough;work.conduit;Укладання кабелю в гофротрубу;м;383,4;;
-rough;work.chase;Штроба вузька, 1–2 кабелі;м;29,4;200,00;5880,00
-rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;34,1;300,00;10230,00
+rough;work.cable;Прокладання кабелю;м;382,2;45,00;17199,00
+rough;work.conduit;Укладання кабелю в гофротрубу;м;382,2;;
+rough;work.chase;Штроба вузька, 1–2 кабелі;м;33,5;200,00;6700,00
+rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;34,3;300,00;10290,00
 rough;work.cable_pass;Кабельний прохід;шт;10;300,00;3000,00
 rough;work.socket_box;Свердління і встановлення підрозетника;шт;58;115,00;6670,00
 rough;work.junction_box;Монтаж коробки з опресуванням;шт;11;450,00;4950,00
+rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;1;75,00;75,00
 rough;work.board_install;Встановлення щита;шт;1;2500,00;2500,00
 rough;work.insulation_test;Вимірювання опору ізоляції з протоколом;гр.;20;150,00;3000,00
 finish;work.board_module;Збирання щита;мод.;43;120,00;5160,00
