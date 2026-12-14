@@ -30,8 +30,8 @@ def cable_turns(
     corners: dict[tuple[float, float, bool, bool], list[CableView]] = {}
     for c in e.cables:
         v = verticals.get((c.run, c.x))
-        if c.x1 is None or v is None or c.run not in by_x.get(c.x, ()):
-            continue
+        if c.x1 is None or c.y1 != c.y0 or v is None or c.run not in by_x.get(c.x, ()):
+            continue  # a 45° entry into a wall light is no turn
         up = v.y1 > c.y0 + 0.5  # the drop goes up from the turn: a ceiling route
         corners.setdefault((c.x, c.y0, c.x1 > c.x, up), []).append(c)
     out: dict[tuple[str, float], Turn] = {}

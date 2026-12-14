@@ -5,11 +5,13 @@ with the bend radii of the cables turning past an opening.
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from floorplan_engine.electrical.boxes import box_wall
+from floorplan_engine.electrical.detours import slant_foot
 from floorplan_engine.electrical.elevation_views import (
     BoardView,
     BoxView,
@@ -84,7 +86,7 @@ def wiring_items(
     on the cable drops, the cables along the walls and the chases."""
     box_at = _box_items(walls, wiring, elec, geoms, ceiling)
     for c in wiring.drops:
-        if c.wall and c.kind != "channel":
+        if c.wall and c.kind != "channel" and c.span is None:  # a span: between two boxes
             walls[(c.room, c.wall)].fixings += _drop_fixings(
                 c.offset,
                 _vertical(c),
@@ -168,7 +170,7 @@ def _cable_items(
 def chase_views(c: Chase, ceiling: float) -> list[ChaseView]:
     """A wall chase on the elevation: its vertical part (a channel between its heights; else from
     the route plane: the ceiling down or the floor up) and, past an opening, the turn along the
-    wall at the bend height."""
+    wall at the bend height; into a wall light, the 45° piece from the foot of the drop to it."""
     low = c.circuit != "power"
     if c.span is not None:
         y0, y1 = c.span
@@ -176,18 +178,24 @@ def chase_views(c: Chase, ceiling: float) -> list[ChaseView]:
         y0, y1 = 0.0, _vertical(c)
     else:
         y0, y1 = ceiling - _vertical(c), ceiling
-    out = [ChaseView(c.offset, y0, y1, c.cables, c.wide, low)]
+    # Only the 45° piece of a line into a wall light along a drop already there (chases._jump_slant)
+    out = [ChaseView(c.offset, y0, y1, c.cables, c.wide, low)] if y1 > y0 else []
     if c.bend is not None:
         x, y = c.bend
-        out.append(ChaseView(c.offset, y, y, c.cables, c.wide, low, x))
+        # into a wall light: from as far past it as it is from the axis, on the route plane side
+        d = abs(x - c.offset)
+        foot = (y - d if c.route == "floor" else y + d) if c.slant else y
+        out.append(ChaseView(c.offset, foot, y, c.cables, c.wide, low, x))
     return out
 
 
 def _vertical(c: Chase) -> float:
-    """The vertical part of a chase, mm: without its turn past an opening."""
+    """The vertical part of a chase, mm: without its turn past an opening (its 45° entry into a
+    wall light)."""
     if c.bend is None:
         return c.length_mm
-    return max(c.length_mm - abs(c.bend[0] - c.offset), 0.0)
+    turn = abs(c.bend[0] - c.offset) * (math.sqrt(2.0) if c.slant else 1.0)
+    return max(c.length_mm - turn, 0.0)
 
 
 def _drop_fixings(
@@ -243,12 +251,12 @@ def _cables(
     floor for a floor route); between two points on one vertical (Run.jump_mm) from the top of
     the lower box to the bottom of the upper one. A drop to a mechanism goes to its frame entry
     (entries, frames.py: the side of the block) and stops at the box top (bottom), not at its
-    middle."""
+    middle; a wall light's own drop stops short of it and goes in at 45° (Run.end_slant)."""
     plane = 0.0 if r.route == "floor" else ceiling
     out: list[tuple[tuple[str, str], CableView]] = []
-    for end, rise, drop in (
-        (r.target, r.rise_end_mm, r.end_drop),
-        (r.source, r.rise_start_mm, r.start_drop),
+    for end, rise, drop, slant in (
+        (r.target, r.rise_end_mm, r.end_drop, r.end_slant),
+        (r.source, r.rise_start_mm, r.start_drop, r.start_slant),
     ):
         if rise <= 0:
             continue
@@ -259,15 +267,35 @@ def _cables(
         side = drop is None and end in entries
         if side:  # into the frame by the corner of its first box
             y += BOX_HALF_MM if plane > y else -BOX_HALF_MM
-        lo, hi = sorted((y, plane))
+        # into a wall light at 45°: the drop stops as far from it in height as along the wall
+        foot = y
+        if slant and drop is not None:
+            foot += abs(drop - x) if plane > y else -abs(drop - x)
+        lo, hi = sorted((foot, plane))
         # beside an opening, then along the wall to the point
         down = drop if drop is not None else entries.get(end, x)
         out.append(
             ((room, wall), CableView(r.id, r.group, round(down, 1), round(lo, 1), round(hi, 1)))
         )
         if drop is not None:
-            turn = CableView(r.id, r.group, round(drop, 1), round(y, 1), round(y, 1), round(x, 1))
+            turn = CableView(
+                r.id, r.group, round(drop, 1), round(foot, 1), round(y, 1), round(x, 1)
+            )
             out.append(((room, wall), turn))
+    if r.jump_mm > 0 and r.jump_entry is not None:  # along the light line, into it at 45°
+        at, lid = r.jump_entry
+        light = points.get(lid)
+        other = _line_end(r.target if lid == r.source else r.source, elec, points, boxes)
+        if light is not None and light.offset is not None and light.height is not None and other:
+            room, wall, _, y = other
+            foot = slant_foot(light, at, r.route)
+            y += BOX_HALF_MM if foot > y else -BOX_HALF_MM
+            lo, hi = sorted((y, foot))
+            x, h = round(at, 1), round(light.height, 1)
+            up = CableView(r.id, r.group, x, round(lo, 1), round(hi, 1))
+            into = CableView(r.id, r.group, x, round(foot, 1), h, round(light.offset, 1))
+            out += [((room, wall), up), ((room, wall), into)]
+            return out
     if r.jump_mm > 0:  # on one vertical (decision 2026-11-28): from one box to the other
         a, b = (_line_end(end, elec, points, boxes) for end in (r.source, r.target))
         if a is not None and b is not None:
@@ -288,7 +316,7 @@ def turn_radii(
     elevations draw them); the inner lane is the one nearest the side the turn goes to."""
     corners: dict[tuple[float, float, bool, bool], list[CableView]] = defaultdict(list)
     for c in cables:
-        if c.x1 is not None and c.run in sizes:
+        if c.x1 is not None and c.y1 == c.y0 and c.run in sizes:  # not a 45° entry
             corners[(c.x, c.y0, c.x1 > c.x, sizes[c.run][0])].append(c)
     radius: dict[tuple[str, float], float] = {}
     for (_, _, right, _), turning in corners.items():

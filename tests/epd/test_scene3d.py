@@ -230,6 +230,28 @@ def test_wire_to_a_socket_under_a_window_turns_beside_it() -> None:
     assert along == pytest.approx(300, abs=1)
 
 
+def test_wire_to_a_sconce_goes_in_at_45_degrees_beside_its_axis() -> None:
+    """Decision 2026-12-14: down SLANT_MM beside the sconce, stopping SLANT_MM above it, then
+    straight into the box at 45°."""
+    plan = make_plan(RECT, [DOOR])
+    _, contours = validate_plan(plan)
+    sconce = {"id": "sc", "room": "r", "type": "sconce", "wall": "w3", "offset": 1500}
+    elec = Electrical.model_validate(
+        {
+            "points": [{**sconce, "height": 1500, "group": "QF1"}],
+            "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1700},
+        }
+    )
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    run = next(r for r in wiring.runs if r.target == "sc")
+    assert run.end_slant
+    *_, top, foot, box = build_scene(plan, contours, elec, wiring)["wires"][run.id]["pts"]
+    assert top[2] == 2700 and top[:2] == foot[:2]
+    assert (foot[2], box[2]) == (1560, 1500)
+    assert abs(foot[0] - box[0]) + abs(foot[1] - box[1]) == pytest.approx(60, abs=1)
+
+
 def test_line_on_one_vertical_runs_up_the_wall_not_on_the_ceiling() -> None:
     plan, contours, elec = vertical_pair()
     wiring = box_wiring(plan, contours, elec)

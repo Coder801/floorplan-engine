@@ -11,6 +11,7 @@ from floorplan_engine.electrical.frames import (
     frames,
     post_offsets,
     posts,
+    split_edges,
 )
 from floorplan_engine.electrical.wiring_model import Run
 from floorplan_engine.model.geometry import Vec
@@ -136,3 +137,18 @@ def test_close_frames_leave_one_frame_and_distant_frames_alone() -> None:
     no_box = [_point("s1", "socket"), _point("l1", "sconce", offset=X + 50)]
     for points in (one, apart, other_height, no_box):
         assert close_frames(points) == []
+
+
+def test_split_edges_put_the_light_and_the_sockets_at_opposite_edges() -> None:
+    """Decision 2026-12-14: under a sconce the switch of its group comes in at its own outer edge
+    and the sockets at the other one; no split when one side is missing or they interleave."""
+    sockets = _point("s", "socket", 2)
+    switch = _point("k", "switch", group="QF2")
+    assert split_edges([sockets, switch], "QF2") == {"s": X - 106.5, "k": X + 106.5}
+    assert split_edges([switch, sockets], "QF2") == {"k": X - 106.5, "s": X + 106.5}
+    assert split_edges([sockets], "QF2") is None
+    assert split_edges([switch], "QF2") is None
+    other = _point("t", "socket")
+    assert split_edges([sockets, switch, other], "QF2") is None  # the switch in the middle
+    data = _point("d", "data")  # low voltage keeps its own entry: the power part splits
+    assert split_edges([sockets, switch, data], "QF2") == {"s": X - 142.0, "k": X + 71.0}

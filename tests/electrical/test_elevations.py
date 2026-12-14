@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import itertools
+import math
 from dataclasses import replace
+
+import pytest
 
 from floorplan_engine.drawing.elevations import elevation_panel, spread
 from floorplan_engine.electrical.elevation_views import (
@@ -579,6 +582,11 @@ def test_chase_views_vertical_part_and_turn_past_an_opening() -> None:
     assert [(c.x, c.y0, c.y1, c.low) for c in chase_views(rise, 2700)] == [(500, 0, 300, True)]
     channel = Chase("channel", "r", "w1", 500, 800, 2, span=(300, 1100))
     assert [(c.y0, c.y1, c.x1) for c in chase_views(channel, 2700)] == [(300, 1100, None)]
+    # Up from the floor into a sconce at 1300: up to 1240, then 45° into the box (2026-12-14)
+    slant = Chase("point", "r", "w1", 1060, 1240 + 60 * math.sqrt(2), 1, route="floor",
+                  bend=(1000, 1300), slant=True)  # fmt: skip
+    views = [(c.x, round(c.y0), round(c.y1), c.x1) for c in chase_views(slant, 2700)]
+    assert views == [(1060, 0, 1240, None), (1060, 1240, 1300, 1000)]
 
 
 def test_cable_between_points_on_one_vertical_is_drawn_up_the_wall() -> None:
@@ -629,3 +637,124 @@ def test_elevation_cables_and_boxes_are_drawn_as_on_the_wiring_sheet() -> None:
     bare = ezdxf_new().paperspace()
     elevation_panel(e, 50, "ru").draw(bare, Vec(0, 0))  # without looks: thin and solid
     assert all(ln.dxf.linetype == "BYLAYER" for ln in bare.query("LINE"))
+
+
+def test_sconce_over_a_block_slants_in_and_the_block_takes_the_cable_at_its_edge() -> None:
+    """Decision 2026-12-14: no cable but its own within LIGHT_CLEAR of a sconce. The sconce's
+    drop is SLANT_MM beside its axis, away from the block under it, and goes into the box at 45°
+    (the diagonal in the length); the block takes its cables at the far outer edge; the chase,
+    the cable on the wall and the .epd draw the 45° piece; the rule check finds nothing."""
+    from floorplan_engine.electrical.detours import SLANT_MM
+    from floorplan_engine.electrical.wiring_checks import chase_violations
+    from floorplan_engine.model.geometry import room_geometries
+
+    plan = make_plan(WALLS, [DOOR])
+    _, contours = validate_plan(plan)
+    light = {"room": "r", "wall": "w2", "group": "QF2"}
+    elec = _elec(
+        [
+            {"id": "sc", "type": "sconce", "offset": 2000, "height": 1300, **light},
+            {"id": "s", "offset": 2000, "height": 700, "count": 3, **SOCKETS},
+            {
+                "id": "k",
+                "type": "switch",
+                "offset": 3000,  # by the door, not under the sconce
+                "height": 900,
+                "controls": ["sc"],
+                **light,
+            },
+        ]
+    )
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    run = next(r for r in wiring.runs if r.target == "sc" and r.rise_end_mm > 0)
+    assert (run.end_drop, run.end_slant) == (2000 + SLANT_MM, True)
+    assert run.rise_end_mm == pytest.approx(2700 - 1300 - SLANT_MM + SLANT_MM * math.sqrt(2))
+    entry = dict(wiring.entries)
+    assert entry["s"] == 2000 - 106.5  # the left edge of the 3-post block
+    chase = next(c for c in wiring.chases if "sc" in c.targets)
+    assert (chase.offset, chase.bend, chase.slant) == (2060, (2000, 1300), True)
+    w2 = next(e for e in wall_elevations(plan, contours, elec, wiring) if e.wall == "w2")
+    piece = (2060, 1360, 1300, 2000)
+    assert {(c.x, c.y0, c.y1, c.x1) for c in w2.chases} >= {(2060, 1360, 2700, None), piece}
+    assert piece in {(c.x, c.y0, c.y1, c.x1) for c in w2.cables}
+    assert all(c.radius is None for c in w2.cables if c.x1 is not None)
+    data = next(
+        d for d in elevation_data(plan, contours, elec, wiring, {}) if d["key"] == "elevation:r.w2"
+    )
+    assert any(c.get("x1") == 2000 and c["y1"] == 1300 != c["y0"] for c in data["cables"])
+    geoms = room_geometries(plan, contours)
+    assert chase_violations(geoms, elec.points, wiring) == []
+    # The block's drop on the sconce axis passes behind it
+    on_axis = replace(wiring, entries=tuple((p, 2000.0) for p, _ in wiring.entries))
+    found = chase_violations(geoms, elec.points, on_axis)
+    assert found and all("проходит за бра sc" in v.message for v in found)
+
+
+def test_bedside_frames_under_sconces_are_mirror_images() -> None:
+    """Decision 2026-12-14: a frame under a sconce with the light's switch at one end and the
+    sockets at the other takes each at its own outer edge; the sconce's cable comes along the
+    light line, from the ceiling or up from its switch past it, and goes in at 45° from above."""
+    from floorplan_engine.electrical.wiring_checks import chase_violations
+    from floorplan_engine.model.geometry import room_geometries
+
+    plan = make_plan(WALLS, [DOOR])
+    _, contours = validate_plan(plan)
+    light = {"room": "r", "wall": "w2", "group": "QF2"}
+    elec = _elec(
+        [
+            {"id": "sc1", "type": "sconce", "offset": 1200, "height": 1300, **light},
+            {"id": "sc2", "type": "sconce", "offset": 2800, "height": 1300, **light},
+            {"id": "s1", "offset": 1200, "height": 700, "count": 2, **SOCKETS},
+            {
+                "id": "k1",
+                "type": "switch",
+                "offset": 1200,
+                "height": 700,
+                "controls": ["sc1", "sc2"],
+                **light,
+            },
+            {
+                "id": "k2",
+                "type": "switch",
+                "offset": 2800,
+                "height": 700,
+                "controls": ["dl"],
+                **light,
+            },
+            {"id": "s2", "offset": 2800, "height": 700, "count": 2, **SOCKETS},
+            {
+                "id": "dl",
+                "room": "r",
+                "type": "downlight",
+                "ceiling": [1500, 1500],
+                "group": "QF2",
+            },
+        ]
+    )
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    entry = dict(wiring.entries)
+    half = 1.5 * 71  # a frame of three posts
+    assert (entry["s1"], entry["k1"]) == (1200 - half, 1200 + half)  # sockets out, light in
+    assert (entry["k2"], entry["s2"]) == (2800 - half, 2800 + half)
+    # Over its switch: up the light line past the sconce, then in at 45°
+    jump = next(r for r in wiring.runs if r.jump_mm > 0 and "sc1" in (r.source, r.target))
+    assert jump.jump_entry == (1200 + half, "sc1")
+    assert jump.jump_mm == pytest.approx(1300 + half - 700 + half * math.sqrt(2))
+    # From the ceiling: down the light line of the other frame, in at 45°
+    drop = next(r for r in wiring.runs if r.target == "sc2" and r.rise_end_mm > 0)
+    assert (drop.end_drop, drop.end_slant) == (2800 - half, True)
+    w2 = next(e for e in wall_elevations(plan, contours, elec, wiring) if e.wall == "w2")
+    slants = {(c.x, c.y0, c.y1, c.x1) for c in w2.cables if c.x1 is not None}
+    assert slants == {
+        (1200 + half, 1300 + half, 1300, 1200),
+        (2800 - half, 1300 + half, 1300, 2800),
+    }
+    pieces = {(c.x, c.y0, c.y1, c.x1) for c in w2.chases if c.x1 is not None}
+    assert pieces == slants
+    # The light line of the right frame goes on down to its switch, past the 45° piece
+    light_line = next(c for c in w2.chases if c.x == 2800 - half and c.x1 is None)
+    assert (light_line.y0, light_line.y1) == (700, 2700)
+    geoms = room_geometries(plan, contours)
+    assert chase_violations(geoms, elec.points, wiring) == []

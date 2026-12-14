@@ -311,3 +311,34 @@ def test_fan_a_switch_turns_on_takes_the_switched_phase() -> None:
     assert dict(w.cores)[_run_to(wiring, "f1").id] == L3
     assert End(_run_to(wiring, "f1").id, "brown") in _joint(w, "L").ends
     assert w.warnings == ()
+
+
+def test_switch_under_its_sconces_feeds_them_itself() -> None:
+    """Decision 2026-12-14: light through boxes, but a one-key switch that turns on only a set of
+    sconces and stands under one of them feeds the set itself: box → switch (L, N, PE through,
+    no switched phase back), up the wall 600 mm to the sconce over it; the second one from the
+    switch too, up its chase, so nothing rises over the first sconce; no branch of the box. A
+    two-key switch, or one that also turns on another light, stays as before."""
+    points = [
+        _lamp("l1", 1500),
+        _pt("k1", "switch", 3000, 900, "QF1", controls=["l1"]),
+        _pt("sc1", "sconce", 1000, 1300, "QF1"),
+        _pt("sc2", "sconce", 2000, 1300, "QF1"),
+        _pt("k", "switch", 1000, 700, "QF1", controls=["sc1", "sc2"]),
+    ]
+    wiring, elec = room_wiring(points)
+    up = _run_to(wiring, "sc1")
+    assert (up.source, up.jump_mm, up.rise_start_mm, up.rise_end_mm) == ("k", 600, 0, 0)
+    assert _run_to(wiring, "sc2").source == "k"  # up the switch's chase, not over sc1
+    between = next(c for c in wiring.chases if c.span is not None)
+    assert (between.offset, between.span, between.targets) == (1000, (700, 1300), ("k", "sc1"))
+    assert not any(c.span is None and "sc1" in c.targets for c in wiring.chases)
+    (box,) = wiring.boxes
+    assert {r.target for r in wiring.runs if r.source == box.id} == {"k", "k1", "l1"}
+    w = _only(wiring, elec)
+    assert dict(w.cores)[_run_to(wiring, "k").id] == L3
+    assert not w.warnings
+    for other in ({"keys": 2, "controls": ["sc1", "l1"]}, {"controls": ["sc1", "sc2", "l1"]}):
+        changed = [*points[:4], _pt("k", "switch", 1000, 700, "QF1", **other)]
+        wiring, _ = room_wiring(changed)
+        assert _run_to(wiring, "sc1").source.startswith("box_")

@@ -41,7 +41,13 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.box_spots import passing_lines
 from floorplan_engine.electrical.chases import pass_wall, passages
-from floorplan_engine.electrical.detours import opening_heights
+from floorplan_engine.electrical.detours import (
+    drop_heights,
+    light_hit,
+    opening_heights,
+    turn_mm,
+    wall_lights,
+)
 from floorplan_engine.electrical.route_bands import (
     WALL_DRILL_MAX,
     crossings,
@@ -326,22 +332,24 @@ def chase_violations(
     geoms: Sequence[RoomGeometry], points: Sequence[ElectricalPoint], wiring: Wiring
 ) -> list[Violation]:
     """Drops to wall points: from the route plane to the point height (the rise of the line is
-    exactly that plus the turn beside an opening), vertical and clear of the openings of the
-    wall, the turn too."""
+    exactly that plus the turn beside an opening or the 45° entry into a wall light), vertical
+    and clear of the openings of the wall, the turn too, and of the wall lights other than its
+    own point and those on one vertical with it in a chain (decision 2026-12-14, detours.py)."""
     rooms = {g.room.id: g for g in geoms}
     by_id = {p.id: p for p in points}
+    paired = {frozenset((r.source, r.target)) for r in wiring.runs if r.jump_mm > 0}
     ceiling = wiring.ceiling_height
     out: list[Violation] = []
     for r in wiring.runs:
-        for end, rise, at in (
-            (r.target, r.rise_end_mm, r.end_drop),
-            (r.source, r.rise_start_mm, r.start_drop),
+        for end, rise, at, slant in (
+            (r.target, r.rise_end_mm, r.end_drop, r.end_slant),
+            (r.source, r.rise_start_mm, r.start_drop, r.start_slant),
         ):
             p = by_id.get(end)
             if rise <= 0 or p is None or p.wall is None or p.offset is None or p.height is None:
                 continue
             x = wiring.entry(p.id, p.offset) if at is None else at
-            turn = 0.0 if at is None else abs(at - p.offset)
+            turn = 0.0 if at is None else turn_mm(at, p.offset, slant)
             need = rise_from(p.height, ceiling, r.route) + turn
             if abs(rise - need) > HEIGHT_TOL:
                 out.append(
@@ -356,7 +364,7 @@ def chase_violations(
             g = rooms.get(p.room)
             if g is None:
                 continue
-            hit = _opening_hit(g, p, x, ceiling, r.route, at is not None)
+            hit = _opening_hit(g, p, x, ceiling, r.route, at is not None and not slant)
             if hit is not None:
                 out.append(
                     Violation(
@@ -366,6 +374,17 @@ def chase_violations(
                         f"проходит через проём {hit}",
                     )
                 )
+            lo, hi = drop_heights(p, ceiling, r.route)
+            for q in wall_lights(p, points):
+                if light_hit(x, lo, hi, q) and frozenset((p.id, q.id)) not in paired:
+                    out.append(
+                        Violation(
+                            "chase",
+                            r.id,
+                            f"линия {r.id}: спуск к {p.id} по стене {p.room}.{p.wall} на "
+                            f"{x:.0f} мм проходит за бра {q.id}",
+                        )
+                    )
     return out
 
 

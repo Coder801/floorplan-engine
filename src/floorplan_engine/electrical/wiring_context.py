@@ -25,14 +25,14 @@ switch keeps a panel line of its own.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.anchors import Anchor
-from floorplan_engine.electrical.detours import drop_offset
+from floorplan_engine.electrical.detours import drop_offset, slant_offset
 from floorplan_engine.electrical.panel import scheme_of
 from floorplan_engine.electrical.route_bands import Crossing
 from floorplan_engine.electrical.route_search import End
@@ -180,17 +180,30 @@ class Context:
             self.routers[key] = self.flat_router(end, route)
         return self.routers[key]
 
-    def drop(self, pid: str, route: Route) -> tuple[Anchor, float] | None:
-        """Where the cable goes down to a wall point beside an opening (detours.py): the route
-        end there and the wall offset of the drop; None when it goes straight above the point."""
+    def drop(
+        self, pid: str, route: Route, paired: Collection[str] = ()
+    ) -> tuple[Anchor, float, bool] | None:
+        """Where the cable goes down to a wall point beside an opening or a wall light, or a wall
+        light's own drop beside its axis (detours.py): the route end there, the wall offset of
+        the drop and whether it goes into the point at 45° (a wall light's own); None when it
+        goes straight above the point. paired: the points on one vertical with this one in a
+        chain (wall_jump): the cable between them is on their axis already, so a wall light among
+        them is no obstacle and a paired wall light keeps its drop on its axis."""
         p = self.points.get(pid)
         if p is None or p.offset is None:
             return None
-        at = drop_offset(self.geoms[p.room], p, self.ceiling, route)
+        g = self.geoms[p.room]
+        points = [q for q in self.points.values() if q.id not in paired]
+        at = drop_offset(g, p, self.ceiling, route, points)
+        slant = at is None and not paired
+        if slant:
+            at = slant_offset(g, p, self.ceiling, route, points)
+            slant = at is not None
         a = self.anchors[pid]
         if at is None or a.wall_dir is None:
             return None
-        return Anchor(a.pos + a.wall_dir * (at - p.offset), a.inward, a.wall_dir, a.depth), at
+        spot = Anchor(a.pos + a.wall_dir * (at - p.offset), a.inward, a.wall_dir, a.depth)
+        return spot, at, slant
 
     def tail(self, source: str) -> float:
         """Tail inside the panel or the cabinet down to the floor; END_ALLOWANCE elsewhere."""

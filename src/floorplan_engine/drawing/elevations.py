@@ -235,6 +235,25 @@ def _draw(
         half = max((50.0 if ch.wide else 30.0) / 2 / scale, 0.3)
         fill = CHASE_LOW if ch.low else CHASE
         a, b = on_wall(ch.x, ch.y0), on_wall(ch.x, ch.y1)
+        if ch.x1 is not None and ch.y1 != ch.y0:  # the 45° entry into a wall light
+            c = on_wall(ch.x1, ch.y1)
+            d = c - a
+            n = d.left() * (half / max(d.length(), 1e-9))
+            corners = [
+                (a + n).as_tuple(),
+                (c + n).as_tuple(),
+                (c - n).as_tuple(),
+                (a - n).as_tuple(),
+            ]
+            hatch = psp.add_hatch(dxfattribs={"layer": E_ELEV.name})
+            hatch.set_solid_fill(rgb=RGB.from_hex(f"#{fill:06x}"))
+            hatch.paths.add_polyline_path(corners, is_closed=True)
+            psp.add_lwpolyline(
+                corners,
+                close=True,
+                dxfattribs={"layer": E_ELEV.name, "lineweight": LW_THIN, "true_color": GREY},
+            )
+            continue
         if ch.x1 is not None:  # the turn past an opening, along the wall
             c = on_wall(ch.x1, ch.y0)
             rect(
@@ -263,6 +282,18 @@ def _draw(
         lw, lt = look.lineweight, look.linetype
         layer = cable_layers.get(cable.run, E_ELEV.name)
         turn = turns.get((cable.run, cable.x))
+        if cable.x1 is not None and cable.y1 != cable.y0:  # into a wall light at 45°
+            a, b = on_wall(cable.x, cable.y0), on_wall(cable.x1, cable.y1)
+            line(a, b, lw, color, lt, layer)
+            cable_boxes.append(
+                (
+                    min(a.x, b.x) - CABLE_ROOM,
+                    min(a.y, b.y),
+                    max(a.x, b.x) + CABLE_ROOM,
+                    max(a.y, b.y),
+                )
+            )
+            continue
         if cable.x1 is not None:
             if turn is None:
                 continue

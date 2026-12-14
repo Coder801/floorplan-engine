@@ -52,6 +52,12 @@ Variant rules:
   switches) share one cable: the box feeds the nearest of them, the cable goes on from light to
   light with a LIGHT_LOOP at each ceiling light; a box joins different sets, switches and
   outputs, it does not split one set into branches (_lamp_runs);
+- a set of wall lights over its switch (decision 2026-12-14, _Group.switch_feed): a one-key
+  switch that turns on only this set and stands on one vertical with one of its lights
+  (wall_jump) feeds the set itself, a small chain behind the box: box → switch (L, N, PE
+  through, box_joints) → straight up the wall to that light; the rest of the set from the
+  switch too, up its chase and on light to light (_Group.switch_rest), so nothing goes up the
+  wall over that light; the set takes no branch of the box;
 - no cable crosses the room volume (decision 2026-11-01): cable to a ceiling point runs on
   the ceiling; with a floor route a lighting group (only ceiling lights and switches) goes
   entirely on the ceiling, and in a mixed group the branch to a light rises up the wall from
@@ -536,6 +542,12 @@ class _Group:
                     src.id, box.id, box.anchor, src.rise_mm, box.rise_mm, src.room != box.room
                 )
             for run in _lamp_runs(ctx, box, part, sets):
+                fed = self.switch_feed(run, part, sets)
+                if fed is not None:  # over its switch: fed from it up the wall
+                    s, lamp, jump = fed
+                    self.link(s.id, lamp.id, ctx.anchors[lamp.id], 0.0, 0.0, wall=True, jump=jump)
+                    self.switch_rest(s, [p for p in run if p is not lamp])
+                    continue
                 head = run[0]
                 height = _box_height(box, ctx.ceiling)
                 # A wet room's box outside: its branches go in through the door
@@ -545,6 +557,48 @@ class _Group:
                     self.links[-1] = replace(self.links[-1], ends=END_ALLOWANCE + _lamp_end(head))
                     for a, b in itertools.pairwise(run):
                         self.lamp_link(a, b)
+
+    def switch_rest(self, s: ElectricalPoint, rest: list[ElectricalPoint]) -> None:
+        """The other lights of a set fed from its switch (switch_feed): from the switch's flush
+        box, up its own chase to the route plane, then light to light; not up from the light
+        over the switch, whose axis stays clear above it (detours.py)."""
+        if not rest:
+            return
+        ctx = self.ctx
+        assert s.height is not None  # a switch is on a wall
+        order = ctx.nearest_chain(ctx.anchors[s.id].node, rest, self.route, s)
+        self.to_point(s.id, s.height, rise(s, ctx.ceiling, self.route), order[0])
+        if len(order) > 1:
+            self.links[-1] = replace(self.links[-1], ends=END_ALLOWANCE + _lamp_end(order[0]))
+        for a, b in itertools.pairwise(order):
+            self.lamp_link(a, b)
+
+    def switch_feed(
+        self,
+        run: Sequence[ElectricalPoint],
+        part: Sequence[ElectricalPoint],
+        sets: dict[str, LampSet],
+    ) -> tuple[ElectricalPoint, ElectricalPoint, float] | None:
+        """A light set fed from its switch, not from the box (decision 2026-12-14): the switch,
+        the light of the set on one vertical with it (the nearest in height) and the cable up the
+        wall between them, mm; None when the set has another switch or none, the switch is not a
+        one-key one in this box, turns on more than this set, or no light of it stands over it."""
+        if run[0].id not in sets:
+            return None
+        ctl = [sid for sid, targets in self.on.items() if run[0].id in targets]
+        if len(ctl) != 1:
+            return None
+        s = next((p for p in part if p.id == ctl[0]), None)
+        if s is None or s.type is not PointType.SWITCH or s.keys != 1:
+            return None
+        ids = {p.id for p in run}
+        if not set(self.on.get(s.id, ())) <= ids:
+            return None
+        over = [(jump, p.id, p) for p in run if (jump := wall_jump(s, p))]
+        if not over:
+            return None
+        jump, _, lamp = min(over)
+        return s, lamp, jump
 
     def room_boxes(
         self,

@@ -64,7 +64,7 @@ of the block: nothing to add.
 from __future__ import annotations
 
 import itertools
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 import shapely
@@ -83,8 +83,9 @@ from floorplan_engine.electrical.chases import (
     with_conduit,
     with_material,
 )
+from floorplan_engine.electrical.detours import WALL_LIGHTS, jump_slant_mm, light_entry, light_feeds
 from floorplan_engine.electrical.floor_heating import heating_zones
-from floorplan_engine.electrical.frames import POST_PITCH_MM, entries
+from floorplan_engine.electrical.frames import POST_PITCH_MM, Place, entries
 from floorplan_engine.electrical.groups import group_key
 from floorplan_engine.electrical.led_supply import led_loads, length_weight
 from floorplan_engine.electrical.loads import LOW_TYPES
@@ -271,7 +272,9 @@ def _wiring(
     plan = ctx.plan
     height_assumed = "ceiling_height" not in plan.model_fields_set
     wall_dirs = {k: a.wall_dir for k, a in ctx.anchors.items() if a.wall_dir is not None}
-    entry = entries(elec.points, runs, wall_dirs)
+    fixed, feeds = light_feeds(elec.points)
+    entry = entries(elec.points, runs, wall_dirs, _light_place(ctx, elec.points, runs), fixed)
+    runs = slant_jumps(runs, elec.points, feeds, entry)
     drops = with_conduit(
         wall_chases(runs, elec.points, elec.board, boxes, elec.media, entry, ctx.ceiling),
         elec.conduit_level,
@@ -302,6 +305,60 @@ def _wiring(
         box_notes=tuple(box_notes),
         entries=tuple(sorted(entry.items())),
     )
+
+
+def slant_jumps(
+    runs: Sequence[Run],
+    points: Sequence[ElectricalPoint],
+    feeds: Mapping[str, float],
+    entry: Mapping[str, float],
+) -> list[Run]:
+    """Lines on one vertical from a mechanism of a bedside frame split by circuit to the wall
+    light over it (decision 2026-12-14, detours.light_feeds): along the light line at the
+    mechanism's entry, then into the light at 45° (Run.jump_entry); jump_mm counts the detour."""
+    by_id = {p.id: p for p in points}
+    out: list[Run] = []
+    for r in runs:
+        a, b = by_id.get(r.source), by_id.get(r.target)
+        if r.jump_mm <= 0 or a is None or b is None:
+            out.append(r)
+            continue
+        light, other = (a, b) if a.type in WALL_LIGHTS else (b, a)
+        at = feeds.get(light.id)
+        if at is None or light.type not in WALL_LIGHTS or entry.get(other.id) != at:
+            out.append(r)
+            continue
+        extra = jump_slant_mm(light, other, at, r.route)
+        out.append(replace(r, jump_mm=r.jump_mm + extra, jump_entry=(at, light.id)))
+    return out
+
+
+def _light_place(ctx: Context, points: Sequence[ElectricalPoint], runs: Sequence[Run]) -> Place:
+    """Frame entries off the wall lights (decision 2026-12-14, detours.light_entry): by the
+    plane of the line down to the frame and the lights' own drops; a light on one vertical with
+    a point of the frame in a chain (Run.jump_mm) is no obstacle: its cable is there already."""
+    routes: dict[str, Route] = {}
+    spots: dict[str, float] = {}
+    paired: dict[str, set[str]] = {}
+    for r in runs:
+        if r.jump_mm > 0:
+            paired.setdefault(r.source, set()).add(r.target)
+            paired.setdefault(r.target, set()).add(r.source)
+        for end, up, drop in (
+            (r.target, r.rise_end_mm, r.end_drop),
+            (r.source, r.rise_start_mm, r.start_drop),
+        ):
+            if up > 0:
+                routes.setdefault(end, r.route)
+                if drop is not None:
+                    spots.setdefault(end, drop)
+
+    def place(p: ElectricalPoint, at: float, edges: tuple[float, float]) -> float:
+        route = routes.get(p.id, "ceiling")
+        others = [q for q in points if q.id not in paired.get(p.id, set())]
+        return light_entry(p, at, edges, others, ctx.ceiling, route, spots)
+
+    return place
 
 
 def through_block(runs: Sequence[Run], elec: Electrical, shared: frozenset[str]) -> list[Run]:

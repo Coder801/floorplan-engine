@@ -15,7 +15,9 @@ What each cable of a box carries (decision 2026-11-28):
   straight through, as an appliance output);
 - a one-key switch on 3x1.5: brown — the phase to the switch, blue — the switched phase back to
   the box, its ends marked with brown heat shrink (remark "brown"), yellow-green PE (joined to
-  the common PE in the box);
+  the common PE in the box); a switch that feeds its lights itself (a set of wall lights over it,
+  decision 2026-12-14, wiring_links._Group.switch_feed): L, N, PE straight through, the lights
+  are joined in its flush box;
 - a two-key switch and a pass switch from a box take a 4x1.5 cable (an assumption, as
   light_chains.TWO_KEY_MARK, box_switch_mark) unless the group cable already has four cores or
   more: two-key — brown L, black key 1, grey key 2, yellow-green PE; pass switch A — brown L,
@@ -337,6 +339,9 @@ class _Box:
     def switch_cores(self, r: Run, p: ElectricalPoint) -> None:
         """The cores of a switch line (module docstring) and its warnings."""
         j, s = self.j, p.id
+        if any(j.switched(t) for t in j.next_lamps.get(s, ())):  # it feeds its lights itself
+            self.core_list(r.id, r.mark, [("L", None), ("N", None)], s)
+            return
         ids = j.pairs.get(s, (s,))
         roles: list[tuple[Role, int | None]]
         if p.type is PointType.PASS_SWITCH and len(ids) > 1:

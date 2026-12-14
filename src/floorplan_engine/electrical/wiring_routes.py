@@ -51,6 +51,7 @@ from shapely.geometry.base import BaseGeometry
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.boxes import anchor_end
+from floorplan_engine.electrical.detours import turn_mm
 from floorplan_engine.electrical.route_bands import Crossing, crossings, room_area
 from floorplan_engine.electrical.route_grid import (
     STEP,
@@ -80,7 +81,9 @@ BUNDLE_SLACK = TURN_COST
 ABREAST_MM = 3 * STEP
 SIDES = (Vec(1.0, 0.0), Vec(0.0, 1.0), Vec(-1.0, 0.0), Vec(0.0, -1.0))
 
-Drop = tuple[Anchor, float]  # the route end beside an opening and the wall offset of the drop
+# The route end beside an opening (a wall light), the wall offset of the drop, whether it goes
+# into a wall light at 45° (its own drop, detours.slant_offset)
+Drop = tuple[Anchor, float, bool]
 
 
 def _comms(circuit: Circuit, led: bool) -> bool:
@@ -321,17 +324,20 @@ def _run_of(
         circuit=ln.circuit,
         end_drop=end[1] if end else None,
         start_drop=start[1] if start else None,
+        end_slant=bool(end and end[2]),
+        start_slant=bool(start and start[2]),
         led=ln.led,
         jump_mm=ln.jump,
     )
 
 
 def _turn(ctx: Context, pid: str, spot: Drop | None) -> float:
-    """Along the wall from a drop beside an opening to the point, mm; 0 without one."""
+    """What a drop beside the point adds to the straight one, mm (detours.turn_mm); 0 without
+    one."""
     p = ctx.points.get(pid)
     if spot is None or p is None or p.offset is None:
         return 0.0
-    return abs(spot[1] - p.offset)
+    return turn_mm(spot[1], p.offset, spot[2])
 
 
 @dataclass
@@ -356,6 +362,14 @@ class _LineRouters:
     def __post_init__(self) -> None:
         ctx, links = self.ctx, self.links
         self.routes = {ln.source: ln.route for ln in links}
+        # A wall light on one vertical with a chain neighbour already has its own cable on its
+        # axis (wall_jump): its drop from the ceiling stays straight, no 45° entry, and the
+        # neighbour's drop may go there
+        paired: dict[str, set[str]] = {}
+        for ln in links:
+            if ln.jump > 0:
+                paired.setdefault(ln.source, set()).add(ln.target)
+                paired.setdefault(ln.target, set()).add(ln.source)
         self.drops = {
             (pid, route): spot
             for ln in links
@@ -363,7 +377,7 @@ class _LineRouters:
                 (ln.source, ln.route, ln.source_rise),
                 (ln.target, ln.route, ln.target_rise),
             )
-            if rise > 0 and (spot := ctx.drop(pid, route)) is not None
+            if rise > 0 and (spot := ctx.drop(pid, route, paired.get(pid, set()))) is not None
         }
         self.box_anchors = {b.id: b.anchor for b in self.boxes}
         self.box_rooms = {b.id: b.room for b in self.boxes}

@@ -81,12 +81,22 @@ class Run:
     # along the wall at the point height
     end_drop: float | None = None
     start_drop: float | None = None
+    # The drop is a wall light's own (detours.slant_offset, decision 2026-12-14): beside its
+    # axis, the last of it into the box at 45°, not along the wall at the point height
+    end_slant: bool = False
+    start_slant: bool = False
     # 12 V line from an LED supply in the panel (led_supply "board"): low voltage, but lighting;
     # its cross-section goes by the voltage drop (led_supply.section_for)
     led: bool = False
     # Between two wall points on one vertical (wiring_context.wall_jump, decision 2026-11-28): up
     # (down) the wall from one to the other in the chase, mm; the rises are 0 then
     jump_mm: float = 0.0
+    # The line on one vertical into a wall light over a bedside frame split by circuit (decision
+    # 2026-12-14, detours.light_feeds): its wall offset (the frame entry of the other end, along
+    # the light line) and the light's id; the line goes along the wall there to as far past the
+    # light as it is from its axis (on the route plane side) and into it at 45°. jump_mm counts
+    # it all
+    jump_entry: tuple[float, str] | None = None
 
     @property
     def lay(self) -> Circuit:
@@ -141,6 +151,9 @@ class Chase:
     # Past an opening (detours.py): the chase goes along the wall at height y to offset x after
     # its drop at offset; length_mm includes that turn
     bend: tuple[float, float] | None = None
+    # The bend is a wall light's 45° entry (detours.slant_offset): the drop stops |x - offset|
+    # short of height y and goes straight on to the point
+    slant: bool = False
 
     @property
     def conduits(self) -> int:
