@@ -45,8 +45,8 @@ QF11,C16 30 мА,3x2.5,living_socket_4,Зал-вітальня,Посудоми�
 QF12,C16,3x2.5,living_socket_5,Зал-вітальня,Духовка,1,3500,typical
 QF13,C25 30 мА,3x4,living_socket_6,Зал-вітальня,Варильна поверхня (кабель),1,7200,typical
 QF14,C16,3x2.5,living_socket_14,Зал-вітальня,Кондиціонер,1,1500,typical
-QF15,C16 30 мА,3x2.5,living_floor_reg_1,Коридор,Регулятор ТП коридору,1,360,source
 QF15,C16 30 мА,3x2.5,living_floor_reg_2,Коридор,Регулятор ТП санвузла,1,180,source
+QF15,C16 30 мА,3x2.5,living_floor_reg_1,Коридор,Регулятор ТП коридору,1,360,source
 QF16,C16,3x2.5,living_socket_3,Зал-вітальня,Розетка,2,200,typical
 QF17,C16,3x2.5,living_socket_2,Зал-вітальня,Мікрохвильовка,2,1200,typical
 QF18,C16,3x2.5,living_socket_1,Зал-вітальня,Холодильник,1,300,typical

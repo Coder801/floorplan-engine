@@ -161,14 +161,14 @@
       "id": "q7",
       "stage": "electrical",
       "audience": "studio",
-      "text": "Тёплый пол в коридоре: где регулятор? Сейчас — на стене у входа, рядом с выключателем коридора (мм от угла с санвузлом до середины)",
+      "text": "Тёплый пол в коридоре: где регулятор? Сейчас — на стене у входа, в одной рамке с выключателем коридора (мм от угла с санвузлом до середины рамки)",
       "target": "points.living_floor_reg_1.offset",
       "also": [],
       "answer": "value",
       "unit": "mm",
       "options": [],
       "option_labels": {},
-      "assumption": 240.0,
+      "assumption": 195.5,
       "severity": "major",
       "state": "open"
     },
@@ -176,14 +176,14 @@
       "id": "q8",
       "stage": "electrical",
       "audience": "studio",
-      "text": "Тёплый пол в санвузле: где регулятор? Сейчас — в коридоре снаружи санвузла, слева от его выключателя (мм от начала стены у выступа)",
+      "text": "Тёплый пол в санвузле: где регулятор? Сейчас — в коридоре снаружи санвузла, в одной рамке с его выключателем, слева (мм от начала стены у выступа до середины рамки)",
       "target": "points.living_floor_reg_2.offset",
       "also": [],
       "answer": "value",
       "unit": "mm",
       "options": [],
       "option_labels": {},
-      "assumption": 780.0,
+      "assumption": 824.5,
       "severity": "major",
       "state": "open"
     },
@@ -533,7 +533,7 @@
   "issues": [
     {
       "file": "electrical.yaml",
-      "path": "points[23]",
+      "path": "points[21]",
       "severity": "warning",
       "message": "тёплый пол «auto_living_floor_reg_2» (зона по регулятору): в floor_heating зоны нет — построена кодом: Санвузол* (допущение: помещение по подписи или месту регулятора); уточните по дизайну или задайте heating_rooms"
     },
