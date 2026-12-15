@@ -1,16 +1,16 @@
 ﻿section;key;name;unit;qty;price;total
 material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;156,1;45,00;7024,50
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;225,1;70,00;15757,00
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;225,4;70,00;15778,00
 material_rough;cable.3x4;Кабель ВВГнг 3×4;м;13;;
 material_rough;cable.4x1.5;Кабель ВВГнг 4×1,5;м;12,1;;
-material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;33,3;;
-material_rough;conduit.20;Гофротруба ПВХ Ø20;м;294,3;;
-material_rough;conduit.25;Гофротруба ПВХ Ø25;м;12,8;;
-material_rough;conduit.32;Гофротруба ПВХ Ø32;м;48,9;;
+material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;31,9;;
+material_rough;conduit.20;Гофротруба ПВХ Ø20;м;321,4;;
+material_rough;conduit.25;Гофротруба ПВХ Ø25;м;20,7;;
+material_rough;conduit.32;Гофротруба ПВХ Ø32;м;36;;
 material_rough;conduit_joint.20;Муфта з'єднувальна для гофри Ø20;шт;6;;
 material_rough;conduit_joint.25;Муфта з'єднувальна для гофри Ø25;шт;1;;
 material_rough;conduit_joint.32;Муфта з'єднувальна для гофри Ø32;шт;1;;
-material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,9;34,57;31,11
+material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,6;34,57;20,74
 material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,5;46,25;23,13
 material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;0,3;80,00;24,00
 material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1;434,00;434,00
@@ -19,9 +19,9 @@ material_rough;junction_box.80;Коробка розподільча 80×80;шт
 material_rough;junction_box.100x100;Коробка розподільча 100×100;шт;7;60,00;420,00
 material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;2;60,00;120,00
 material_rough;crimp;Гільза і термоусадка (опресування);шт;43;8,00;344,00
-material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;446;;
-material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;29;;
-material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;114;;
+material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;516;;
+material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;44;;
+material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;82;;
 material_rough;board_enclosure;Корпус щита вбудований, 5 рядів, 60 мод.;шт;1;6000,00;6000,00
 material_rough;dc_enclosure;Корпус щита АКБ Hager Golf VS112PD, 12 мод.;шт;1;;
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1;;
@@ -53,11 +53,11 @@ material_finish;led_output;Вивід для підсвітки;шт;4;;
 material_finish;thermostat;Регулятор теплої підлоги;шт;2;;
 material_finish;led_strip;LED-підсвітка;м;7,84;;
 material_finish;led_psu;Блок живлення LED 12 В;шт;4;;
-rough;work.cable;Прокладання кабелю;м;382,2;45,00;17199,00
-rough;work.conduit;Укладання кабелю в гофротрубу;м;382,2;;
+rough;work.cable;Прокладання кабелю;м;381,2;45,00;17154,00
+rough;work.conduit;Укладання кабелю в гофротрубу;м;381,2;;
 rough;work.chase;Штроба вузька, 1–2 кабелі;м;33,5;200,00;6700,00
 rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;34,3;300,00;10290,00
-rough;work.cable_pass;Кабельний прохід;шт;10;300,00;3000,00
+rough;work.cable_pass;Кабельний прохід;шт;8;300,00;2400,00
 rough;work.socket_box;Свердління і встановлення підрозетника;шт;58;115,00;6670,00
 rough;work.junction_box;Монтаж коробки з опресуванням;шт;11;450,00;4950,00
 rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;1;75,00;75,00

@@ -1,9 +1,9 @@
 ﻿section;key;name;unit;qty;price;total
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;221,2;45,00;9954,00
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;221,1;45,00;9949,50
 material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;313,9;70,00;21973,00
 material_rough;cable.3x4;Кабель ВВГнг 3×4;м;15,6;;
 material_rough;cable.4x1.5;Кабель ВВГнг 4×1,5;м;135,3;;
-material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;14,9;;
+material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;12,9;;
 material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;1,4;34,57;48,40
 material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,3;46,25;13,88
 material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1;80,00;80,00
@@ -13,7 +13,7 @@ material_rough;junction_box.80;Коробка розподільча 80×80;шт
 material_rough;junction_box.100x100;Коробка розподільча 100×100;шт;5;60,00;300,00
 material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;1;60,00;60,00
 material_rough;crimp;Гільза і термоусадка (опресування);шт;24;8,00;192,00
-material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;1331;;
+material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;1116;;
 material_rough;board_enclosure;Корпус щита вбудований, 5 рядів, 60 мод.;шт;1;6000,00;6000,00
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1;;
 material_finish;relay.63 А;Реле напруги, 63 А;шт;1;;
@@ -43,7 +43,7 @@ material_finish;thermostat;Регулятор теплої підлоги;шт;2
 material_finish;fan;Вивід під вентиляцію / витяжку;шт;2;;
 material_finish;led_strip;LED-підсвітка;м;5,63;;
 material_finish;led_psu;Блок живлення LED 12 В;шт;8;;
-rough;work.cable;Прокладання кабелю;м;609,5;45,00;27427,50
+rough;work.cable;Прокладання кабелю;м;607,7;45,00;27346,50
 rough;work.cable_pass;Кабельний прохід;шт;15;300,00;4500,00
 rough;work.socket_box;Свердління і встановлення підрозетника;шт;72;115,00;8280,00
 rough;work.junction_box;Монтаж коробки з опресуванням;шт;8;450,00;3600,00
