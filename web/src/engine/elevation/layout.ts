@@ -1,6 +1,8 @@
 // Layout of elevation labels in screen px: scale labels along an axis and number badges next
 // to symbols, without overlaps where possible (off the cables: a moved label gets a leader).
 
+import type { ElevWall } from "@/shared/types";
+
 export type Rect = [number, number, number, number];  // x0, y0, x1, y1
 
 // Label spots along an axis: as close to wanted as possible (ascending), at least gap apart,
@@ -76,4 +78,32 @@ export const HANDLE = { height: 1000, inset: 60, end: 180 };
 
 export function handleSpan(x0: number, x1: number, hinge: "start" | "end"): [number, number] {
   return hinge === "start" ? [x1 - HANDLE.inset, x1 - HANDLE.end] : [x0 + HANDLE.inset, x0 + HANDLE.end];
+}
+
+type Cable = NonNullable<ElevWall["cables"]>[number];
+
+// Lines of each drop (by x): how many stand side by side (drops), the place of each cable from
+// the middle of the drop, in lines (places, by `key@x`), and its colour. Cables of a shared conduit
+// (one lane at one x) take one place; of different groups they have no group colour (null)
+export function cableLanes(cables: Cable[]) {
+  const byDrop = new Map<number, Map<string, Cable[]>>();
+  for (const c of cables) {
+    if (c.x1 !== undefined) continue;  // a turn or a 45° entry goes with its drop
+    const drop = byDrop.get(c.x) ?? new Map<string, Cable[]>();
+    byDrop.set(c.x, drop);
+    const lane = c.lane ?? c.key;
+    drop.set(lane, [...(drop.get(lane) ?? []), c]);
+  }
+  const drops = new Map<number, number>(), places = new Map<string, number>(), colors = new Map<string, string | null>();
+  for (const [x, drop] of byDrop) {
+    drops.set(x, drop.size);
+    [...drop.values()].forEach((cs, k) => {
+      const color = cs.every((c) => c.color === cs[0].color) ? cs[0].color : null;
+      for (const c of cs) {
+        places.set(`${c.key}@${x}`, k - (drop.size - 1) / 2);
+        colors.set(`${c.key}@${x}`, color);
+      }
+    });
+  }
+  return { drops, places, colors };
 }

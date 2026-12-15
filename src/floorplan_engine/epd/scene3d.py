@@ -14,8 +14,10 @@ estimate (wiring.py), here they are only unfolded by height. Model mm, Z axis up
   no holes: otherwise the background shows between rooms and in pockets between walls.
 - Route: a rise from the source (panel, box) to the route plane, ceiling or floor (route
   floor), the plan path in that plane, a drop to the point. Matching routes form a bundle,
-  cables PITCH_MM apart (lanes on the sheet are wider, that is a drawing device, not real
-  space in the flat). Ends are at the wall face, not at the sheet symbol tip.
+  lanes PITCH_MM apart (on the sheet they are wider, that is a drawing device, not real
+  space in the flat); the cables of one conduit or one stack share a lane, as on the sheet
+  (mounting_conduits.wiring_lanes, decision 2026-12-15), and run as one line.
+  Ends are at the wall face, not at the sheet symbol tip.
 - Opening heights missing in room.yaml are assumptions: a door is DOOR_TOP_MM, a sill
   WINDOW_SILL_MM, the window top is the ceiling (in 3D a window without a height goes up to
   the ceiling: simpler to draw, no wall above the window; elevations use the typical
@@ -37,12 +39,13 @@ from shapely.ops import unary_union
 from floorplan_engine.drawing.walls import convex
 from floorplan_engine.electrical.anchors import Anchor, board_anchor, point_anchor
 from floorplan_engine.electrical.bundles import lanes as lane_offsets
-from floorplan_engine.electrical.bundles import offset_path, segments
+from floorplan_engine.electrical.bundles import offset_path
 from floorplan_engine.electrical.colors import group_colors
 from floorplan_engine.electrical.detours import slant_foot
 from floorplan_engine.electrical.frames import BOX_HALF_MM
+from floorplan_engine.electrical.mounting_conduits import wiring_lanes
 from floorplan_engine.electrical.routing import fit_path
-from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
+from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, Wiring
 from floorplan_engine.epd.thumbnail import room_kind
 from floorplan_engine.model.geometry import (
     DOOR_TOP_MM,
@@ -55,7 +58,7 @@ from floorplan_engine.model.geometry import (
 )
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Opening, OpeningType, Plan
 
-PITCH_MM = 15.0  # cables of a bundle, apart from each other
+PITCH_MM = 15.0  # lanes of a bundle (a cable, a shared conduit, a stack), apart from each other
 WALL_GAP_MM = 20.0  # drop and point symbol off the wall face so they do not sink into it
 FLOOR_Z_MM = 20.0  # floor route (in the screed) slightly above the scene floor so it is visible
 MIN_AREA_MM2 = 100.0  # wall fragments smaller than this are not drawn
@@ -312,11 +315,11 @@ def _wires(
         return face + a.wall_dir * (drop - p.offset), face, foot, h
 
     paths = [list(r.path) for r in wiring.runs]
-    for route in ("ceiling", "floor"):
-        idx = [k for k, r in enumerate(wiring.runs) if r.route == route]
-        segs = segments([wiring.runs[k].path for k in idx])
-        offsets = lane_offsets(segs, PITCH_MM, float("inf"))
-        for j, k in enumerate(idx):
+    routes: tuple[Route, ...] = ("ceiling", "floor")
+    for route in routes:
+        lanes = wiring_lanes(wiring, route, wiring.conduit)
+        offsets = lane_offsets(lanes.segs, PITCH_MM, float("inf"), numbers=lanes.numbers)
+        for j, k in enumerate(lanes.runs):
             run = wiring.runs[k].path
             shifts = [offsets.get((j, i), 0.0) for i in range(len(run) - 1)]
             paths[k] = offset_path(run, shifts)

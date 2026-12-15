@@ -51,7 +51,9 @@ export interface ElevWall {
   // x1: from the foot of the drop (x, y0) to the point (x1, y1): horizontal (y0 = y1), the turn past
   // an opening, or at 45°, the entry into a wall light; r: the turn's bend radius on the cable
   // axis, mm (none: a cable without sizes, a sharp corner; a 45° entry has none)
-  cables?: { key: string; x: number; y0: number; y1: number; x1?: number; r?: number; color: string | null }[];
+  // lane: the first line of a shared conduit (wire:<id>); cables with one lane at one x are drawn
+  // as one line (none: a cable of its own)
+  cables?: { key: string; x: number; y0: number; y1: number; x1?: number; r?: number; color: string | null; lane?: string }[];
   boxes: ElevBox[];
   points: ElevPoint[];
   board?: { key: string; name: string; x: number; y: number; width: number; height: number };

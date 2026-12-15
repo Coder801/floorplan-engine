@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgePlaces, leader, spread, type Rect, handleSpan } from "./layout";
+import { badgePlaces, cableLanes, leader, spread, type Rect, handleSpan } from "./layout";
 
 describe("spread", () => {
   it("близкие подписи разводятся на шаг", () => {
@@ -44,5 +44,27 @@ describe("handleSpan", () => {
   it("puts the handle on the edge away from the hinges", () => {
     expect(handleSpan(1000, 1800, "start")).toEqual([1740, 1620]);
     expect(handleSpan(1000, 1800, "end")).toEqual([1060, 1180]);
+  });
+});
+
+describe("cableLanes", () => {
+  const drop = (key: string, color: string, lane?: string, x = 500) => ({ key, x, y0: 300, y1: 2700, color, lane });
+
+  it("cables of a shared conduit take one place, the others their own", () => {
+    const l = cableLanes([drop("wire:a", "#111", "wire:a"), drop("wire:b", "#111", "wire:a"), drop("wire:c", "#222")]);
+    expect(l.drops.get(500)).toBe(2);
+    expect(l.places).toEqual(new Map([["wire:a@500", -0.5], ["wire:b@500", -0.5], ["wire:c@500", 0.5]]));
+    expect(l.colors.get("wire:b@500")).toBe("#111");
+  });
+
+  it("a conduit of different groups has no group colour; older .epd: cables side by side", () => {
+    expect(cableLanes([drop("wire:a", "#111", "wire:a"), drop("wire:b", "#222", "wire:a")]).colors.get("wire:a@500")).toBeNull();
+    expect(cableLanes([drop("wire:a", "#111"), drop("wire:b", "#222")]).drops.get(500)).toBe(2);
+  });
+
+  it("a conduit is shared only within one drop; a turn is not a drop", () => {
+    const turn = { ...drop("wire:a", "#111", "wire:a"), y1: 300, x1: 900 };
+    const l = cableLanes([drop("wire:a", "#111", "wire:a"), turn, drop("wire:b", "#111", "wire:a", 800)]);
+    expect([...l.drops]).toEqual([[500, 1], [800, 1]]);
   });
 });

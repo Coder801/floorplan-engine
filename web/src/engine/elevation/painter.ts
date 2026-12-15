@@ -10,7 +10,7 @@ import { view } from "@/shared/store";
 import type { ElevWall, XY } from "@/shared/types";
 import { zoomLabel } from "@/shared/zoom";
 import { apply, flatToIso, wallOutline, type IsoScene } from "./iso";
-import { badgePlaces, handleSpan, HANDLE, leader, type Rect } from "./layout";
+import { badgePlaces, cableLanes, handleSpan, HANDLE, leader, type Rect } from "./layout";
 import { wallDraft, wallPins } from "./notes";
 import { ElevationCanvas } from "./canvas";
 import { BACK, BADGE_PX, CABLE_OUT, CABLE_PITCH_MM, CABLE_ROOM, CABLE_W, CHASE, CHASE_LOW, FIXING_ALPHA, FIXING_MM, GLASS, GREY, INK, LABEL_PX, LEADER, LIGHT, LOW, LOW_INK, MIN_R, PITCH_MM, SIDE_ALPHA, SWITCHES, SYMBOL_MM, WATER } from "./style";
@@ -130,32 +130,24 @@ export class ElevationPainter extends ElevationCanvas {
       }
       ctx.fillRect(this.fx(c.x) - half, this.sy(c.y1), 2 * half, (c.y1 - c.y0) * s);
     }
-    // Cables along the wall, those of one drop side by side in their group colour; a fixing is
-    // one line across the cables of its drop, their number "×5" at the top one (the clips snap
+    // Cables along the wall, those of one drop side by side in their group colour, those of a
+    // shared conduit as one line (decision 2026-12-15); a fixing is one line across the drop, their number "×5" at the top one (the clips snap
     // together: decision 2026-11-12)
     const lane = Math.max(CABLE_PITCH_MM * s, 3);
-    const drops = new Map<number, number>();
     const cables = elec ? e.cables ?? [] : [];
-    for (const c of cables) if (c.x1 === undefined) drops.set(c.x, (drops.get(c.x) ?? 0) + 1);
-    const placed = new Map<number, number>();
+    const { drops, places: inDrop, colors } = cableLanes(cables);
     // The turn past an opening: from the foot of its drop along the wall to the point
-    const lanes = new Map<string, number>();
-    for (const c of cables) {
-      if (c.x1 !== undefined) continue;
-      const n = drops.get(c.x)!, k = placed.get(c.x) ?? 0;
-      placed.set(c.x, k + 1);
-      lanes.set(`${c.key}@${c.x}`, (k - (n - 1) / 2) * lane);
-    }
+    const lanes = new Map([...inDrop].map(([id, k]) => [id, k * lane]));
     // A turn past an opening is an arc of its bend radius round one centre for the bundle: the
     // inner lane (nearest the side it turns to) at its radius, each outer one a lane further;
     // the radius never takes more than the arms have. "R130–160" outside the corner
     const turns = this.turns(cables, lanes);
-    placed.clear();
     for (const c of cables) {
+      const color = colors.get(`${c.key}@${c.x}`) ?? INK;
       const turn = turns.get(`${c.key}@${c.x}`);
       if (c.x1 !== undefined && c.y1 !== c.y0) {  // into a wall light at 45°, no bend radius
         const ax = this.fx(c.x), ay = this.sy(c.y0), bx = this.fx(c.x1), by = this.sy(c.y1);
-        this.line(ax, ay, bx, by, c.color ?? INK, CABLE_W);
+        this.line(ax, ay, bx, by, color, CABLE_W);
         taken.push([Math.min(ax, bx) - CABLE_ROOM, Math.min(ay, by), Math.max(ax, bx) + CABLE_ROOM, Math.max(ay, by)]);
         continue;
       }
@@ -163,7 +155,7 @@ export class ElevationPainter extends ElevationCanvas {
         if (!turn) continue;
         const { cx, cy, kx, ky, r: rr } = turn;
         ctx.save();
-        ctx.strokeStyle = screenColor(c.color ?? INK); ctx.lineWidth = CABLE_W;
+        ctx.strokeStyle = screenColor(color); ctx.lineWidth = CABLE_W;
         ctx.beginPath(); ctx.moveTo(kx, cy); ctx.arcTo(kx, ky, cx, ky, Math.max(rr, 0.01)); ctx.lineTo(this.fx(c.x1), ky); ctx.stroke();
         ctx.restore();
         const ex = this.fx(c.x1);
@@ -171,15 +163,13 @@ export class ElevationPainter extends ElevationCanvas {
         taken.push([Math.min(cx, ex), ky - CABLE_ROOM, Math.max(cx, ex), ky + CABLE_ROOM]);
         continue;
       }
-      const n = drops.get(c.x)!, k = placed.get(c.x) ?? 0;
-      placed.set(c.x, k + 1);
-      const x = this.fx(c.x) + (k - (n - 1) / 2) * lane;
+      const x = this.fx(c.x) + (lanes.get(`${c.key}@${c.x}`) ?? 0);
       // The end on the route plane goes on past the wall: the cable runs on in the floor or
       // ceiling; the end at a turn stops where its arc starts
       let lo = this.sy(c.y0) + (c.y0 <= 0.5 ? CABLE_OUT : 0);
       let hi = this.sy(c.y1) - (c.y1 >= d.height - 0.5 ? CABLE_OUT : 0);
       if (turn) { if (turn.cy < turn.ky) lo = turn.cy; else hi = turn.cy; }
-      this.line(x, lo, x, hi, c.color ?? INK, CABLE_W);
+      this.line(x, lo, x, hi, color, CABLE_W);
       taken.push([x - CABLE_ROOM, Math.min(lo, hi), x + CABLE_ROOM, Math.max(lo, hi)]);
     }
     // Plain labels (fixing counts, turn radii) go after the numbers, where there is room
