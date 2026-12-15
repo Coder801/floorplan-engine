@@ -103,10 +103,16 @@ class Firm:
         assert paid.status_code == 200, paid.text
         done = next(t for t in paid.json()["tasks"] if t["id"] == task["id"])
         threads = owner.get(f"/api/projects/{self.pid}/threads").json()["threads"]
+        # A message of the client code to the studio: a general thread (no question, no anchor)
+        general = self.act("code").post(
+            f"/api/projects/{self.pid}/threads", json={"text": "Привет"}
+        )
+        assert general.status_code == 201, general.text
         self.ids = {
             "key": self.pid,
             "name": self.pid,
             "thread_id": threads[0]["id"],
+            "general_id": general.json()["id"],
             "task_id": task["id"],
             "line_id": task["lines"][0]["id"],
             "photo_id": done["photos"][0]["id"],
@@ -132,7 +138,8 @@ class Firm:
         owner = self.act("owner")
         work = owner.get(f"/api/projects/{self.pid}/work").json()
         threads = owner.get(f"/api/projects/{self.pid}/threads").json()
-        return work, threads
+        general = owner.get(f"/api/projects/{self.pid}/threads?kind=general").json()
+        return work, (threads, general)
 
 
 def _viewer(pg: Engine, tmp_path: Path) -> tuple[Auth, LocalObjectStore, TestClient]:
@@ -252,6 +259,15 @@ def _foreign_ids_are_refused(firms: Firms) -> None:
         json={"message_id": str(uuid.uuid4())},
     )
     assert accept.status_code in (404, 409, 422), accept.text
+    # B's general thread under A's project: not read, not written, not accepted or closed
+    general = f"/api/projects/{firms.a.pid}/threads/{firms.b.ids['general_id']}"
+    for who in ("owner", "code"):
+        client = firms.a.act(who)
+        assert client.get(general).status_code == 404, who
+        assert client.post(f"{general}/messages", json=BODY).status_code == 404, who
+    owner = firms.a.act("owner")
+    for action in ("accept", "close"):
+        assert owner.post(f"{general}/{action}", json=BODY).status_code == 404, action
     assert firms.b.snapshot() == before
 
 
@@ -262,6 +278,10 @@ def _lists_show_only_own(firms: Firms) -> None:
         keys = {str(p.get("id") or p.get("key") or p.get("name")) for p in listed}
         assert firms.b.pid not in keys and firms.b.pid not in str(listed), who
     threads = firms.a.act("owner").get(f"/api/projects/{firms.a.pid}/threads").text
+    for who in ("owner", "code"):
+        url = f"/api/projects/{firms.a.pid}/threads?kind=general"
+        general = firms.a.act(who).get(url).text
+        assert firms.b.ids["general_id"] not in general, who
     work = firms.a.act("owner").get(f"/api/projects/{firms.a.pid}/work").text
     for value in firms.b.ids.values():
         if len(value) == 36:  # uuids of B's rows

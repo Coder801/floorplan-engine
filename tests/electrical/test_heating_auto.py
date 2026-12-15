@@ -97,6 +97,7 @@ def test_questions_when_code_cannot_tell(lang: str) -> None:
     many = auto_heating(flat, _elec(_reg(note="санузел и кухня")))
     (q,) = many.questions
     assert many.zones == () and q.id == "heating_t1" and q.target == "heating_rooms.t1"
+    assert q.object == "point:t1"  # the controller is the element the question is about
     assert q.options == ["bath", "kitchen", NONE]
     assert q.option_labels == {"bath": "Санузел", "kitchen": "Кухня", NONE: none_w}
     assert q.assumption == NONE and q.audience == "studio" and many_w in q.text

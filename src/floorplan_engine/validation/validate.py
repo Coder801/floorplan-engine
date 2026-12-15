@@ -51,6 +51,7 @@ from floorplan_engine.validation.answers import (
     apply_auto_answers,
     apply_studio,
     load_optional,
+    object_issues,
 )
 from floorplan_engine.validation.answers_file import build_digest
 from floorplan_engine.validation.assess import open_questions, questions_block
@@ -177,11 +178,26 @@ def validate_project(project_dir: Path) -> Report:
     report.question_states.update(states)
     report.issues += issues
     _validate_stages(report, raw, project_dir)
+    if intake is not None:
+        report.issues += object_issues(intake.questions, *_elements(report))
     # A warning about a field that already has a question duplicates the question
     report.issues = [
         i for i in report.issues if i.severity is Severity.ERROR or (i.file, i.path) not in covered
     ]
     return report
+
+
+def _elements(report: Report) -> tuple[set[str] | None, set[str] | None]:
+    """What a question's `object` may name: the walls «<room>.<wall>» of the plan and the point
+    ids of the electrical model (with the master switch code adds); None — not loaded."""
+    walls = (
+        {f"{r.id}.{w.id}" for r in report.plan.rooms for w in r.walls}
+        if report.plan is not None
+        else None
+    )
+    models = [m for m in (report.source_electrical, report.electrical) if m is not None]
+    points = {p.id for m in models for p in m.points} if models else None
+    return walls, points
 
 
 def _question_paths(intake: Intake, raw: dict[Stage, Any]) -> set[tuple[str, str]]:

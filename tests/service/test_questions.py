@@ -124,6 +124,29 @@ def test_versions_become_revisions(db: Session, tmp_path: Path) -> None:
     assert [a.value for a in answers_of_q1] == [150, 160, None]
 
 
+def test_object_is_part_of_the_definition(db: Session, tmp_path: Path) -> None:
+    """question.object (migration 0027): read from intake.yaml, written back by the tables; a
+    changed object is an edit of the question, as a changed target."""
+    project = _project_row(db)
+    base = _base(tmp_path)
+    linked = INTAKE.replace("severity: major }", "severity: major, object: wall:r.w2 }")
+    first = repo.add_model_version(db, project.id, {**base, "intake.yaml": linked}, "analyzer")
+    assert first.intake_yaml == linked  # the same text back
+    q2 = _by_qid(db, project)["q2"]
+    assert (q2.row.object, _by_qid(db, project)["q1"].row.object) == ("wall:r.w2", None)
+    moved = linked.replace("wall:r.w2", "point:s1")
+    second = repo.add_model_version(db, project.id, {**base, "intake.yaml": moved}, "operator")
+    q2 = _by_qid(db, project)["q2"]
+    assert q2.row.object == "point:s1"
+    assert q2.wording is not None and (q2.wording.reason, q2.wording.model_version_id) == (
+        "edit",
+        second.id,
+    )
+    # Rewritten from the tables (no base text): the object is in the question
+    texts = questions.texts(db, project.id, ModelVersion(project_id=project.id, version=0))
+    assert texts["intake.yaml"] is not None and "object: point:s1" in texts["intake.yaml"]
+
+
 def test_tables_are_the_truth_of_a_build_and_a_pull(db: Session, tmp_path: Path) -> None:
     """A question changed in the tables (the studio, later in the viewer) reaches the build folder
     and a pull; the rest of intake.yaml stays as it was."""

@@ -234,6 +234,19 @@ def test_follow_up_replaces_an_unanswered_question(db: Session, tmp_path: Path) 
     assert threads.live_thread(db, q4.row.id) == nxt
 
 
+def test_follow_up_keeps_the_element(db: Session, tmp_path: Path) -> None:
+    """The follow-up question asks about the same element of the drawing as the old one."""
+    project, _ = _owner(db)
+    _version(db, project, _base(tmp_path), None, "analyzer")
+    thread = _thread(db, project, "q3")
+    row = questions.current(db, project.id)["q3"].row
+    row.object = "wall:r.w2"
+    installer = threads.Writer("user", None, "Петро", "installer")
+    threads.accept(db, thread, threads.add_message(db, thread, installer, "не видно"))
+    threads.follow_up(db, thread, threads.FollowUp("Щит на какой стене?"))
+    assert questions.current(db, project.id)["q4"].row.object == "wall:r.w2"
+
+
 def _texts(db: Session, project_id: uuid.UUID) -> dict[str, str | None]:
     latest = repo.latest_model(db, project_id)
     assert latest is not None
@@ -262,12 +275,11 @@ def test_migration_fills_threads_and_keeps_the_yaml(pg: Engine, tmp_path: Path) 
         _history(db, project, base, owner)
         pid = project.id
         db.commit()
+        # Read before going down: today's model has question columns 0021 lacks (object, 0027);
+        # the question tables keep their rows down and up
+        before = _texts(db, pid)
     conftest.migrate(pg, "0021", down=True)
-    try:
-        with Session(pg) as db:
-            before = _texts(db, pid)
-    finally:
-        conftest.migrate(pg, "head")
+    conftest.migrate(pg, "head")
     with Session(pg) as db:
         row = db.get(Project, pid)
         assert row is not None

@@ -253,8 +253,12 @@ class Auth:
             elif request.method == "POST" and parts[4:5] == ["threads"]:
                 # Question threads and notes (api/viewer_threads.py): accepting a message or
                 # closing the thread — `review`; a message needs `answer` in a question thread and
-                # `note` in a note, checked there by the thread; whose threads — by the side there
-                action = "review" if parts[-1] in ("accept", "close") else "view"
+                # `note` in a note, checked there by the thread; whose threads — by the side there;
+                # POST /threads itself, a message to the studio (a general thread) — `note`
+                if len(parts) == 5:
+                    action = "note"
+                else:
+                    action = "review" if parts[-1] in ("accept", "close") else "view"
             elif request.method == "POST" and parts[4:5] == ["notes"]:
                 # Notes on sheets (api/viewer_notes.py): a pin needs `note`, the redraw `review`
                 action = "review" if parts[-1] == "redraw" else "note"

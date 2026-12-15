@@ -30,7 +30,9 @@ the input is the note, its anchor and element, its thread and room.yaml with ele
 (check_answer.NoteInput); the model edits electrical.yaml, the core checks it with one retry, as
 above. `satisfied` — a new model version by the analyzer and the note `applied` (notes.apply),
 without a rebuild: the studio redraws once for all of them; `unsatisfied` — the model's question
-to the author in an `analyzer` message, the note open again (notes.ask).
+to the author in an `analyzer` message, the note open again (notes.ask). A general thread (a
+message to the studio without an anchor, decision 2026-12-15) goes the same way (notes.is_free),
+with no anchor in the input.
 """
 
 from __future__ import annotations
@@ -363,7 +365,7 @@ class AnswerChecks:
         return True
 
     def _check(self, db: Session, thread: QuestionThread) -> None:
-        if notes.is_note(thread):
+        if notes.is_free(thread):
             self._check_note(db, thread)
             return
         project = db.get(Project, thread.project_id)
@@ -433,7 +435,7 @@ class AnswerChecks:
             db.commit()  # no transaction held while the model thinks
             task = _Task(
                 ca.NOTE_TASK,
-                f"заметка №{inp.number}",
+                f"заметка №{inp.number}" if inp.anchored else "общее сообщение",
                 ca.note_prompt(inp),
                 ca.parse_note_verdict,
                 lambda f, v: _patch_note(f, inp, v),
@@ -475,6 +477,8 @@ class AnswerChecks:
             what = (
                 "правки по заметке — примите заметку"
                 if notes.is_note(thread)
+                else "правки по сообщению — примите сообщение"
+                if notes.is_general(thread)
                 else "проверки ответа — примите ответ"
             )
             threads.reopen(db, thread, f"Модель менялась во время {what} снова")

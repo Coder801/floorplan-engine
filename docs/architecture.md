@@ -101,6 +101,7 @@ flowchart LR
 | --- | --- |
 | Разбор YAML, типы и обязательные поля, сообщения с путём к полю | `issues.parse_model`, `load_yaml` |
 | Подстановка ответов в поля модели по `target` | `answers.apply_answers`, `intake.set_target` |
+| Есть ли в модели элемент `object` вопроса (точка, стена): нет — предупреждение | `validation/answers.object_issues`; вызов — `validate.validate_project` |
 | Кому вопрос (`audience`): заказчик видит и отвечает только на свои вопросы и вопросы щита; его ответ в модель не идёт, студия отмечает «учтено» или возвращает | `pipeline.answers.for_client`, `review_answer`; `access.CLIENT_SIDE`, `CAN["review"]`; `viewer_common.shown` |
 | Обход контура, замыкание, невязка ΔX/ΔY | `geometry.trace_contour` |
 | Какие стены поправить, чтобы контур замкнулся («w2: 4000 → 4100») | `geometry.closure_suspects` |
@@ -231,6 +232,7 @@ API на FastAPI ([service-api.md](service-api.md)). Проект проходи
 | Хранение на диске | `service/storage.py` |
 | Анализатор: ручной или LLM | `service/analysis/analyzer.py`, `llm_analyzer.py` |
 | Треды вопросов и проверка принятого ответа: студия принимает сообщение, LLM проверяет ответ, ядро проверяет правку; новая версия модели и пересборка, повтор при новых ошибках или новый вопрос цепочки; одна проверка на проект за раз | `service/db/threads.py`, `service/answer_check.AnswerChecks` (`check_thread` — после принятия), `service/analysis/check_answer.py` |
+| Заметки и общие треды (тред без вопроса; общий — сообщение студии без якоря, решение 2026-12-15): студия принимает сообщение, LLM правит `electrical.yaml` по тексту (у заметки — и по якорю), ядро проверяет; новая версия без сборки (`applied`), перерисовка — одной сборкой | `service/db/notes.py` (`create`, `write_general`, `is_free`), `service/answer_check.AnswerChecks._check_note`, `check_answer.note_prompt` |
 
 ### Команды CLI
 

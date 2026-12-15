@@ -378,6 +378,7 @@ def _record_code(
             "stage": q.get("stage"),
             "target": q.get("target"),
             "also": q.get("also") or [],
+            "object": q.get("object"),
             "unit": q.get("unit"),
             "audience": q.get("audience") or "studio",
             "kind": q.get("answer") or "text",

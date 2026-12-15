@@ -18,8 +18,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from floorplan_engine.model.intake import ANSWERS_FILE, INTAKE_FILE
+from floorplan_engine.service.analysis import check_answer as ca
 from floorplan_engine.service.analysis.llm_backends import AnalyzerError, Reply, Usage
 from floorplan_engine.service.answer_check import LOCK_CLASS, AnswerChecks, next_checking
+from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import notes, questions, threads
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
@@ -623,3 +625,32 @@ def test_model_changed_during_a_note_edit(sessions: sessionmaker[Session], tmp_p
             "system",
             "Модель менялась во время правки по заметке — примите заметку снова",
         )
+
+
+def test_a_general_thread_is_edited_as_a_note_without_an_anchor(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    """A message to the studio without a place on the drawing goes the note's way: the edit is a
+    new version and the thread applied; the prompt has no anchor."""
+    w = World(sessions, tmp_path)
+    electrical = _electrical(w, 1100)
+    w.fake.script = [edited(electrical)]
+    with sessions() as db:
+        project = db.get(Project, w.pid)
+        assert project is not None
+        owner = acc.oauth_login(db, "google", "o", "o@example.com", True, "Анна")
+        writer = threads.Writer("user", owner.id, "Анна", "owner")
+        thread, _ = notes.write_general(db, project, writer, "розетку s1 на 1100 от пола", None)
+        threads.accept(db, thread, threads.messages(db, thread)[0])
+        db.commit()
+        tid = thread.id
+    w.check(tid)
+    with sessions() as db:
+        thread = w.thread(db, tid)
+        versions = w.versions(db)
+        assert (thread.state, thread.result_version_id) == ("applied", versions[-1].id)
+        assert versions[-1].electrical_yaml == electrical
+    assert w.rebuilt == []
+    prompt = w.fake.prompts[0]
+    assert prompt.startswith("Правка по заметке.") and f"якорь: {ca.NO_ANCHOR}" in prompt
+    assert "место нажатия" not in prompt and "розетку s1 на 1100 от пола" in prompt

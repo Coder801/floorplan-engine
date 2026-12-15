@@ -198,6 +198,32 @@ def apply_answers(
     return states, issues
 
 
+def object_issues(
+    questions: list[Question], walls: set[str] | None, points: set[str] | None
+) -> list[Issue]:
+    """A question's `object` names an element the model has: a wall «<room>.<wall>» of room.yaml,
+    a point id of electrical.yaml. A missing one is a warning, not an error: the question stands,
+    only the viewer has nothing to show. None — that part of the model is not loaded (no file or
+    it did not parse): not checked."""
+    issues: list[Issue] = []
+    for k, q in enumerate(questions):
+        if q.object is None:
+            continue
+        kind, _, rest = q.object.partition(":")
+        known, file = (walls, ROOM_FILE) if kind == "wall" else (points, ELECTRICAL_FILE)
+        if known is None or rest in known:
+            continue
+        issues.append(
+            Issue(
+                INTAKE_FILE,
+                f"questions[{k}].object",
+                f"элемента «{q.object}» нет в {file}: вопрос не к чему привязать на чертеже",
+                Severity.WARNING,
+            )
+        )
+    return issues
+
+
 def auto_questions(raw: dict[Stage, Any]) -> list[Question]:
     """Panel questions and floor heating controller questions from the raw stage data: plan and
     electrical are parsed silently, their errors are reported by the check."""
