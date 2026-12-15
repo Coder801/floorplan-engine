@@ -28,7 +28,9 @@ DIAGONALS = ((1, 1), (-1, 1), (-1, -1), (1, -1))
 DIRS8 = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
 BEND_COST = TURN_COST / 2  # mm: penalty for a 45° bend
 APART = 150.0  # mm: a low-voltage cable runs no closer than this beside a power cable
-APART_COST = 3000.0  # mm: one grid step beside a power cable closer than APART weighs this much
+# mm: one grid step beside a power cable closer than APART weighs this much (decision 2026-12-15:
+# 350, not 3000, so a short stretch beside power is not bought off by a detour through other rooms)
+APART_COST = 350.0
 JOG_MAX = 2 * STEP  # mm: a sideways step at a route's end this short is slid back (slide_jog)
 
 

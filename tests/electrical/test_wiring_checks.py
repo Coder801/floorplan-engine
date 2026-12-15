@@ -162,6 +162,15 @@ def test_low_voltage_rule_skips_led_lines_and_the_own_ends() -> None:
     assert apart_violations(Wiring(2700.0, False, (), (POWER, led, end))) == []
 
 
+@pytest.mark.parametrize(("beside", "allowed"), [(100, True), (150, True), (200, False)])
+def test_low_voltage_may_run_a_short_stretch_beside_power(beside: int, allowed: bool) -> None:
+    """Decision 2026-12-15: up to 150 mm of a line beside power is not a violation."""
+    x = 1500
+    dip = ((500, 1600), (x, 1600), (x, 1100), (x + beside, 1100), (x + beside, 1600), (2900, 1600))
+    found = apart_violations(Wiring(2700.0, False, (), (POWER, _line("d", "low", *dip))))
+    assert (found == []) == allowed
+
+
 def _windowed() -> tuple[Plan, dict[str, Contour], Electrical, Wiring]:
     """A socket under a window on w3: the drop goes down beside it (detours.py)."""
     window = {"wall": "w3", "type": "window", "offset": 1000, "width": 1000, "sill": 900}

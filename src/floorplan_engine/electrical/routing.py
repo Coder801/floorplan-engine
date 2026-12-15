@@ -66,7 +66,9 @@ Low-voltage apart from power (decision 2026-11-13, apart_cells): an internet or 
 APART from a power cable running the same way and crosses it at 90°. A step along a power piece
 closer than APART costs APART_COST more, a step across it costs nothing extra, so the route goes
 beside the power bundle and comes close only where there is no other way (a narrow corridor,
-a socket block): the rule is a cost, not a ban. Within PANEL_FREE of the panel (decision
+a socket block) or the way round is much longer (decision 2026-12-15: a metre beside power is worth
+3.5 m of detour, so a cable does not go through a bathroom to avoid half a metre in the corridor):
+the rule is a cost, not a ban. Within PANEL_FREE of the panel (decision
 2026-11-18, calm) neither applies: all cables leave the panel together, so there the route goes
 the short way, beside power or across it at any spot. Only for routes at right angles: at any
 angle there is no "the same way".

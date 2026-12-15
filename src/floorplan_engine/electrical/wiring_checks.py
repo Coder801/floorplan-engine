@@ -17,7 +17,8 @@ line or box id. scripts/check_rules.py runs it on the projects.
   angles; only at right angles (path "right": on the shortest path the build does not keep them
   apart, wiring_routes.apart), not within PANEL_FREE of the panel or the low-voltage cabinet
   (decision 2026-11-18; CALM_MM with the grid cell) and not within END_FREE_MM of the line's own
-  ends (the approach to a point among power drops);
+  ends (the approach to a point among power drops); up to APART_TOL of a line beside power in
+  all is allowed (decision 2026-12-15);
 - chase: a drop to a wall point is vertical, from the route plane (ceiling or floor) to the
   point height, with the rise of the line exactly that plus the turn beside an opening, and
   does not cross an opening of its wall (detours.py), nor does the turn.
@@ -66,7 +67,9 @@ Rule = Literal["wall", "hole", "box", "wet", "apart", "chase"]
 RULES: tuple[Rule, ...] = ("wall", "hole", "box", "wet", "apart", "chase")
 
 WALL_TOL = 1.0  # mm of a route outside the passable area that still counts as touching a wall
-APART_TOL = 1.0  # mm of a low-voltage line beside power that still counts as touching
+# mm of a low-voltage line beside power, in all, that is not a violation (decision 2026-12-15): the
+# search takes a short stretch beside power rather than a long detour (route_grid.APART_COST)
+APART_TOL = 150.0
 ANGLE_TOL = 1.0  # degrees from 90° at a low-voltage / power crossing
 # The search keeps apart by grid cells (route_search.apart_cells): a cell whose centre is within
 # PANEL_FREE of the panel is calm, so the calm zone reaches half a cell diagonal farther
