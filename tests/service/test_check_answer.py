@@ -210,6 +210,20 @@ def test_note_prompt_holds_the_note_anchor_and_model() -> None:
     assert _note().writable == ("electrical.yaml",)
 
 
+def test_a_general_thread_has_no_anchor_in_the_prompt() -> None:
+    """A message to the studio without a place on the drawing: no number, sheet, click or element;
+    the anchor line names the rule of analyzer_prompt.md for it."""
+    inp = _note(number=0, anchor_key="", anchor_sheet="", anchor_at={})
+    assert not inp.anchored and _note().anchored
+    prompt = ca.note_prompt(inp)
+    assert prompt.startswith("Правка по заметке.")
+    assert f"якорь: {ca.NO_ANCHOR}" in prompt and "автор: client" in prompt
+    for absent in ("номер:", "лист:", "место нажатия", "Элемент в модели", "Элемента в модели нет"):
+        assert absent not in prompt
+    assert "поднять на 1100" in prompt and "--- electrical.yaml" in prompt
+    assert f"якорь: {ca.NO_ANCHOR}" in PROMPT  # the rules know the line
+
+
 def test_note_envelopes() -> None:
     done = ca.parse_note_verdict(
         {

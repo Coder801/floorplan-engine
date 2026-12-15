@@ -102,6 +102,7 @@ export const uk: Messages = {
     changes: "Що змінилося в моделі",
     roles: { owner: "власник", designer: "проєктувальник", superuser: "Shtroba", installer: "монтажник", client: "замовник", client_code: "замовник", viewer: "перегляд" },
     readOnly: "Лише перегляд.", options: "Варіанти відповіді", you: "ви",
+    general: "Повідомлення студії", generalFrom: "Повідомлення від {{who}}",
   },
   // Notes on sheets (docs/notes-mode.md): the mode, the composer, the list, the redraw
   notes: {
@@ -128,6 +129,32 @@ export const uk: Messages = {
     replyHint: "Студія прийме нотатку, і ШІ виправить креслення.",
     replyHintStudio: "Прийміть нотатку або відповідь автора — ШІ виправить модель; креслення перемалюється кнопкою «Перемалювати креслення».",
     readOnly: "Лише перегляд: нотатки залишають студія, замовник і монтажник.",
+  },
+  // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
+  // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
+  feed: {
+    assistant: "Асистент", you: "Ви", typing: "Асистент друкує…", progress: "{{n}} з {{total}}",
+    say: {
+      greet: "За вашим проєктом у студії {{questions}}, це {{time}}. Почнемо?",
+      later: "Добре, питання зачекають. Натисніть «Почати», коли буде зручно.",
+      ask: "{{text}}", askAgain: "Ви відповіли: «{{quote}}» — цього не вистачило. {{text}}",
+      ack: "Дякую!",
+      relay: "Студія уточнює: «{{text}}»", relayNote: "Студія уточнює щодо нотатки №{{n}}: «{{text}}»",
+      relayGeneral: "Студія відповіла: «{{text}}»",
+      done: "На всі питання є відповіді. Напишу, коли студія відповість.",
+      none: "Питань від студії поки немає. Напишу, коли вони з'являться.",
+    },
+    questions_one: "{{count}} питання", questions_few: "{{count}} питання", questions_many: "{{count}} питань", questions_other: "{{count}} питання",
+    timeShort: "менше хвилини", timeFew: "пара хвилин", timeLong: "хвилин п'ять",
+    start: "Почати", startSay: "Почнемо", postpone: "Пізніше", askLater: "Запитаю пізніше",
+    status: {
+      sent: "передано студії", checking: "студія перевіряє", applied: "з'явиться після перемальовування",
+      resolved: "враховано в кресленні", superseded: "треба уточнити", closed: "закрито студією",
+    },
+    note: "Нотатка №{{n}}", now: "У кресленні зараз: {{value}}", keep: "Залишити {{value}}", dontKnow: "Не знаю, вирішіть ви",
+    value: "Ваша відповідь, {{unit}}", options: "Варіанти відповіді", show: "Показати на кресленні",
+    earlier: "Показати раніші: {{n}}", showEarlier: "Показати раніше",
+    message: "Ваша відповідь", generalMessage: "Повідомлення студії", send: "Надіслати",
   },
   drawer: {
     questions: "Питання", notes: "Нотатки", sources: "Джерела", project: "Проєкт",

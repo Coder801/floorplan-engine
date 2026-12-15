@@ -43,6 +43,7 @@ export interface ThreadQuestion {
   severity: string;
   assumption: unknown;
   target: string | null;
+  object?: string | null;  // the element it is about: point:<id> | wall:<room>.<wall>; missing on an older server
   unit: string | null;
   options: string[];
   option_labels: Record<string, string>;
@@ -52,11 +53,14 @@ export interface ThreadQuestion {
 
 export interface Thread {
   id: string;
-  kind?: "question" | "note";       // missing on an older server: a question
+  // missing on an older server: a question; general — a message to the studio with neither a
+  // question nor an anchor (POST /threads {text}, GET /threads?kind=general; docs/service-api.md)
+  kind?: "question" | "note" | "general";
   state: ThreadState;
-  question: ThreadQuestion | null;  // null — a note (shared/notes.ts)
-  // A note only (null at a question): its number in the project, the side of its author, the
-  // anchor and the model version it was left on (shared/notes.ts)
+  question: ThreadQuestion | null;  // null — a note (shared/notes.ts) or a general thread
+  // A note (null at a question): its number in the project, the side of its author, the anchor and
+  // the model version it was left on (shared/notes.ts); a general thread has audience and
+  // model_version, no number and no anchor
   number?: number | null;
   audience?: Audience | null;
   anchor?: NoteAnchor | null;
@@ -109,17 +113,22 @@ const one = (key: string, id: string) => `${threads(key)}/${encodeURIComponent(i
 // What the widgets call: the real API by default, a fake one in stories. Every write answers with
 // the thread (all its messages; previous — not sent, the card keeps what it read)
 export interface ThreadsApi {
-  list: (key: string) => Promise<ThreadList>;
+  // kind: question (the default) or general — the messages to the studio without a question
+  list: (key: string, kind?: "question" | "general") => Promise<ThreadList>;
   get: (key: string, id: string) => Promise<ThreadDetail>;
   send: (key: string, id: string, text: string) => Promise<Thread>;
   accept: (key: string, id: string, messageId: string) => Promise<Thread>;
   close: (key: string, id: string, comment?: string) => Promise<Thread>;
+  // A message to the studio without a question or an anchor (right note): a new general thread, or
+  // the person's live one with the message added; 409 while it is checked
+  general: (key: string, text: string) => Promise<Thread>;
 }
 
 export const threadsApi: ThreadsApi = {
-  list: (key) => call<ThreadList>(threads(key)),
+  list: (key, kind) => call<ThreadList>(kind && kind !== "question" ? `${threads(key)}?kind=${kind}` : threads(key)),
   get: (key, id) => call<ThreadDetail>(one(key, id)),
   send: (key, id, text) => call<Thread>(`${one(key, id)}/messages`, post({ text })),
   accept: (key, id, messageId) => call<Thread>(`${one(key, id)}/accept`, post({ message_id: messageId })),
   close: (key, id, comment) => call<Thread>(`${one(key, id)}/close`, post(comment ? { comment } : undefined)),
+  general: (key, text) => call<Thread>(threads(key), post({ text })),
 };

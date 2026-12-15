@@ -11,7 +11,9 @@ The edit by a note on a sheet (docs/notes-mode.md, «Правка ИИ») is a s
 kind: the studio accepted a message of a note, the model changes electrical.yaml by it
 (analyzer_prompt.md, «Правка по заметке»). The same envelope, but an unsatisfied verdict has a
 `question` to the note's author instead of a follow-up question (NoteInput, note_prompt,
-parse_note_verdict, NOTE_SCHEMA).
+parse_note_verdict, NOTE_SCHEMA). A general thread (a message to the studio without a place on the
+drawing, decision 2026-12-15) is the same task without an anchor (NoteInput.anchored false): the
+prompt says so and gives no element.
 """
 
 from __future__ import annotations
@@ -36,6 +38,8 @@ from floorplan_engine.validation.issues import ELECTRICAL_FILE, ROOM_FILE
 
 TASK = "Проверка ответа"  # the first words of the prompt: the section of the rules
 NOTE_TASK = "Правка по заметке"
+# The anchor line of a general thread: the rules (analyzer_prompt.md) say what to do without one
+NO_ANCHOR = "нет — общее сообщение студии, без места на чертеже"
 VERDICTS = ("satisfied", "unsatisfied")
 AUDIENCES = ("studio", "client", "installer")
 SEVERITIES = ("critical", "major", "minor")
@@ -180,11 +184,12 @@ class Verdict:
 
 @dataclass(frozen=True)
 class NoteInput:
-    """A note the studio accepted: its anchor, its thread and the model (NOTE_SHOWN)."""
+    """A note the studio accepted: its anchor, its thread and the model (NOTE_SHOWN). A general
+    thread has no number and no anchor (empty key, sheet and click)."""
 
-    number: int
+    number: int  # 0 — a general thread
     author: str  # the side of the note's author: studio | client | installer
-    anchor_key: str  # point:<id> | wall:<room>.<wall>
+    anchor_key: str  # point:<id> | wall:<room>.<wall>; "" — a general thread
     anchor_sheet: str
     anchor_at: dict[str, Any]
     messages: list[Said]
@@ -199,6 +204,11 @@ class NoteInput:
     @property
     def element(self) -> str:
         return note_element(self.files, self.anchor_key)
+
+    @property
+    def anchored(self) -> bool:
+        """A note on an element; false — a general thread: no place on the drawing."""
+        return bool(self.anchor_key)
 
 
 def stage_files(stage: str | None) -> tuple[str, ...]:
@@ -302,23 +312,22 @@ def _where(at: dict[str, Any]) -> str:
 def note_prompt(inp: NoteInput) -> str:
     """The first message of a note's edit: the note, its anchor and the element, the thread, the
     accepted message, the model and its errors."""
-    parts = [
-        f"{NOTE_TASK}.",
-        "Заметка:\n"
-        + "\n".join(
-            [
-                f"номер: {inp.number}",
-                f"автор: {inp.author}",
-                f"якорь: {inp.anchor_key}",
-                f"лист: {inp.anchor_sheet}",
-                f"место нажатия: {_where(inp.anchor_at)}",
-            ]
-        ),
-    ]
-    element = inp.element
+    if inp.anchored:
+        about = [
+            f"номер: {inp.number}",
+            f"автор: {inp.author}",
+            f"якорь: {inp.anchor_key}",
+            f"лист: {inp.anchor_sheet}",
+            f"место нажатия: {_where(inp.anchor_at)}",
+        ]
+    else:
+        about = [f"автор: {inp.author}", f"якорь: {NO_ANCHOR}"]
+    parts = [f"{NOTE_TASK}.", "Заметка:\n" + "\n".join(about)]
+    # A general thread has no element: where to change comes from the messages alone
+    element = inp.element if inp.anchored else None
     if element:
         parts.append(f"Элемент в модели:\n{element}")
-    else:
+    elif element is not None:
         parts.append("Элемента в модели нет: его удалили или переименовали.")
     said = [
         f"- [{_who(m)}]{' (принято студией)' if m.accepted else ''}: {m.text}" for m in inp.messages

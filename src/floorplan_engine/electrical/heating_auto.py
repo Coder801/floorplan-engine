@@ -182,6 +182,7 @@ def _question(
         id=f"{HEATING_PREFIX}{pt.id}",
         stage=Stage.ELECTRICAL,
         target=f"{HEATING_ROOMS}.{pt.id}",
+        object=f"point:{pt.id}",  # the controller the question is about
         answer="choice",
         options=options,
         option_labels=labels,

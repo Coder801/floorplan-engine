@@ -1,7 +1,9 @@
 """Notes on sheets (service/db/notes.py, docs/notes-mode.md): the anchor is read and checked against
 the elements of a build's .epd, a note gets the next number and the side of its author, the AI
 edit makes it applied or asks the author, a build that came out resolves the applied notes of its
-version, a failed redraw leaves them with a system message; the database keeps a note a note."""
+version, a failed redraw leaves them with a system message; the database keeps a note a note.
+General threads (a message to the studio without an anchor): one live per person, applied and
+resolved as a note."""
 
 from __future__ import annotations
 
@@ -13,13 +15,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from floorplan_engine.model.intake import ANCHOR_KINDS
 from floorplan_engine.service import project_store as ps
-from floorplan_engine.service.db import notes, threads
+from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.db import access_codes, notes, threads
 from floorplan_engine.service.db import repositories as repo
-from floorplan_engine.service.db.models import ModelVersion, Project, QuestionThread
+from floorplan_engine.service.db.models import AccessCode, ModelVersion, Project, QuestionThread
 from floorplan_engine.service.objects import LocalObjectStore
 from tests.electrical.test_variants import _project
 
@@ -59,7 +64,7 @@ def test_anchor_kinds_and_the_click() -> None:
     for key, message in refused.items():
         with pytest.raises(notes.AnchorError, match=message):
             _anchor(key)
-    assert notes.ANCHOR_KINDS["board"] is False  # planned, off
+    assert ANCHOR_KINDS["board"] is False  # planned, off (model/intake.py: shared with questions)
     with pytest.raises(notes.AnchorError, match="anchor_sheet"):
         notes.parse_anchor("point:s1", "", PLAN_AT)
     for at, message in (
@@ -216,3 +221,91 @@ def test_a_code_message_keeps_its_code(db: Session, tmp_path: Path) -> None:
     writer = threads.Writer("user", None, "код: Иван", "client_code", code)
     note = notes.create(db, project, writer, _anchor(), "x", v1.id)
     assert threads.messages(db, note)[0].meta == {threads.CODE_META: str(code)}
+
+
+def _code(db: Session, project: Project, label: str) -> uuid.UUID:
+    """A client code of the project: the id of its row."""
+    access_codes.issue_code(db, project, None, label, role="client_code")
+    row = db.scalars(
+        select(AccessCode).where(AccessCode.project_id == project.id, AccessCode.label == label)
+    ).one()
+    return row.id
+
+
+def test_general_threads_one_live_per_person(db: Session, tmp_path: Path) -> None:
+    """A message to the studio without an anchor: a person continues their open general thread;
+    another person — a user or another code — has their own; a new one after it is closed."""
+    project, v1 = _project_row(db, tmp_path)
+    owner = acc.oauth_login(db, "google", "o", "o@example.com", True, "Анна")
+    first_code, second_code = _code(db, project, "Иван"), _code(db, project, "Олег")
+    ivan = threads.Writer("user", None, "код: Иван", "client_code", first_code)
+    oleg = threads.Writer("user", None, "код: Олег", "client_code", second_code)
+    studio = threads.Writer("user", owner.id, "Анна", "owner")
+    thread, created = notes.write_general(db, project, ivan, "Добавьте розетку в спальне", v1.id)
+    assert created and (thread.kind, thread.state, thread.audience) == ("general", "open", "client")
+    assert (thread.author_code_id, thread.author_user_id) == (first_code, None)
+    assert (thread.question_id, thread.anchor_key, thread.number) == (None, None, None)
+    assert notes.is_free(thread) and notes.is_general(thread) and not notes.is_note(thread)
+    again, created = notes.write_general(db, project, ivan, "И у кровати", v1.id)
+    assert again.id == thread.id and not created
+    assert [m.text for m in threads.messages(db, thread)] == [
+        "Добавьте розетку в спальне",
+        "И у кровати",
+    ]
+    other, created = notes.write_general(db, project, oleg, "Здравствуйте", v1.id)
+    mine, created_mine = notes.write_general(db, project, studio, "Для себя", v1.id)
+    assert created and created_mine and len({thread.id, other.id, mine.id}) == 3
+    assert (mine.audience, mine.author_user_id, mine.author_code_id) == ("studio", owner.id, None)
+    # Under the check it takes no messages; closed — the next message starts a new thread
+    threads.accept(db, thread, threads.messages(db, thread)[0])
+    with pytest.raises(threads.ThreadError, match="на проверке"):
+        notes.write_general(db, project, ivan, "ещё", v1.id)
+    threads.reopen(db, thread, "ИИ недоступен")
+    threads.close(db, thread)
+    fresh, created = notes.write_general(db, project, ivan, "Новое", v1.id)
+    assert created and fresh.id != thread.id
+    with pytest.raises(threads.ThreadError, match="после входа или по коду"):
+        notes.write_general(db, project, threads.Writer("user", None, "?", "client"), "x", None)
+
+
+def test_a_general_thread_is_applied_and_resolved_as_a_note(db: Session, tmp_path: Path) -> None:
+    store = LocalObjectStore(tmp_path / "store")
+    project, v1 = _project_row(db, tmp_path)
+    writer = threads.Writer("user", None, "код: Иван", "client_code", _code(db, project, "Иван"))
+    thread, _ = notes.write_general(db, project, writer, "Розетку s1 на 1100", v1.id)
+    threads.accept(db, thread, threads.messages(db, thread)[0])
+    v2 = repo.add_model_version(db, project.id, repo.model_files(v1), "analyzer")
+    notes.apply(db, thread, v2.id)
+    assert notes.applied(db, project.id) == [thread]
+    # Applied, not live: the author's next message starts a new thread
+    assert notes.live_general(db, project.id, writer) is None
+    assert ps.build(db, store, project).status == "built"
+    assert thread.state == "resolved"
+
+
+def test_the_database_keeps_a_general_thread_general(db: Session, tmp_path: Path) -> None:
+    project, v1 = _project_row(db, tmp_path)
+    code = _code(db, project, "Иван")
+    db.flush()
+    with db.begin_nested():  # a general thread has no anchor
+        db.add(
+            QuestionThread(
+                project_id=project.id, kind="general", audience="client", anchor_key="point:s1"
+            )
+        )
+        with pytest.raises(IntegrityError, match="question_thread_general"):
+            db.flush()
+    writer = threads.Writer("user", None, "код: Иван", "client_code", code)
+    notes.write_general(db, project, writer, "x", v1.id)
+    with db.begin_nested():  # one live general thread per person
+        db.add(
+            QuestionThread(
+                project_id=project.id,
+                kind="general",
+                audience="client",
+                author_code_id=code,
+                state="open",
+            )
+        )
+        with pytest.raises(IntegrityError, match="uq_question_thread_general_code"):
+            db.flush()

@@ -92,6 +92,8 @@ class Question(Base):
     stage: Mapped[str | None] = mapped_column(String(20))
     target: Mapped[str | None] = mapped_column(Text)
     also: Mapped[list[Any]] = mapped_column(default=list)
+    # The element of the drawing it is about: point:<id> | wall:<room>.<wall> (migration 0027)
+    object: Mapped[str | None] = mapped_column(String(200))
     unit: Mapped[str | None] = mapped_column(String(20))
     # studio | client | installer
     audience: Mapped[str] = mapped_column(String(10), default="studio")
@@ -165,7 +167,12 @@ class QuestionThread(Base):
     with an anchor on an element of the drawing (anchor_key, anchor_sheet, anchor_at), a number in
     the project and the side of its author (audience). Its states: open → checking → applied (the
     AI edit is in the model, the drawing not rebuilt yet) → resolved by the next build; or open
-    again; open → closed."""
+    again; open → closed.
+
+    A general thread (kind general, decision 2026-12-15) is a message to the studio with neither a
+    question nor an anchor: the side of its author (audience) and who opened it (author_user_id or
+    author_code_id: one live general thread per person and project). Its states are a note's.
+    """
 
     __tablename__ = "question_thread"
     __table_args__ = (
@@ -189,7 +196,33 @@ class QuestionThread(Base):
             " AND audience IS NOT NULL)",
             name="question_thread_note_anchor",
         ),
-        CheckConstraint("state <> 'applied' OR kind = 'note'", name="question_thread_applied_note"),
+        CheckConstraint(
+            "state <> 'applied' OR kind IN ('note', 'general')", name="question_thread_applied_note"
+        ),
+        CheckConstraint(
+            "kind <> 'general' OR (question_id IS NULL AND anchor_key IS NULL AND number IS NULL"
+            " AND audience IS NOT NULL)",
+            name="question_thread_general",
+        ),
+        # One live general thread per person in a project: a user, or an access code
+        Index(
+            "uq_question_thread_general_user",
+            "project_id",
+            "author_user_id",
+            unique=True,
+            postgresql_where=text(
+                "kind = 'general' AND state IN ('open', 'checking') AND author_user_id IS NOT NULL"
+            ),
+        ),
+        Index(
+            "uq_question_thread_general_code",
+            "project_id",
+            "author_code_id",
+            unique=True,
+            postgresql_where=text(
+                "kind = 'general' AND state IN ('open', 'checking') AND author_code_id IS NOT NULL"
+            ),
+        ),
     )
     id: Mapped[uuid.UUID] = _id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("project.id", ondelete="CASCADE"))
@@ -216,7 +249,7 @@ class QuestionThread(Base):
     )
     created_at: Mapped[datetime] = _created()
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # question | note (migration 0024)
+    # question | note (migration 0024) | general (0027)
     kind: Mapped[str] = mapped_column(String(10), default="question", server_default="question")
     # A note: its number in the project (№1, №2… — the pin label) and the side of its author:
     # studio | client | installer (a question thread takes its audience from the question)
@@ -230,6 +263,14 @@ class QuestionThread(Base):
     # The model version the note was left on
     model_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("model_version.id", ondelete="SET NULL")
+    )
+    # A general thread (kind general, migration 0027): who opened it — a user or an access code;
+    # they continue it while it is live
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    author_code_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("access_code.id", ondelete="SET NULL")
     )
 
 

@@ -284,6 +284,7 @@ def follow_up(
         "stage": ask.stage or old.stage,
         "target": None,
         "also": [],
+        "object": old.object,  # the same element: the follow-up asks about it again
         "unit": None,
         "audience": ask.audience or old.audience,
         "kind": "text",

@@ -13,7 +13,9 @@ are filled from the existing model versions of every project, in version order
 
 The backfill uses the code of its time (service/db/questions.py): if those tables gain columns
 later, a database still before 0017 is upgraded by the code of that day — freeze this backfill
-here first if it breaks.
+here first if it breaks. Columns that later migrations add to these tables and the code reads are
+added for the run of the backfill and dropped after it (_later_columns: question.object, 0027),
+so the migration that owns them adds them as usual.
 """
 
 from __future__ import annotations
@@ -31,6 +33,14 @@ revision: str = "0017"
 down_revision: str | None = "0016"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
+
+
+def _later_columns() -> list[tuple[str, sa.Column[object]]]:
+    """Columns of later migrations that today's backfill code selects: (table, column), only for
+    its run; new Column objects each time (a column belongs to one table once added)."""
+    return [
+        ("question", sa.Column("object", sa.String(length=200), nullable=True)),  # 0027
+    ]
 
 
 def _author_columns() -> list[sa.Column[object]]:
@@ -105,10 +115,15 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("question_id", "number"),
     )
+    later = _later_columns()
+    for table, column in later:
+        op.add_column(table, column)
     session = Session(bind=op.get_bind())
     questions.backfill(session)
     session.flush()
     session.close()
+    for table, column in later:
+        op.drop_column(table, column.name)
 
 
 def downgrade() -> None:

@@ -1,0 +1,394 @@
+// The client's questions as a chat with the assistant (the database viewer, a person without the
+// review right; decisions 2026-12-15): questions stay "in memory" — nothing of a question is on
+// screen until the assistant asks it. The assistant greets, says how many questions the studio has
+// and how long it takes ("Начать" / "Позже"), then asks one at a time. Plain bubbles: the
+// assistant on the left on a soft fill with one small avatar per group, the client on the right on
+// the accent fill; the time — a small grey label on the last bubble of a group, a divider when the
+// day changes. Under the client's latest answer of a thread — one grey status line, as a
+// messenger's "delivered" ("передано студии", "учтено в чертеже", "нужно уточнить"). By default
+// only the current conversation shows (the greeting or the current question and about RECENT lines
+// before it); older lines are behind "Показать раньше".
+// The dock at the bottom: pill chips above the input, like bot keyboard buttons — the options of a
+// choice (option_labels), "Оставить <assumption>", "Не знаю, решите вы", "Спрошу позже" (to the end
+// of the queue for this session), "Начать" / "Позже"; the input is one line that grows, with a send
+// button; for a value question it is a number with the unit as a suffix (words are sent as they
+// are). With no current question it writes to the studio without a question (POST /threads, a
+// general thread, the right note; a view code has no input). After an answer the assistant
+// "types" (none with reduced motion and in tests), thanks and asks the next. Every reply is only a
+// message to the studio: nothing goes into the model until the studio accepts it. Lines are
+// derived from the threads (shared/feed.ts, dialog): a reload rebuilds the same chat; the session
+// (started, "ask later", answered) lives in QuestionsMemory. A line linked to the drawing (a note's
+// pin; a question's element, question.object, else its target — only when it is on the drawing of
+// the page, present) has a small "Показать на чертеже" link and lights the element on hover; the
+// question being asked is shown on the sheet on a wide screen.
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { NARROW_PX, REDUCED_MOTION } from "@/shared/consts";
+import { cx } from "@/shared/cx";
+import i18n, { locale } from "@/shared/i18n";
+import {
+  dialog, feedItems, linkOf, optionText, sayText, valueText, type Dialog, type DialogSession, type FeedItem, type FeedLink, type Line,
+} from "@/shared/feed";
+import type { Note } from "@/shared/notes";
+import { parseNumber, type QuestionsMemory } from "@/shared/questions";
+import { view } from "@/shared/store";
+import { rightsOf } from "@/shared/threadList";
+import { threadsApi, type Thread, type ThreadMessage, type ThreadsApi } from "@/shared/threads";
+import type { Project } from "@/shared/types";
+import { Button } from "@/ui/Button";
+import { IconButton } from "@/ui/IconButton";
+import { Text } from "@/ui/Text";
+import { TextArea } from "@/ui/TextArea";
+import { TextField } from "@/ui/TextField";
+import css from "./ClientFeed.module.scss";
+import { useFeedList } from "./useFeedList";
+
+const MAX = 2000;  // characters of a message
+// The assistant "types" before its next line, ms: none with reduced motion and in tests
+const TYPING_MS = REDUCED_MOTION || import.meta.env.MODE === "test" ? 0 : 600;
+
+interface Props {
+  project: Project;
+  notes?: Note[];                                       // the notes of the page (useViewerNotes): in the same chat
+  titleOf?: (key: string) => string;                    // what a note is pinned on
+  stages: string[];                                     // the sheets: where a question can be shown
+  present?: (key: string) => boolean;                   // the element is on the drawing of the page (no link if not)
+  onShowQuestion: (to: { stage: string; key: string }) => void;
+  onShowNote?: (note: Note) => void;
+  onNotesChanged?: () => void;                          // a reply to a note: the page reads its notes again
+  drafts: Record<string, string>;                       // the input under "thread:<id>" or "general"
+  onDraft: (key: string, text: string) => void;
+  memory: React.MutableRefObject<QuestionsMemory>;      // the dialog session outlives the panel
+  onUnavailable: () => void;
+  onSettled: () => void;
+  api?: ThreadsApi;
+  typingMs?: number;
+}
+
+const GENERAL = "general";  // the draft of a message to the studio without a question
+const wide = () => window.innerWidth > NARROW_PX;
+const unitOf = (unit: string | null) => (unit === "mm" ? i18n.t("units.mm") : unit);
+const dateOf = (iso?: string) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+};
+const time = (iso?: string) => dateOf(iso)?.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) ?? "";
+const day = (iso?: string) => dateOf(iso)?.toLocaleDateString(locale(), { day: "numeric", month: "long" }) ?? "";
+
+// Where the chat pauses for "typing" after an action: before the current question (or the last line)
+function cutBeforeNext(d: Dialog): string | null {
+  const i = d.current ? d.lines.findIndex((l) => l.id === `${d.current?.thread.id}:ask`) : d.lines.length - 1;
+  return i > 0 ? d.lines[i - 1].id : null;
+}
+
+// The chat in runs of one side, with a divider where the day changes (forward)
+type Run = { kind: "day"; id: string; text: string } | { kind: "assistant" | "client" | "earlier"; id: string; lines: Line[] };
+
+function runsOf(lines: Line[]): Run[] {
+  const runs: Run[] = [];
+  let lastDay = "";
+  for (const l of lines) {
+    // A divider only when the day moves forward: a studio reply waiting for the client is the last
+    // line even when it is older than the answers before it
+    const at = "at" in l ? dateOf(l.at) : null;
+    const key = at ? at.toISOString().slice(0, 10) : "";
+    if (key && key > lastDay) {
+      if (lastDay || runs.length) runs.push({ kind: "day", id: `day:${l.id}`, text: day(at?.toISOString()) });
+      lastDay = key;
+    }
+    const prev = runs.at(-1);
+    if (prev && prev.kind === l.kind && l.kind !== "earlier") prev.lines.push(l);
+    else runs.push({ kind: l.kind, id: l.id, lines: [l] });
+  }
+  return runs;
+}
+
+export function ClientFeed({
+  project: p, notes, titleOf, stages, present, onShowQuestion, onShowNote, onNotesChanged, drafts, onDraft, memory, onUnavailable,
+  onSettled, api = threadsApi, typingMs = TYPING_MS,
+}: Props) {
+  const { t } = useTranslation();
+  const { list, error, reload } = useFeedList(api, p, onUnavailable, onSettled);
+  const [session, setSession] = useState<DialogSession>(memory.current.dialog ?? {});
+  memory.current.dialog = session;
+  const [full, setFull] = useState<Record<string, ThreadMessage[]>>({});  // threads read whole ("earlier")
+  const [older, setOlder] = useState(false);                              // "Показать раньше" pressed
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [typing, setTyping] = useState<string | null>(null);   // the chat shows up to this line, then "typing"
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const end = useRef<HTMLDivElement | null>(null);
+  const answers = p.can?.answer === true;
+
+  const items = list ? feedItems(list.threads, notes) : [];
+  const d = dialog(items, answers ? session : {}, full);
+  const currentId = d.current?.thread.id ?? null;
+
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // The newest line in view
+  const count = d.lines.length;
+  useEffect(() => { if (!older) end.current?.scrollIntoView?.({ block: "end" }); }, [count, typing, currentId, older]);
+  // The question being asked shows its element on the sheet (a wide screen: on a phone the panel covers it)
+  useEffect(() => {
+    const link = d.current && linkOf(d.current, stages, present);
+    if (link && wide() && !typing) show(link);
+  }, [currentId, typing === null]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (error && !list) {
+    return (
+      <div className={css.failed} role="alert">
+        <Text tone="critical">{t("threads.failed", { message: error })}</Text>
+        <Button onClick={() => void reload()}>{t("threads.retry")}</Button>
+      </div>
+    );
+  }
+  if (!list) return <Text tone="muted">{t("threads.loading")}</Text>;
+
+  function show(link: FeedLink) {
+    if (link.kind === "note") onShowNote?.(link.note);
+    else onShowQuestion({ stage: link.stage, key: link.key });
+  }
+  const pause = (after: string | null) => {
+    if (!typingMs || !after) return;
+    setTyping(after);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setTyping(null), typingMs);
+  };
+  const go = (next: DialogSession, after: (d: Dialog) => string | null) => {
+    setSession(next);
+    pause(after(dialog(items, next, full)));
+  };
+
+  // A reply goes out (to a thread, or as a general message); then the list is read again and the
+  // chat pauses right after the client's words: the thanks and the next question come after it
+  const write = async (out: () => Promise<Thread>, clear: string, x: FeedItem | null) => {
+    if (busy) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      const sent = await out();
+      onDraft(clear, "");
+      setFull(({ [sent.id]: _, ...rest }) => rest);
+      if (x?.note) onNotesChanged?.();
+      const id = sent.id;
+      const next: DialogSession = x
+        ? { ...session, answered: session.answered?.includes(id) ? session.answered : [...(session.answered ?? []), id], later: session.later?.filter((k) => k !== id) }
+        : session;
+      const fresh = await reload();
+      setSession(next);
+      const lines = dialog(feedItems(fresh?.threads ?? list.threads, notes), next).lines;
+      pause(lines.filter((l) => l.kind === "client" && l.thread === id).at(-1)?.id ?? null);
+    } catch (e) {
+      setFailure((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const reply = (x: FeedItem, text: string, clear: string) => {
+    if (text.trim()) void write(() => api.send(p.id, x.thread.id, text.trim()), clear, x);
+  };
+  const general = (text: string) => {
+    if (text.trim()) void write(() => api.general(p.id, text.trim()), GENERAL, null);
+  };
+  const earlier = async (id: string) => {
+    try {
+      const got = await api.get(p.id, id);
+      setFull((all) => ({ ...all, [id]: got.messages }));
+    } catch (e) {
+      setFailure((e as Error).message);
+    }
+  };
+
+  const cut = typing ? d.lines.findIndex((l) => l.id === typing) : -1;
+  const shown = (cut >= 0 ? d.lines.slice(0, cut + 1) : d.lines).slice(older ? 0 : d.from)
+    .filter((l) => answers || (l.id !== "greet" && l.id !== "later"));
+  const current = d.current;
+  const writable = answers && current !== null && rightsOf(current.thread, p.can).write;
+  const waiting = typing !== null;
+  const q = current?.thread.question ?? null;
+  const unit = unitOf(q?.unit ?? null);
+  const draftKey = current && writable ? `thread:${current.thread.id}` : GENERAL;
+  const draft = drafts[draftKey] ?? "";
+  const send = () => {
+    if (current && writable) {
+      const n = q?.kind === "value" ? parseNumber(draft) : null;
+      reply(current, n !== null ? valueText(n, unit) : draft, draftKey);
+    } else general(draft);
+  };
+  const input = (current && writable) || (!current && p.can?.note === true);
+  const itemOf = (id?: string) => items.find((x) => x.thread.id === id);
+
+  // Pill chips above the input: what the client may answer with one tap
+  const chips: { key: string; label: string; primary?: boolean; on: () => void }[] = [];
+  if (answers && !waiting && (d.stage === "greet" || d.stage === "later")) {
+    chips.push({ key: "start", label: t("feed.start"), primary: true, on: () => go({ ...session, started: "yes" }, () => "start") });
+    if (d.stage === "greet") chips.push({ key: "later", label: t("feed.postpone"), on: () => go({ ...session, started: "later" }, () => "greet") });
+  }
+  if (writable && current && !waiting) {
+    if (q?.kind === "choice") for (const v of q.options) chips.push({ key: `o:${v}`, label: optionText(v, q.option_labels), on: () => reply(current, optionText(v, q.option_labels), draftKey) });
+    if (q?.kind === "value" && q.assumption !== null && q.assumption !== undefined) {
+      const kept = valueText(q.assumption, unit);
+      chips.push({ key: "keep", label: t("feed.keep", { value: kept }), on: () => reply(current, kept, draftKey) });
+    }
+    if (q) chips.push({ key: "dontKnow", label: t("feed.dontKnow"), on: () => reply(current, t("feed.dontKnow"), draftKey) });
+    if (d.queue.length > 1) {
+      chips.push({ key: "askLater", label: t("feed.askLater"), on: () => go(
+        { ...session, later: [...(session.later ?? []).filter((k) => k !== current.thread.id), current.thread.id] }, cutBeforeNext) });
+    }
+  }
+
+  return (
+    <div className={css.chat}>
+      <div className={css.head}>
+        <span className={css.title}>{t("feed.assistant")}</span>
+        {d.progress && <span className={cx(css.progress, "mono")}>{t("feed.progress", d.progress)}</span>}
+        {!answers && <span className={css.progress}>{t("threads.readOnly")}</span>}
+      </div>
+      {!older && d.from > 0 && (
+        <Button variant="link" size="sm" className={css.older} onClick={() => setOlder(true)}>{t("feed.showEarlier")}</Button>
+      )}
+      <div className={css.log} aria-live="polite">
+        {runsOf(shown).map((r) => {
+          if (r.kind === "day") return <div key={r.id} className={css.day}>{r.text}</div>;
+          if (r.kind === "earlier") {
+            const l = r.lines[0];
+            return l.kind === "earlier" && (
+              <Button key={r.id} variant="link" size="sm" className={css.older} onClick={() => void earlier(l.thread)}>{t("feed.earlier", { n: l.hidden })}</Button>
+            );
+          }
+          return (
+            <Group key={r.id} side={r.kind}>
+              {r.lines.map((l, i) => (
+                <Bubble key={l.id} line={l} last={i === r.lines.length - 1} item={itemOf("thread" in l ? l.thread : undefined)}
+                        stages={stages} present={present} titleOf={titleOf} onShow={show} />
+              ))}
+            </Group>
+          );
+        })}
+        {waiting && (
+          <Group side="assistant">
+            <div className={cx(css.bubble, css.dots)} role="status" aria-label={t("feed.typing")}><i /><i /><i /></div>
+          </Group>
+        )}
+      </div>
+      {(chips.length > 0 || input || failure) && (
+        <div className={css.dock}>
+          {chips.length > 0 && (
+            <div className={css.chips} role="group" aria-label={t("feed.options")}>
+              {chips.map((c) => (
+                <Button key={c.key} variant="bare" className={css.chip} disabled={busy} onClick={c.on}>
+                  <span className={cx(css.pill, c.primary && css.primary)}>{c.label}</span>
+                </Button>
+              ))}
+            </div>
+          )}
+          {failure && <Text size="small" tone="critical" role="alert">{failure}</Text>}
+          {input && (
+            <form className={css.input} onSubmit={(ev) => { ev.preventDefault(); send(); }}>
+              {q?.kind === "value" && writable ? (
+                <div className={css.number}>
+                  <TextField mono inputMode="decimal" autoComplete="off" value={draft} disabled={waiting}
+                             aria-label={unit ? t("feed.value", { unit }) : t("feed.message")} placeholder={t("feed.message")}
+                             onChange={(ev) => onDraft(draftKey, ev.target.value)} />
+                  {unit && <span className={css.unit} aria-hidden="true">{unit}</span>}
+                </div>
+              ) : (
+                <Grow label={current && writable ? t("feed.message") : t("feed.generalMessage")} value={draft} disabled={waiting}
+                      onChange={(v) => onDraft(draftKey, v)} onEnter={send} />
+              )}
+              <IconButton type="submit" variant="framed" size="lg" label={t("feed.send")} className={css.send}
+                          disabled={busy || waiting || !draft.trim()}>
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                  <path d="M9 15V3M4 8l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
+                </svg>
+              </IconButton>
+            </form>
+          )}
+        </div>
+      )}
+      {/* The very bottom (under the dock): scrolled to, the newest line stands right above the dock */}
+      <div ref={end} />
+    </div>
+  );
+}
+
+// The input: one line that grows with the text (up to a few lines); Enter sends, Shift+Enter — a new line
+function Grow({ label, value, disabled, onChange, onEnter }: { label: string; value: string; disabled: boolean; onChange: (v: string) => void; onEnter: () => void }) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <TextArea ref={ref} className={css.grow} rows={1} maxLength={MAX} aria-label={label} placeholder={label} value={value} disabled={disabled}
+              onChange={(ev) => onChange(ev.target.value)}
+              onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); onEnter(); } }} />
+  );
+}
+
+// A run of one side: the assistant's with one avatar, the client's on the right
+function Group({ side, children }: { side: "assistant" | "client"; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div className={cx(css.group, side === "client" ? css.right : css.left)}>
+      {side === "assistant" && <span className={css.avatar} aria-hidden="true">{t("feed.assistant").slice(0, 1)}</span>}
+      <div className={css.stack}>{children}</div>
+    </div>
+  );
+}
+
+interface BubbleProps {
+  line: Line;
+  last: boolean;                  // the last of its run: the time goes under it
+  item?: FeedItem;
+  stages: string[];
+  present?: (key: string) => boolean;
+  titleOf?: (key: string) => string;
+  onShow: (link: FeedLink) => void;
+}
+
+// A bubble: the assistant's words (a question with its assumption), the client's (a note with its
+// pin); the link to the drawing inside, the status of the latest answer and the time under it
+function Bubble({ line: l, last, item, stages, present, titleOf, onShow }: BubbleProps) {
+  const { t } = useTranslation();
+  if (l.kind === "earlier") return null;
+  const linked = item && ((l.kind === "assistant" && l.ask) || (l.kind === "client" && l.note)) ? linkOf(item, stages, present) : null;
+  const hover = linked ? { onPointerEnter: () => view.set({ hover: linked.key }), onPointerLeave: () => view.set({ hover: null }) } : {};
+  const link = linked && (
+    <Button variant="link" size="sm" className={css.show} onClick={() => onShow(linked)}>{t("feed.show")}</Button>
+  );
+  const q = item?.thread.question;
+  const at = last ? time(l.at) : "";
+  return (
+    <>
+      {l.kind === "assistant" ? (
+        <div className={css.bubble} {...hover}>
+          <span>{sayText(l.say)}</span>
+          {l.now !== undefined && l.now !== null && (
+            <span className={css.sub}>{t("feed.now", { value: valueText(l.now, unitOf(q?.unit ?? null)) })}</span>
+          )}
+          {link}
+        </div>
+      ) : (
+        <div className={cx(css.bubble, css.mine)} {...hover}>
+          {l.note && (
+            <span className={css.sub}>
+              <span className={css.pin} aria-hidden="true">{l.note.number}</span>
+              {[t("feed.note", { n: l.note.number }), titleOf?.(l.note.anchor.key)].filter(Boolean).join(" · ")}
+            </span>
+          )}
+          <span>{l.start ? t("feed.startSay") : l.text}</span>
+          {link}
+        </div>
+      )}
+      {(at || (l.kind === "client" && l.status)) && (
+        <span className={css.meta}>
+          {[l.kind === "client" && l.status ? t(`feed.status.${l.status}`) : "", at].filter(Boolean).join(" · ")}
+        </span>
+      )}
+    </>
+  );
+}

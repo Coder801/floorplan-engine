@@ -182,7 +182,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const { revision, readOnly, revisionOpen, art, outUrl, pickRevision, fixCurrent, rebuildRevision } =
     revisionOf(current, { revisions, setRevisions, revisionParam, setRevisionParam, project, rebuilt });
   // Notes on sheets (useViewerNotes.ts): the list for the pins and the panel
-  const { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, titleOf } = useViewerNotes(current, project, {
+  const { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, revealNote, titleOf, present } = useViewerNotes(current, project, {
     readOnly, settleThreads, openNotes: () => { setDrawer("notes"); setClosing(false); }, pages, openSheet, setWallKey,
     closeDrawer, sheetDrawing, walls,
   });
@@ -473,6 +473,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                            titleOf={titleOf} onShow={showNote}
                            drafts={noteDrafts} onDraft={(k, v) => setNoteDrafts((d) => ({ ...d, [k]: v }))} />
                   ) : undefined}
+                  feed={notesOn ? { notes: notes.list?.notes, titleOf, present, onShowNote: revealNote, onNotesChanged: () => void notes.reload() } : undefined}
                   closing={closing} onClose={closeDrawer} onClosed={drawerClosed} />
         )}
       </SidePanel>

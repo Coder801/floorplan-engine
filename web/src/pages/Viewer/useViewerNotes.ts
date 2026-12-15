@@ -2,7 +2,7 @@
 // and the panel, a clicked pin opens the notes panel, from the list to its sheet and pin, what a
 // note is pinned on; a new draft moves the header panel away. An older revision only reads: no notes, no pins (they are on the latest build)
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Drawing } from "@/engine/sheet/drawing";
 import type { WallPage } from "@/engine/sheet/walls";
 import { isWallStage, NARROW_PX } from "@/shared/consts";
@@ -31,9 +31,12 @@ export function useViewerNotes(current: string | null, project: Project | null, 
   const canNote = notesOn && project?.can?.note === true;
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   // A pin was clicked (or a note made): its card opens in the notes panel
+  // A note shown from the client's feed (revealNote) lights its pin but keeps the questions panel
   const noteOpen = useView((s) => s.noteOpen);
+  const quiet = useRef<string | null>(null);
   useEffect(() => {
-    if (noteOpen && notesOn) openNotes();
+    if (noteOpen && notesOn && noteOpen !== quiet.current) openNotes();
+    if (noteOpen !== quiet.current) quiet.current = null;
   }, [noteOpen, notesOn]);  // eslint-disable-line react-hooks/exhaustive-deps
   // A new note draft: its panel takes the place of the header panel (a pin clicked while writing
   // opens the header panel over it again)
@@ -51,6 +54,11 @@ export function useViewerNotes(current: string | null, project: Project | null, 
     view.set({ noteGoto: n.id, noteOpen: n.id });
     if (window.innerWidth <= NARROW_PX) closeDrawer();
   };
+  // The same from the client's feed (widgets/ClientFeed): the pin lights, the notes panel does not open
+  const revealNote = (n: Note) => {
+    quiet.current = n.id;
+    showNote(n);
+  };
   // What a note is pinned on: the cards of the drawing, the points and walls of the elevations
   const noteCards = useMemo(() => {
     const cards: Record<string, { title: string }> = { ...(sheetDrawing?.objects ?? {}) };
@@ -62,6 +70,9 @@ export function useViewerNotes(current: string | null, project: Project | null, 
     return cards;
   }, [sheetDrawing, walls]);
   const titleOf = useCallback((key: string) => anchorTitle(key, noteCards), [noteCards]);
+  // Is an element (point:<id>, wall:<room>.<wall>) on the drawing of the page: a question's element
+  // is linked only then (the server does not say it for questions, as anchor.present for notes)
+  const present = useCallback((key: string) => key in noteCards, [noteCards]);
 
-  return { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, titleOf };
+  return { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, revealNote, titleOf, present };
 }

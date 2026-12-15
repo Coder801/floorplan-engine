@@ -222,3 +222,6 @@ stateDiagram-v2
 
 Новый тред цепочки ссылается на прежний (`previous_thread_id`), прежний вопрос уходит из
 `intake.yaml`. Защиты от бесконечной цепочки кодом нет: студия видит её длину и закрывает вручную.
+Треды без вопроса — заметка на листе (`kind = note`, с якорем) и общий тред (`kind = general`,
+сообщение студии без якоря, решение 2026-12-15) — идут своей схемой: `open → checking → applied →
+resolved`, `checking → open`, `open → closed` ([notes-mode.md](notes-mode.md)).

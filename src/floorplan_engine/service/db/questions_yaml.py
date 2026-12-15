@@ -26,7 +26,17 @@ from floorplan_engine.model.intake import Answers, Intake, Question
 from floorplan_engine.validation.answers_file import edit_answers, parse_answers
 
 # Columns of the question row (its definition) and of a question revision (its wording)
-DEFINITION = ("stage", "target", "also", "unit", "audience", "kind", "options", "option_labels")
+DEFINITION = (
+    "stage",
+    "target",
+    "also",
+    "object",
+    "unit",
+    "audience",
+    "kind",
+    "options",
+    "option_labels",
+)
 WORDING = ("text", "assumption", "severity", "note")
 
 

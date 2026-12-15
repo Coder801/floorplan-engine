@@ -1,6 +1,8 @@
 """Question threads in the database viewer (service/api/viewer_threads.py): who sees and writes
 which threads, the studio accepting a message (202, the check hook) and closing a thread, state
-errors 409, a form answer resolving the thread, the installer answering their own questions."""
+errors 409, a form answer resolving the thread, the installer answering their own questions; the
+element a question is about (object); general threads — a message to the studio without a
+question or an anchor (POST /threads)."""
 
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import access_codes
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db import threads as th
-from floorplan_engine.service.db.models import Question, QuestionThread, ThreadMessage
+from floorplan_engine.service.db.models import Project, Question, QuestionThread, ThreadMessage
 from floorplan_engine.service.db.session import make_sessions
 from floorplan_engine.service.objects import LocalObjectStore
 from tests.electrical.test_variants import _project
@@ -30,7 +32,7 @@ SECRET = "x" * 40
 INTAKE = (
     "questions:\n"
     '  - { id: q1, stage: plan, audience: client, text: "Есть обмер?", answer: text,'
-    " severity: major }\n"
+    " severity: major, object: wall:r.w2 }\n"
     '  - { id: q2, stage: plan, text: "Толщина стены?", answer: value,'
     " target: rooms.r.walls.w2.thickness }\n"
     '  - { id: q3, stage: plan, audience: installer, text: "Где стояк?", answer: text,'
@@ -109,6 +111,10 @@ def test_each_side_sees_its_threads(world: Setup) -> None:
     assert {"q1", "q2", "q3"} <= set(studio)
     assert {t["state"] for t in studio.values()} == {"open"}
     assert studio["q1"]["question"]["audience"] == "client"
+    assert (studio["q1"]["question"]["object"], studio["q2"]["question"]["object"]) == (
+        "wall:r.w2",
+        None,
+    )
     assert studio["q2"]["question"]["kind"] == "value" and studio["q2"]["chain"] == 1
     # The client and a client code: the client questions and the panel settings; the installer
     # only theirs
@@ -287,3 +293,85 @@ def test_a_client_choice_is_accepted_not_a_studio_form(world: Setup) -> None:
     mid = said.json()["messages"][-1]["id"]
     taken = world.act("a").post(world.url(f"/{q4}/accept"), json={"message_id": mid})
     assert taken.status_code == 202 and taken.json()["state"] == "checking"
+
+
+def _general(world: Setup, who: str) -> dict[str, dict[str, Any]]:
+    """The general threads `who` sees, by id."""
+    listed = world.act(who).get(world.url("?kind=general"))
+    assert listed.status_code == 200, listed.text
+    return {t["id"]: t for t in listed.json()["threads"]}
+
+
+def test_general_threads_one_per_person_by_side(world: Setup) -> None:
+    """POST /threads: a message to the studio without a question or an anchor — into the caller's
+    open general thread (200) or a new one (201); each side sees the threads of its own authors,
+    the studio all of them; another side's thread is 404."""
+    write = world.url()
+    assert world.act("client").post(write, json={"text": "  "}).status_code == 422
+    first = world.act("client").post(write, json={"text": "Добавьте розетку у кровати"})
+    assert first.status_code == 201, first.text
+    body = first.json()
+    assert (body["kind"], body["state"], body["audience"]) == ("general", "open", "client")
+    assert (body["question"], body["anchor"], body["number"]) == (None, None, None)
+    assert body["mine"] is True and body["waiting_for"] == "studio"
+    again = world.act("client").post(write, json={"text": "И в кухне"})
+    assert again.status_code == 200 and again.json()["id"] == body["id"]
+    assert [m["text"] for m in again.json()["messages"]] == [
+        "Добавьте розетку у кровати",
+        "И в кухне",
+    ]
+    code = world.act("code").post(write, json={"text": "Когда будет готово?"}).json()
+    fitter = world.act("installer").post(write, json={"text": "Стена из гипса"}).json()
+    assert code["id"] != body["id"] and code["audience"] == "client"
+    assert fitter["audience"] == "installer"
+    assert set(_general(world, "a")) == {body["id"], code["id"], fitter["id"]}
+    client_side = _general(world, "client")
+    assert set(client_side) == {body["id"], code["id"]}
+    assert client_side[body["id"]]["mine"] and not client_side[code["id"]]["mine"]
+    assert set(_general(world, "installer")) == {fitter["id"]}
+    assert world.act("installer").get(world.url(f"/{body['id']}")).status_code == 404
+    sent = world.act("installer").post(world.url(f"/{body['id']}/messages"), json={"text": "x"})
+    assert sent.status_code == 404
+    # The question list does not hold them; another firm does not see the project
+    assert all(t["kind"] == "question" for t in world.act("a").get(world.url()).json()["threads"])
+    assert world.act("b").post(write, json={"text": "чужое"}).status_code == 404
+    assert world.act("b").get(world.url("?kind=general")).status_code == 404
+
+
+def test_the_studio_answers_accepts_and_closes_a_general_thread(world: Setup) -> None:
+    write = world.url()
+    tid = world.act("client").post(write, json={"text": "Розетку s1 выше"}).json()["id"]
+    reply = world.act("a").post(world.url(f"/{tid}/messages"), json={"text": "На сколько?"})
+    assert reply.status_code == 201 and reply.json()["waiting_for"] == "client"
+    assert _general(world, "client")[tid]["waiting_for_you"] is True
+    said = world.act("client").post(write, json={"text": "До 1100"})
+    assert said.status_code == 200 and said.json()["waiting_for"] == "studio"
+    # Accepting and closing are the studio's
+    last = said.json()["messages"][-1]["id"]
+    refused = world.act("client").post(world.url(f"/{tid}/accept"), json={"message_id": last})
+    assert refused.status_code == 403
+    accepted = world.act("a").post(world.url(f"/{tid}/accept"), json={"message_id": last})
+    assert accepted.status_code == 202 and accepted.json()["state"] == "checking"
+    assert world.checked == [(uuid.UUID(world.pid), uuid.UUID(tid))]
+    busy = world.act("client").post(write, json={"text": "ещё"})
+    assert busy.status_code == 409 and "на проверке" in busy.json()["detail"]
+    with world.auth.db() as db:  # the check gave it back (as answer_check on a failure)
+        thread = db.get(QuestionThread, uuid.UUID(tid))
+        assert thread is not None
+        th.reopen(db, thread, "ИИ недоступен")
+    closed = world.act("a").post(world.url(f"/{tid}/close"), json={"comment": "Сделаем"})
+    assert closed.status_code == 200 and closed.json()["state"] == "closed"
+    fresh = world.act("client").post(write, json={"text": "Новый вопрос"})
+    assert fresh.status_code == 201 and fresh.json()["id"] != tid
+
+
+def test_a_view_code_does_not_write_to_the_studio(world: Setup) -> None:
+    with world.auth.db() as db:
+        project = db.get(Project, uuid.UUID(world.pid))
+        assert project is not None
+        code = access_codes.issue_code(db, project, None, "Пётр", role="viewer")
+    world.client.cookies.clear()
+    world.client.post("/api/auth/code", json={"code": code})
+    refused = world.client.post(world.url(), json={"text": "можно?"})
+    assert refused.status_code == 403
+    assert world.client.get(world.url("?kind=general")).status_code == 200
