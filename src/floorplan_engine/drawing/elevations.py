@@ -270,10 +270,10 @@ def _draw(
     # "R130–160" (decision 2026-11-13). Labels keep off the cables: a moved one gets a dashed
     # leader to what it names
     lane = CABLE_PITCH_SHEET
-    by_x: dict[float, list[str]] = {}
+    by_x: dict[float, list[str]] = {}  # the lines drawn there: a shared conduit is one
     for cable in e.cables:
-        if cable.x1 is None:
-            by_x.setdefault(cable.x, []).append(cable.run)
+        if cable.x1 is None and cable.line not in by_x.setdefault(cable.x, []):
+            by_x[cable.x].append(cable.line)
     turns = cable_turns(e, by_x, lane, scale, on_wall)
     cable_boxes: list[Box] = []
     for cable in e.cables:
@@ -321,7 +321,7 @@ def _draw(
                 (min(centre.x, end.x), end.y - room, max(centre.x, end.x), end.y + room),
             ]
             continue
-        dx = (by_x[cable.x].index(cable.run) - (len(by_x[cable.x]) - 1) / 2) * lane
+        dx = (by_x[cable.x].index(cable.line) - (len(by_x[cable.x]) - 1) / 2) * lane
         a, b = on_wall(cable.x, cable.y0), on_wall(cable.x, cable.y1)
         # The end on the route plane goes on past the wall: the cable runs on in the floor or
         # ceiling; the end at a turn stops where its arc starts

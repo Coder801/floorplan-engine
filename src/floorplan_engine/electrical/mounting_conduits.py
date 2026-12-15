@@ -1,35 +1,33 @@
 """Conduit sizes (mounting.py, decisions 2026-11-11 and 2026-11-13): the conduit of a cable type and
-of a chain pair, the cross-section of a flat cable, lines lying together packed into a shared
-conduit up to CONDUIT_FILL, and the conduit pieces on the ceiling, the floor and the rises from
-the panel and the low-voltage cabinet.
+of a chain pair, the cross-section of a flat cable, which lines may share a conduit (up to
+CONDUIT_CABLES and CONDUIT_FILL; who lies with whom is decided in bundles.plane_lanes), and the
+conduit pieces on the ceiling, the floor and the rises from the panel and the low-voltage cabinet.
 """
 
 from __future__ import annotations
 
 import math
 import re
+from collections import defaultdict
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
-from floorplan_engine.electrical.bundles import bundles, segments
-from floorplan_engine.electrical.chases import source_rises
+from floorplan_engine.electrical.bundles import PlaneLanes, RunFits, plane_lanes
 from floorplan_engine.electrical.mounting_norms import Surface
-from floorplan_engine.electrical.wiring_model import Run, Wiring
+from floorplan_engine.electrical.wiring_model import Route, Run, Wiring
 from floorplan_engine.model.schema import Conduit
 
 # Cross-section, mm² → conduit Ø, mm. A flat 3×1.5 is up to 11.5 mm wide: it does not go in a
 # Ø16, so it takes a Ø20 like 3×2.5 (studio data 2026-11-11, docs/mounting.md)
 CONDUIT_SIZES = ((2.5, 20), (6.0, 25), (1e9, 32))
-# A chain point's cable in and cable out in one conduit (Electrical.loop_conduit "shared"): by
-# the larger cross-section, two cables fill a conduit to about 40 % up to Ø25 for 2×1.5 and Ø32
-# for 2×2.5 (decision 2026-11-11)
-PAIR_SIZES = ((1.5, 25), (1e9, 32))
 # Inner Ø of a light PVC corrugated conduit by its outer Ø, mm (typical DKC, IEK), and how much of
 # its inner cross-section cables may fill (decision 2026-11-13). Lines lying together on a
-# stretch share a conduit up to that fill (conduits); the largest shared conduit is the largest
-# size here. CONDUIT_SIZES and PAIR_SIZES give the same sizes as this fill
+# stretch share a conduit up to that fill (one_conduit); the largest shared conduit is the largest
+# size here. CONDUIT_SIZES gives the same sizes as this fill; a chain pair (decision
+# 2026-11-11) comes to Ø25 for 2×1.5 and Ø32 for 2×2.5
 CONDUIT_INNER: dict[int, float] = {16: 10.7, 20: 14.1, 25: 18.3, 32: 24.3}
 CONDUIT_FILL = 0.4
+CONDUIT_CABLES = 3  # cables in one shared conduit, at most (decision 2026-12-15)
 # Flat ВВГ-Пнг(А) by cross-section: thickness × width, mm, the upper bound of the studio sizes
 # (docs/mounting.md, internal: not shown to clients)
 FLAT_CABLE: dict[float, tuple[float, float]] = {
@@ -47,26 +45,50 @@ def cable_section(mark: str) -> float | None:
     return float(m.group(1).replace(",", ".")) if m else None
 
 
-def stackable(run: Run, heavy: Collection[str], conduit: Conduit) -> bool:
+def stackable(run: Run, conduit: Conduit) -> bool:
     """The line's cable may lie in a stack on the pads of its plan route (decision 2026-12-14,
-    docs/mounting.md): a flat cable with studio sizes (FLAT_CABLE) laid bare — on the ceiling
-    with no conduit there (on the floor always in conduit: one cable per conduit) — of a power
-    line (Run.lay: lights, sockets, 12 V LED) whose group has no heavy load (loads.heavy_groups).
-    """
-    section = cable_section(run.mark)
-    return (
-        run.route == "ceiling"
-        and conduit == "none"
-        and run.lay == "power"
-        and run.group not in heavy
-        and section is not None
-        and section in FLAT_CABLE
-    )
+    docs/mounting.md): laid bare — on the ceiling with no conduit there (on the floor always in
+    conduit) — and one that may share at all (shareable)."""
+    return not plan_in_conduit(run.route, conduit) and shareable(run)
+
+
+def shareable(run: Run) -> bool:
+    """The line may lie with others on one pad or in one conduit: a flat cable with studio sizes
+    (FLAT_CABLE) of a power line (Run.lay: lights, sockets, 12 V LED) whose group has no heavy
+    load (Run.heavy). Internet and TV, a heavy line and a cable without sizes go alone."""
+    return run.lay == "power" and not run.heavy and cable_area(run.mark) is not None
 
 
 def with_stacks(runs: Sequence[Run], heavy: Collection[str], conduit: Conduit) -> list[Run]:
-    """The lines with Run.stack set (stackable)."""
-    return [replace(r, stack=stackable(r, heavy, conduit)) for r in runs]
+    """The lines with Run.heavy (groups with a heavy load) and Run.stack (stackable) set."""
+    marked = [replace(r, heavy=r.group in heavy) for r in runs]
+    return [replace(r, stack=stackable(r, conduit)) for r in marked]
+
+
+def plan_in_conduit(route: Route, conduit: Conduit) -> bool:
+    """The plan part of a route is in conduit: on the floor always, on the ceiling as chosen."""
+    return route == "floor" or conduit in ("ceiling", "walls")
+
+
+def one_conduit(runs: Sequence[Run]) -> bool:
+    """The cables may lie in one conduit (decision 2026-12-15): up to CONDUIT_CABLES shareable
+    ones that fill the largest conduit to at most CONDUIT_FILL."""
+    return (
+        len(runs) <= CONDUIT_CABLES
+        and all(shareable(r) for r in runs)
+        and shared_diameter([r.mark for r in runs]) is not None
+    )
+
+
+def plane_fits(conduit: Conduit) -> dict[Route, RunFits]:
+    """The route planes laid in conduit, for bundles.lane_paths."""
+    routes: tuple[Route, ...] = ("ceiling", "floor")
+    return {route: one_conduit for route in routes if plan_in_conduit(route, conduit)}
+
+
+def wiring_lanes(wiring: Wiring, route: Route, conduit: Conduit) -> PlaneLanes:
+    """Which lines lie in one conduit or one stack on the plane (bundles.plane_lanes)."""
+    return plane_lanes(wiring.runs, route, plane_fits(conduit).get(route))
 
 
 def conduit_diameter(mark: str) -> int:
@@ -74,13 +96,6 @@ def conduit_diameter(mark: str) -> int:
     type (low-voltage) gets Ø20."""
     section = cable_section(mark) or 2.5
     return next((d for limit, d in CONDUIT_SIZES if section <= limit), CONDUIT_SIZES[-1][1])
-
-
-def pair_diameter(a: str, b: str) -> int:
-    """Conduit of a chain pair, mm (PAIR_SIZES): by the larger cross-section of the two cable
-    types; an unreadable type counts as 2.5 mm²."""
-    section = max(cable_section(a) or 2.5, cable_section(b) or 2.5)
-    return next(d for limit, d in PAIR_SIZES if section <= limit)
 
 
 def cable_area(mark: str) -> float | None:
@@ -107,36 +122,17 @@ def shared_diameter(marks: Sequence[str]) -> int | None:
     return None
 
 
-def conduits(runs: Sequence[Run]) -> list[tuple[int, tuple[str, ...]]]:
-    """Conduits of lines lying together on one stretch, (Ø, line ids), decision 2026-11-13:
-    power cables share a conduit while they fill it to at most CONDUIT_FILL (shared_diameter),
-    the thickest first, each into the first conduit it fits; a 12 V LED line from the panel lies
-    with the power cables (Run.lay). An internet or TV cable and a cable without sizes go in a
-    conduit of their own (conduit_diameter)."""
-    bins: list[tuple[str, list[int]]] = []  # kind of the lines and their indices in runs
-    alone: list[int] = []
-    areas = [cable_area(r.mark) for r in runs]
-    order = sorted(range(len(runs)), key=lambda k: (-(areas[k] or 0.0), k))
-    for k in order:
-        r = runs[k]
-        if areas[k] is None or (r.circuit == "low" and not r.led):
-            alone.append(k)
-            continue
-        kind = r.lay
-        for other, inside in bins:
-            marks = [runs[j].mark for j in (*inside, k)]
-            if other == kind and shared_diameter(marks) is not None:
-                inside.append(k)
-                break
-        else:
-            bins.append((kind, [k]))
-    groups = [sorted(inside) for _, inside in bins] + [[k] for k in alone]
-    out: list[tuple[int, tuple[str, ...]]] = []
-    for group in sorted(groups):
-        marks = [runs[k].mark for k in group]
-        d = shared_diameter(marks) if len(group) > 1 else None
-        out.append((d or conduit_diameter(marks[0]), tuple(runs[k].id for k in group)))
-    return out
+def _piece(runs: Sequence[Run], length: float, surface: Surface) -> ConduitPiece:
+    """The conduit the lines lie in together, of the Ø they need."""
+    return ConduitPiece(
+        conduit_of([r.mark for r in runs]), length, tuple(r.id for r in runs), surface
+    )
+
+
+def conduit_of(marks: Sequence[str]) -> int:
+    """Ø of the conduit cables of these types lie in together (the lines of one lane), mm."""
+    shared = shared_diameter(marks) if len(marks) > 1 else None
+    return shared or max(conduit_diameter(m) for m in marks)
 
 
 @dataclass(frozen=True)
@@ -153,45 +149,52 @@ class ConduitPiece:
 def plan_conduits(wiring: Wiring, conduit: Conduit) -> list[ConduitPiece]:
     """Conduit on the ceiling and on the floor (on the floor always, on the ceiling as chosen):
     on each bundle piece (a piece of a line where the set of cables does not change,
-    electrical/bundles.bundles) the lines are packed into conduits; what a line has outside the
-    bundles (a slanted piece) is in a conduit of its own."""
+    electrical/bundles.bundles) a conduit per lane (wiring_lanes), of the Ø its cables there
+    need; what a line has outside the bundles (a slanted piece) is in a conduit of its own."""
     out: list[ConduitPiece] = []
-    for route in ("ceiling", "floor"):
-        if not (route == "floor" or conduit in ("ceiling", "walls")):
-            continue
-        runs = [r for r in wiring.runs if r.route == route]
+    for route in plane_fits(conduit):
         surface: Surface = "floor" if route == "floor" else "ceiling"
-        covered = [0.0] * len(runs)
-        for b in bundles(segments([r.path for r in runs]), {}):
+        covered: dict[int, float] = defaultdict(float)
+        plane = wiring_lanes(wiring, route, conduit)
+        for b in plane.bundles({}):
             for k in b.runs:
                 covered[k] += b.length
-            for d, ids in conduits([runs[k] for k in b.runs]):
-                out.append(ConduitPiece(d, b.length, ids, surface))
-        for r, mm in zip(runs, covered, strict=True):
-            if r.plan_mm - mm > AXIS_TOL_MM:
-                out.append(ConduitPiece(conduit_diameter(r.mark), r.plan_mm - mm, (r.id,), surface))
+            for lane in b.stacks:
+                out.append(_piece([wiring.runs[k] for k in lane], b.length, surface))
+        for k in plane.runs:
+            r = wiring.runs[k]
+            if r.plan_mm - covered[k] > AXIS_TOL_MM:
+                out.append(_piece([r], r.plan_mm - covered[k], surface))
     return out
 
 
 def source_conduits(wiring: Wiring, conduit: Conduit) -> list[ConduitPiece]:
     """Conduit on the rise from the panel and from the low-voltage cabinet (floor routes always,
-    ceiling routes with conduit in the walls): the lines of one chase (chases.source_rises) are
-    packed into conduits."""
+    ceiling routes with conduit in the walls): the cables that share a conduit on the plane come
+    up in it (decision 2026-12-15, PlaneLanes.groups)."""
     out: list[ConduitPiece] = []
     for source in ("board", "media"):
-        for same in source_rises(wiring.runs, source):
-            if same[0].route == "floor" or conduit == "walls":
-                for d, ids in conduits(same):
-                    out.append(ConduitPiece(d, same[0].rise_start_mm, ids, "wall"))
+        for route in plane_fits(conduit):
+            if route == "ceiling" and conduit != "walls":
+                continue
+            plane = wiring_lanes(wiring, route, conduit)
+            inside: dict[int, list[Run]] = {}
+            for j, k in enumerate(plane.runs):
+                r = wiring.runs[k]
+                if r.source == source and r.rise_start_mm > 0:
+                    # a line that goes alone has no group: a key of its own
+                    inside.setdefault(plane.groups.get(j, -1 - j), []).append(r)
+            out += [_piece(lines, lines[0].rise_start_mm, "wall") for lines in inside.values()]
     return out
 
 
-def shared_pairs(wiring: Wiring) -> dict[str, Run]:
-    """Chain pairs in one conduit: the line coming into a point → the line going out of it, whose
-    rise goes in the conduit of the first (Wiring.shared_rises)."""
-    coming = {r.target: r for r in wiring.runs}
-    return {
-        coming[r.source].id: r
-        for r in wiring.runs
-        if r.id in wiring.shared_rises and r.source in coming
-    }
+def shared_drops(wiring: Wiring) -> dict[str, tuple[Run, ...]]:
+    """Chain drops in one conduit: the line coming into a point → the lines going out of it whose
+    rise goes in the conduit of the first (Wiring.shared_rises, chases.shared_rises)."""
+    coming = {r.target: r.id for r in wiring.runs}
+    out: dict[str, tuple[Run, ...]] = {}
+    for r in wiring.runs:
+        if r.id in wiring.shared_rises and r.source in coming:
+            first = coming[r.source]
+            out[first] = (*out.get(first, ()), r)
+    return out

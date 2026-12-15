@@ -14,7 +14,7 @@ from shapely.geometry.base import BaseGeometry
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.floor_heating import HeatingZone
 from floorplan_engine.model.geometry import Vec
-from floorplan_engine.model.schema import WallMaterial
+from floorplan_engine.model.schema import Conduit, WallMaterial
 
 BOX_BELOW_CEILING = 200.0  # mm: from the ceiling to the box
 BOX_ABOVE_FLOOR = 300.0  # mm: from the floor to the box for floor routes
@@ -100,6 +100,9 @@ class Run:
     # The cable may lie in a stack of up to bundles.STACK_MAX on one pad of its plan route
     # (decision 2026-12-14, mounting_conduits.stackable): flat, bare, power, no heavy load
     stack: bool = False
+    # A line of a group with a heavy load (loads.heavy_groups): alone in its conduit, never in a
+    # stack (decisions 2026-12-14 and 2026-12-15)
+    heavy: bool = False
 
     @property
     def lay(self) -> Circuit:
@@ -148,8 +151,8 @@ class Chase:
     span: tuple[float, float] | None = None  # heights from the floor, low to high: only a channel
     conduit: bool = False  # the cables go down the chase in conduit (chases.with_conduit)
     material: WallMaterial | None = None  # wall material (chases.with_material); None — unknown
-    # Daisy chain points whose cable in and cable out share one conduit (Electrical.loop_conduit
-    # "shared", chases.with_conduit): each pair is one conduit, not two
+    # Cables out of the daisy chain points that go in the conduit of the cable in
+    # (Electrical.loop_conduit "shared", chases.shared_rises): each is one conduit fewer
     pairs: int = 0
     # Past an opening (detours.py): the chase goes along the wall at height y to offset x after
     # its drop at offset; length_mm includes that turn
@@ -160,7 +163,7 @@ class Chase:
 
     @property
     def conduits(self) -> int:
-        """Conduits down the chase: a cable each, a shared pair one."""
+        """Conduits down the chase: a cable each, less those in a shared one."""
         return self.cables - self.pairs
 
     @property
@@ -230,6 +233,9 @@ class Wiring:
     # Where the cable goes into a wall mechanism's frame (frames.entries, decision 2026-11-17):
     # (point id, wall offset), at the side of the block, not above its middle
     entries: tuple[tuple[str, float], ...] = field(default=())
+    # Where the cable goes in conduit (Electrical.conduit_level; on the floor always): the cables
+    # of a shared conduit are drawn as one line (mounting_conduits.plane_fits)
+    conduit: Conduit = "none"
 
     def entry(self, point: str, offset: float) -> float:
         """Wall offset of the cable drop to a point: its frame entry, else the point offset."""

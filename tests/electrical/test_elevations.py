@@ -17,6 +17,7 @@ from floorplan_engine.electrical.elevation_views import (
 )
 from floorplan_engine.electrical.elevations import elevation_data, wall_elevations
 from floorplan_engine.electrical.frames import BOX_HALF_MM
+from floorplan_engine.electrical.mounting_conduits import source_conduits
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.model.geometry import DOOR_TOP_MM
 from floorplan_engine.model.schema import CableChannel, Electrical, Plan
@@ -477,6 +478,49 @@ def test_turn_radii_bundle_inner_first_by_turn_side() -> None:
     left = [CableView(c.run, c.group, c.x, c.y0, c.y1, 0.0) for c in turning]
     radius = {c.run: c.radius for c in turn_radii(left, sizes)}
     assert radius == {"a": r_inner, "b": r_next, "c": None}
+
+
+def test_turn_radii_of_a_shared_conduit() -> None:
+    """Decision 2026-12-15: the cables of one conduit (CableView.lane) turn with one radius."""
+    from floorplan_engine.electrical.elevation_items import turn_radii
+    from floorplan_engine.electrical.elevation_views import CableView
+    from floorplan_engine.electrical.mounting import BendSize, bundle_radii
+
+    wide, one = BendSize(32.0, 130.0), BendSize(20.0, 80.0)
+    turning = [
+        CableView("a", "QF1", 300.0, 300.0, 300.0, 0.0, lane="a"),
+        CableView("b", "QF1", 300.0, 300.0, 300.0, 0.0, lane="a"),
+        CableView("c", "QF2", 300.0, 300.0, 300.0, 0.0),
+    ]
+    sizes = {"a": (True, wide), "b": (True, wide), "c": (True, one)}
+    inner, outer = bundle_radii([wide, one])
+    radius = {c.run: c.radius for c in turn_radii(turning, sizes)}
+    assert radius == {"a": inner, "b": inner, "c": outer}
+
+
+def test_cables_of_one_conduit_up_the_wall_are_one_lane() -> None:
+    """Decision 2026-12-15: at the panel the cables that share a conduit carry its lane, the
+    fixings there count the conduits, and the viewer gets the lane."""
+    plan = make_plan(WALLS)
+    _, contours = validate_plan(plan)
+    sockets: list[dict[str, object]] = [
+        {"id": f"s{k}", "room": "r", "wall": "w3", "type": "socket", "offset": 400 + 900 * k}
+        | {"height": 300, "group": f"QF{k + 1}"}
+        for k in range(3)
+    ]
+    elec = _elec(sockets).model_copy(update={"conduit": "walls", "route": "ceiling"})
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    (board, *_) = source_conduits(wiring, "walls")
+    walls = wall_elevations(plan, contours, elec, wiring)
+    assert len(board.runs) == 3
+    wall = next(e for e in walls if e.board is not None)
+    up = [c for c in wall.cables if c.run in board.runs and c.x == 2000]
+    assert len(up) == 3 and {c.line for c in up} == {board.runs[0]}
+    assert {f.count for f in wall.fixings if f.x == 2000} == {1}
+    data = elevation_data(plan, contours, elec, wiring, {})
+    lanes = [c["lane"] for d in data for c in d.get("cables", ()) if "lane" in c]
+    assert lanes == [f"wire:{board.runs[0]}"] * 3
 
 
 def test_thermostat_on_an_elevation_is_a_square_with_a_dial() -> None:

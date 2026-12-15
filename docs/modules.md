@@ -211,20 +211,21 @@
   профилем `MountingNorms` (`PRACTICE` — практика студии на основе ДБН: шаг по потолку, стене,
   полу, отступ от поворота и коробки, радиус изгиба в толщинах кабеля, запас; профиль ДБН —
   только со ссылками на пункты), места креплений: на потолке и полу — по сплошным участкам линии косы (`stretches`, решение 2026-11-17: ответвление не начинает новый ряд), в одну линию: клипса на гофру, площадка на стопку до трёх плоских кабелей (`plan_fixings`, `PlanFixing.stacks`, решения 2026-11-12 и 2026-12-14: клипсы соединяются пазом, стопки — рядом); шаг — не меньше нормы (`spots`), на спусках — вдоль каждой линии (`run_fixings`), их счёт
-  для сметы (`fixings`; шлейф в одной гофре — `shared_pairs`, `pair_diameter`, гофра по
-  диаметрам — `estimate.quantities.conduit_lengths`; общая гофра параллельных линий по заполнению 40 %,
-  решение 2026-11-13, — `conduits`, `shared_diameter`, куски гофры `plan_conduits` и
+  для сметы (`fixings`; шлейф в одной гофре — `shared_drops`, `conduit_of`, гофра по
+  диаметрам — `estimate.quantities.conduit_lengths`; общая гофра параллельных линий — до трёх
+  кабелей и 40 % заполнения, решения 2026-11-13 и 2026-12-15, — `one_conduit`, `shared_diameter`, куски гофры `plan_conduits` и
   `source_conduits`, клипса на гофру — `PlanFixing.keys`), памятка по варианту (`mounting_notes`), радиусы изгиба: размеры
   кабеля и гофры студии (`FLAT_CABLE`, `CONDUIT_BEND`, внутренние — `docs/mounting.md`) и радиусы
-  поворота косы (`bundle_radii`); `drawing/mounting.py` — место крепления на полосе линии
+  поворота косы (`bundle_radii`; стопка и общая гофра — одна полоса, `lane_size`); `drawing/mounting.py` — место крепления на полосе линии
   (`fixing_at`), повороты с радиусами (`lane_turns`: косы и одиночные линии, стопка — одна полоса
   с одним радиусом, `_lanes`; скругления полос — `rounded`; `bundle_bends` — только косы), таблицы «Крепления по чертежу» и
   «Наименьший радиус изгиба»; крепления на спусках по стенам — `elevation_views.FixingView` по
   `Wiring.drops` (спуски есть и без штроб); в `mounting.py` — радиусы изгиба и памятка, остальное
   рядом: `electrical/mounting_norms.py` — профиль норм (`MountingNorms`, `PRACTICE`);
   `electrical/mounting_conduits.py` — гофра по типу кабеля и шлейфу, общая гофра по заполнению
-  (`conduits`, `shared_diameter`), куски гофры (`plan_conduits`, `source_conduits`,
-  `shared_pairs`), кто может лечь в стопку на площадке (`stackable`, `with_stacks` →
+  и числу кабелей (`one_conduit`, `conduit_of`, `shared_diameter`; плоскости в гофре —
+  `plane_fits`; кто с кем — `bundles.plane_lanes` через `wiring_lanes`), куски гофры (`plan_conduits`,
+  `source_conduits`, `shared_drops`), кто может лечь рядом (`shareable`) и в стопку на площадке (`stackable`, `with_stacks` →
   `Run.stack`, решение 2026-12-14); `electrical/mounting_fixings.py` — места и счёт креплений (`spots`,
   `run_fixings`, `plan_fixings`, `stretches`, `fixing_counts`, `fixings`);
 - `electrical/sleeves.py` — кабельные проходки через стену (решения 2026-11-28): одна проходка —
@@ -265,7 +266,7 @@
   `validation/furniture.py` — проверка (помещение, внутри пола, повтор id), этап `furniture`;
   `drawing/furniture.py` — контуры на слое `F-FURN` (объект `furniture:<id>`, на плане и листе
   тёплого пола); карточка — `epd/objects.furniture_cards`;
-- `electrical/bundles.py` — косы: куски трасс по осям (`segments`) и куски линии с неизменным набором кабелей (`bundles`), полосы кабелей в пучке (`lanes`; порядок полос по тому, куда кабели расходятся дальше, — `side`; кабели одной трассы без расхождения — по ходу трассы, `_tie`, чтобы не перекрещивались на поворотах; стопки до `STACK_MAX` плоских кабелей в одной полосе, решение 2026-12-14 — `lane_numbers`, `_stacked`, `Bundle.stacks`; `offset_path`, `clearance`, `lane_paths` — как на листе); общая геометрия для полос и длин листа проводки, расстановки коробок (`box_spots.clear_boxes`), мест креплений (`mounting_fixings.plan_fixings`) и 3D;
+- `electrical/bundles.py` — косы: куски трасс по осям (`segments`) и куски линии с неизменным набором кабелей (`bundles`), полосы кабелей в пучке (`lanes`; порядок полос по тому, куда кабели расходятся дальше, — `side`; кабели одной трассы без расхождения — по ходу трассы, `_tie`, чтобы не перекрещивались на поворотах; стопки до `STACK_MAX` плоских кабелей в одной полосе, решение 2026-12-14 — `lane_numbers`, `_laned`, `Bundle.stacks`; `offset_path`, `clearance`, `lane_paths` — как на листе); общая геометрия для полос и длин листа проводки, расстановки коробок (`box_spots.clear_boxes`), мест креплений (`mounting_fixings.plan_fixings`) и 3D. Полосы плоскости — `plane_lanes`: единственное место, где решается, какие кабели лежат вместе, — стопки без гофры (`_laned`) и общие гофры (`conduit_groups`, `_conduit_lanes`: состав один на всю трассу);
 - `electrical/ceilings.py` — потолки помещений на листах «Развёртки» (решение 2026-11-12):
   проводка, разрезанная по комнатам (`ceiling_views`: контур с кодами стен, линии плоскости,
   коробки, концы линий — спуск к точке, точка на потолке, щит — с номерами точек; линии по

@@ -64,6 +64,7 @@ of the block: nothing to add.
 from __future__ import annotations
 
 import itertools
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
@@ -278,10 +279,11 @@ def _wiring(
     fixed, feeds = light_feeds(elec.points)
     entry = entries(elec.points, runs, wall_dirs, _light_place(ctx, elec.points, runs), fixed)
     runs = slant_jumps(runs, elec.points, feeds, entry)
+    shared = shared_rises(runs, elec.points, elec.conduit_level, elec.loop_conduit)
     drops = with_conduit(
         wall_chases(runs, elec.points, elec.board, boxes, elec.media, entry, ctx.ceiling),
         elec.conduit_level,
-        elec.loop_conduit,
+        Counter(r.source for r in runs if r.id in shared),
     )
     chases = drops + channel_chases(elec.cable_channels)
     if elec.plaster == "before":
@@ -289,7 +291,6 @@ def _wiring(
     chases = with_material(chases, plan)
     rooms = list(ctx.geoms.values())
     holes = with_sleeves(wall_holes(runs, passages(rooms, ctx.ceiling), ctx.walls, rooms), runs)
-    shared = shared_rises(runs, elec.points, elec.conduit_level, elec.loop_conduit)
     return Wiring(
         ctx.ceiling,
         height_assumed,
@@ -307,6 +308,7 @@ def _wiring(
         heating_zones(plan, contours, elec),
         box_notes=tuple(box_notes),
         entries=tuple(sorted(entry.items())),
+        conduit=elec.conduit_level,
     )
 
 

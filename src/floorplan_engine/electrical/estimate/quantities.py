@@ -66,9 +66,9 @@ from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEAS
 from floorplan_engine.electrical.led_supply import led_outputs as led_outputs_of
 from floorplan_engine.electrical.mounting_conduits import (
     conduit_diameter,
-    pair_diameter,
+    conduit_of,
     plan_conduits,
-    shared_pairs,
+    shared_drops,
     source_conduits,
 )
 from floorplan_engine.electrical.mounting_fixings import fixings
@@ -116,14 +116,14 @@ def conduit_lengths(wiring: Wiring, conduit: Conduit) -> dict[int, float]:
     together share a conduit up to its fill (decision 2026-11-13,
     mounting_conduits.plan_conduits), so do the lines of a chase on the rise from the panel or the
     cabinet (mounting_conduits.source_conduits). The rest of a line's conduit_mm (drops to the
-    points, cable ends) is in the conduit of its cable; a chain pair in one conduit
-    (mounting_conduits.shared_pairs) — the drop once, in a conduit of pair_diameter."""
+    points, cable ends) is in the conduit of its cable; a chain drop several
+    cables share (mounting_conduits.shared_drops) — once, in the conduit they need together."""
     out: dict[int, float] = {}
     shared = [*plan_conduits(wiring, conduit), *source_conduits(wiring, conduit)]
     for piece in shared:
         out[piece.diameter] = out.get(piece.diameter, 0.0) + piece.length
     from_source = {rid for piece in shared if piece.surface == "wall" for rid in piece.runs}
-    pairs = shared_pairs(wiring)
+    drops = shared_drops(wiring)
     for r in wiring.runs:
         mm = conduit_mm(r, conduit)
         if mm <= 0:
@@ -131,9 +131,9 @@ def conduit_lengths(wiring: Wiring, conduit: Conduit) -> dict[int, float]:
         mm -= r.plan_mm  # the plan part: in the shared conduits above
         if r.id in wiring.shared_rises or r.id in from_source:
             mm -= r.rise_start_mm  # in the conduit of the cable coming in, or a shared one
-        if (out_run := pairs.get(r.id)) is not None:
+        if going := drops.get(r.id):
             mm -= r.rise_end_mm
-            d = pair_diameter(r.mark, out_run.mark)
+            d = conduit_of([r.mark, *(g.mark for g in going)])
             out[d] = out.get(d, 0.0) + r.rise_end_mm
         d = conduit_diameter(r.mark)
         out[d] = out.get(d, 0.0) + mm

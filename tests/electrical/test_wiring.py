@@ -22,7 +22,12 @@ from floorplan_engine.drawing.wiring import (
 )
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
 from floorplan_engine.electrical.bundles import bundles, lanes, offset_path, segments
-from floorplan_engine.electrical.chases import wall_chases, wall_thickness, with_conduit
+from floorplan_engine.electrical.chases import (
+    shared_rises,
+    wall_chases,
+    wall_thickness,
+    with_conduit,
+)
 from floorplan_engine.electrical.estimate import build_estimate
 from floorplan_engine.electrical.frames import POST_PITCH_MM
 from floorplan_engine.electrical.panel_parts import LineClass
@@ -700,11 +705,30 @@ def test_loop_shared_conduit_keeps_the_chain_chase_narrow() -> None:
 
 def test_shared_pair_counts_only_in_conduit() -> None:
     pair = Chase("point", "r", "w1", 500.0, 1200.0, 2, ("s1",))
-    assert with_conduit([pair], "none", "shared")[0].pairs == 0  # bare cable: no conduit to share
-    assert with_conduit([pair], "walls", "shared")[0].pairs == 1
+    assert with_conduit([pair], "none", {"s1": 1})[0].pairs == 0  # bare cable: no conduit to share
+    assert with_conduit([pair], "walls", {"s1": 1})[0].pairs == 1
     assert with_conduit([pair], "walls")[0].pairs == 0
     board = Chase("board", "r", "w1", 500.0, 1200.0, 2)
-    assert with_conduit([board], "walls", "shared")[0].pairs == 0  # panel lines are not a chain
+    assert with_conduit([board], "walls", {"s1": 1})[0].pairs == 0  # panel lines are not a chain
+    jump = Chase("point", "r", "w1", 500.0, 600.0, 1, ("s1", "s2"), span=(300.0, 900.0))
+    assert with_conduit([jump], "walls")[0].conduits == 1  # one line between two points
+
+
+def test_chain_drop_conduit_takes_three_and_no_heavy_line() -> None:
+    """Decision 2026-12-15: the cable in and up to two cables out share a conduit, the third goes
+    out in its own; a heavy line shares with none."""
+    way = (Vec(0, 0), Vec(1000, 0))
+    came = Run("in", "QF1", "3x1.5", False, "board", "s1", way, 1000.0, 0.0, 900.0, 0.0)
+    out = [
+        replace(came, id=f"o{k}", source="s1", target=f"t{k}", rise_start_mm=900.0)
+        for k in range(3)
+    ]
+    point = {"id": "s1", "type": "socket", "room": "r", "wall": "w1", "offset": 500, "height": 300}
+    points = [ElectricalPoint.model_validate(point)]
+    assert shared_rises([came, *out], points, "walls", "shared") == {"o0", "o1"}
+    assert shared_rises([came, *out], points, "walls", "separate") == frozenset()
+    heavy = [replace(r, heavy=True) for r in (came, *out)]
+    assert shared_rises(heavy, points, "walls", "shared") == frozenset()
 
 
 def test_a_full_chase_does_not_split_a_chain_pair() -> None:

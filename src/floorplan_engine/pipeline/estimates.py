@@ -19,6 +19,7 @@ from floorplan_engine.electrical.estimate.quantities import CONDUIT_JOINT_EVERY
 from floorplan_engine.electrical.estimate.texts import text as estimate_text
 from floorplan_engine.electrical.groups import group_key
 from floorplan_engine.electrical.mounting_conduits import (
+    CONDUIT_CABLES,
     CONDUIT_FILL,
     CONDUIT_INNER,
     plan_conduits,
@@ -310,6 +311,7 @@ def _estimate_notes(
                 estimate_text(
                     "note_shared_conduit",
                     lang,
+                    n=CONDUIT_CABLES,
                     pct=f"{CONDUIT_FILL * 100:g}",
                     d=max(CONDUIT_INNER),
                 )

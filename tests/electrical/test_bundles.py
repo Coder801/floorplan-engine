@@ -10,11 +10,15 @@ from floorplan_engine.electrical.bundles import (
     STACK_MAX,
     bundles,
     lane_numbers,
+    lane_paths,
     lanes,
     offset_path,
+    plane_lanes,
     segments,
     side,
 )
+from floorplan_engine.electrical.mounting_conduits import one_conduit
+from floorplan_engine.electrical.wiring_model import Run
 from floorplan_engine.model.geometry import Vec
 
 
@@ -117,3 +121,56 @@ def test_a_stack_is_drawn_as_one_lane() -> None:
     by_stack = [{off[(k, 0)] for k in st} for st in first.stacks]
     assert all(len(v) == 1 for v in by_stack)
     assert first.band == (-15.0, 15.0)  # two lanes, one step apart
+
+
+def _runs(paths: list[list[Vec]], heavy: tuple[int, ...] = ()) -> tuple[Run, ...]:
+    return tuple(
+        Run(f"r{k}", "QF1", "3x2.5", False, "board", f"p{k}", tuple(p), 1000.0, 900.0, 0.0, 0.0,
+            heavy=k in heavy)
+        for k, p in enumerate(paths)
+    )  # fmt: skip
+
+
+def _conduits(runs: tuple[Run, ...]) -> list[tuple[tuple[int, ...], ...]]:
+    """The cables of each conduit on every bundle piece."""
+    return [b.stacks for b in plane_lanes(runs, "ceiling", one_conduit).bundles({})]
+
+
+def test_cables_of_one_conduit_share_a_lane() -> None:
+    """Decision 2026-12-15: up to three cables per conduit, a conduit is one lane on the sheet."""
+    runs = _runs(_five_from_the_panel())
+    first = max(_conduits(runs), key=lambda stacks: sum(map(len, stacks)))
+    assert set(first) == {(0, 1, 2), (3, 4)}
+    paths, pieces = lane_paths(runs, None, {"ceiling": one_conduit})
+    assert len({(p[0].x, p[0].y) for p in paths}) == 2
+    assert max(len(b.stacks) for b in pieces) == 2
+    plain, _ = lane_paths(runs, None)  # the router's view: every cable in a lane of its own
+    assert len({(p[0].x, p[0].y) for p in plain}) == 5
+
+
+def test_a_heavy_line_is_alone_and_breaks_the_conduit() -> None:
+    first = max(_conduits(_runs(_five_from_the_panel(), (2,))), key=lambda s: sum(map(len, s)))
+    assert set(first) == {(0, 1), (2,), (3, 4)}
+
+
+def test_a_conduit_keeps_its_cables_all_the_way() -> None:
+    """A cable cannot move from conduit to conduit: on every piece, round every turn, the cables
+    lie with mates of one conduit only, and all its cables there are in one lane."""
+    ways = [(1000, 1), (1000, -1), (3000, 1), (3000, -1), (4000, 1), (5000, -1), (5000, 1)]
+    paths = [[Vec(0, 0), Vec(0, 2000), Vec(float(x), 2000), Vec(float(x), 2000 + 900.0 * up)]
+             for x, up in ways]  # fmt: skip
+    plane = plane_lanes(_runs(paths), "ceiling", one_conduit)
+    assert set(plane.groups) == set(range(len(ways)))
+    for b in plane.bundles({}):
+        together: dict[int, set[int]] = {}
+        for k in b.runs:
+            together.setdefault(plane.groups[k], set()).add(k)
+        assert {frozenset(st) for st in b.stacks} == {frozenset(v) for v in together.values()}
+        assert all(len(st) <= 3 for st in b.stacks)
+
+
+def test_cables_parted_by_another_do_not_share() -> None:
+    """Two cables with a heavy one between them on a later stretch are not put in one conduit."""
+    paths = _five_from_the_panel()[:3]
+    runs = _runs(paths, (1,))
+    assert all(len(st) == 1 for stacks in _conduits(runs) for st in stacks)

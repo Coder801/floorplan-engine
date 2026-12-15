@@ -21,7 +21,8 @@ from floorplan_engine.electrical.elevation_views import (
     PointView,
 )
 from floorplan_engine.electrical.frames import BOX_HALF_MM, posts
-from floorplan_engine.electrical.mounting import BendSize, bend_size, bundle_radii
+from floorplan_engine.electrical.mounting import BendSize, bundle_radii, lane_size
+from floorplan_engine.electrical.mounting_conduits import shared_drops, source_conduits
 from floorplan_engine.electrical.mounting_fixings import spots
 from floorplan_engine.electrical.mounting_norms import PRACTICE
 from floorplan_engine.electrical.wiring_model import Chase, Route, Run, Wiring
@@ -85,6 +86,11 @@ def wiring_items(
     """What wiring.py placed on the walls: the boxes with their fixings and chases, the fixings
     on the cable drops, the cables along the walls and the chases."""
     box_at = _box_items(walls, wiring, elec, geoms, ceiling)
+    rising: dict[tuple[str, Route], int] = defaultdict(int)  # conduits from the panel, cabinet
+    runs = {r.id: r for r in wiring.runs}
+    for piece in source_conduits(wiring, elec.conduit_level):
+        first = runs[piece.runs[0]]
+        rising[(first.source, first.route)] += 1
     for c in wiring.drops:
         if c.wall and c.kind != "channel" and c.span is None:  # a span: between two boxes
             walls[(c.room, c.wall)].fixings += _drop_fixings(
@@ -92,13 +98,34 @@ def wiring_items(
                 _vertical(c),
                 c.route,
                 ceiling,
-                max(c.cables, 1),
-                _in_conduit(c.route, elec.conduit_level),
+                _fixing_count(c, rising),
+                c.conduit or _in_conduit(c.route, elec.conduit_level),
             )
     _cable_items(walls, wiring, elec, box_at, ceiling)
     for c in wiring.chases:
         if c.wall:  # at a box: drawn with the box
             walls[(c.room, c.wall)].chases += chase_views(c, ceiling)
+
+
+def _fixing_count(c: Chase, rising: Mapping[tuple[str, Route], int]) -> int:
+    """Fixings in one line on a drop: one per cable; in conduit, one per conduit — at the panel
+    and the low-voltage cabinet all the conduits going up there (rising: by source and route)."""
+    if c.conduit and c.kind in ("board", "media"):
+        return max(rising.get((c.kind, c.route), 0), 1)
+    return max(c.conduits if c.conduit else c.cables, 1)
+
+
+def conduit_lanes(wiring: Wiring, conduit: Conduit) -> dict[tuple[str, bool], str]:
+    """The cables going along a wall in a shared conduit: (line, its end there: True — the far
+    one) → the first line of the conduit. At the panel and the low-voltage cabinet — as on the
+    plane (source_conduits), at a chain point — the cable in with the cable out (shared_drops)."""
+    out: dict[tuple[str, bool], str] = {}
+    for piece in source_conduits(wiring, conduit):
+        if len(piece.runs) > 1:
+            out |= {(run, False): piece.runs[0] for run in piece.runs}
+    for coming, going in shared_drops(wiring).items():
+        out |= {(coming, True): coming, **{(g.id, False): coming for g in going}}
+    return out
 
 
 def _box_items(
@@ -149,22 +176,23 @@ def _cable_items(
     openings, by wall (turn_radii: the cables turning at one corner bend as a bundle)."""
     points = {p.id: p for p in elec.points}
     entries = dict(wiring.entries)
+    lanes = conduit_lanes(wiring, elec.conduit_level)
     for r in wiring.runs:
-        for wall_key, cable in _cables(r, elec, points, box_at, ceiling, entries):
+        for wall_key, cable in _cables(r, elec, points, box_at, ceiling, entries, lanes):
             walls[wall_key].cables.append(cable)
     by_id = {run.id: run for run in wiring.runs}
     for wall in walls.values():
-        wall.cables = turn_radii(
-            wall.cables,
-            {
-                run.id: (
-                    run.route != "floor",
-                    bend_size(run.mark, _in_conduit(run.route, elec.conduit_level)),
-                )
-                for c in wall.cables
-                if (run := by_id.get(c.run)) is not None
-            },
-        )
+        turning: dict[str, list[Run]] = defaultdict(list)  # what turns as one: a conduit, a cable
+        for c in wall.cables:
+            if c.x1 is not None and c.run in by_id:
+                turning[c.line].append(by_id[c.run])
+        sizes: dict[str, tuple[bool, BendSize | None]] = {}
+        for together in turning.values():
+            route = together[0].route
+            in_conduit = _in_conduit(route, elec.conduit_level)
+            size = lane_size([r.mark for r in together], in_conduit)
+            sizes |= {r.id: (route != "floor", size) for r in together}
+        wall.cables = turn_radii(wall.cables, sizes)
 
 
 def chase_views(c: Chase, ceiling: float) -> list[ChaseView]:
@@ -245,19 +273,22 @@ def _cables(
     boxes: Mapping[str, _Spot],
     ceiling: float,
     entries: Mapping[str, float],
+    lanes: Mapping[tuple[str, bool], str],
 ) -> list[tuple[tuple[str, str], CableView]]:
     """The parts of a line along walls: a drop at its end to a wall point or box, a rise at its
     start from the panel, a chain point or a box on a wall; from the route plane (ceiling, or the
     floor for a floor route); between two points on one vertical (Run.jump_mm) from the top of
     the lower box to the bottom of the upper one. A drop to a mechanism goes to its frame entry
     (entries, frames.py: the side of the block) and stops at the box top (bottom), not at its
-    middle; a wall light's own drop stops short of it and goes in at 45° (Run.end_slant)."""
+    middle; a wall light's own drop stops short of it and goes in at 45° (Run.end_slant).
+    lanes: the conduit it shares at that end (conduit_lanes)."""
     plane = 0.0 if r.route == "floor" else ceiling
     out: list[tuple[tuple[str, str], CableView]] = []
-    for end, rise, drop, slant in (
-        (r.target, r.rise_end_mm, r.end_drop, r.end_slant),
-        (r.source, r.rise_start_mm, r.start_drop, r.start_slant),
+    for far, end, rise, drop, slant in (
+        (True, r.target, r.rise_end_mm, r.end_drop, r.end_slant),
+        (False, r.source, r.rise_start_mm, r.start_drop, r.start_slant),
     ):
+        lane = lanes.get((r.id, far), "")
         if rise <= 0:
             continue
         spot = _line_end(end, elec, points, boxes)
@@ -274,12 +305,17 @@ def _cables(
         lo, hi = sorted((foot, plane))
         # beside an opening, then along the wall to the point
         down = drop if drop is not None else entries.get(end, x)
-        out.append(
-            ((room, wall), CableView(r.id, r.group, round(down, 1), round(lo, 1), round(hi, 1)))
-        )
+        down, lo, hi = round(down, 1), round(lo, 1), round(hi, 1)
+        out.append(((room, wall), CableView(r.id, r.group, down, lo, hi, lane=lane)))
         if drop is not None:
             turn = CableView(
-                r.id, r.group, round(drop, 1), round(foot, 1), round(y, 1), round(x, 1)
+                r.id,
+                r.group,
+                round(drop, 1),
+                round(foot, 1),
+                round(y, 1),
+                round(x, 1),
+                lane=lane,
             )
             out.append(((room, wall), turn))
     if r.jump_mm > 0 and r.jump_entry is not None:  # along the light line, into it at 45°
@@ -312,7 +348,8 @@ def turn_radii(
 ) -> list[CableView]:
     """Bend radii of the turns past an opening (decision 2026-11-13): the cables turning at one
     corner the same way bend as a bundle (bundle_radii, the inner one is the reference). sizes:
-    run → (route on the ceiling, its bend size). The drop lanes go by run, left to right (as the
+    run → (route on the ceiling, its bend size, one for the
+    cables of a shared conduit: CableView.line). The drop lanes go by run, left to right (as the
     elevations draw them); the inner lane is the one nearest the side the turn goes to."""
     corners: dict[tuple[float, float, bool, bool], list[CableView]] = defaultdict(list)
     for c in cables:
@@ -320,10 +357,12 @@ def turn_radii(
             corners[(c.x, c.y0, c.x1 > c.x, sizes[c.run][0])].append(c)
     radius: dict[tuple[str, float], float] = {}
     for (_, _, right, _), turning in corners.items():
-        lanes = sorted(turning, key=lambda c: c.run, reverse=right)  # inner first
-        sized = [(c, size) for c in lanes if (size := sizes[c.run][1]) is not None]
-        for (c, _), r in zip(sized, bundle_radii([size for _, size in sized]), strict=True):
-            radius[(c.run, c.x)] = r
+        known: dict[str, BendSize] = {}  # by lane, inner first
+        for c in sorted(turning, key=lambda c: c.line, reverse=right):
+            if (size := sizes[c.run][1]) is not None:
+                known[c.line] = size
+        of_lane = dict(zip(known, bundle_radii(list(known.values())), strict=True))
+        radius |= {(c.run, c.x): of_lane[c.line] for c in turning if c.line in of_lane}
     return [
         replace(c, radius=radius[(c.run, c.x)])
         if c.x1 is not None and (c.run, c.x) in radius

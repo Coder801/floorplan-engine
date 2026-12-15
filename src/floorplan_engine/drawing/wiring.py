@@ -14,8 +14,9 @@ is free), in the wiring ink: piece length in m,
 and the number of cables if more than one: "L2,0 ×3". A stack of flat cables on one pad
 (decision 2026-12-14, bundles.lane_numbers) lies in one lane, so it is drawn as one line; where
 the piece has a stack and more than one lane, the label gives the cables of each lane, "L2,0 ×5
-(3+2)". The label is tagged wire_len with the lines of its bundle: the viewer shows it only while
-one of them is selected.
+(3+2)". The cables of a shared conduit (decision 2026-12-15) are one line too, with their
+numbers in square brackets: "L2,0 ×5 [3+2]". The label is tagged wire_len with the
+lines of its bundle: the viewer shows it only while one of them is selected.
 At a wall point there is a drop "↓h1,9", at the panel a rise "↑h1,0"; floor routes (own
 layer, dash-dot) are the other way round: a rise from the floor to the point "↑h0,3", a drop
 at the panel "↓h1,7". Bundles are computed separately for ceiling and floor. A turn is drawn
@@ -62,6 +63,12 @@ from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_center, box_squar
 from floorplan_engine.electrical.bundles import STACK_MAX, Bundle, lane_paths
 from floorplan_engine.electrical.chases import CHASE_CABLES, CHASE_SHARE
 from floorplan_engine.electrical.colors import group_families
+from floorplan_engine.electrical.mounting_conduits import (
+    CONDUIT_CABLES,
+    plan_in_conduit,
+    plane_fits,
+    wiring_lanes,
+)
 from floorplan_engine.electrical.panel import OTHER_LINE, LineClass
 from floorplan_engine.electrical.sleeves import sleeve_counts
 from floorplan_engine.electrical.wiring_model import (
@@ -140,7 +147,7 @@ LIGHT_CABLE = "W-CABLE-LIGHT"  # the layers of lighting lines (layers.W_CABLES)
 
 def lay_out(wiring: Wiring) -> tuple[list[list[Vec]], list[Bundle]]:
     """Line paths with lane shifts and bundle pieces (bundles.lane_paths)."""
-    return lane_paths(wiring.runs, wiring.free)
+    return lane_paths(wiring.runs, wiring.free, plane_fits(wiring.conduit))
 
 
 def turned(wiring: Wiring, paths: Sequence[Sequence[Vec]], conduit: Conduit) -> list[list[Vec]]:
@@ -231,7 +238,8 @@ def _draw_bundle_lengths(
     layer of the bundle's first line, in the wiring ink."""
     for bundle in plane_bundles:
         runs = [wiring.runs[k] for k in bundle.runs]
-        text = length_label(bundle.length, len(runs), [len(st) for st in bundle.stacks])
+        in_conduit = plan_in_conduit(runs[0].route, wiring.conduit)
+        text = length_label(bundle.length, len(runs), [len(st) for st in bundle.stacks], in_conduit)
         placed = labels.place_bundle(text, bundle)
         if placed is None:
             continue
@@ -482,18 +490,33 @@ def _readable(direction: Vec) -> Vec:
     return direction
 
 
-def length_label(mm: float, cables: int, stacks: Sequence[int] = ()) -> str:
+def length_label(
+    mm: float, cables: int, stacks: Sequence[int] = (), in_conduit: bool = False
+) -> str:
     """Bundle piece label: "L1,4" is the length in m; "×3" is the cable count if more than one;
     "(3+2)" the cables of each lane across the bundle when a stack of two or more lies on one pad
-    (decision 2026-12-14, bundles.STACK_MAX): a stack is drawn as one line."""
+    (decision 2026-12-14, bundles.STACK_MAX): a stack is drawn as one line. In conduit the
+    cables of each conduit in square brackets, "[3+2]", a single shared conduit too, "[3]"
+    (decision 2026-12-15): the installer tells a conduit from a stack."""
     out = f"{LENGTH}{_m(mm)}" + (f" ×{cables}" if cables > 1 else "")
-    if len(stacks) > 1 and max(stacks) > 1:
-        out += " (" + "+".join(str(n) for n in stacks) + ")"
+    if max(stacks, default=0) > 1 and (in_conduit or len(stacks) > 1):
+        listed = "+".join(str(n) for n in stacks)
+        out += f" [{listed}]" if in_conduit else f" ({listed})"
     return out
 
 
 def _m(mm: float) -> str:
     return f"{mm / 1000:.1f}".replace(".", ",")
+
+
+def _shares_conduit(wiring: Wiring) -> bool:
+    """Whether any conduit on the sheet holds two cables or more."""
+    return any(
+        len(lane) > 1
+        for route in plane_fits(wiring.conduit)
+        for b in wiring_lanes(wiring, route, wiring.conduit).bundles({})
+        for lane in b.stacks
+    )
 
 
 def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
@@ -506,6 +529,8 @@ def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
     ]
     if any(r.stack for r in wiring.runs):
         notes.append(tr("wiring_stacks_note", language, n=STACK_MAX))
+    if _shares_conduit(wiring):
+        notes.append(tr("wiring_conduits_note", language, n=CONDUIT_CABLES))
     if any(r.route == "floor" for r in wiring.runs):
         notes += [tr("wiring_floor_note", language), tr("wiring_floor_arrows", language)]
     if wiring.before_plaster:

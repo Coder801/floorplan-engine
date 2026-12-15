@@ -12,6 +12,7 @@ from dataclasses import replace
 from shapely.geometry import LineString, Point, Polygon
 
 from floorplan_engine.electrical.detours import slant_foot
+from floorplan_engine.electrical.mounting_conduits import one_conduit
 from floorplan_engine.electrical.route_bands import below_ceiling, opening_strip
 from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE
 from floorplan_engine.electrical.wiring_model import (
@@ -245,19 +246,20 @@ def before_plaster(chases: Sequence[Chase]) -> tuple[Chase, ...]:
 
 
 def with_conduit(
-    chases: Sequence[Chase], conduit: Conduit, loop: LoopConduit = "separate"
+    chases: Sequence[Chase], conduit: Conduit, joined: Mapping[str, int] | None = None
 ) -> tuple[Chase, ...]:
     """Mark the chases the cables go down in conduit (estimate.quantities.conduit_mm): floor
     routes always, ceiling routes with conduit in the walls. Such a chase is narrow only for one
-    conduit (CHASE_NARROW_CONDUIT). With loop "shared" a chain point's cable in and cable out go
-    in one conduit (decision 2026-11-11): a point twice in the chase is a pair, one conduit
+    conduit (CHASE_NARROW_CONDUIT). joined: chain point → how many of its cables out go in the
+    conduit of the cable in (shared_rises, decision 2026-11-11): so many conduits fewer
     (Chase.pairs). A cable channel is cut wide for cables that come later: unchanged."""
     out: list[Chase] = []
     for c in chases:
         if c.kind == "channel" or not (c.route == "floor" or conduit == "walls"):
             out.append(c)
             continue
-        pairs = c.cables - len(c.targets) if loop == "shared" and c.kind == "point" else 0
+        twice = max(c.cables - len(c.targets), 0) if c.kind == "point" else 0
+        pairs = min(twice, sum((joined or {}).get(t, 0) for t in c.targets))
         out.append(replace(c, conduit=True, pairs=pairs))
     return tuple(out)
 
@@ -267,21 +269,25 @@ def shared_rises(
 ) -> frozenset[str]:
     """Lines whose rise from a chain point shares one conduit with the cable coming in (loop
     "shared", decision 2026-11-11): a wall point with a cable in and a cable out, both down the
-    wall in conduit (floor routes always, ceiling routes with conduit in the walls). The same
-    pairs make Chase.pairs (with_conduit)."""
+    wall in conduit (floor routes always, ceiling routes with conduit in the walls). Up
+    to CONDUIT_CABLES and the fill go in one conduit, a heavy line and low voltage alone
+    (mounting_conduits.one_conduit, decision 2026-12-15); the cables out that do not fit have
+    conduits of their own. The same cables make Chase.pairs (with_conduit)."""
     if loop != "shared":
         return frozenset()
     on_wall = {p.id for p in points if p.wall is not None}
     coming = {r.target: r for r in runs}
-    return frozenset(
-        r.id
-        for r in runs
-        if r.source in on_wall
-        and r.rise_start_mm > 0
-        and r.source in coming
-        and coming[r.source].rise_end_mm > 0
-        and (r.route == "floor" or conduit == "walls")
-    )
+    inside: dict[str, list[Run]] = {}
+    for r in runs:
+        first = coming.get(r.source)
+        if r.source not in on_wall or first is None:
+            continue
+        if r.rise_start_mm <= 0 or first.rise_end_mm <= 0:
+            continue
+        together = inside.setdefault(r.source, [first])
+        if (r.route == "floor" or conduit == "walls") and one_conduit([*together, r]):
+            together.append(r)
+    return frozenset(r.id for together in inside.values() for r in together[1:])
 
 
 def with_material(chases: Sequence[Chase], plan: Plan) -> tuple[Chase, ...]:
