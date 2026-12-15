@@ -8,9 +8,14 @@ from dataclasses import replace
 import pytest
 
 from floorplan_engine.electrical.mounting_fixings import (
+    PAD,
+    fixing_counts,
     fixing_spans,
+    plan_fixings,
     spots,
 )
+from floorplan_engine.electrical.wiring_model import Run, Wiring
+from floorplan_engine.model.geometry import Vec
 from tests.electrical.test_estimate import _wiring
 
 
@@ -44,3 +49,26 @@ def test_fixing_spans_by_surface() -> None:
     floor = replace(r, route="floor")
     assert all(s[0] for s in fixing_spans(floor, "none"))
     assert fixing_spans(floor, "none")[0][1] == "floor"
+
+
+def _straight(rid: str, stack: bool) -> Run:
+    path = (Vec(0, 0), Vec(3000, 0))
+    return Run(rid, rid, "3x1.5", False, "board", rid, path, 3000.0, 0.0, 0.0, 0.0, stack=stack)
+
+
+def test_a_pad_per_stack_of_three() -> None:
+    """Decision 2026-12-14: bare flat cables lie up to three on one pad; the fourth and fifth
+    on a second pad beside, a heavy line (no stack) on a pad of its own, at the same spot."""
+    runs = (*(_straight(f"s{k}", True) for k in range(5)), _straight("oven", False))
+    wiring = Wiring(2700.0, False, (), runs)
+    spots_ = plan_fixings(wiring, "none")
+    assert spots_ and all(f.keys == (PAD,) * 3 for f in spots_)
+    assert all(sorted(len(st) for st in f.stacks) == [1, 2, 3] for f in spots_)
+    assert all(("oven",) in f.stacks for f in spots_)
+    counts = fixing_counts(wiring, "none")
+    assert counts[(PAD, "ceiling")] == 3 * len(spots_)
+    # Without stacks (as before 2026-12-14): a pad per cable
+    single = Wiring(2700.0, False, (), tuple(replace(r, stack=False) for r in runs))
+    assert fixing_counts(single, "none")[(PAD, "ceiling")] == 6 * len(spots_)
+    # In conduit nothing stacks: a clip per conduit, as before
+    assert all(not f.stacks for f in plan_fixings(wiring, "ceiling"))

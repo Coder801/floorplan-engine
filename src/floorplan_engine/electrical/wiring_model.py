@@ -97,6 +97,9 @@ class Run:
     # light as it is from its axis (on the route plane side) and into it at 45°. jump_mm counts
     # it all
     jump_entry: tuple[float, str] | None = None
+    # The cable may lie in a stack of up to bundles.STACK_MAX on one pad of its plan route
+    # (decision 2026-12-14, mounting_conduits.stackable): flat, bare, power, no heavy load
+    stack: bool = False
 
     @property
     def lay(self) -> Circuit:

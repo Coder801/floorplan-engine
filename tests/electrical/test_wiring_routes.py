@@ -254,3 +254,38 @@ def test_economy_routes_shorter_at_any_angle() -> None:
         for p, q in itertools.pairwise(r.path[1:-1]):
             if abs(p.x - q.x) > 1 and abs(p.y - q.y) > 1:
                 assert inner.covers(LineString([p.as_tuple(), q.as_tuple()]))
+
+
+def _light_and_socket(power: float | None = None) -> Wiring:
+    """A light on the ceiling (a chain from the panel: its line goes to the light) and a socket
+    of another group by the same far corner; with power the socket is a heavy appliance."""
+    sock = wall_point("s", "socket", "w2", 3000, 300, "QF2")
+    if power is not None:
+        sock |= {"power": power, "note": "духовка"}
+    pts = [{"id": "l", "room": "r", "type": "downlight", "ceiling": [2600, 3000], "group": "QF1"}]
+    elec = Electrical.model_validate(
+        {
+            "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1500},
+            "points": [*pts, sock],
+            "light_wiring": "chain",
+        }
+    )
+    w: Wiring = wiring_of(make_plan(walls=RECT), elec)
+    return w
+
+
+def _together_mm(w: Wiring) -> float:
+    from floorplan_engine.electrical.bundles import bundles, segments
+
+    return sum(b.length for b in bundles(segments([r.path for r in w.runs]), {}) if len(b.runs) > 1)
+
+
+def test_light_and_socket_lines_lie_together_a_heavy_line_apart() -> None:
+    """Decision 2026-12-14: a line to a light lies along a socket line of another group (one stack
+    on the pads), at equal cost; a line of a group with a heavy load (from HEAVY_W) goes on its
+    own and draws no other cable."""
+    shared = _light_and_socket()
+    assert {r.target for r in shared.runs} == {"l", "s"}
+    assert _together_mm(shared) >= 3000
+    heavy = _light_and_socket(3000)
+    assert _together_mm(heavy) < 500

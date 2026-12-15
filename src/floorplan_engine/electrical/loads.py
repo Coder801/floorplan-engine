@@ -399,6 +399,16 @@ def _kind(points: Sequence[ElectricalPoint], loads: Sequence[Load], section: flo
     return Kind.SOCKETS
 
 
+def heavy_groups(elec: Electrical) -> frozenset[str]:
+    """Groups with a heavy load (from HEAVY_W: a hob, an oven, a boiler…): their lines go on
+    their own, not in a stack with other cables (decision 2026-12-14, docs/mounting.md)."""
+    return frozenset(
+        p.group
+        for p in elec.points
+        if p.group and (ld := point_load(p, p.room, "ru")) is not None and ld.heavy
+    )
+
+
 def group_kind(elec: Electrical, group: str) -> Kind | None:
     """Kind of a model group, as the panel sees the whole group (before splitting into lines);
     None for a low-voltage group, which is not in the panel."""

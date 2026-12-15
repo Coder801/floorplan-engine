@@ -11,8 +11,9 @@
   of other groups and running on the cells of the lines of its own group routed before it on the
   plane (decision 2026-11-28, route_ties.py, _ties_of): the cables of one line lie together and
   make one bundle; the cost of no route changes. Not at any angle. Since 2026-12-10 a line also
-  lies along the lines of other groups of its circuit (route_ties ALONG), except lines to lights
-  (_shares): parallel cables of different groups make one bundle up to the turn;
+  lies along the lines of other groups of its circuit (route_ties ALONG), since 2026-12-14 lines
+  to lights too, except the lines of a group with a heavy load (_shares): parallel cables of
+  different groups make one bundle, stacked on pads (bundles.lane_numbers), on any common piece;
 - a 12 V LED line from the panel is searched with a heavier metre (Link.weight, routing.Router
   weight, decision 2026-11-23): it takes a pass or a turn sooner than a detour; the order of the
   lines is by the cost without the weight, so a 230 V line changes only when it goes into a hole
@@ -68,7 +69,6 @@ from floorplan_engine.electrical.wiring_context import END_ALLOWANCE, Context, L
 from floorplan_engine.electrical.wiring_model import Circuit, JunctionBox, Route, Run
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import WireEdit
-from floorplan_engine.model.schema.electrical import LIGHT_TYPES
 
 # A box on the ceiling (floor) with this many cables or fewer takes them all from one side
 # (decision 2026-11-18, _one_side): they leave it together, straight, for BOX_LEAD_MM
@@ -290,10 +290,10 @@ def _ties_of(ctx: Context, ln: Link, laid: Laid, fixtures: dict[str, Vec], skip:
 
 def _shares(ctx: Context, ln: Link) -> bool:
     """The line lies along the lines of other groups of its circuit and they along it (decision
-    2026-12-10, route_ties ALONG): every line but one to a light (lamp, sconce, LED output),
-    which goes on its own."""
-    point = ctx.points.get(ln.target)
-    return point is None or point.type not in LIGHT_TYPES
+    2026-12-10, route_ties ALONG): lights and sockets of different groups make one stack
+    (decision 2026-12-14, lines to lights too); a line of a group with a heavy load
+    (Context.heavy) goes on its own and draws no other cables."""
+    return ln.group not in ctx.heavy
 
 
 def _source_rank(boxes: Sequence[JunctionBox], sources: set[str]) -> dict[str, int]:

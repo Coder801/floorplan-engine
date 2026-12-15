@@ -88,9 +88,10 @@ from floorplan_engine.electrical.floor_heating import heating_zones
 from floorplan_engine.electrical.frames import POST_PITCH_MM, Place, entries
 from floorplan_engine.electrical.groups import group_key
 from floorplan_engine.electrical.led_supply import led_loads, length_weight
-from floorplan_engine.electrical.loads import LOW_TYPES
+from floorplan_engine.electrical.loads import LOW_TYPES, heavy_groups
 from floorplan_engine.electrical.low_links import led_link, led_sections, low_feeds, low_link
 from floorplan_engine.electrical.master import CONTROL_ID, CONTROL_MARK, master_point
+from floorplan_engine.electrical.mounting_conduits import with_stacks
 from floorplan_engine.electrical.route_bands import ceiling_passes, drillable_walls, free_area
 from floorplan_engine.electrical.sleeves import with_sleeves
 from floorplan_engine.electrical.wet_rooms import wet_exits, wet_note
@@ -175,6 +176,7 @@ def _context(plan: Plan, contours: dict[str, Contour], elec: Electrical) -> Cont
         drillable_walls(rooms),
         ceiling_passes(rooms, plan.ceiling_height),
         {p.id: p for p in elec.points},
+        heavy_groups(elec),
     )
 
 
@@ -270,6 +272,7 @@ def _wiring(
     """The result for the sheets, the estimate and the viewer: the chases with their conduit and
     wall material, the wall passes, the frame entries, the floor heating zones."""
     plan = ctx.plan
+    runs = with_stacks(runs, ctx.heavy, elec.conduit_level)
     height_assumed = "ceiling_height" not in plan.model_fields_set
     wall_dirs = {k: a.wall_dir for k, a in ctx.anchors.items() if a.wall_dir is not None}
     fixed, feeds = light_feeds(elec.points)

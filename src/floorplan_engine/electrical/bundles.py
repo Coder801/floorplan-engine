@@ -6,9 +6,20 @@ on a bundle, the one that leaves it to the left (looking along the bundle) lies 
 along it, so cables leaving the panel already lie in the order of their turns and do not cross.
 Cables that never part (the same way to one drop) keep their order by the way they go, not by
 the axis (decision 2026-11-18, _tie): the later line to the left, so they do not cross at a turn.
+Stacks on the pads (decision 2026-12-14, docs/mounting.md): bare flat power cables (Run.stack)
+lie flat one on another, up to STACK_MAX on one pad. A stack is one lane: in the order of the
+lanes above (the order the cables leave the bundle), each stackable cable goes into the lane of
+the cables just before it across the bundle if they are all stackable and fewer than STACK_MAX
+of them lie there anywhere along it, else into the next lane (lane_numbers, _stacked). The
+order is taken from the end where the route with the least number lies, so a stack keeps its
+cables through a turn. So neighbours lie together, a cable that may not stack (in conduit,
+heavy, low voltage, no sizes) takes a lane of its own and breaks the stack, and a fourth cable
+starts the next stack beside, at the same fixing spot. A Bundle piece lists its stacks
+(stacks): the cables of a lane there.
 Pure geometry, shared by the wiring drawing (lanes, length labels), the box placement
 (box_spots.clear_boxes: a box keeps off the lanes of other lines), the fixings
-(electrical/mounting.plan_fixings: the clips of a bundle go in one line) and the 3D scene."""
+(electrical/mounting.plan_fixings: the clips of a bundle go in one line, a pad per stack) and
+the 3D scene."""
 
 from __future__ import annotations
 
@@ -16,7 +27,7 @@ import functools
 import itertools
 import math
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from shapely.geometry import LineString, Point
@@ -30,6 +41,7 @@ from floorplan_engine.model.scale import sheet
 _TOL = 1.0  # model mm: points on one line
 LANE_MM = 0.7  # cable lane step on the sheet (decision 2026-10-24)
 BAND_MM = 14.0  # a bundle is no wider than this on the sheet: a big bundle gets a smaller step
+STACK_MAX = 3  # flat cables lying one on another on one pad (decision 2026-12-14)
 WALL_CLEAR_MM = 0.4  # from the outermost bundle line to a wall on the sheet
 _SAMPLES = (0.1, 0.3, 0.5, 0.7, 0.9)  # where to measure room to walls, fractions
 
@@ -57,6 +69,8 @@ class Bundle:
     hi: float
     runs: tuple[int, ...]
     band: tuple[float, float]  # offsets of the outermost lanes, model mm
+    # The cables of each lane here, in lane order: a stack on one pad, or one cable (STACK_MAX)
+    stacks: tuple[tuple[int, ...], ...] = ()
 
     @property
     def length(self) -> float:
@@ -83,8 +97,14 @@ def by_line(segs: Iterable[Segment]) -> dict[tuple[str, float], list[Segment]]:
     return lines
 
 
-def bundles(segs: Sequence[Segment], offsets: dict[tuple[int, int], float]) -> list[Bundle]:
-    """Line pieces with a constant set of cables: cut points are the piece ends."""
+def bundles(
+    segs: Sequence[Segment],
+    offsets: Mapping[tuple[int, int], float],
+    numbers: Mapping[tuple[int, int], int] | None = None,
+) -> list[Bundle]:
+    """Line pieces with a constant set of cables: cut points are the piece ends. numbers are the
+    lanes of the pieces (lane_numbers): the cables of one lane are a stack; without them every
+    cable is a stack of its own."""
     out: list[Bundle] = []
     for (axis, fixed), line in by_line(segs).items():
         cuts = sorted({c for s in line for c in (s.lo, s.hi)})
@@ -94,8 +114,24 @@ def bundles(segs: Sequence[Segment], offsets: dict[tuple[int, int], float]) -> l
                 continue
             shifts = [offsets.get((s.run, s.index), 0.0) for s in here]
             runs = tuple(sorted({s.run for s in here}))
-            out.append(Bundle(axis, fixed, lo, hi, runs, (min(shifts), max(shifts))))
+            out.append(
+                Bundle(
+                    axis, fixed, lo, hi, runs, (min(shifts), max(shifts)), _stacks(here, numbers)
+                )
+            )
     return out
+
+
+def _stacks(
+    here: Sequence[Segment], numbers: Mapping[tuple[int, int], int] | None
+) -> tuple[tuple[int, ...], ...]:
+    """The cables of a bundle piece by lane, in lane order (a lane: a stack)."""
+    if numbers is None:
+        return tuple((r,) for r in sorted({s.run for s in here}))
+    by_lane: dict[int, set[int]] = defaultdict(set)
+    for s in here:
+        by_lane[numbers.get((s.run, s.index), 0)].add(s.run)
+    return tuple(tuple(sorted(by_lane[n])) for n in sorted(by_lane))
 
 
 def lane_paths(
@@ -108,16 +144,26 @@ def lane_paths(
     plane_bundles: list[Bundle] = []
     for route in ("ceiling", "floor"):
         idx = [k for k, r in enumerate(runs) if r.route == route]
-        segs = segments([runs[k].path for k in idx])
+        local = [runs[k].path for k in idx]
+        segs = segments(local)
         margin = max(sheet(WALL_CLEAR_MM), CLEARANCE)  # bundle also stays CLEARANCE from walls
         room = clearance(free, margin) if free is not None else None
-        offsets = lanes(segs, sheet(LANE_MM), sheet(BAND_MM), room, [runs[k].path for k in idx])
+        numbers = lane_numbers(segs, local, {j for j, k in enumerate(idx) if runs[k].stack})
+        offsets = lanes(segs, sheet(LANE_MM), sheet(BAND_MM), room, local, numbers)
         for j, k in enumerate(idx):
             path = runs[k].path
             paths[k] = offset_path(path, [offsets.get((j, i), 0.0) for i in range(len(path) - 1)])
         plane_bundles += [
-            Bundle(b.axis, b.fixed, b.lo, b.hi, tuple(idx[j] for j in b.runs), b.band)
-            for b in bundles(segs, offsets)
+            Bundle(
+                b.axis,
+                b.fixed,
+                b.lo,
+                b.hi,
+                tuple(idx[j] for j in b.runs),
+                b.band,
+                tuple(tuple(idx[j] for j in st) for st in b.stacks),
+            )
+            for b in bundles(segs, offsets, numbers)
         ]
     return paths, plane_bundles
 
@@ -158,18 +204,25 @@ def lanes(
     band: float,
     room: Room | None = None,
     paths: Sequence[Sequence[Vec]] | None = None,
+    numbers: Mapping[tuple[int, int], int] | None = None,
 ) -> dict[tuple[int, int], float]:
     """Offset of each piece from the line: (route, piece) → model mm, along +y for horizontal and
     +x for vertical. Lanes are computed per group of overlapping pieces of a line: overlapping
-    ones go in different lanes, step pitch, the whole group no wider than band. With paths (the
-    routes the pieces are of) the lanes keep the order the cables need where they leave the
-    bundle (side); without them, the first free lane. room is the space to walls: the bundle is
-    symmetric about the line, but next to a wall it shifts away; if there is less space than the
-    bundle needs, the step shrinks and the bundle takes the full width."""
+    ones go in different lanes (but the cables of a stack, numbers), step pitch, the whole group
+    no wider than band. With paths (the routes the pieces are of) the lanes keep the order the
+    cables need where they leave the bundle (side); without them, the first free lane; numbers,
+    if given, are the lanes already found (lane_numbers). room is the space to walls: the bundle
+    is symmetric about the line, but next to a wall it shifts away; if there is less space than
+    the bundle needs, the step shrinks and the bundle takes the full width."""
     out: dict[tuple[int, int], float] = {}
     for line in by_line(segs).values():
         for cluster in _overlapping(line):
-            lane_of = _ordered(cluster, paths) if paths is not None else _first_free(cluster)
+            if numbers is not None:
+                lane_of = {(s.run, s.index): numbers[(s.run, s.index)] for s in cluster}
+            elif paths is not None:
+                lane_of = _ordered(cluster, paths)
+            else:
+                lane_of = _first_free(cluster)
             count = max(lane_of.values()) + 1
             if count == 1:
                 for key in lane_of:
@@ -192,6 +245,66 @@ def lanes(
     return out
 
 
+def lane_numbers(
+    segs: Sequence[Segment], paths: Sequence[Sequence[Vec]], stack: Collection[int] = ()
+) -> dict[tuple[int, int], int]:
+    """Lane of each piece, (route, piece) → number within its group of overlapping pieces of a
+    line (from 0 on the − side): in the order the cables leave the bundle (_ordered); the lanes
+    of routes in stack (Run.stack) hold stacks of up to STACK_MAX (_stacked)."""
+    out: dict[tuple[int, int], int] = {}
+    for line in by_line(segs).values():
+        for cluster in _overlapping(line):
+            out |= _ordered(cluster, paths, stack)
+    return out
+
+
+def _stacked(order: Sequence[Segment], stack: Collection[int]) -> dict[tuple[int, int], int] | None:
+    """Lanes with stacks (decision 2026-12-14), order is the pieces from − to + across the bundle
+    (_ordered): each piece goes into the lane of the pieces before it that it overlaps if they
+    are all of routes in stack (Run.stack), so is it, and fewer than STACK_MAX of them overlap
+    it at any spot; else one lane past them. The pieces are taken from the end of the order
+    where the route with the least number lies (the first and the last piece compared): the end
+    does not depend on the direction of the axis, so a stack keeps its cables through a turn.
+    None if no route of the pieces may stack."""
+    if not any(s.run in stack for s in order):
+        return None
+    flip = order[-1].run < order[0].run
+    seq = list(reversed(order)) if flip else list(order)
+    lane_of: dict[tuple[int, int], int] = {}
+    for n, s in enumerate(seq):
+        over = [t for t in seq[:n] if min(s.hi, t.hi) - max(s.lo, t.lo) > _TOL]
+        if not over:
+            lane_of[(s.run, s.index)] = 0
+            continue
+        top = max(lane_of[(t.run, t.index)] for t in over)
+        mates = [t for t in over if lane_of[(t.run, t.index)] == top]
+        joins = (
+            s.run in stack
+            and all(t.run in stack and t.run != s.run for t in mates)
+            and _depth(mates, s.lo, s.hi) < STACK_MAX
+        )
+        lane_of[(s.run, s.index)] = top if joins else top + 1
+    if flip:  # back from − to +
+        last = max(lane_of.values())
+        lane_of = {key: last - n for key, n in lane_of.items()}
+    return lane_of
+
+
+def _depth(pieces: Sequence[Segment], lo: float, hi: float) -> int:
+    """The most pieces lying over one spot of lo..hi (touching ends do not count)."""
+    events = sorted(
+        (x, d)
+        for s in pieces
+        for x, d in ((max(s.lo, lo), 1), (min(s.hi, hi), -1))
+        if min(s.hi, hi) - max(s.lo, lo) > _TOL
+    )  # at one spot an end (−1) comes before a start (+1): touching pieces do not overlap
+    most = here = 0
+    for _, d in events:
+        here += d
+        most = max(most, here)
+    return most
+
+
 def _first_free(cluster: Sequence[Segment]) -> dict[tuple[int, int], int]:
     """Interval colouring: each piece in the first lane free at its start."""
     ends: list[float] = []  # end of the last piece in each lane
@@ -208,11 +321,11 @@ def _first_free(cluster: Sequence[Segment]) -> dict[tuple[int, int], int]:
 
 
 def _ordered(
-    cluster: Sequence[Segment], paths: Sequence[Sequence[Vec]]
+    cluster: Sequence[Segment], paths: Sequence[Sequence[Vec]], stack: Collection[int] = ()
 ) -> dict[tuple[int, int], int]:
     """Lanes in the order the cables leave the bundle, from − to + across it: each piece goes one
     lane past the pieces before it that it overlaps, so pieces that do not overlap may share a
-    lane and overlapping ones keep their order."""
+    lane and overlapping ones keep their order; the routes in stack lie in stacks (_stacked)."""
 
     def cmp(a: Segment, b: Segment) -> int:
         lo, hi = max(a.lo, b.lo), min(a.hi, b.hi)
@@ -221,6 +334,9 @@ def _ordered(
         return side(paths, a, b, lo, hi) or _tie(paths, a, b)
 
     order = sorted(cluster, key=functools.cmp_to_key(cmp))
+    stacked = _stacked(order, stack)
+    if stacked is not None:
+        return stacked
     lane_of: dict[tuple[int, int], int] = {}
     for n, s in enumerate(order):
         under = [

@@ -813,3 +813,14 @@ def test_split_weighted_by_lines() -> None:
     assert sorted(sorted(z) for z in zones) == [[0, 1], [2, 3]]
     assert split_weighted(pts, [1, 1, 1, 1], 7) == [[0, 1, 2, 3]]
     assert split_weighted(pts[:1], [9], 7) == [[0]]  # too heavy: the caller splits it
+
+
+def test_bare_flat_power_cables_may_stack() -> None:
+    """Decision 2026-12-14: lights and sockets on a bare ceiling may lie in a stack (Run.stack),
+    internet does not; in conduit on the ceiling nothing stacks."""
+    plan = make_plan(RECT, [DOOR])
+    w = wiring_of(plan, base_elec())
+    assert {r.circuit for r in w.runs if r.stack} == {"power"}
+    assert any(r.stack for r in w.runs) and not any(r.stack for r in w.runs if r.target == "d1")
+    piped = wiring_of(plan, base_elec().model_copy(update={"conduit": "ceiling"}))
+    assert not any(r.stack for r in piped.runs)

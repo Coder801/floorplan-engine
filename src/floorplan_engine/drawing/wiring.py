@@ -11,8 +11,11 @@ if the space between walls is less than the bundle needs (clearance). A line is 
 pieces where the set of cables does not change (bundles); each piece gets one label on the
 bundle, in a frame with a white background over the cables (beside the bundle if no spot on it
 is free), in the wiring ink: piece length in m,
-and the number of cables if more than one: "L2,0 ×3". The label is tagged wire_len with the
-lines of its bundle: the viewer shows it only while one of them is selected.
+and the number of cables if more than one: "L2,0 ×3". A stack of flat cables on one pad
+(decision 2026-12-14, bundles.lane_numbers) lies in one lane, so it is drawn as one line; where
+the piece has a stack and more than one lane, the label gives the cables of each lane, "L2,0 ×5
+(3+2)". The label is tagged wire_len with the lines of its bundle: the viewer shows it only while
+one of them is selected.
 At a wall point there is a drop "↓h1,9", at the panel a rise "↑h1,0"; floor routes (own
 layer, dash-dot) are the other way round: a rise from the floor to the point "↑h0,3", a drop
 at the panel "↓h1,7". Bundles are computed separately for ceiling and floor. A turn is drawn
@@ -56,7 +59,7 @@ from floorplan_engine.drawing.wire_style import LW_BOX, SOLID, run_look
 from floorplan_engine.drawing.wiring_marks import draw_marks
 from floorplan_engine.electrical.anchors import SYMBOL_DEPTH, symbol_key
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_center, box_square
-from floorplan_engine.electrical.bundles import Bundle, lane_paths
+from floorplan_engine.electrical.bundles import STACK_MAX, Bundle, lane_paths
 from floorplan_engine.electrical.chases import CHASE_CABLES, CHASE_SHARE
 from floorplan_engine.electrical.colors import group_families
 from floorplan_engine.electrical.panel import OTHER_LINE, LineClass
@@ -228,7 +231,7 @@ def _draw_bundle_lengths(
     layer of the bundle's first line, in the wiring ink."""
     for bundle in plane_bundles:
         runs = [wiring.runs[k] for k in bundle.runs]
-        text = length_label(bundle.length, len(runs))
+        text = length_label(bundle.length, len(runs), [len(st) for st in bundle.stacks])
         placed = labels.place_bundle(text, bundle)
         if placed is None:
             continue
@@ -479,9 +482,14 @@ def _readable(direction: Vec) -> Vec:
     return direction
 
 
-def length_label(mm: float, cables: int) -> str:
-    """Bundle piece label: "L1,4" is the length in m; "×3" is the cable count if more than one."""
-    return f"{LENGTH}{_m(mm)}" + (f" ×{cables}" if cables > 1 else "")
+def length_label(mm: float, cables: int, stacks: Sequence[int] = ()) -> str:
+    """Bundle piece label: "L1,4" is the length in m; "×3" is the cable count if more than one;
+    "(3+2)" the cables of each lane across the bundle when a stack of two or more lies on one pad
+    (decision 2026-12-14, bundles.STACK_MAX): a stack is drawn as one line."""
+    out = f"{LENGTH}{_m(mm)}" + (f" ×{cables}" if cables > 1 else "")
+    if len(stacks) > 1 and max(stacks) > 1:
+        out += " (" + "+".join(str(n) for n in stacks) + ")"
+    return out
 
 
 def _m(mm: float) -> str:
@@ -496,6 +504,8 @@ def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
         tr("wiring_lengths_note", language),
         tr("wiring_drops_note", language),
     ]
+    if any(r.stack for r in wiring.runs):
+        notes.append(tr("wiring_stacks_note", language, n=STACK_MAX))
     if any(r.route == "floor" for r in wiring.runs):
         notes += [tr("wiring_floor_note", language), tr("wiring_floor_arrows", language)]
     if wiring.before_plaster:

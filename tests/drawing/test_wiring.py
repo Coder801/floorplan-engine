@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -12,7 +13,9 @@ from floorplan_engine.drawing.wiring import (
     _to_walls,
     _unit,
     lay_out,
+    length_label,
     turned,
+    wiring_notes,
 )
 from floorplan_engine.electrical.bundles import Bundle, Segment, segments
 from floorplan_engine.electrical.wiring_model import Run, Wiring
@@ -178,3 +181,20 @@ def test_route_areas_split_lighting_from_the_rest() -> None:
     rest = route_areas(wiring, classes, light=False)
     assert len(light) == 1 and abs(light[0].centroid.y) < 1e-6
     assert len(rest) == 1 and abs(rest[0].centroid.y - 500) < 1e-6
+
+
+def test_length_label_gives_the_stacks() -> None:
+    """Decision 2026-12-14: a stack is drawn as one line, the label tells the lanes apart."""
+    assert length_label(2000.0, 1) == "L2,0"
+    assert length_label(2000.0, 3, [3]) == "L2,0 ×3"  # one stack: one line, ×3
+    assert length_label(2000.0, 5, [3, 2]) == "L2,0 ×5 (3+2)"
+    assert length_label(2000.0, 2, [1, 1]) == "L2,0 ×2"  # no stack: lanes as before
+
+
+def test_notes_explain_the_stacks_only_with_stacks() -> None:
+    run = Run("w1", "QF1", "3x1.5", False, "board", "p", (Vec(0, 0), Vec(1000, 0)), 1000.0, 0.0,
+              0.0, 0.0)  # fmt: skip
+    plain = Wiring(2700.0, False, (), (run,))
+    stacked = Wiring(2700.0, False, (), (replace(run, stack=True),))
+    assert not any("(3+2)" in n for n in wiring_notes(plain, "ru"))
+    assert any("(3+2)" in n and "3 плоских" in n for n in wiring_notes(stacked, "ru"))

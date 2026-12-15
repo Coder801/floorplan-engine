@@ -6,7 +6,15 @@ import itertools
 
 from shapely.geometry import LineString
 
-from floorplan_engine.electrical.bundles import lanes, offset_path, segments, side
+from floorplan_engine.electrical.bundles import (
+    STACK_MAX,
+    bundles,
+    lane_numbers,
+    lanes,
+    offset_path,
+    segments,
+    side,
+)
 from floorplan_engine.model.geometry import Vec
 
 
@@ -60,3 +68,52 @@ def test_side_by_where_routes_part() -> None:
     assert side([right, left], vs[0], vs[2], 0.0, 1000.0) == 1
     same = segments([on, on])
     assert side([on, on], same[0], same[1], 0.0, 3000.0) == 0  # never part
+
+
+def _five_from_the_panel() -> list[list[Vec]]:
+    """Five cables along one line to x = 6000, leaving it upward one by one at 1000…5000."""
+    return [
+        [Vec(0, 0), Vec(float(x), 0), Vec(float(x), 1000)] for x in (1000, 2000, 3000, 4000, 5000)
+    ]
+
+
+def test_stack_up_to_three_and_the_next_beside() -> None:
+    """Decision 2026-12-14: stackable cables lie up to STACK_MAX in one lane (one pad), in the
+    order they leave the bundle; a fourth starts the next stack beside, at the same spot."""
+    paths = _five_from_the_panel()
+    segs = segments(paths)
+    numbers = lane_numbers(segs, paths, set(range(5)))
+    pieces = bundles(segs, {}, numbers)
+    first = min(pieces, key=lambda b: b.lo)  # all five
+    assert len(first.runs) == 5 and sorted(len(s) for s in first.stacks) == [2, STACK_MAX]
+    # Neighbours across the bundle stack, the full stack from the end of the least route
+    assert set(first.stacks) == {(0, 1, 2), (3, 4)}
+    # Where cables have left, the rest stay in their stacks: never more than STACK_MAX per lane
+    assert all(len(s) <= STACK_MAX for b in pieces for s in b.stacks)
+    # Deterministic
+    assert lane_numbers(segs, paths, set(range(5))) == numbers
+
+
+def test_a_cable_that_may_not_stack_has_a_lane_and_breaks_the_stack() -> None:
+    """A heavy or conduit cable (not in stack) lies alone in its lane; without stack every cable
+    has a lane, as before."""
+    paths = _five_from_the_panel()
+    segs = segments(paths)
+    numbers = lane_numbers(segs, paths, {0, 1, 3, 4})  # 2 — a heavy line
+    first = min(bundles(segs, {}, numbers), key=lambda b: b.lo)
+    assert (2,) in first.stacks
+    assert all(len(s) == 1 or 2 not in s for s in first.stacks)
+    plain = min(bundles(segs, {}, lane_numbers(segs, paths)), key=lambda b: b.lo)
+    assert len(plain.stacks) == 5
+
+
+def test_a_stack_is_drawn_as_one_lane() -> None:
+    """The cables of a stack have one offset on the sheet: one band."""
+    paths = _five_from_the_panel()
+    segs = segments(paths)
+    numbers = lane_numbers(segs, paths, set(range(5)))
+    off = lanes(segs, 30.0, 1000.0, None, paths, numbers)
+    first = min(bundles(segs, off, numbers), key=lambda b: b.lo)
+    by_stack = [{off[(k, 0)] for k in st} for st in first.stacks]
+    assert all(len(v) == 1 for v in by_stack)
+    assert first.band == (-15.0, 15.0)  # two lanes, one step apart

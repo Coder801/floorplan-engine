@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, replace
 
 from floorplan_engine.electrical.bundles import bundles, segments
 from floorplan_engine.electrical.chases import source_rises
@@ -45,6 +45,28 @@ def cable_section(mark: str) -> float | None:
     """Conductor cross-section of a cable type, mm² ("3x2.5" → 2.5); None if unreadable."""
     m = re.search(r"[x×]\s*([\d.,]+)", mark)
     return float(m.group(1).replace(",", ".")) if m else None
+
+
+def stackable(run: Run, heavy: Collection[str], conduit: Conduit) -> bool:
+    """The line's cable may lie in a stack on the pads of its plan route (decision 2026-12-14,
+    docs/mounting.md): a flat cable with studio sizes (FLAT_CABLE) laid bare — on the ceiling
+    with no conduit there (on the floor always in conduit: one cable per conduit) — of a power
+    line (Run.lay: lights, sockets, 12 V LED) whose group has no heavy load (loads.heavy_groups).
+    """
+    section = cable_section(run.mark)
+    return (
+        run.route == "ceiling"
+        and conduit == "none"
+        and run.lay == "power"
+        and run.group not in heavy
+        and section is not None
+        and section in FLAT_CABLE
+    )
+
+
+def with_stacks(runs: Sequence[Run], heavy: Collection[str], conduit: Conduit) -> list[Run]:
+    """The lines with Run.stack set (stackable)."""
+    return [replace(r, stack=stackable(r, heavy, conduit)) for r in runs]
 
 
 def conduit_diameter(mark: str) -> int:

@@ -85,12 +85,12 @@ def test_a_parallel_line_of_another_group_of_the_circuit_attracts() -> None:
 @pytest.mark.parametrize(
     ("lay", "share", "own_share"),
     [
-        ("power", False, True),  # the laid line goes to a light
-        ("power", True, False),  # the routed line goes to a light
+        ("power", False, True),  # the laid line is of a heavy group (decision 2026-12-14)
+        ("power", True, False),  # the routed line is of a heavy group
         ("low", True, True),  # another circuit
     ],
 )
-def test_a_light_line_or_another_circuit_does_not_attract(
+def test_a_heavy_line_or_another_circuit_does_not_attract(
     lay: str, share: bool, own_share: bool
 ) -> None:
     router = Router(ROOM, SOURCE)

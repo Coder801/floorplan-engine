@@ -155,6 +155,9 @@ class Context:
     walls: Sequence[Polygon] = ()  # drillable walls (route_bands.drillable_walls)
     passes: Sequence[Polygon] = ()  # openings lower than the ceiling (route_bands.ceiling_passes)
     points: dict[str, ElectricalPoint] = field(default_factory=dict)
+    # Groups with a heavy load (loads.heavy_groups): their lines do not lie in a stack and draw
+    # no other cables along them (decision 2026-12-14, wiring_routes._shares)
+    heavy: frozenset[str] = frozenset()
     # Routers from the panel and the cabinet by plane, without ready holes (from_source)
     routers: dict[tuple[str, Route], Router] = field(default_factory=dict, repr=False)
 

@@ -4,6 +4,9 @@ lines the radii of the inner and the outer line are signed, "R70–95" (bundle_r
 line is the reference, each next one a cable width farther out); a single line, its radius,
 "R70". On the ceiling view and on the wiring sheet a turn is drawn round with that radius
 (lane_turns, rounded; decision 2026-11-17): the routes are square, the cable is not bent at 90°.
+A stack of flat cables on one pad (decision 2026-12-14, bundles.lane_numbers) lies one on
+another, so it turns as one cable: one radius (the largest of its cables), its width across the
+bundle the widest of them (_lanes).
 """
 
 from __future__ import annotations
@@ -59,8 +62,8 @@ def _direction(v: Vec) -> tuple[float, float]:
 
 @dataclass(frozen=True)
 class Bend:
-    """A bundle turn: the corner in the model, the inside direction, its lines inner first with
-    their radii, mm."""
+    """A bundle turn: the corner in the model, the inside direction, its lines inner first and
+    the radius of each lane, inner first, mm (a stack of cables is one lane, one radius)."""
 
     at: Vec
     inside: Vec
@@ -122,8 +125,9 @@ def bundle_bends(
     conduit: Conduit,
     norms: MountingNorms = PRACTICE,
 ) -> list[Bend]:
-    """Turns of the plan routes taken by two or more lines with known sizes; the inner one is
-    the one drawn nearest the inside of the corner (paths: lanes, wiring.lay_out)."""
+    """Turns of the plan routes taken by two or more lanes (cables or stacks) with known sizes;
+    the inner one is the one drawn nearest the inside of the corner (paths: lanes,
+    wiring.lay_out)."""
     return [b for b in lane_turns(wiring, paths, conduit, norms).bends if len(b.radii) > 1]
 
 
@@ -155,9 +159,9 @@ def lane_turns(
         sized = _sized(wiring, paths, corner, inside, members, conduit, norms)
         if not sized:
             continue
-        sizes = [t[2] for t in sized]
-        radii = bundle_radii(sizes)
-        if len(sized) > 1 or _real_turn(wiring, sized[0][3], sized[0][4], radii[0]):
+        stacks = _lanes(wiring, sized)
+        radii = bundle_radii([_stack_size([t[2] for t in st]) for st in stacks])
+        if len(stacks) > 1 or _real_turn(wiring, sized[0][3], sized[0][4], radii[0]):
             bends.append(Bend(corner, inside, tuple(t[1] for t in sized), tuple(radii)))
         # The reference line: its lane turns at its radius around the centre on the bisector;
         # the other lanes of the turn are drawn around the same centre
@@ -172,6 +176,34 @@ def lane_turns(
             if r > _DIR_TOL:
                 fillets[(k, i)] = r
     return Turns(bends, fillets)
+
+
+_STACK_TOL = 1e-6  # model mm: the cables of a stack are drawn in one lane, at one depth
+
+
+def _lanes(
+    wiring: Wiring, sized: Sequence[tuple[float, str, BendSize, int, int]]
+) -> list[list[tuple[float, str, BendSize, int, int]]]:
+    """The sized lines of a turn by lane, inner first: stacked cables (Run.stack) drawn at one
+    depth (one lane, bundles.lane_numbers) are one lane."""
+    out: list[list[tuple[float, str, BendSize, int, int]]] = []
+    for t in sized:
+        last = out[-1][-1] if out else None
+        if (
+            last is not None
+            and abs(t[0] - last[0]) <= _STACK_TOL
+            and wiring.runs[t[3]].stack
+            and wiring.runs[last[3]].stack
+        ):
+            out[-1].append(t)
+        else:
+            out.append([t])
+    return out
+
+
+def _stack_size(sizes: Sequence[BendSize]) -> BendSize:
+    """A stack turns as one cable: as wide as its widest, at the largest of their radii."""
+    return BendSize(max(s.width for s in sizes), max(s.radius for s in sizes))
 
 
 def _real_turn(wiring: Wiring, k: int, i: int, radius: float) -> bool:
