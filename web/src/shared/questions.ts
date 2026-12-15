@@ -109,7 +109,10 @@ export function shownOn(q: Question, stages: string[]): { stage: string; key: st
 
 // What survives closing the panel: typed answers and the open question; with threads (the database
 // viewer) — the open thread and the audience tab, replies in drafts under "thread:<id>"
+// The client's dialog (widgets/ClientFeed) keeps its session here: started or put off, the threads
+// put off by "ask later" and those answered in this session (shared/feed.ts, DialogSession)
 export interface QuestionsMemory {
   drafts: Record<string, string>; expanded?: string | null; closedShown?: boolean;
   thread?: string | null; tab?: string;
+  dialog?: { started?: "yes" | "later"; later?: string[]; answered?: string[] };
 }

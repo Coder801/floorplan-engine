@@ -102,6 +102,7 @@ export const en: Messages = {
     changes: "What changed in the model",
     roles: { owner: "owner", designer: "designer", superuser: "Shtroba", installer: "installer", client: "client", client_code: "client", viewer: "viewer" },
     readOnly: "View only.", options: "Answer options", you: "you",
+    general: "Message to the studio", generalFrom: "Message from {{who}}",
   },
   // Notes on sheets (docs/notes-mode.md): the mode, the composer, the list, the redraw
   notes: {
@@ -128,6 +129,32 @@ export const en: Messages = {
     replyHint: "The studio accepts the note, and the AI edits the drawing.",
     replyHintStudio: "Accept the note or the author's reply — the AI edits the model; the drawing is redrawn with “Redraw the drawing”.",
     readOnly: "View only: notes are left by the studio, the client and the installer.",
+  },
+  // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
+  // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
+  feed: {
+    assistant: "Assistant", you: "You", typing: "The assistant is typing…", progress: "{{n}} of {{total}}",
+    say: {
+      greet: "The studio has {{questions}} about your project, it takes {{time}}. Shall we start?",
+      later: "All right, the questions will wait. Press “Start” when it suits you.",
+      ask: "{{text}}", askAgain: "You answered: “{{quote}}” — that was not enough. {{text}}",
+      ack: "Thank you!",
+      relay: "The studio asks: “{{text}}”", relayNote: "The studio asks about note #{{n}}: “{{text}}”",
+      relayGeneral: "The studio replied: “{{text}}”",
+      done: "All questions are answered. I will write when the studio replies.",
+      none: "No questions from the studio yet. I will write when there are some.",
+    },
+    questions_one: "{{count}} question", questions_few: "{{count}} questions", questions_many: "{{count}} questions", questions_other: "{{count}} questions",
+    timeShort: "less than a minute", timeFew: "a couple of minutes", timeLong: "about five minutes",
+    start: "Start", startSay: "Let's start", postpone: "Later", askLater: "Ask me later",
+    status: {
+      sent: "sent to the studio", checking: "the studio is checking", applied: "shows after the redraw",
+      resolved: "in the drawing", superseded: "needs more detail", closed: "closed by the studio",
+    },
+    note: "Note #{{n}}", now: "In the drawing now: {{value}}", keep: "Keep {{value}}", dontKnow: "Not sure, you decide",
+    value: "Your answer, {{unit}}", options: "Answer options", show: "Show on the drawing",
+    earlier: "Show earlier: {{n}}", showEarlier: "Show earlier",
+    message: "Your answer", generalMessage: "Message to the studio", send: "Send",
   },
   drawer: {
     questions: "Questions", notes: "Notes", sources: "Sources", project: "Project",

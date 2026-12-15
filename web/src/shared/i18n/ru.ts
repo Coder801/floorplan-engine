@@ -102,6 +102,7 @@ export const ru = {
     changes: "Что изменилось в модели",
     roles: { owner: "владелец", designer: "проектировщик", superuser: "Shtroba", installer: "монтажник", client: "заказчик", client_code: "заказчик", viewer: "просмотр" },
     readOnly: "Только просмотр.", options: "Варианты ответа", you: "вы",
+    general: "Сообщение студии", generalFrom: "Сообщение от {{who}}",
   },
   // Notes on sheets (docs/notes-mode.md): the mode, the composer, the list, the redraw
   notes: {
@@ -128,6 +129,32 @@ export const ru = {
     replyHint: "Студия примет заметку, и ИИ поправит чертёж.",
     replyHintStudio: "Примите заметку или ответ автора — ИИ поправит модель; чертёж перерисуется по кнопке «Перерисовать чертёж».",
     readOnly: "Только просмотр: заметки оставляют студия, заказчик и монтажник.",
+  },
+  // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
+  // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
+  feed: {
+    assistant: "Ассистент", you: "Вы", typing: "Ассистент печатает…", progress: "{{n}} из {{total}}",
+    say: {
+      greet: "По вашему проекту у студии {{questions}}, это {{time}}. Начнём?",
+      later: "Хорошо, вопросы подождут. Нажмите «Начать», когда будет удобно.",
+      ask: "{{text}}", askAgain: "Вы ответили: «{{quote}}» — этого не хватило. {{text}}",
+      ack: "Спасибо!",
+      relay: "Студия уточняет: «{{text}}»", relayNote: "Студия уточняет по заметке №{{n}}: «{{text}}»",
+      relayGeneral: "Студия ответила: «{{text}}»",
+      done: "Все вопросы отвечены. Напишу, когда студия ответит.",
+      none: "Вопросов от студии пока нет. Напишу, когда они появятся.",
+    },
+    questions_one: "{{count}} вопрос", questions_few: "{{count}} вопроса", questions_many: "{{count}} вопросов", questions_other: "{{count}} вопроса",
+    timeShort: "меньше минуты", timeFew: "пара минут", timeLong: "минут пять",
+    start: "Начать", startSay: "Начнём", postpone: "Позже", askLater: "Спрошу позже",
+    status: {
+      sent: "передано студии", checking: "студия проверяет", applied: "появится после перерисовки",
+      resolved: "учтено в чертеже", superseded: "нужно уточнить", closed: "закрыто студией",
+    },
+    note: "Заметка №{{n}}", now: "В чертеже сейчас: {{value}}", keep: "Оставить {{value}}", dontKnow: "Не знаю, решите вы",
+    value: "Ваш ответ, {{unit}}", options: "Варианты ответа", show: "Показать на чертеже",
+    earlier: "Показать раньше: {{n}}", showEarlier: "Показать раньше",
+    message: "Ваш ответ", generalMessage: "Сообщение студии", send: "Отправить",
   },
   drawer: {
     questions: "Вопросы", notes: "Заметки", sources: "Исходники", project: "Проект",

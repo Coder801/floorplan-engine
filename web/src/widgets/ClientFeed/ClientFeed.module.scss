@@ -1,0 +1,87 @@
+// The client's chat with the assistant: plain bubbles, no cards. The assistant on the left on a
+// soft fill with no border, one small avatar per run; the client on the right on the accent fill;
+// runs of one side sit close, between runs — more air. Small grey labels: the time on the last
+// bubble of a run, the status of the latest answer. The head and the dock (chips and the input)
+// stick to the top and the bottom of the panel body (12px padding: they cover it as it scrolls).
+// Corners are stepped like every control (pixel-corners), not rounded
+
+@use "@/shared/styles/mixins" as *;
+
+.chat { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 100%; }
+.failed { display: grid; gap: var(--space-2); justify-items: start; }
+
+.head {
+  position: sticky; top: calc(-1 * var(--space-3)); z-index: 3; background: var(--panel);
+  margin: calc(-1 * var(--space-3)) 0 0; padding: var(--space-3) 0 var(--space-2);
+  display: flex; align-items: baseline; gap: var(--space-2);
+}
+.title { @include type(subheading); }
+.progress { @include type(small); color: var(--muted); }
+
+.older { align-self: center; min-height: 44px; @include type(small); }
+
+.log { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding-bottom: var(--space-2); }
+.day { @include type(small); align-self: center; color: var(--muted); }
+
+.group { display: flex; gap: var(--space-2); align-items: flex-end; min-width: 0; }
+.left { justify-content: flex-start; }
+.right { justify-content: flex-end; }
+.stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 85%; }
+.left .stack { align-items: flex-start; }
+.right .stack { align-items: flex-end; }
+
+.avatar {
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; margin-bottom: 18px;
+  background: var(--soft); color: var(--muted); font: 600 12px/1 $mono;
+  @include pixel-corners(1);
+}
+
+.bubble {
+  @include pixel-corners(2);
+  display: grid; gap: 2px; width: fit-content; max-width: 100%; padding: var(--space-2) var(--space-3);
+  background: var(--soft); color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.mine { background: var(--accent); color: var(--accent-text); }
+.sub { @include type(small); opacity: .8; display: flex; align-items: center; gap: var(--space-1); white-space: normal; }
+.pin {
+  display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px;
+  background: var(--note-client); color: var(--note-ink); font: 600 10px/1 $mono;
+}
+// The link to the drawing inside a bubble: small, but a 44px target
+.show {
+  @include type(small); justify-self: start; min-height: 44px; margin: -12px 0 -12px; color: inherit;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.meta { @include type(small); color: var(--muted); padding: 0 2px; }
+
+// "Typing": three marks that pulse (still with reduced motion)
+.dots {
+  display: flex; gap: 4px; align-items: center; min-height: 36px;
+  i { width: 6px; height: 6px; background: var(--muted); animation: blink 1s var(--ease) infinite; }
+  i:nth-child(2) { animation-delay: .15s; }
+  i:nth-child(3) { animation-delay: .3s; }
+  @media (prefers-reduced-motion: reduce) { i { animation: none; } }
+}
+@keyframes blink { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+
+.dock {
+  position: sticky; bottom: calc(-1 * var(--space-3)); z-index: 3; background: var(--panel);
+  margin: 0 0 calc(-1 * var(--space-3)); padding: var(--space-1) 0 var(--space-3); border-top: 1px solid var(--line);
+  display: grid; gap: var(--space-1);
+}
+// Bot keyboard buttons: a small pill inside a 44px target
+.chips { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
+.chip { min-height: 44px; padding: 0; display: grid; place-items: center; }
+.pill {
+  @include type(small); @include pixel-corners(2);
+  display: block; padding: 6px var(--space-3); border: 1px solid var(--line); background: var(--raise); color: var(--text);
+  .chip:hover:not(:disabled) & { border-color: var(--text); }
+}
+.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+.input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }
+.grow textarea { resize: none; min-height: 44px; max-height: 128px; overflow-y: auto; }
+.number { position: relative; }
+.number input { min-height: 44px; padding-right: 44px; }
+.unit { @include type(small); position: absolute; right: var(--space-3); bottom: 0; height: 44px; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+.send { flex: none; }

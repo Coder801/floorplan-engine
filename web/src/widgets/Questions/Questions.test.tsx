@@ -249,6 +249,18 @@ describe("Questions", () => {
       expect(sent.every((s) => s.method === "GET")).toBe(true);
     });
 
+    it("the client talks with the assistant instead of the thread list", async () => {
+      const client = thread({ id: "t2", waiting_for: "client", question: ask({ id: "q1", text: "Какая высота розетки?", kind: "value", unit: "mm", assumption: 2200 }), messages: [] });
+      stubApi({ [`GET ${T}`]: { threads: [client], waiting_for_you: 1 } });
+      const p = withQuestions([question({ audience: "client" })], { id: "p1", work: true, can: { choose_variant: true, answer: true, review: false } });
+      setup(p);
+      expect(await screen.findByText("По вашему проекту у студии 1 вопрос, это меньше минуты. Начнём?")).toBeInTheDocument();
+      expect(screen.queryByRole("tablist")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Начать" }));
+      expect(screen.getByText("Какая высота розетки?")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
+    });
+
     it("a server without threads (404) keeps answers.yaml", async () => {
       stubApi({ [`GET ${T}`]: fail(404, "Not Found") });
       setup(withQuestions([question()], { id: "p1", work: true }));

@@ -1,0 +1,66 @@
+// The client's chat with the assistant in the questions panel of the database viewer (the panel
+// body scrolls; 360 px — a phone, Wide — the desktop panel, 420 px): Client — a short conversation
+// in progress (an answer in the drawing, one with the studio, the current question with its
+// chips); Greeting — the whole history behind "Показать раньше", the greeting with "Начать" /
+// "Позже"; a general message to the studio and its reply; all answered, read only, empty, a server
+// error; dark, English and Ukrainian. The API is a fake in memory (mock.ts): a reply is added and
+// the assistant asks the next question, nothing is sent
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useRef, useState } from "react";
+import type { QuestionsMemory } from "@/shared/questions";
+import type { Project } from "@/shared/types";
+import { ClientFeed } from ".";
+import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi } from "./mock";
+
+const base: Project = {
+  id: "kv42", name: "kv42", title: "Квартира", built: 1, stale: false, stages: [], open_questions: 2, preview: false,
+  can: { choose_variant: true, answer: true, review: false, note: true }, report: { questions: [], issues: [] }, answers: {},
+  artifact: true, dxf: null, files: [], sources: [], model: [], work: true,
+};
+
+type Args = Parameters<typeof ClientFeed>[0];
+
+function Live(args: Args) {
+  const memory = useRef<QuestionsMemory>({ ...args.memory.current });
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  return <ClientFeed {...args} memory={memory} drafts={drafts} onDraft={(k, text) => setDrafts((all) => ({ ...all, [k]: text }))} />;
+}
+
+const meta = {
+  title: "Widgets/ClientFeed",
+  component: ClientFeed,
+  args: {
+    project: base, notes: CLIENT_NOTES, titleOf: () => "Розетка у кровати", stages: ["plan", "electrical"],
+    onShowQuestion: () => {}, onShowNote: () => {}, drafts: {}, onDraft: () => {},
+    memory: { current: { drafts: {} } }, onUnavailable: () => {}, onSettled: () => {}, api: clientThreadsApi(),
+  } as Args,
+  render: (args) => <Live {...args} />,
+  decorators: [(Story, c) => (
+    <div style={{ width: (c.parameters.width as number | undefined) ?? 360, height: 640, overflow: "auto", padding: 12, background: "var(--panel)" }}>
+      <Story />
+    </div>
+  )],
+} satisfies Meta<typeof ClientFeed>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+// A short conversation: what was answered, and the question being asked now
+const SHORT = CLIENT_THREADS.filter((d) => ["c1", "c4", "c5", "c6"].includes(d.id));
+const started = { memory: { current: { drafts: {}, dialog: { started: "yes" as const } } } };
+
+export const Client: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started } };
+export const Wide: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started }, parameters: { width: 420 } };
+export const Greeting: Story = {};
+// A message to the studio without a question and its reply; nothing to answer, the field writes to the studio
+export const General: Story = { args: { api: clientThreadsApi([...CLIENT_THREADS.filter((d) => !d.waiting_for_you), ...CLIENT_GENERAL]) } };
+export const AllAnswered: Story = { args: { api: clientThreadsApi(CLIENT_THREADS.filter((d) => !d.waiting_for_you)) } };
+export const ReadOnly: Story = { args: { project: { ...base, can: { choose_variant: false, answer: false, review: false } } } };
+export const Empty: Story = { args: { api: clientThreadsApi([]), notes: [] } };
+export const ServerError: Story = {
+  args: { api: { ...clientThreadsApi(), list: async () => { throw new Error("500: Internal Server Error"); } } },
+};
+export const Dark: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started }, globals: { theme: "dark" } };
+export const DarkWide: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started }, globals: { theme: "dark" }, parameters: { width: 420 } };
+export const English: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started }, globals: { lang: "en" } };
+export const Ukrainian: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started }, globals: { lang: "uk" } };
