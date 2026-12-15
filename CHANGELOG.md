@@ -1,3 +1,18 @@
+## v0.31.0 (2026-12-15)
+
+### Feat
+
+- **viewer**: draw cables of one conduit as one line in the viewer
+- **viewer**: client assistant chat and general threads in the studio
+- **service,db**: link a question to a point or wall and add general threads
+- **electrical,drawing**: draw a shared conduit as one line
+- **electrical,drawing**: stack up to three flat cables on one pad
+
+### Fix
+
+- **electrical**: take a short stretch beside power instead of a detour
+- **db**: run migration 0017 with the current ORM
+
 ## v0.30.0 (2026-12-14)
 
 ### Feat
