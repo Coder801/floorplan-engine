@@ -1,3 +1,13 @@
+## v0.32.0 (2026-12-16)
+
+### Feat
+
+- **storage**: keep project files in a Cloudflare R2 bucket
+
+### Fix
+
+- **viewer**: use default button size for the revision menu
+
 ## v0.31.0 (2026-12-15)
 
 ### Feat
