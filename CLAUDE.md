@@ -23,7 +23,8 @@ uv run floorplan-engine print projects/<имя> [--paper A3]    # PDF-альбо
 uv run floorplan-engine serve --data data/projects           # API сервиса (docs/service-api.md)
 uv run floorplan-engine dev                                  # просмотр одной командой: API + страница http://127.0.0.1:5173 + админка /admin/, всё перезагружается при правках
 docker compose up -d db mail && uv run alembic upgrade head  # база (Postgres 18, как на сервере; docs/database.md) и Mailpit (письма — http://127.0.0.1:8025)
-uv run python scripts/local.py restore                       # копию сервера (server.py backup) — в локальную базу и data/objects
+uv run floorplan-engine objects list | copy <откуда> <куда>   # хранилище файлов (SHTROBA_OBJECTS): папка ↔ бакет R2 s3://<бакет>
+uv run python scripts/local.py restore                       # копию сервера (server.py backup) — в локальную базу и хранилище SHTROBA_OBJECTS
 uv run python scripts/local.py update                        # после релиза или pull: миграции и пересборка всех проектов локальной базы
 docker compose --profile prod up --build                     # боевой образ локально: http://127.0.0.1:8080 (docs/development.md, «Локально как на сервере»)
 uv run floorplan-engine view                                 # только API просмотра projects/ (8000); пишет answers.yaml и variant.yaml

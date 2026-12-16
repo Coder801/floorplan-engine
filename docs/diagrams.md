@@ -30,7 +30,7 @@ flowchart LR
         admin["admin/ — админка платформы"]
         api["service/api — FastAPI"]
         db[("service/db — Postgres 18<br>SQLAlchemy, Alembic")]
-        files[("storage · objects<br>data/objects")]
+        files[("storage · objects<br>папка или Cloudflare R2")]
         tasks["tasks · workflow<br>очередь, состояния проекта"]
         analysis["service/analysis<br>LLM-анализатор"]
     end

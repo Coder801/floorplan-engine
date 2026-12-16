@@ -305,7 +305,36 @@ def test_fetch_unpacks_into_the_mirror(tmp_path: Path, monkeypatch: pytest.Monke
     server.fetch(["projects/a/sources/f/plan (1).pdf"], tmp_path)
     assert (tmp_path / "projects/a/sources/f/plan (1).pdf").read_bytes() == b"pdf"
     listing = base64.b64encode(b"projects/a/sources/f/plan (1).pdf\n").decode("ascii")
-    assert listing in scripts[0] and 'tar -C "$SHTROBA_OBJECTS"' in scripts[0]
+    assert listing in scripts[0] and 'from="$SHTROBA_OBJECTS"' in scripts[0]
+
+
+def _sh(script: str, objects: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    """Run a container script in a real shell; floorplan-engine only prints its arguments."""
+    tool = tmp_path / "bin" / "floorplan-engine"
+    tool.parent.mkdir(exist_ok=True)
+    tool.write_text('#!/bin/sh\necho "7 called $1 $2"\n', encoding="utf-8")
+    tool.chmod(0o755)
+    env = {"PATH": f"{tool.parent}:/usr/bin:/bin", "SHTROBA_OBJECTS": objects}
+    return subprocess.run(
+        ["sh", "-c", f"set -eu\n{script}"], capture_output=True, text=True, env=env
+    )
+
+
+def test_storage_scripts_know_the_bucket(tmp_path: Path) -> None:
+    """A bucket is read through the CLI, a volume — without it: backup also runs against a server
+    that does not have `objects` yet."""
+    listed = _sh(server.LIST_OBJECTS, "s3://b", tmp_path)
+    assert listed.returncode == 0 and "7 called objects list" in listed.stdout
+    (tmp_path / "volume").mkdir()
+    volume = _sh(server.LIST_OBJECTS, str(tmp_path / "volume"), tmp_path)
+    assert "called" not in volume.stdout
+    checked = _sh(server.CHECK, "s3://b", tmp_path)
+    assert "хранилище: s3://b, файлов: " in checked.stdout and "диск" not in checked.stdout
+
+
+def test_start_does_not_make_a_folder_for_a_bucket() -> None:
+    start = (ROOT / "deploy" / "start.sh").read_text(encoding="utf-8")
+    assert start.index("s3://*)") < start.index('mkdir -p "$SHTROBA_OBJECTS"')
 
 
 def test_backup_dumps_then_fetches_only_new_files(

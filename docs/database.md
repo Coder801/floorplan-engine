@@ -956,8 +956,24 @@ pull <папка> --owner`. Прайсы студии и проекта и пр�
 которых нет в базе (`--force` — затереть). Новая версия модели — только если файлы изменились;
 исходники — по хешу, без повторов; если строка исходника есть, а файла в хранилище нет (выкладка
 без volume 2026-11-04 стёрла файлы, строки остались), push записывает его заново под тем же ключом.
-Хранилище файлов — папка из `SHTROBA_OBJECTS` (по умолчанию
-`data/objects`).
+Хранилище файлов — `SHTROBA_OBJECTS`: папка (по умолчанию `data/objects`, `LocalObjectStore`)
+или бакет Cloudflare R2 — `s3://<бакет>` (`S3ObjectStore`, 2026-12-16). Для бакета нужны
+`S3_ENDPOINT` (`https://<account id>.r2.cloudflarestorage.com`), `S3_ACCESS_KEY_ID`,
+`S3_SECRET_ACCESS_KEY` (токен R2 `floorplan-engine`, Object Read & Write только на бакеты
+`shtroba-uploads-dev` и `shtroba-uploads-prod`), `S3_REGION` необязателен (`auto`). Ключи те же,
+что у папки; файлы из бакета API отдаёт через `get()` (`local_path` — `None`). Бэкап и
+восстановление знают оба вида хранилища: `scripts/server.py backup` читает бакет внутри контейнера
+(ключи R2 на ноутбуке не нужны), `scripts/local.py restore` пишет только в бакет с именем на `-dev`.
+
+Переезд папки в бакет: `floorplan-engine objects copy <папка> s3://<бакет>` — докачивает то, чего в
+бакете нет (сверка по ключу и размеру), ничего не удаляет, прерванное копирование запускается
+снова; `floorplan-engine objects list` — размер и ключ каждого файла хранилища. Порядок на сервере:
+1) выложить версию с командой `objects` и задать в Railway `S3_*`, хранилище ещё на volume;
+2) в контейнере — `floorplan-engine objects copy /data/objects s3://shtroba-uploads-prod`;
+3) `SHTROBA_OBJECTS=s3://shtroba-uploads-prod` — сервис перезапускается; 4) ещё раз шаг 2 — файлы,
+записанные между копированием и перезапуском; 5) `scripts/server.py check`. Volume не отключать,
+пока не снят бэкап уже из бакета: назад — прежнее значение `SHTROBA_OBJECTS` и `objects copy`
+обратно.
 
 Просмотр из базы (Б4, `service/api/viewer_db.py`) включается `SHTROBA_STORAGE=db` (только со
 входом): проект — по id (старая ссылка по имени открывается), листы и `out/` — из последней
@@ -972,7 +988,7 @@ pull <папка> --owner`. Прайсы студии и проекта и пр�
 студию» (`--owner`) или id. Id открывает всегда; доступ проверяется отдельно.
 
 Выкладка (Б5, `deploy/start.sh`): со входом режим базы включён по умолчанию (`SHTROBA_STORAGE=files`
-— назад к папкам), хранилище — `/data/objects` на volume. Старт: миграции, затем `project import
+— назад к папкам), хранилище — `SHTROBA_OBJECTS`: `/data/objects` на volume или бакет R2. Старт: миграции, затем `project import
 /app/projects-seed --owner $SHTROBA_OWNER --create-owner --only-new` — проекты образа переносятся
 один раз, уже лежащее в базе (проекты, прайс и профиль студии) не трогается — кроме потерянных
 хранилищем файлов исходников: их импорт берёт из образа (`sync.restore_sources`), новые файлы
@@ -991,7 +1007,7 @@ pull <папка> --owner`. Прайсы студии и проекта и пр�
 файлы сборок лежат на его volume.
 
 Сборки: у проекта хранятся 3 последние (`project_store.KEEP_BUILDS`, решение 2026-11-04) — более старые
-удаляются вместе с файлами сразу после новой сборки; версии модели остаются. Хранилище на Railway — только на Volume, подключённом к `/data`: без него выкладка стирает файлы (`deploy/start.sh` предупреждает, `scripts/server.py check` показывает диск).
+удаляются вместе с файлами сразу после новой сборки; версии модели остаются. Хранилище-папка на Railway — только на Volume, подключённом к `/data`: без него выкладка стирает файлы (`deploy/start.sh` предупреждает, `scripts/server.py check` показывает диск).
 
 Эксплуатация: миграции Alembic при выкладке, секреты (`DATABASE_URL`, ключи хранилища) — из
 окружения сервера.
@@ -1007,7 +1023,7 @@ pull <папка> --owner`. Прайсы студии и проекта и пр�
 
 Восстановление: база — `docker run -i --rm postgres:18 pg_restore --clean --if-exists --no-owner
 --dbname="$URL" < db/shtroba-<дата>.dump` (`$URL` — адрес пустой или испорченной базы); файлы —
-содержимое `objects/` в `/data/objects` volume (или `SHTROBA_OBJECTS` локально). Локально
+содержимое `objects/` в хранилище сервера (`/data/objects` на volume или бакет — `objects copy`). Локально
 одной командой — `uv run python scripts/local.py restore`: последний дамп копии — в базу из
 `docker compose` (только localhost; затем миграции до текущего кода), зеркало `objects/` — в
 `SHTROBA_OBJECTS` (`docs/development.md`, «Локально как на сервере»).

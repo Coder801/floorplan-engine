@@ -5,8 +5,9 @@
 
 Берёт копию из `scripts/server.py backup`: последний дамп базы — в локальную базу из
 `docker compose` (DATABASE_URL из .env, только localhost; база стирается целиком), затем
-миграции до текущего кода; зеркало хранилища — в SHTROBA_OBJECTS (по умолчанию data/objects,
-папка заменяется). Зеркало копии не трогается: локальные правки пишутся в свою папку.
+миграции до текущего кода; зеркало хранилища — в SHTROBA_OBJECTS: папка (по умолчанию
+data/objects) или бакет разработки (s3://…-dev); содержимое заменяется, в другой бакет не пишем.
+Зеркало копии не трогается: локальные правки пишутся в своё хранилище.
 
 `update` — локальная копия догоняет новый код (его в конце зовёт `flow.py ship`): поднимает базу
 из `docker compose`, применяет миграции и пересобирает все проекты базы (`project build --all`).
@@ -29,6 +30,13 @@ from sqlalchemy.engine import URL, make_url
 
 from floorplan_engine.cli import load_env
 from floorplan_engine.service.db.session import database_url
+from floorplan_engine.service.objects import (
+    S3_SCHEME,
+    LocalObjectStore,
+    ObjectStore,
+    copy_objects,
+    store_at,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKUP_DIR = Path.home() / "shtroba-backups"  # как в scripts/server.py
@@ -99,6 +107,28 @@ def restore_objects(mirror: Path, dest: Path) -> int:
     return sum(1 for p in dest.rglob("*") if p.is_file())
 
 
+def dev_bucket(where: str) -> ObjectStore:
+    """Бакет для копии; боевой заменить нельзя — только с именем на -dev."""
+    if not where.rstrip("/").endswith("-dev"):
+        raise LocalError(f"{where}: копия пишется только в бакет разработки (имя на -dev)")
+    try:
+        return store_at(where)
+    except RuntimeError as e:
+        raise LocalError(str(e)) from e
+
+
+def restore_bucket(mirror: Path, store: ObjectStore) -> int:
+    """Зеркало — в бакет: новое докачивается, лишнее удаляется; возвращает число файлов."""
+    if not mirror.is_dir():
+        raise LocalError(f"нет зеркала файлов {mirror}")
+    source = LocalObjectStore(mirror)
+    copy_objects(source, store)
+    ours = source.sizes()
+    for key in store.sizes().keys() - ours.keys():
+        store.delete_prefix(key)
+    return len(ours)
+
+
 def update_steps() -> list[tuple[str, list[str]]]:
     """Шаги update по порядку: база, миграции, пересборка; команда CLI — из того же окружения."""
     cli = str(Path(sys.executable).with_name("floorplan-engine"))
@@ -126,15 +156,18 @@ def restore(folder: Path, dump: Path | None, yes: bool) -> None:
     load_env(ROOT / ".env")
     url = local_url(database_url())
     dump = dump or latest_dump(folder)
-    dest = Path(os.environ.get("SHTROBA_OBJECTS", "data/objects"))
-    dest = dest if dest.is_absolute() else ROOT / dest
+    where = os.environ.get("SHTROBA_OBJECTS", "data/objects")
+    bucket = dev_bucket(where) if where.startswith(S3_SCHEME) else None
+    dest = ROOT / where  # абсолютный путь остаётся собой
     print(f"дамп: {dump}\nбаза: {url.database} на {url.host}:{url.port} — будет стёрта")
-    print(f"файлы: {folder / 'objects'} → {dest} — папка будет заменена")
+    mirror = folder / "objects"
+    print(f"файлы: {mirror} → {dest if bucket is None else where} — содержимое будет заменено")
     if not yes and input("Продолжить? [y/N] ").strip().lower() not in {"y", "yes", "д", "да"}:
         raise LocalError("отменено")
     restore_database(url, dump)
     print("база восстановлена, миграции применены")
-    print(f"файлы: {restore_objects(folder / 'objects', dest)} шт.")
+    count = restore_objects(mirror, dest) if bucket is None else restore_bucket(mirror, bucket)
+    print(f"файлы: {count} шт.")
     if os.environ.get("SHTROBA_STORAGE", "").lower() != "db":
         print("ВНИМАНИЕ: в .env нет SHTROBA_STORAGE=db — просмотр возьмёт проекты из папки")
 

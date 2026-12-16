@@ -45,7 +45,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-floorplan_engine}:${POSTGRES_PASSWORD:-floorplan_engine}@db:5432/${POSTGRES_DB:-floorplan_engine}
       SHTROBA_PUBLIC_URL: http://127.0.0.1:8080
-      SHTROBA_OBJECTS: /data/objects
+      # SHTROBA_OBJECTS is from .env: the bucket of `dev`, or data/objects (mounted under /app too)
       PROJECTS_DIR: /data/projects
       SMTP_HOST: mail
       SMTP_PORT: "1025"
@@ -59,6 +59,7 @@ services:
       - "8080:8080"
     volumes:
       - ./data:/data
+      - ./data:/app/data
     depends_on:
       db:
         condition: service_healthy

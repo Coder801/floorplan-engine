@@ -607,8 +607,9 @@
   `gate.py` — порог «не удалось»: годятся ли источники, до вызова модели (иначе проект —
   `rejected`). Разбор не знает формата файла: новое распознавание пиши в `analysis.py`,
   новый формат — новым адаптером.
-  `objects.py` — файлы по ключу из базы (`ObjectStore`; пока папка на volume —
-  `LocalObjectStore`, R2/S3 потом; ключи — `source_key`, `build_key`, фото задач —
+  `objects.py` — файлы по ключу из базы (`ObjectStore`: папка —
+  `LocalObjectStore`, бакет Cloudflare R2 — `S3ObjectStore`, выбор — `store_from_env`;
+  `copy_objects` — перенос между ними, команды `cli/objects.py`; ключи — `source_key`, `build_key`, фото задач —
   `work_photo_key`, фото отзывов — `feedback_photo_key`; всё проекта — под `project_prefix`);
   `photos.py` — фото перед хранилищем (`shrink`): длинная сторона до 3000 px, JPEG и WebP с
   качеством 85, формат прежний, поворот по EXIF — в пиксели, GPS убран; мелкое, не картинка

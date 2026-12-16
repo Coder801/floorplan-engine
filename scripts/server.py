@@ -20,9 +20,10 @@ studio-prices: прайс студии владельца ($SHTROBA_OWNER) с с
 прайс проекта — тоже.
 
 backup: база — pg_dump здесь, в Docker, по публичному адресу сервиса Postgres (в контейнере
-сервиса pg_dump нет); файлы хранилища — через ssh пачками tar. Ключ файла после записи не
-меняется (источник — по sha256, сборка — по своему id), поэтому файлы докачиваются: в папке
-копии лежит зеркало хранилища, а дамп базы и список файлов на тот момент — с датой.
+сервиса pg_dump нет); файлы хранилища (volume или бакет R2) — через ssh пачками tar. Ключ
+файла после записи не меняется (источник — по sha256, сборка — по своему id), поэтому файлы
+докачиваются: в папке копии лежит зеркало хранилища, а дамп базы и список файлов на тот
+момент — с датой.
 """
 
 from __future__ import annotations
@@ -72,9 +73,14 @@ DB_SERVICE = "Postgres"  # сервис базы в проекте Railway
 PG_IMAGE = "postgres:18"  # pg_dump не старше сервера быть не может, 18 снимает и 17
 BACKUP_DIR = Path.home() / "shtroba-backups"  # данные клиентов: вне репозитория
 BATCH_BYTES = 8 * 1024 * 1024  # файлов за один ssh: ответ идёт base64 в памяти
+# Хранилище — папка на volume или бакет R2 (s3://…). Папку читаем без CLI: backup идёт и перед
+# выкладкой, когда на сервере ещё версия без `objects`
 LIST_OBJECTS = (
-    'cd "$SHTROBA_OBJECTS"\n'
-    f"echo {FILE_START}\nfind . -type f -printf '%s %P\\n'\necho {FILE_END}\n"
+    f"echo {FILE_START}\n"
+    'case "$SHTROBA_OBJECTS" in\n'
+    "s3://*) floorplan-engine objects list ;;\n"
+    "*) (cd \"$SHTROBA_OBJECTS\" && find . -type f -printf '%s %P\\n') ;;\n"
+    f"esac\necho {FILE_END}\n"
 )
 WAIT_S = 900.0  # выкладка не дольше этого
 POLL_S = 20.0
@@ -88,8 +94,13 @@ PRELUDE = (
 )
 VERSION_CODE = "from importlib.metadata import version; print(version('floorplan-engine'))"
 CHECK = """
-echo "хранилище: $SHTROBA_OBJECTS, файлов: $(find "$SHTROBA_OBJECTS" -type f 2>/dev/null | wc -l)"
-echo "диск (должен быть отдельный том, а не overlay): $(df -P "$SHTROBA_OBJECTS" | tail -1)"
+case "$SHTROBA_OBJECTS" in
+s3://*) echo "хранилище: $SHTROBA_OBJECTS, файлов: $(floorplan-engine objects list | wc -l)" ;;
+*)
+  echo "хранилище: $SHTROBA_OBJECTS, файлов: $(find "$SHTROBA_OBJECTS" -type f 2>/dev/null | wc -l)"
+  echo "диск (должен быть отдельный том, а не overlay): $(df -P "$SHTROBA_OBJECTS" | tail -1)"
+  ;;
+esac
 for v in DATABASE_URL SHTROBA_OWNER SHTROBA_AUTH; do
   eval "set_=\\${$v+задана}"
   echo "$v: ${set_:-НЕ ЗАДАНА}"
@@ -343,7 +354,7 @@ def dump_database(url: str, dest: Path) -> int:
 
 
 def server_objects() -> dict[str, int]:
-    """Файлы хранилища на volume: ключ → размер."""
+    """Файлы хранилища сервера (volume или бакет): ключ → размер."""
     found: dict[str, int] = {}
     for line in between(remote(LIST_OBJECTS, capture=True)).splitlines():
         size, _, key = line.strip().partition(" ")
@@ -376,13 +387,17 @@ def batches(keys: list[str], sizes: dict[str, int], limit: int = BATCH_BYTES) ->
 
 
 def fetch(keys: list[str], mirror: Path) -> None:
-    """Пачка файлов хранилища — tar через ssh — в зеркало. Имена ключей без переводов строки
+    """Пачка файлов хранилища — tar через ssh — в зеркало; из бакета сервер сначала берёт их во
+    временную папку: ключи R2 на ноутбуке не нужны. Имена ключей без переводов строки
     (objects.check_key), поэтому список — построчно."""
     listing = base64.b64encode("".join(f"{k}\n" for k in keys).encode()).decode("ascii")
     script = (
-        "l=$(mktemp)\ntrap 'rm -f \"$l\"' EXIT\n"
+        'l=$(mktemp)\nd=$(mktemp -d)\ntrap \'rm -rf "$l" "$d"\' EXIT\n'
         f'echo {listing} | base64 -d > "$l"\n'
-        f'echo {FILE_START}\ntar -C "$SHTROBA_OBJECTS" -cf - -T "$l" | base64\necho {FILE_END}\n'
+        'from="$SHTROBA_OBJECTS"\n'
+        'case "$from" in s3://*)\n'
+        'floorplan-engine objects copy "$from" "$d" --keys "$l" >&2\nfrom="$d" ;;\nesac\n'
+        f'echo {FILE_START}\ntar -C "$from" -cf - -T "$l" | base64\necho {FILE_END}\n'
     )
     data = base64.b64decode(between(remote(script, capture=True)))
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:

@@ -118,3 +118,22 @@ def test_update_migrates_then_rebuilds_every_project(monkeypatch: pytest.MonkeyP
     with pytest.raises(local.LocalError, match="только локальную"):
         local.update()
     assert calls == []
+
+
+def test_restore_into_the_dev_bucket_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The copy replaces the content of the development bucket; production is refused."""
+    with pytest.raises(local.LocalError, match="-dev"):
+        local.dev_bucket("s3://shtroba-uploads-prod")
+    for name in ("S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(local.LocalError, match="S3_ENDPOINT"):
+        local.dev_bucket("s3://shtroba-uploads-dev")
+    mirror = local.LocalObjectStore(tmp_path / "mirror")
+    mirror.put("src/ab", b"1")
+    store = local.LocalObjectStore(tmp_path / "bucket")
+    store.put("stale/x", b"0")
+    assert local.restore_bucket(mirror.root, store) == 1
+    assert store.sizes() == {"src/ab": 1}
+    with pytest.raises(local.LocalError, match="нет зеркала"):
+        local.restore_bucket(tmp_path / "нет", store)
+    assert store.sizes() == {"src/ab": 1}

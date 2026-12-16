@@ -3,9 +3,9 @@
 #
 # With login on (SHTROBA_AUTH=on) projects live in the database (decision 2026-11-03, docs/
 # database.md, "Переезд проектов из папок в базу"; SHTROBA_STORAGE=files turns it back): files go
-# to SHTROBA_OBJECTS on the volume. The projects in the image (git) are only a seed: on start
-# they are moved into the owner's studio (SHTROBA_OWNER; the owner and the firm are created if
-# missing) once — projects already in the database are not touched, the database is the truth.
+# to SHTROBA_OBJECTS: a folder on the volume or a bucket (s3://…).
+# The projects in the image (git) are only a seed: on start they are moved
+# into the owner's studio (SHTROBA_OWNER; the owner and the firm are created if missing) once — projects already in the database are not touched, the database is the truth.
 # The studio price list and profile are never seeded from git: they live only in the database
 # (decision 2026-11-27).
 #
@@ -28,9 +28,14 @@ if [ "$SHTROBA_AUTH" = "on" ]; then
 fi
 
 if [ "$STORAGE" = "db" ]; then
-  mkdir -p "$SHTROBA_OBJECTS"
-  # Without a volume the files live in the container and the next deploy deletes them
-  mountpoint -q /data || echo "ВНИМАНИЕ: /data — не volume, файлы проектов пропадут при выкладке" >&2
+  case "$SHTROBA_OBJECTS" in
+    s3://*) ;;  # a bucket (Cloudflare R2): nothing to create, a deploy does not touch the files
+    *)
+      mkdir -p "$SHTROBA_OBJECTS"
+      # Without a volume the files live in the container and the next deploy deletes them
+      mountpoint -q /data || echo "ВНИМАНИЕ: /data — не volume, файлы проектов пропадут при выкладке" >&2
+      ;;
+  esac
   if [ -n "$SHTROBA_OWNER" ]; then
     floorplan-engine project import /app/projects-seed --owner "$SHTROBA_OWNER" \
       --create-owner --only-new || echo "Перенос проектов из образа в базу не удался" >&2

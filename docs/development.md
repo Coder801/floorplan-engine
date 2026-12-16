@@ -65,7 +65,7 @@ Postgres (`TEST_REQUIRE_DB=1`) и покрытием (`--cov`, ниже 90 % —
 
 | | Сервер | Локально |
 | --- | --- | --- |
-| Проекты | база, `SHTROBA_STORAGE=db`, файлы на volume | так же: `.env` — `SHTROBA_STORAGE=db`, `SHTROBA_OBJECTS=data/objects` |
+| Проекты | база, `SHTROBA_STORAGE=db`, файлы — `SHTROBA_OBJECTS`: volume или бакет R2 | так же: `.env` — `SHTROBA_STORAGE=db`, `SHTROBA_OBJECTS=data/objects` или `s3://shtroba-uploads-dev` |
 | Данные | боевые | копия: `scripts/server.py backup` → `scripts/local.py restore` |
 | База | Postgres 18 | `docker compose up -d db` — тоже 18 |
 | Почта | SMTP | Mailpit: `docker compose up -d mail`, `SMTP_TLS=off`, письма — http://127.0.0.1:8025 |
@@ -77,13 +77,13 @@ Postgres (`TEST_REQUIRE_DB=1`) и покрытием (`--cov`, ниже 90 % —
 ```bash
 docker compose up -d db mail
 uv run python scripts/server.py backup          # копия сервера в ~/shtroba-backups (нужен railway ssh)
-uv run python scripts/local.py restore          # стирает локальную базу и data/objects, миграции
+uv run python scripts/local.py restore          # заменяет локальную базу и файлы SHTROBA_OBJECTS, миграции
 uv run python scripts/local.py update           # после релиза или pull: миграции и пересборка всех проектов
 uv run floorplan-engine dev                     # http://127.0.0.1:5173, админка — /admin/
 ```
 
-`restore` стирает только базу на localhost (не `*_test`) и пишет файлы в свою папку: зеркало копии
-не меняется. Вход — Google (адрес возврата `http://127.0.0.1:5173/api/auth/google/callback`), код
+`restore` стирает только базу на localhost (не `*_test`) и пишет файлы в свою папку или в бакет на `-dev`:
+зеркало копии не меняется. Вход — Google (адрес возврата `http://127.0.0.1:5173/api/auth/google/callback`), код
 на почту (письмо в Mailpit) или «Зайти для разработки» (`SHTROBA_DEV_LOGIN`, на сервере его нет).
 Профиль `prod` — для проверки перед релизом: тот же образ, что выкладывается, с локальной базой
 и `data/` вместо volume; без «Зайти для разработки», гостя и Telegram. Google в нём — только если
