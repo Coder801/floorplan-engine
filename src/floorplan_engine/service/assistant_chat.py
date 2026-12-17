@@ -1,0 +1,269 @@
+"""The chat assistant in the database (docs/ai-agents.md, agent 1, step 2): a client's message in
+their general thread is marked `pending` («печатает…» in the viewer) and queued; the run gives the
+thread and a brief of the latest model to the assistant (analysis/assistant.py) and writes its
+answer as an `analyzer` message — with the change request in meta.request, or as «передал
+студии» when it could not help. The client confirms a proposed request («Да»: confirm); «Исправить»
+is just the next message — its answer supersedes the request. The studio still accepts the thread
+(notes.write_general → accept): the edit by the AI (agent 2) sees the confirmed request.
+
+Nothing here changes the model. One run per thread at a time on this server (TaskQueue keyed by
+the thread); messages left `pending` by a stop are queued again on start (recover). A message that
+came during a run stays pending and is answered by the next run.
+"""
+
+from __future__ import annotations
+
+import logging
+import tempfile
+import uuid
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from floorplan_engine.service.analysis import assistant as asst
+from floorplan_engine.service.analysis.check_answer import Said
+from floorplan_engine.service.analysis.llm_backends import Backend
+from floorplan_engine.service.db import notes as nt
+from floorplan_engine.service.db import repositories as repo
+from floorplan_engine.service.db import threads as th
+from floorplan_engine.service.db.models import Project, QuestionThread, ThreadMessage
+from floorplan_engine.service.db.models.base import now
+from floorplan_engine.service.tasks import TaskQueue
+
+log = logging.getLogger(__name__)
+
+META = "assistant"  # the meta key of a client's message: pending | done
+PENDING, DONE = "pending", "done"
+REQUEST = "request"  # the meta key of the assistant's message: the change request
+REPLY_TO = "reply_to"
+FORWARDED = "forwarded"  # meta.assistant of an answer without a request: sent to the studio
+CONFIRM = "confirm"  # meta.assistant of the client's «Да, верно»
+CONFIRMED_TEXT = "Да, верно."
+LISTENS_TO = "client"  # the side whose general threads the assistant reads
+WORKERS = 1
+BACKEND = "assistant"  # usage.backend of the assistant's calls
+
+
+def listens(thread: QuestionThread) -> bool:
+    """The assistant answers in the client side's general threads only."""
+    return nt.is_general(thread) and thread.audience == LISTENS_TO
+
+
+def _meta(message: ThreadMessage) -> dict[str, Any]:
+    return message.meta if isinstance(message.meta, dict) else {}
+
+
+def is_pending(message: ThreadMessage) -> bool:
+    return message.author == "user" and _meta(message).get(META) == PENDING
+
+
+def thinking(messages: list[ThreadMessage]) -> bool:
+    """The assistant has a message to answer («печатает…»)."""
+    return any(is_pending(m) for m in messages)
+
+
+def mark_pending(message: ThreadMessage) -> None:
+    message.meta = {**_meta(message), META: PENDING}  # a new dict: JSONB sees the change
+
+
+def request_of(message: ThreadMessage) -> dict[str, Any] | None:
+    raw = _meta(message).get(REQUEST) if message.author == "analyzer" else None
+    return raw if isinstance(raw, dict) else None
+
+
+def asks(message: ThreadMessage) -> bool:
+    """The assistant's message waits for the client: «Понял так… Верно?» not confirmed yet, or a
+    question to them."""
+    request = request_of(message)
+    return request is not None and (
+        request.get("status") == "proposed" or request.get("kind") == "clarification"
+    )
+
+
+def latest_request(messages: list[ThreadMessage]) -> ThreadMessage | None:
+    """The thread's latest assistant message with a request (any status)."""
+    for message in reversed(messages):
+        if request_of(message) is not None:
+            return message
+    return None
+
+
+def confirmed_request(messages: list[ThreadMessage]) -> dict[str, Any] | None:
+    """The latest request the client confirmed, for the edit by the AI (agent 2)."""
+    for message in reversed(messages):
+        request = request_of(message)
+        if request is not None and request.get("status") == "confirmed":
+            return request
+    return None
+
+
+def _set_request(message: ThreadMessage, **fields: Any) -> None:
+    meta = _meta(message)
+    message.meta = {**meta, REQUEST: {**meta[REQUEST], **fields}}
+
+
+def confirm(
+    session: Session, thread: QuestionThread, message_id: uuid.UUID, writer: th.Writer
+) -> ThreadMessage:
+    """«Да»: the client confirms the proposed request of the thread's latest assistant answer; the
+    confirmation is kept in the request and as the client's message «Да, верно.» (not for the
+    assistant to answer). An older request, one already confirmed or superseded, or a thread that
+    is not open — ThreadError."""
+    if thread.state != "open":
+        raise th.ThreadError("тред не открыт: подтверждать нечего")
+    messages = th.messages(session, thread)
+    latest = latest_request(messages)
+    if latest is None or latest.id != message_id:
+        raise th.ThreadError("подтвердить можно только последнюю заявку ассистента")
+    request = request_of(latest) or {}
+    if request.get("status") != "proposed":
+        raise th.ThreadError(f"заявка уже {request.get('status')}: подтверждать нечего")
+    if thinking(messages):
+        raise th.ThreadError("ассистент ещё отвечает на новое сообщение: дождитесь ответа")
+    _set_request(
+        latest,
+        status="confirmed",
+        confirmed_at=now().isoformat(),
+        confirmed_by=writer.label or str(writer.user_id or writer.code_id or ""),
+    )
+    return th.add_message(session, thread, writer, CONFIRMED_TEXT, {META: CONFIRM})
+
+
+class AssistantReplies:
+    """The assistant's queue. make_backend gives a new conversation per run
+    (assistant.make_assistant_backend; a fake one in tests); workers=0 runs inside submit."""
+
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        make_backend: Callable[[], Backend],
+        workers: int = WORKERS,
+    ) -> None:
+        self.sessions = sessions
+        self.make_backend = make_backend
+        self._queue = TaskQueue(self._task, workers)
+
+    # --- What the API calls ------------------------------------------------------------
+
+    def submit(self, thread_id: uuid.UUID) -> None:
+        self._queue.submit(str(thread_id))
+
+    def recover(self) -> list[uuid.UUID]:
+        """Queue the threads with a message left pending (a stop during a run)."""
+        with self.sessions() as db:
+            ids = list(
+                db.scalars(
+                    select(ThreadMessage.thread_id)
+                    .where(ThreadMessage.meta.op("->>")(META) == PENDING)
+                    .distinct()
+                )
+            )
+        for tid in ids:
+            self.submit(tid)
+        return ids
+
+    def start(self) -> None:
+        self._queue.start()
+        self.recover()
+
+    def stop(self) -> None:
+        self._queue.stop()
+
+    def join(self) -> None:
+        self._queue.join()
+
+    # --- The run -----------------------------------------------------------------------
+
+    def _task(self, key: str) -> None:
+        self.run(uuid.UUID(key))
+
+    def run(self, thread_id: uuid.UUID) -> bool:
+        """Answer the thread's pending messages at once; False — nothing to answer."""
+        with self.sessions() as db:
+            thread = db.get(QuestionThread, thread_id)
+            if thread is None or not listens(thread):
+                return False
+            messages = th.messages(db, thread)
+            pending = [m for m in messages if is_pending(m)]
+            if not pending:
+                return False
+            version = repo.latest_model(db, thread.project_id)
+            files = (
+                {
+                    "room.yaml": version.room_yaml or "",
+                    "electrical.yaml": version.electrical_yaml or "",
+                }
+                if version is not None
+                else {}
+            )
+            earlier = latest_request(messages)
+            proposed = request_of(earlier) if earlier is not None else None
+            inp = asst.AssistantInput(
+                brief=asst.ProjectBrief.from_files(files),
+                messages=[
+                    Said(m.author, m.role, m.author_label, m.text)
+                    for m in messages
+                    if _meta(m).get(META) != CONFIRM
+                ],
+                pending=proposed if proposed and proposed.get("status") == "proposed" else None,
+            )
+            upto: datetime = pending[-1].created_at
+            last_id = pending[-1].id
+        # The model thinks outside the transaction
+        with tempfile.TemporaryDirectory(prefix="assistant-") as tmp:
+            outcome = asst.ask(self.make_backend, inp, Path(tmp))
+        if outcome.problem:
+            log.info("ассистент, тред %s: %s", thread_id, outcome.problem)
+        more = self._write(thread_id, outcome, upto, last_id, inp.brief)
+        if more:
+            self.submit(thread_id)
+        return True
+
+    def _write(
+        self,
+        thread_id: uuid.UUID,
+        outcome: asst.Outcome,
+        upto: datetime,
+        last_id: uuid.UUID,
+        brief: asst.ProjectBrief,
+    ) -> bool:
+        """The answer into the thread; True — a newer message came during the run."""
+        with self.sessions() as db:
+            thread = db.get(QuestionThread, thread_id, with_for_update=True)
+            if thread is None:
+                return False
+            messages = th.messages(db, thread)
+            for m in messages:
+                if is_pending(m) and m.created_at <= upto:
+                    m.meta = {**_meta(m), META: DONE}
+            # A new answer replaces a request the client has not confirmed
+            for m in messages:
+                request = request_of(m)
+                if request is not None and request.get("status") == "proposed":
+                    _set_request(m, status="superseded")
+            meta: dict[str, Any] = {REPLY_TO: str(last_id)}
+            if outcome.request is not None:
+                meta[REQUEST] = outcome.request.to_meta(brief)
+            else:
+                meta[META] = FORWARDED
+            th.add_message(db, thread, th.ANALYZER, outcome.reply, meta)
+            project = db.get(Project, thread.project_id)
+            for u in outcome.usage:
+                u.priced()
+                repo.record_usage(
+                    db,
+                    thread.project_id,
+                    project.round if project is not None else 0,
+                    BACKEND,
+                    u.cost_usd or 0.0,
+                    u.model,
+                    u.input_tokens,
+                    u.output_tokens,
+                )
+            more = any(is_pending(m) and m.created_at > upto for m in messages)
+            db.commit()
+            return more

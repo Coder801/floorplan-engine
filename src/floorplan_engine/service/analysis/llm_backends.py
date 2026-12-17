@@ -139,6 +139,8 @@ class ClaudeCodeBackend:
     # The JSON the model answers with; the answer check (check_answer.py) has its own
     schema: dict[str, Any] = field(default_factory=lambda: ENVELOPE_SCHEMA)
     sources: bool = True  # the first message lists source/ and its PDF digests
+    # The system prompt: the analyzer's rules by default; the chat assistant has its own
+    system: str = PROMPT
     _session: str | None = field(default=None, repr=False)
     _spent: float = field(default=0.0, repr=False)  # session total_cost_usd at the previous call
 
@@ -147,7 +149,7 @@ class ClaudeCodeBackend:
         if exe is None:
             raise AnalyzerError("не найден claude (Claude Code CLI) — установите и войдите")
         with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8", delete=False) as fh:
-            fh.write(PROMPT)
+            fh.write(self.system)
         prompt_file = Path(fh.name)
         cmd = [
             exe,
@@ -159,8 +161,7 @@ class ClaudeCodeBackend:
             json.dumps(self.schema),
             "--model",
             self.model,
-            "--effort",
-            self.effort,
+            *(["--effort", self.effort] if self.effort else []),
             "--append-system-prompt-file",
             str(prompt_file),
             # The model only reads the sources; writing files and running commands is not allowed
@@ -246,6 +247,7 @@ class ApiBackend:
     name: str = "api"
     schema: dict[str, Any] = field(default_factory=lambda: ENVELOPE_SCHEMA)
     sources: bool = True  # the first message holds source/ as documents and images
+    system: str = PROMPT  # as in ClaudeCodeBackend
     _messages: list[dict[str, Any]] = field(default_factory=list, repr=False)
 
     @staticmethod
@@ -285,10 +287,9 @@ class ApiBackend:
         import anthropic  # a service group dependency, needed only by this backend
 
         client = anthropic.Anthropic()
-        output_config = {
-            "effort": self.effort,
-            "format": {"type": "json_schema", "schema": self.schema},
-        }
+        output_config: dict[str, Any] = {"format": {"type": "json_schema", "schema": self.schema}}
+        if self.effort:  # not every model takes effort: an empty one is not sent
+            output_config["effort"] = self.effort
         started = time.monotonic()
         with client.beta.messages.stream(
             model=self.model,
@@ -297,7 +298,7 @@ class ApiBackend:
             # answer
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
-            system=[{"type": "text", "text": PROMPT, "cache_control": {"type": "ephemeral"}}],
+            system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
             output_config=cast("BetaOutputConfigParam", output_config),
             messages=self._messages,  # type: ignore[arg-type]
         ) as stream:

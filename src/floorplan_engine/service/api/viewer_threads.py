@@ -23,6 +23,12 @@ studio with neither a question nor an anchor: POST /threads with {text} (right `
 the caller's open general thread or starts one; listed with `?kind=general`; seen, written,
 accepted and closed as a note (the side of its author, the right `note`).
 
+The chat assistant (docs/ai-agents.md, agent 1; service/assistant_chat.py), when given: a client's
+message in their general thread is marked pending and queued after the response; the thread has
+`assistant.thinking` meanwhile. POST …/request/confirm with {message_id} — the client's «Да» to
+the assistant's latest proposed request. A thread the assistant is still answering cannot be
+accepted (409).
+
 The folder viewer (viewer.py without the database) has no threads.
 """
 
@@ -38,6 +44,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from floorplan_engine.pipeline import MAX_ANSWER_TEXT
+from floorplan_engine.service import assistant_chat as ac
 from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.api.viewer_common import (
     Side,
@@ -102,7 +109,8 @@ def waiting_for(
 ) -> Side | None:
     """Who acts next in an open thread (not a state, a reading of its messages; decision
     2026-11-28): none yet or the last from the studio — the addressee; the last from the
-    addressee or a system note (a failed check) — the studio, to decide. The quote opening a
+    addressee or a system note (a failed check) — the studio, to decide. The chat assistant's
+    «Понял так… Верно?» or question — the addressee (ac.asks). The quote opening a
     follow-up thread waits for the addressee. A message whose author's role is not known (an
     answer from a file) counts as the addressee's. A studio question always waits for the
     studio; a thread under the check or over — for nobody."""
@@ -115,7 +123,7 @@ def waiting_for(
     if last.author == "system" and "quote" in last.meta:
         return to
     if last.author != "user":
-        return "studio"
+        return to if ac.asks(last) else "studio"
     by = side_of(last.role) if last.role else to
     return to if by == "studio" else "studio"
 
@@ -274,6 +282,8 @@ def thread_json(
         "messages": [message_json(m, caller, thread.accepted_message_id) for m in shown],
         "waiting_for": waits,
         "waiting_for_you": waits is not None and waits == caller.side,
+        # The chat assistant is answering a message of the thread («печатает…»)
+        "assistant": {"thinking": ac.thinking(messages)} if ac.listens(thread) else None,
     }
 
 
@@ -304,11 +314,23 @@ def install_thread_routes(
     project_of: Callable[[Session, Request, str], Project],
     check_thread: ThreadCheck | None = no_check,
     drawn_of: DrawnOf | None = None,
+    assistant: ac.AssistantReplies | None = None,
 ) -> None:
     """GET /threads, GET /threads/{id}, POST …/messages, …/accept, …/close. check_thread None —
     the AI check is off (no SHTROBA_ANSWER_CHECK): accept answers 503 instead of leaving the
     thread `checking` forever. drawn_of — the elements of the latest build, for the notes'
-    anchor.present (None — always false)."""
+    anchor.present (None — always false). assistant — the chat assistant's queue (None — off:
+    the client's messages wait for the studio as before)."""
+
+    def heard(db: Session, thread: QuestionThread, caller: Caller) -> uuid.UUID | None:
+        """Mark the caller's newest message for the assistant: the thread's id to queue after the
+        commit, or None — the assistant is off or does not listen here."""
+        if assistant is None or caller.side != ac.LISTENS_TO or not ac.listens(thread):
+            return None
+        newest = th.messages(db, thread)[-1]
+        ac.mark_pending(newest)
+        db.flush()
+        return thread.id
 
     def drawn(db: Session, thread: QuestionThread) -> nt.Drawn | None:
         if drawn_of is None or not nt.is_note(thread):
@@ -371,7 +393,11 @@ def install_thread_routes(
 
     @app.post("/api/projects/{key}/threads", status_code=201)
     def general(
-        request: Request, key: str, data: Annotated[dict[str, Any], Body()], response: Response
+        request: Request,
+        key: str,
+        data: Annotated[dict[str, Any], Body()],
+        response: Response,
+        background: BackgroundTasks,
     ) -> dict[str, Any]:
         """{text} — a message to the studio without a question or a place on the drawing (right
         `note`): into the caller's open general thread (200), or a new one (201) when they have
@@ -391,7 +417,11 @@ def install_thread_routes(
                 raise HTTPException(409, str(exc)) from exc
             if not created:
                 response.status_code = 200
-            return one(db, t, None, caller)
+            queued = heard(db, t, caller)
+            body = one(db, t, None, caller)
+        if queued is not None and assistant is not None:
+            background.add_task(assistant.submit, queued)  # after the commit
+        return body
 
     @app.get("/api/projects/{key}/threads/{thread_id}")
     def thread(request: Request, key: str, thread_id: str) -> dict[str, Any]:
@@ -410,7 +440,11 @@ def install_thread_routes(
 
     @app.post("/api/projects/{key}/threads/{thread_id}/messages", status_code=201)
     def message(
-        request: Request, key: str, thread_id: str, data: Annotated[dict[str, Any], Body()]
+        request: Request,
+        key: str,
+        thread_id: str,
+        data: Annotated[dict[str, Any], Body()],
+        background: BackgroundTasks,
     ) -> dict[str, Any]:
         """{text} — a message of the caller (right `answer`; in a note — `note`), only to an open
         thread: a thread on check or over (resolved, superseded, closed; a note applied) is
@@ -425,6 +459,32 @@ def install_thread_routes(
             if t.state != "open":
                 raise HTTPException(409, f"тред {READ_ONLY[t.state]}: писать в него нельзя")
             th.add_message(db, t, caller.writer(), text)
+            queued = heard(db, t, caller)
+            body = one(db, t, question, caller)
+        if queued is not None and assistant is not None:
+            background.add_task(assistant.submit, queued)  # after the commit
+        return body
+
+    @app.post("/api/projects/{key}/threads/{thread_id}/request/confirm")
+    def confirm_request(
+        request: Request, key: str, thread_id: str, data: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """{message_id} — the client's «Да» to the assistant's latest proposed request (the
+        thread's author side, right `note`). Not the latest request, not proposed, a thread that
+        is not open or the assistant still answering — 409."""
+        mid = _uuid(data.get("message_id"))
+        if mid is None:
+            raise HTTPException(422, "message_id: нужен id сообщения")
+        with auth.db() as db:
+            project = project_of(db, request, key)
+            caller = Caller(db, auth, request)
+            t, question = thread_of(db, project, caller, thread_id, lock=True)
+            if not ac.listens(t) or caller.side != ac.LISTENS_TO or not caller.may_write(t):
+                raise HTTPException(403, "подтверждает заявку заказчик в своём треде")
+            try:
+                ac.confirm(db, t, mid, caller.writer())
+            except th.ThreadError as exc:
+                raise HTTPException(409, str(exc)) from exc
             return one(db, t, question, caller)
 
     @app.post("/api/projects/{key}/threads/{thread_id}/accept", status_code=202)
@@ -449,6 +509,8 @@ def install_thread_routes(
             m = db.get(ThreadMessage, mid)
             if m is None:
                 raise HTTPException(404, f"сообщения {mid} нет")
+            if ac.listens(t) and ac.thinking(th.messages(db, t)):
+                raise HTTPException(409, "ассистент ещё отвечает заказчику: дождитесь ответа")
             try:
                 th.accept(db, t, m)
             except th.ThreadError as exc:

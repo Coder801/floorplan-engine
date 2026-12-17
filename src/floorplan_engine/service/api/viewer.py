@@ -92,6 +92,7 @@ from floorplan_engine.service.objects import ObjectStore
 
 if TYPE_CHECKING:
     from floorplan_engine.service.answer_check import AnswerChecks
+    from floorplan_engine.service.assistant_chat import AssistantReplies
 from floorplan_engine.validation.answers_file import build_digest
 from floorplan_engine.validation.issues import (
     ELECTRICAL_FILE,
@@ -421,18 +422,25 @@ def _file_routes(
 
 
 def _checks_lifespan(
-    checks: AnswerChecks,
+    checks: AnswerChecks | None, assistant: AssistantReplies | None = None
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     """Start the answer-check queue with the app (it re-queues threads left `checking` and sweeps
-    for them), stop it on shutdown."""
+    for them) and the chat assistant's queue (it re-queues messages left pending), stop them on
+    shutdown."""
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        checks.start()
+        if checks is not None:
+            checks.start()
+        if assistant is not None:
+            assistant.start()
         try:
             yield
         finally:
-            checks.stop()
+            if assistant is not None:
+                assistant.stop()
+            if checks is not None:
+                checks.stop()
 
     return lifespan
 
@@ -443,6 +451,7 @@ def create_viewer(
     store: ObjectStore | None = None,
     check_thread: ThreadCheck | None = no_check,
     checks: AnswerChecks | None = None,
+    assistant: AssistantReplies | None = None,
 ) -> FastAPI:
     """Viewer API for folder root; auth is login and access (None means everything is open,
     locally). With store, projects come from the database and file storage (viewer_db.py; login
@@ -450,11 +459,11 @@ def create_viewer(
     threads (viewer_threads.py): check_thread checks an answer the studio accepted (step 2,
     the AI), the default leaves it `checking`, None turns accepting off (503). checks — the queue
     of AI checks (service/answer_check.py): its check_thread is used, it starts and stops with
-    the app."""
-    lifespan = None
+    the app. assistant — the chat assistant's queue (service/assistant_chat.py), started and
+    stopped with the app too."""
     if checks is not None:
         check_thread = checks.check_thread
-        lifespan = _checks_lifespan(checks)
+    lifespan = _checks_lifespan(checks, assistant) if checks or assistant else None
     app = FastAPI(title=f"{BRAND} · просмотр", version=__version__, lifespan=lifespan)
     if store is not None:
         if auth is None:
@@ -467,7 +476,7 @@ def create_viewer(
 
         install_db_routes(app, auth, store, root)
         notes = NoteIndex(store)  # the latest builds' elements: the pins and the notes' list
-        install_thread_routes(app, auth, project_finder(auth), check_thread, notes.drawn)
+        install_thread_routes(app, auth, project_finder(auth), check_thread, notes.drawn, assistant)
         install_note_routes(app, auth, store, project_finder(auth), notes)
         install_revision_routes(app, auth, store, project_finder(auth))
         return app

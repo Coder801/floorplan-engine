@@ -1,0 +1,245 @@
+"""The chat assistant in the database (service/assistant_chat.py) through the viewer API: a
+client's message in their general thread gets the assistant's answer with a change request, the
+client confirms it, a new message supersedes it, a failure forwards the message to the studio;
+the studio's and the installer's messages are not the assistant's; a thread the assistant is
+answering cannot be accepted; the edit by the AI sees the confirmed request. A fake backend runs
+inside the request (workers=0)."""
+
+from __future__ import annotations
+
+import copy
+import uuid
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select
+
+from floorplan_engine.service import assistant_chat as ac
+from floorplan_engine.service.analysis import assistant as asst
+from floorplan_engine.service.analysis.llm_backends import AnalyzerError
+from floorplan_engine.service.answer_check import gather_note
+from floorplan_engine.service.api.auth import Auth, AuthConfig
+from floorplan_engine.service.api.viewer import create_viewer
+from floorplan_engine.service.db import threads as th
+from floorplan_engine.service.db.models import QuestionThread, ThreadMessage, Usage
+from floorplan_engine.service.db.session import make_sessions
+from tests.service.test_assistant import FakeBackend
+from tests.service.test_viewer_threads import SECRET, Setup
+
+ADD: dict[str, Any] = {
+    "kind": "modification",
+    "summary": "К: ещё 2 розетки у окна.",
+    "changes": [
+        {
+            "action": "add",
+            "element": "socket",
+            "room": "r",
+            "quantity": 2,
+            "location": "у окна",
+            "target": None,
+            "appliance": None,
+            "height_mm": None,
+            "detail": "",
+        }
+    ],
+    "clarify": [],
+    "reply": "Понял так: в комнате ещё две розетки у окна. Верно?",
+}
+
+
+def _moved() -> dict[str, Any]:
+    raw = copy.deepcopy(ADD)
+    raw["changes"][0].update(action="move", target="s1", quantity=None, location="выше")
+    raw.update(summary="К: розетку s1 выше.", reply="Понял так: розетку поднять выше. Верно?")
+    return raw
+
+
+class World(Setup):
+    """Setup of the thread tests with the assistant's queue on a fake backend; answers — the
+    envelopes the fake gives in order (an exception — a failed call)."""
+
+    def __init__(self, auth: Auth, tmp_path: Path) -> None:
+        super().__init__(auth, tmp_path)
+        self.answers: list[Any] = []
+        self.backend = FakeBackend(self.answers)
+        self.assistant = ac.AssistantReplies(auth.sessions, lambda: self.backend, workers=0)
+        app = create_viewer(
+            tmp_path / "market",
+            auth,
+            self.store,
+            lambda p, t: self.checked.append((p, t)),
+            assistant=self.assistant,
+        )
+        self.client = TestClient(app)
+
+    def say(self, who: str, text: str) -> dict[str, Any]:
+        sent = self.act(who).post(self.url(), json={"text": text})
+        assert sent.status_code in (200, 201), sent.text
+        body: dict[str, Any] = sent.json()
+        return body
+
+    def messages(self, tid: str) -> list[ThreadMessage]:
+        with self.auth.db() as db:
+            thread = db.get(QuestionThread, uuid.UUID(tid))
+            assert thread is not None
+            found = th.messages(db, thread)
+            db.expunge_all()
+            return found
+
+
+@pytest.fixture
+def world(pg: Engine, tmp_path: Path) -> World:
+    return World(Auth(AuthConfig(SECRET, "http://t"), make_sessions(pg)), tmp_path)
+
+
+def test_a_client_message_gets_a_request(world: World) -> None:
+    world.answers.append(ADD)
+    body = world.say("client", "Хочу ещё две розетки у окна")
+    tid = body["id"]
+    # The answer came after the response: the thread as read now
+    thread = world.act("client").get(world.url(f"/{tid}")).json()
+    assert thread["assistant"] == {"thinking": False}
+    said, answer = thread["messages"]
+    assert said["meta"][ac.META] == ac.DONE
+    assert answer["author"] == "analyzer" and answer["text"].startswith("Понял так")
+    request = answer["meta"][ac.REQUEST]
+    assert request["status"] == "proposed" and request["kind"] == "modification"
+    assert request["changes"][0]["room"] == "r" and request["changes"][0]["quantity"] == 2
+    assert request["changes"][0]["room_name"] == "К" and not request["changes"][0]["target_note"]
+    assert answer["meta"][ac.REPLY_TO] == said["id"]
+    assert thread["waiting_for"] == "client" and thread["waiting_for_you"]  # «Верно?»
+    # The model saw the brief of the project and the message
+    prompt = world.backend.prompts[0]
+    assert "- r — К" in prompt and "s1: socket (QF2)" in prompt
+    assert "Хочу ещё две розетки у окна" in prompt
+    with world.auth.db() as db:
+        usage = db.scalars(select(Usage).where(Usage.backend == ac.BACKEND)).all()
+        assert len(usage) == 1 and str(usage[0].project_id) == world.pid
+
+
+def test_the_client_confirms(world: World) -> None:
+    world.answers.append(ADD)
+    tid = world.say("client", "Две розетки у окна")["id"]
+    answer = world.messages(tid)[-1]
+    confirm = world.url(f"/{tid}/request/confirm")
+    assert world.act("a").post(confirm, json={"message_id": str(answer.id)}).status_code == 403
+    assert world.act("client").post(confirm, json={}).status_code == 422
+    done = world.act("client").post(confirm, json={"message_id": str(answer.id)})
+    assert done.status_code == 200, done.text
+    last = done.json()["messages"][-1]
+    assert (last["text"], last["meta"][ac.META], last["mine"]) == (
+        ac.CONFIRMED_TEXT,
+        ac.CONFIRM,
+        True,
+    )
+    request = done.json()["messages"][-2]["meta"][ac.REQUEST]
+    assert request["status"] == "confirmed" and request["confirmed_at"]
+    assert done.json()["assistant"] == {"thinking": False}  # «Да» is not for the assistant
+    assert done.json()["waiting_for"] == "studio"
+    again = world.act("client").post(confirm, json={"message_id": str(answer.id)})
+    assert again.status_code == 409 and "confirmed" in again.json()["detail"]
+    assert world.backend.answers == []  # no second call
+
+
+def test_a_new_message_supersedes_the_request(world: World) -> None:
+    world.answers += [ADD, _moved()]
+    tid = world.say("client", "Две розетки у окна")["id"]
+    first = world.messages(tid)[-1]
+    world.say("client", "Нет, лучше розетку s1 поднять")
+    messages = world.messages(tid)
+    statuses = [m.meta[ac.REQUEST]["status"] for m in messages if ac.request_of(m)]
+    assert statuses == ["superseded", "proposed"]
+    # The model saw the earlier request it had to redo
+    assert "Прежняя заявка" in world.backend.prompts[1]
+    stale = world.act("client").post(
+        world.url(f"/{tid}/request/confirm"), json={"message_id": str(first.id)}
+    )
+    assert stale.status_code == 409 and "последнюю" in stale.json()["detail"]
+    target = messages[-1].meta[ac.REQUEST]["changes"][0]
+    assert (target["action"], target["target"], target["room"]) == ("move", "s1", "r")
+
+
+def test_a_failure_forwards_to_the_studio(world: World) -> None:
+    world.answers.append(AnalyzerError("нет ключа"))
+    tid = world.say("client", "Когда будет готово?")["id"]
+    answer = world.messages(tid)[-1]
+    assert answer.text == asst.FORWARDED and answer.meta[ac.META] == ac.FORWARDED
+    assert ac.REQUEST not in answer.meta
+    thread = world.act("a").get(world.url(f"/{tid}")).json()
+    assert thread["waiting_for"] == "studio"
+
+
+def test_only_the_client_side_is_heard(world: World) -> None:
+    fitter = world.say("installer", "Стена из гипса")
+    assert fitter["assistant"] is None and len(fitter["messages"]) == 1
+    world.answers.append(ADD)
+    tid = world.say("client", "Две розетки у окна")["id"]
+    reply = world.act("a").post(world.url(f"/{tid}/messages"), json={"text": "Сделаем"})
+    assert reply.status_code == 201
+    assert [m.author for m in world.messages(tid)] == ["user", "analyzer", "user"]
+    assert world.backend.answers == [] and len(world.backend.prompts) == 1
+
+
+def test_accept_waits_for_the_assistant(world: World) -> None:
+    world.answers.append(ADD)
+    tid = world.say("client", "Две розетки у окна")["id"]
+    with world.auth.db() as db:  # a message the assistant has not answered yet
+        thread = db.get(QuestionThread, uuid.UUID(tid))
+        assert thread is not None
+        said = th.add_message(db, thread, th.Writer("user", label="x", role="client"), "ещё")
+        ac.mark_pending(said)
+        mid = str(said.id)
+    busy = world.act("a").post(world.url(f"/{tid}/accept"), json={"message_id": mid})
+    assert busy.status_code == 409 and "ассистент" in busy.json()["detail"]
+    assert world.act("client").get(world.url(f"/{tid}")).json()["assistant"]["thinking"] is True
+
+
+def test_recover_answers_what_was_left(world: World) -> None:
+    world.answers += [ADD, ADD]
+    tid = world.say("client", "Две розетки у окна")["id"]
+    with world.auth.db() as db:
+        thread = db.get(QuestionThread, uuid.UUID(tid))
+        assert thread is not None
+        ac.mark_pending(th.add_message(db, thread, th.Writer("user", role="client"), "и ещё"))
+    assert world.assistant.recover() == [uuid.UUID(tid)]
+    assert not ac.thinking(world.messages(tid))
+    assert world.assistant.recover() == []
+
+
+def test_the_edit_sees_the_confirmed_request(world: World, tmp_path: Path) -> None:
+    world.answers.append(ADD)
+    tid = world.say("client", "Две розетки у окна")["id"]
+    answer = world.messages(tid)[-1]
+    with world.auth.db() as db:
+        thread = db.get(QuestionThread, uuid.UUID(tid))
+        assert thread is not None
+        assert gather_note(db, thread, tmp_path).request is None  # proposed only
+    world.act("client").post(
+        world.url(f"/{tid}/request/confirm"), json={"message_id": str(answer.id)}
+    )
+    with world.auth.db() as db:
+        thread = db.get(QuestionThread, uuid.UUID(tid))
+        assert thread is not None
+        request = gather_note(db, thread, tmp_path).request
+    assert request is not None and request["summary"] == ADD["summary"]
+
+
+def test_whose_turn_after_the_assistant() -> None:
+    def said(**request: str) -> ThreadMessage:
+        return ThreadMessage(author="analyzer", text="x", meta={ac.REQUEST: request})
+
+    assert ac.asks(said(status="proposed", kind="modification"))
+    assert ac.asks(said(status="noted", kind="clarification"))
+    assert not ac.asks(said(status="noted", kind="other"))
+    assert not ac.asks(said(status="confirmed", kind="modification"))
+    assert not ac.asks(ThreadMessage(author="analyzer", text="x", meta={ac.META: ac.FORWARDED}))
+
+
+def test_confirm_rules() -> None:
+    assert ac.latest_request([]) is None and ac.confirmed_request([]) is None
+    plain = ThreadMessage(author="analyzer", text="x", meta={})
+    assert ac.request_of(plain) is None
+    user = ThreadMessage(author="user", text="x", meta={ac.REQUEST: {"status": "confirmed"}})
+    assert ac.request_of(user) is None  # only the assistant's

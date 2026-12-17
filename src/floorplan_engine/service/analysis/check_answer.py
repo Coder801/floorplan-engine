@@ -196,6 +196,9 @@ class NoteInput:
     accepted: str
     files: dict[str, str] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
+    # The change request the client confirmed in the chat (docs/ai-agents.md, agent 1): a hint
+    # for the edit, the rules of the prompt come first
+    request: dict[str, Any] | None = None
 
     @property
     def writable(self) -> tuple[str, ...]:
@@ -215,7 +218,7 @@ def stage_files(stage: str | None) -> tuple[str, ...]:
     return STAGE_FILES.get(stage or "", CHECK_FILES)
 
 
-def _who(m: Said) -> str:
+def who(m: Said) -> str:
     if m.author == "analyzer":
         return "ИИ"
     if m.author == "system":
@@ -238,7 +241,7 @@ def check_prompt(inp: CheckInput) -> str:
         lines = [f"- вопрос: {e.question}\n  принятый ответ: {e.answer}" for e in inp.earlier]
         parts.append("Предыдущие треды цепочки (ответ не закрыл вопрос):\n" + "\n".join(lines))
     said = [
-        f"- [{_who(m)}]{' (принято студией)' if m.accepted else ''}: {m.text}" for m in inp.messages
+        f"- [{who(m)}]{' (принято студией)' if m.accepted else ''}: {m.text}" for m in inp.messages
     ]
     parts.append("Сообщения треда, по порядку:\n" + ("\n".join(said) or "- нет"))
     parts.append(f"Принятый ответ:\n{inp.accepted}")
@@ -329,8 +332,14 @@ def note_prompt(inp: NoteInput) -> str:
         parts.append(f"Элемент в модели:\n{element}")
     elif element is not None:
         parts.append("Элемента в модели нет: его удалили или переименовали.")
+    if inp.request:
+        shown = {k: inp.request.get(k) for k in ("summary", "changes")}
+        parts.append(
+            "Заявка ассистента, подтверждена заказчиком (подсказка: правила главнее, неясное — "
+            "вопрос автору):\n" + json.dumps(shown, ensure_ascii=False, indent=1)
+        )
     said = [
-        f"- [{_who(m)}]{' (принято студией)' if m.accepted else ''}: {m.text}" for m in inp.messages
+        f"- [{who(m)}]{' (принято студией)' if m.accepted else ''}: {m.text}" for m in inp.messages
     ]
     parts.append("Сообщения заметки, по порядку:\n" + ("\n".join(said) or "- нет"))
     parts.append(f"Принятое сообщение:\n{inp.accepted}")

@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from floorplan_engine.service.api.auth import Auth
+    from floorplan_engine.service.assistant_chat import AssistantReplies
     from floorplan_engine.service.objects import ObjectStore
 
 app = typer.Typer(
@@ -136,9 +137,10 @@ def _viewer_app(root: Path) -> FastAPI:
     kind = os.environ.get(ANSWER_CHECK_ENV, "").strip().lower()
     if store is None or auth is None:
         return create_viewer(root, auth, store)
+    assistant = _assistant(auth)
     if not kind:
         typer.echo(f"Проверка ответов ИИ выключена: нет {ANSWER_CHECK_ENV}", err=True)
-        return create_viewer(root, auth, store, check_thread=None)
+        return create_viewer(root, auth, store, check_thread=None, assistant=assistant)
     from floorplan_engine.service.analysis.check_answer import NOTE_SCHEMA, make_check_backend
     from floorplan_engine.service.analysis.llm_backends import DEFAULT_MODEL
     from floorplan_engine.service.answer_check import AnswerChecks
@@ -152,7 +154,31 @@ def _viewer_app(root: Path) -> FastAPI:
         raise typer.Exit(2) from exc
     typer.echo(f"Проверка ответов ИИ: {kind}, {model}", err=True)
     checks = AnswerChecks(auth.sessions, store, backend, make_note_backend=note_backend)
-    return create_viewer(root, auth, store, checks=checks)
+    return create_viewer(root, auth, store, checks=checks, assistant=assistant)
+
+
+ASSISTANT_ENV = "SHTROBA_ASSISTANT"  # the chat assistant: claude-code | api; unset — off
+
+
+def _assistant(auth: Auth) -> AssistantReplies | None:
+    """The chat assistant's queue (docs/ai-agents.md, agent 1) by SHTROBA_ASSISTANT (claude-code |
+    api; the model — SHTROBA_ASSISTANT_MODEL, Haiku by default); unset — off: the client's
+    messages wait for the studio as before."""
+    kind = os.environ.get(ASSISTANT_ENV, "").strip().lower()
+    if not kind:
+        typer.echo(f"Ассистент в чате выключен: нет {ASSISTANT_ENV}", err=True)
+        return None
+    from floorplan_engine.service.analysis.assistant import DEFAULT_MODEL, make_assistant_backend
+    from floorplan_engine.service.assistant_chat import AssistantReplies
+
+    model = os.environ.get(f"{ASSISTANT_ENV}_MODEL") or DEFAULT_MODEL
+    try:
+        backend = make_assistant_backend(kind, model)
+    except ValueError as exc:
+        typer.secho(f"{ASSISTANT_ENV}: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(f"Ассистент в чате: {kind}, {model}", err=True)
+    return AssistantReplies(auth.sessions, backend)
 
 
 def dev_viewer() -> FastAPI:

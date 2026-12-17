@@ -54,6 +54,7 @@ from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.analysis import check_answer as ca
 from floorplan_engine.service.analysis.llm_backends import Backend, Reply
+from floorplan_engine.service.assistant_chat import confirmed_request
 from floorplan_engine.service.db import notes, questions, threads
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
@@ -168,9 +169,10 @@ def _patch_note(folder: Path, inp: ca.NoteInput, verdict: ca.Verdict) -> list[st
 
 def gather_note(session: Session, thread: QuestionThread, folder: Path) -> ca.NoteInput:
     """The input of a note's edit from the tables and the model folder."""
+    messages = threads.messages(session, thread)
     said = [
         ca.Said(m.author, m.role, m.author_label, m.text, m.id == thread.accepted_message_id)
-        for m in threads.messages(session, thread)
+        for m in messages
     ]
     accepted = (
         session.get(ThreadMessage, thread.accepted_message_id)
@@ -187,6 +189,7 @@ def gather_note(session: Session, thread: QuestionThread, folder: Path) -> ca.No
         accepted=accepted.text if accepted is not None else "",
         files={n: (folder / n).read_text("utf-8") for n in ca.NOTE_SHOWN if (folder / n).is_file()},
         errors=[str(e) for e in validate_project(folder).errors],
+        request=confirmed_request(messages),
     )
 
 
