@@ -1,16 +1,16 @@
 // The viewer API in component tests (*.test.tsx): fetch is stubbed by a table "METHOD /path" →
 // answer, so a widget renders from synthetic data and a test checks which requests a click sent.
 // A path is looked up with its query first, then without it. An answer is JSON data, text(…) for
-// a plain-text body (getText), fail(status, detail) for an error with the server's reason (detail
-// may be an object: a 422 refusal of an answer), or a function of the request body. A JSON body
+// a plain-text body (getText), fail(status, detail, code?) for an error with the server's reason (detail
+// may be an object: a 422 refusal of an answer; code — a machine reason, plan_required), or a function of the request body. A JSON body
 // is parsed, a multipart one (FormData) is kept as is. A request without an answer fails the test.
 // The same idea as admin/src/shared/testApi.ts; the projects share no code.
 import { vi } from "vitest";
 
 export class Fail {
-  constructor(readonly status: number, readonly detail: unknown) {}
+  constructor(readonly status: number, readonly detail: unknown, readonly code?: string) {}
 }
-export const fail = (status: number, detail: unknown) => new Fail(status, detail);
+export const fail = (status: number, detail: unknown, code?: string) => new Fail(status, detail, code);
 
 export class Text {
   constructor(readonly body: string) {}
@@ -33,7 +33,8 @@ export function stubApi(routes: Record<string, Answer>): Sent[] {
     if (found === undefined) throw new Error(`no stub for ${key}`);
     const answer = typeof found === "function" ? (found as (b: unknown) => unknown)(body) : found;
     if (answer instanceof Fail) {
-      return new Response(JSON.stringify({ detail: answer.detail }), { status: answer.status, statusText: "Error" });
+      const body = answer.code === undefined ? { detail: answer.detail } : { detail: answer.detail, code: answer.code };
+      return new Response(JSON.stringify(body), { status: answer.status, statusText: "Error" });
     }
     if (answer instanceof Text) return new Response(answer.body, { status: 200 });
     return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, stubApi } from "@/shared/testApi";
@@ -118,6 +118,46 @@ describe("Gate", () => {
     await userEv.click(screen.getByRole("button", { name: /Мой ремонт/ }));
     expect(sent.find((r) => r.method === "POST")?.body).toEqual({ type: "client" });
     expect(await screen.findByText("Проекты: Иван")).toBeInTheDocument();
+  });
+
+  it("with signup «personal» there is no choice: the account becomes «Мой ремонт» by itself", async () => {
+    let chosen = false;
+    const sent = stubApi({
+      "GET /api/auth/me": () => (chosen
+        ? me({ signup: "personal", user: user({ account_type: "client", space: { kind: "personal", name: "", business: null, city: "" } }) })
+        : me({ signup: "personal", user: user({ account_type: null, space: null }) })),
+      "POST /api/auth/account-type": () => { chosen = true; return user({ account_type: "client" }); },
+    });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByText("Проекты: Иван")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Кто вы?" })).toBeNull();
+    expect(sent.filter((r) => r.method === "POST")).toEqual([{ method: "POST", path: "/api/auth/account-type", body: { type: "client" } }]);
+    expect(inside.mock.lastCall?.[0]).toMatchObject({ plan: "client", personal: true });
+  });
+
+  it("with signup «any» the choice stays", async () => {
+    stubApi({ "GET /api/auth/me": me({ signup: "any", user: user({ account_type: null, space: null }) }) });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("heading", { level: 1, name: "Кто вы?" })).toBeInTheDocument();
+  });
+
+  it("the login card links the privacy policy and the terms", async () => {
+    stubApi({ "GET /api/auth/me": { auth: true, user: null, email: true } });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("link", { name: "Политика конфиденциальности" })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByRole("link", { name: "Условия использования" })).toHaveAttribute("href", "/terms");
+  });
+
+  it("passes the plan of the own space and a way back after deleting the account", async () => {
+    let gone = false;
+    stubApi({ "GET /api/auth/me": () => (gone ? { auth: true, user: null, email: true } : me({ plan: "free" })) });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByText("Проекты: Иван")).toBeInTheDocument();
+    const account = inside.mock.lastCall![0]!;
+    expect(account.spacePlan).toBe("free");
+    gone = true;
+    act(() => account.deleted!());
+    expect(await screen.findByRole("heading", { level: 1, name: "Вход" })).toBeInTheDocument();
   });
 
   it("logs out from the account step", async () => {

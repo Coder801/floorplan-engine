@@ -364,3 +364,86 @@ describe("Viewer: the client tour", () => {
     act(() => view.set({ noteOpen: null }));
   });
 });
+
+// "Мой ремонт" before the viewer (pages/Intake): the upload form with no project, the waiting
+// screen while the operator parses it — the sheets are not asked for (they answer 409 intake_pending)
+describe("Viewer: «Мой ремонт» intake", () => {
+  const owner = { name: "ira@example.com", plan: "client" as const, personal: true, email: "ira@example.com", visitor: false, logout: () => {} };
+
+  it("an owner with no project gets the upload form instead of the empty list", async () => {
+    serve({ "GET /api/projects": [] });
+    render(<Viewer account={owner} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Загрузите дизайн-проект" })).toBeInTheDocument();
+    expect(screen.queryByText(/Нет проектов в projects/)).not.toBeInTheDocument();
+  });
+
+  it("a studio with no project keeps the welcome screen", async () => {
+    serve({ "GET /api/projects": [] });
+    render(<Viewer account={{ ...owner, plan: "pro", personal: false }} />);
+    expect(await screen.findByText(/Нет проектов в projects/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Загрузите дизайн-проект" })).not.toBeInTheDocument();
+  });
+
+  it("a queued project shows the waiting screen and asks for no sheets", async () => {
+    const sent = serve({
+      "GET /api/projects": [summary({ intake_status: "queued" })],
+      [`GET ${P}`]: project({ intake_status: "queued", artifact: false, built: null }),
+      [`GET ${P}/revisions`]: fail(409, { code: "intake_pending" }),
+    });
+    location.hash = "#p1";
+    render(<Viewer account={owner} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Проект принят" })).toBeInTheDocument();
+    expect(screen.getByText(/пришлём письмо на ira@example.com/)).toBeInTheDocument();
+    expect(sent.some((r) => r.path.startsWith(`${P}/sheets`))).toBe(false);
+  });
+
+  it("the only project opens by itself, replacing the address (Back does not bounce to the list)", async () => {
+    serve({
+      "GET /api/projects": [summary({ intake_status: "queued" })],
+      [`GET ${P}`]: project({ intake_status: "queued", artifact: false, built: null }),
+    });
+    const before = history.length;
+    render(<Viewer account={owner} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Проект принят" })).toBeInTheDocument();
+    expect(location.hash).toBe("#p1");
+    expect(history.length).toBe(before);
+    expect(sessionStorage.getItem("intake:opened")).toBe("1");
+  });
+
+  it("a ready only project opens in the viewer", async () => {
+    serve({ "GET /api/projects": [summary({ intake_status: "ready" })], [`GET ${P}`]: project({ intake_status: "ready" }) });
+    render(<Viewer account={owner} />);
+    await waitFor(() => expect(location.hash).toBe("#p1"));
+    expect(await screen.findByRole("navigation", { name: "Листы" })).toBeInTheDocument();
+  });
+
+  it("back on the list in the same session, the list stays", async () => {
+    sessionStorage.setItem("intake:opened", "1");
+    serve({ "GET /api/projects": [summary()] });
+    render(<Viewer account={owner} />);
+    expect(await screen.findByRole("button", { name: /Квартира 42/ })).toBeInTheDocument();
+    expect(location.hash).toBe("");
+  });
+
+  it("studios, the operator and two projects keep the list", async () => {
+    for (const [account, list] of [
+      [{ ...owner, plan: "pro" as const, personal: false }, [summary()]],
+      [{ ...owner, superuser: true }, [summary()]],
+      [owner, [summary(), summary({ id: "p2", name: "dacha", title: "Дача" })]],
+    ] as const) {
+      serve({ "GET /api/projects": list });
+      const { unmount } = render(<Viewer account={account} />);
+      expect(await screen.findByRole("button", { name: /Квартира 42/ })).toBeInTheDocument();
+      expect(location.hash).toBe("");
+      unmount();
+    }
+  });
+
+  it("the operator opens a waiting project as usual", async () => {
+    const sent = serve({ [`GET ${P}`]: project({ intake_status: "in_progress" }) });
+    location.hash = "#p1";
+    render(<Viewer account={{ ...owner, superuser: true }} />);
+    await waitFor(() => expect(sent.some((r) => r.path === `${P}/sheets`)).toBe(true));
+    expect(screen.queryByRole("heading", { name: "Разбираем ваш проект" })).not.toBeInTheDocument();
+  });
+});

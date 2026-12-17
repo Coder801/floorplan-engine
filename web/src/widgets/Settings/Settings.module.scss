@@ -28,3 +28,10 @@
 .studio { justify-items: start; gap: 0; width: 100%; border-radius: var(--radius); }
 // "What's new" under the version: a small button on its own width
 .changes { justify-self: start; margin-top: var(--space-1); }
+// Privacy policy and terms under the version: small links in a row
+.docs {
+  @include type(small);
+  display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-1);
+  a { color: var(--muted); }
+  a:hover { color: var(--text); }
+}

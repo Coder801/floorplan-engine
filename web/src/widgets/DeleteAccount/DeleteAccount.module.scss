@@ -1,0 +1,8 @@
+// "Delete account": a Modal with the warning, the confirm field and the buttons; on a phone the
+// Modal is a sheet at the bottom, the buttons share the row
+
+@use "@/shared/styles/mixins" as *;
+
+@media (max-width: $phone) {
+  .buttons > * { flex: 1 1 auto; min-height: var(--control-h-lg); }
+}

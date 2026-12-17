@@ -1,11 +1,13 @@
 // Requests to the viewer server (service/viewer.py)
 
 import i18n from "@/shared/i18n";
+import { CONSENT_VERSION } from "./intake";
 import type { Answer } from "./questions";
 import type {
   AccessCodeRole, AccessDays, FeedbackBody, Manifest, Page, PricePage, Project, ProjectGuestRole, ProjectSummary, Revision, RevisionList, SpliceMethod,
   StudioAccess, WorkDomain, WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
 } from "./types";
+import { upload, type UploadOptions } from "./upload";
 import { FORMAT_VERSION } from "./version";
 
 async function get<T>(path: string): Promise<T> {
@@ -30,6 +32,30 @@ export const withRevision = (url: string, revision: number | null | undefined) =
 
 export const listProjects = () => get<ProjectSummary[]>("/api/projects");
 export const getProject = (name: string) => get<Project>(base(name));
+
+// --- "Мой ремонт" intake (docs/my-renovation-launch.md, steps 2 and 4б) -------------------------
+// Multipart with progress (shared/upload.ts). A new project: name, files and the consent with its
+// text version; more files to a project that waits for them (needs_input). Both answer the card;
+// a refusal is UploadError with the server's detail (413 — a file over the limit, 409 — the space
+// already has its project), the user's cancel — UploadAborted
+
+export function createProject(name: string, files: File[], opts?: UploadOptions): Promise<ProjectSummary> {
+  const form = new FormData();
+  form.append("name", name.trim());
+  for (const f of files) form.append("files", f);
+  form.append("consent", "true");
+  form.append("consent_version", CONSENT_VERSION);
+  form.append("lang", i18n.language); // language of the "accepted" / "ready" messages
+  return upload<ProjectSummary>("/api/projects", form, opts);
+}
+
+export function addSources(key: string, files: File[], opts?: UploadOptions): Promise<ProjectSummary> {
+  const form = new FormData();
+  for (const f of files) form.append("files", f);
+  form.append("consent", "true");
+  form.append("consent_version", CONSENT_VERSION);
+  return upload<ProjectSummary>(`${base(key)}/sources`, form, opts);
+}
 // This page would draw sheets of another format version wrongly, so say so right away
 export async function getManifest(name: string, revision: number | null = null): Promise<Manifest> {
   const m = await get<Manifest>(withRevision(`${base(name)}/sheets`, revision));
@@ -226,12 +252,17 @@ export async function sendFeedback(body: FeedbackBody): Promise<{ id: string }> 
 
 // --- Team and access of a studio (docs/service-api.md, "Команда и доступ") -------------------
 // Every change answers with the whole access payload, as GET does; an invite answers with its
-// link and a code with its text. A refusal (403, 409, 422) throws the server text as is
+// link and a code with its text. A refusal (403, 409, 422) throws the server text as is; a 403 with
+// code plan_required (an invite from a free space, docs/my-renovation-launch.md, decision 8) — the
+// free-plan words of the interface
 
 async function accessCall<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api/studio${path}`, init);
   if (!r.ok) {
-    const d: unknown = await detail(r);
+    let body: { detail?: unknown; code?: unknown } = {};
+    try { body = (await r.json()) as typeof body; } catch { /* not JSON */ }
+    if (r.status === 403 && body.code === "plan_required") throw new Error(i18n.t("access.planRequired"));
+    const d = body.detail;
     throw new Error(typeof d === "string" && d ? d : `${r.status}: ${r.statusText}`);
   }
   return (await r.json()) as T;

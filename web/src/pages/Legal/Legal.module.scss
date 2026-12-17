@@ -1,0 +1,34 @@
+// A site document (privacy, terms) over the whole page: a reading column in the middle, the mark
+// and the language on top, the draft note as a yellow-edged line, links to home and the other document below
+
+@use "@/shared/styles/mixins" as *;
+
+.legal { position: fixed; inset: 0; @include scroll-box; background: var(--bg); color: var(--text); }
+.inner {
+  width: 100%; max-width: 720px; margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-10);
+}
+
+// Mark and name | language
+.head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-3); }
+.brand {
+  display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start;
+  color: inherit; text-decoration: none;
+  b { font-family: $brand; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: .02em; }
+}
+
+// "Draft": the text is not final until a lawyer reads it — seen before anything else
+.draft {
+  @include type(body);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--warn); background: var(--soft); color: var(--warn-text); font-weight: 500;
+}
+
+.foot {
+  display: flex; flex-wrap: wrap; gap: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line);
+  a { color: var(--accent); }
+}
+
+@media (max-width: $phone) {
+  .inner { padding: var(--space-4) var(--space-4) var(--space-8); }
+}
