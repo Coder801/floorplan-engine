@@ -32,6 +32,7 @@ from floorplan_engine.electrical.price_list import CORE_PRICES_FILE, PRICES_FILE
 from floorplan_engine.pipeline import OUT_DIR
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.db import intake_queue as iq
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db import telegram_login as tg
 from floorplan_engine.service.db.models import (
@@ -299,6 +300,8 @@ def _local_edits(session: Session, project: Project, folder: Path) -> bool:
         return bool(files)
     if marker.project != project.id:
         raise SyncError(f"папка {folder} — рабочая копия другого проекта ({marker.project})")
+    if marker.version == 0:  # pulled before the first model (sources only): any model is new
+        return bool(files)
     base = session.scalar(
         select(ModelVersion).where(
             ModelVersion.project_id == project.id, ModelVersion.version == marker.version
@@ -312,7 +315,9 @@ def pull(
 ) -> int:
     """Database → folder: the latest model version (model files not in it are removed), the
     project price list, missing sources and the latest build's out/. Local edits that were never
-    pushed stop it unless force. Returns the version number."""
+    pushed stop it unless force. A «Мой ремонт» upload has no model yet: only its sources come,
+    the marker gets version 0. A queued upload becomes in_progress (db/intake_queue.py). Returns
+    the version number (0 — no model)."""
     folder.mkdir(parents=True, exist_ok=True)
     if not force and _local_edits(session, project, folder):
         raise SyncError(
@@ -320,17 +325,19 @@ def pull(
             f"(или --force, чтобы их затереть)"
         )
     version = repo.latest_model(session, project.id)
-    if version is None:
+    sources = session.scalars(select(Source).where(Source.project_id == project.id)).all()
+    if version is None and not sources:
         raise SyncError(f"у проекта {project.slug} нет модели")
-    files = ps.project_files(session, project, version)
-    for name in repo.MODEL_COLUMNS:
-        if name not in files:
-            (folder / name).unlink(missing_ok=True)
-    if PRICES_FILE not in files:
-        (folder / PRICES_FILE).unlink(missing_ok=True)
-    for name, text in files.items():
-        (folder / name).write_text(text, "utf-8")
-    for s in session.scalars(select(Source).where(Source.project_id == project.id)):
+    if version is not None:
+        files = ps.project_files(session, project, version)
+        for name in repo.MODEL_COLUMNS:
+            if name not in files:
+                (folder / name).unlink(missing_ok=True)
+        if PRICES_FILE not in files:
+            (folder / PRICES_FILE).unlink(missing_ok=True)
+        for name, text in files.items():
+            (folder / name).write_text(text, "utf-8")
+    for s in sources:
         target = folder / SOURCE_DIR / s.file_name
         if not target.is_file() and store.exists(s.object_key):
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -341,8 +348,10 @@ def pull(
             target = folder / OUT_DIR / f.name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(store.get(f.object_key))
-    write_marker(folder, project, version.version)
-    return version.version
+    number = version.version if version is not None else 0
+    write_marker(folder, project, number)
+    iq.mark_pulled(session, project)
+    return number
 
 
 # --- Studio files next to the projects ---------------------------------------------------

@@ -98,6 +98,7 @@ def test_project_sheets_and_files_from_storage(
         "answer": True,
         "note": True,
         "review": True,
+        "invite": False,  # the studio is on the free plan (plans.check_invite)
     }
     assert p["notes_applied"] == 0 and p["side"] == "studio"
     assert client.get("/api/projects/kv").json()["id"] == pid  # an old link by name
@@ -120,6 +121,7 @@ def test_project_sheets_and_files_from_storage(
         "answer": True,
         "note": True,
         "review": False,
+        "invite": False,
     }
     # No route editing in the viewer (decision 2026-11-16): the address is gone for everyone
     assert client.post(f"/api/projects/{pid}/wiring", json={}).status_code in (404, 405)

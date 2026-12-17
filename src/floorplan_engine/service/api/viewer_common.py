@@ -1,7 +1,7 @@
 """What the folder viewer (viewer.py) and the database viewer (viewer_db.py) share: the .epd
 manifest check, the caller's side (`side_of`: studio, client, installer) and which questions
-it sees (`sees`, `shown`), who answered (`answer_note`), and the bodies of POST /answers,
-/answers/review and /wizard."""
+it sees (`sees`, `shown`), what it may do (`permitted`), who answered (`answer_note`), and the
+bodies of POST /answers, /answers/review and /wizard."""
 
 from __future__ import annotations
 
@@ -42,6 +42,14 @@ def refused_answer(saved: AnswerSaved) -> HTTPException:
             "blocked_by": [{"id": q.id, "text": q.text} for q in saved.blocked_by],
         },
     )
+
+
+def permitted(request: Request, action: acc.Action) -> bool:
+    """The caller's right in the project of the request, as Auth.check decided it: the role
+    (request.state.role) minus what the project's workspace withholds (request.state.withheld,
+    acc.withheld) — the card's `can` and the routes agree with the guard."""
+    role = getattr(request.state, "role", None)
+    return acc.can(role, action) and action not in getattr(request.state, "withheld", ())
 
 
 def answer_note(who: acc.Principal | None) -> AnswerNote:

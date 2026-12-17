@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { buildDrawing } from "@/engine/sheet/drawing";
 import { wallPages, wallSheet } from "@/engine/sheet/walls";
+import { Intake } from "@/pages/Intake";
 import { Studio } from "@/pages/Studio";
 import { Welcome } from "@/pages/Welcome";
 import { isProject } from "@/shared/api";
@@ -20,7 +21,8 @@ import { remember, remembered } from "@/shared/palette";
 import { useUnderline } from "@/shared/underline";
 import { view } from "@/shared/store";
 import ui from "@/shared/styles/ui.module.scss";
-import type { Project, WorkStatus } from "@/shared/types";
+import type { Project, ProjectSummary, WorkStatus } from "@/shared/types";
+import { autoOpened, autoOpenOf, intakeScreen, markAutoOpened, pendingOf } from "@/shared/intake";
 import { wallOf } from "@/shared/notes";
 import { RESERVE_KEY, type QuestionsMemory } from "@/shared/questions";
 import { RELEASES } from "@/shared/changelog";
@@ -121,7 +123,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   useEffect(() => setWallKey(null), [current]);
 
   const {
-    list, project, setProject, pages, sheet, setSheet, page, loaded, drawn, elevs, scene, error,
+    list, listed, project, setProject, pages, sheet, setSheet, page, loaded, drawn, elevs, scene, error,
     overview, variants, revisions, setRevisions, refreshing, setRefreshing, setReloads, shown, drawingSheets, sheetStage, elevSheets,
   } = useProjectData(current, revisionParam, {
     estimate, info, workTab, wizard, setEstimate, setInfo, setWorkTab,
@@ -130,7 +132,31 @@ export function Viewer({ account = null }: { account?: Account | null }) {
       setWizard(false); setPanelMode("front"); setHasLow(false);
       if (!sameProject) questionsMemory.current = { drafts: {} };
     },
+  }, !account?.superuser);
+  // "Мой ремонт" before the viewer (pages/Intake): the upload form with no project yet, the
+  // waiting screen while the operator parses it; null — the viewer as before
+  const intake = studio ? null : intakeScreen({
+    current, personal: !!account?.personal, operator: !!account?.superuser, listed, count: list.length, project,
   });
+  // The only project of "Мой ремонт" opens by itself (shared/intake.ts, autoOpenOf), replacing the
+  // address so Back does not land on the list and bounce. A project seen in this tab session —
+  // opened by itself or by hand — means the list, if the user comes back to it, stays the list
+  const personal = !!account?.personal;
+  const only = autoOpenOf({
+    current, studio: !!studio, personal, operator: !!account?.superuser, listed, list, opened: autoOpened(),
+  });
+  useEffect(() => {
+    if (current && personal) { markAutoOpened(); return; }
+    if (!only) return;
+    markAutoOpened();
+    history.replaceState(history.state, "", `${location.pathname}${location.search}#${encodeURIComponent(only)}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }, [current, personal, only]);
+  // The waiting card changed: still waiting — the new card in place, ready — the whole project is read
+  const intakeChanged = (card: ProjectSummary) => {
+    if (pendingOf(card)) setProject((p) => (p ? { ...p, ...card } : p));
+    else setReloads((n) => n + 1);
+  };
   // A hint jumps from a point to its wall: the electrical elevations
   const pointWallSheet = pages.find((pg) => pg.stage === "elevations")?.index;
   // The wiring sheet (with the electrical estimate); the scene comes from it even with electrical
@@ -306,7 +332,12 @@ export function Viewer({ account = null }: { account?: Account | null }) {
         <Studio account={account} section={studio} onSection={(s) => { location.hash = studioHash(s); }}
                 onBack={() => { location.hash = outside.current; }} />
       )}
-      {!current && !studio && <Welcome list={list} onOpen={(name) => { location.hash = encodeURIComponent(name); }} settings={settings} />}
+      {intake && (
+        <Intake screen={intake} project={intake === "upload" ? null : project} settings={settings}
+                contact={{ email: account?.email, phone: account?.phone }}
+                onCreated={(card) => { location.hash = encodeURIComponent(card.id); }} onChanged={intakeChanged} />
+      )}
+      {!current && !studio && !intake && !only && <Welcome list={list} onOpen={(name) => { location.hash = encodeURIComponent(name); }} settings={settings} />}
       {menu && (
         <ProjectsMenu list={list} current={current} closing={menu === "closing"}
                       onOpen={(name) => { location.hash = encodeURIComponent(name); setMenu("closing"); }}

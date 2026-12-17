@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateActio
 import { DRAWING_STAGES } from "@/engine/sheet/drawing";
 import { getManifest, getPage, getProject, getRevisions, listProjects } from "@/shared/api";
 import { isWallStage } from "@/shared/consts";
+import { pendingOf } from "@/shared/intake";
 import { servicePages } from "@/shared/domains";
 import { remember, remembered } from "@/shared/palette";
 import { watchRebuild } from "@/shared/rebuild";
@@ -48,9 +49,12 @@ export type ProjectTabs = {
   reset: (sameProject: boolean) => void;
 };
 
-export function useProjectData(current: string | null, revisionParam: number | null, ui: ProjectTabs) {
+// holdPending: a "Мой ремонт" project still in intake (shared/intake.ts) is read as a card only —
+// its sheets answer 409 intake_pending, the page shows the waiting screen; the operator reads it all
+export function useProjectData(current: string | null, revisionParam: number | null, ui: ProjectTabs, holdPending = true) {
   const { estimate, info, workTab, wizard, setEstimate, setInfo, setWorkTab } = ui;
   const [list, setList] = useState<ProjectSummary[]>([]);
+  const [listed, setListed] = useState(false);  // the list has come once: an empty one means "no projects"
   const [project, setProject] = useState<Project | null>(null);
   const [pages, setPages] = useState<ManifestPage[]>([]);  // sheets of the switched-on services (shared/domains.ts)
   const [sceneSheet, setSceneSheet] = useState<number | undefined>();  // the wiring page: the 3D scene, whatever the services
@@ -114,7 +118,7 @@ export function useProjectData(current: string | null, revisionParam: number | n
       if (!sameProject) setRevisions(null);
     }
     cache.current = new Map();
-    listProjects().then((l) => alive && setList(l)).catch(() => {}).finally(hideSplash);
+    listProjects().then((l) => { if (alive) { setList(l); setListed(true); } }).catch(() => {}).finally(hideSplash);
     if (!current) return;
     (async () => {
       try {
@@ -122,6 +126,7 @@ export function useProjectData(current: string | null, revisionParam: number | n
         if (!alive) return;
         setProject(p);
         setRevisions(revs);
+        if (holdPending && pendingOf(p)) { setRefreshing(false); return; }
         // An older revision: its own build (a number the list does not know — the server says so)
         const rev = openedRevision(revs, revisionParam);
         read.current = rev;
@@ -198,7 +203,7 @@ export function useProjectData(current: string | null, revisionParam: number | n
   }, [current, sheet, pages, drawingSheets, elevSheets, sceneSheet]);
 
   return {
-    list, project, setProject, pages, sheet, setSheet, page, loaded, drawn, elevs, scene, error,
+    list, listed, project, setProject, pages, sheet, setSheet, page, loaded, drawn, elevs, scene, error,
     overview, variants, revisions, setRevisions, refreshing, setRefreshing, setReloads, shown, drawingSheets, sheetStage, elevSheets,
   };
 }

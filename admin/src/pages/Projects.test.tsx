@@ -120,6 +120,25 @@ describe("ProjectView", () => {
     expect(onChanged).toHaveBeenCalledOnce();
   });
 
+  it("deletes the sources after a question that says it is irreversible, and shows how many went", async () => {
+    const user = userEvent.setup();
+    const sent = stubApi({ [DETAIL]: projectDetail(), "DELETE /api/admin/projects/p1/sources": { deleted: 3 } });
+    render(<ProjectView id="p1" onChanged={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Удалить исходники" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("переразобрать проект будет нельзя");
+    await user.click(screen.getByRole("button", { name: "Да" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Удалено файлов: 3");
+    expect(sent.at(-1)?.method).toBe("DELETE");
+  });
+
+  it("a «Мой ремонт» project shows its place in the queue", async () => {
+    stubApi({ [DETAIL]: projectDetail({ intake_status: "needs_input", intake_reason: "Пришлите PDF", intake_since: "2026-12-05T10:00:00Z" }) });
+    render(<ProjectView id="p1" onChanged={vi.fn()} />);
+    expect(await screen.findByText("нужны данные")).toBeInTheDocument();
+    expect(screen.getByText("«Пришлите PDF»")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "в очереди" })).toHaveAttribute("href", "#/intake");
+  });
+
   it("shows the refusal of a change next to the actions", async () => {
     const user = userEvent.setup();
     stubApi({

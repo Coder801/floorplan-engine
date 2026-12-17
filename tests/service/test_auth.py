@@ -34,6 +34,12 @@ def test_config_from_env() -> None:
         AuthConfig.from_env(
             {**ENV, "SHTROBA_VISITOR": "1", "RAILWAY_ENVIRONMENT_NAME": "production"}
         )
+    # Who registers: only «Мой ремонт» unless SHTROBA_SIGNUP=any
+    assert config.signup == "personal"
+    any_signup = AuthConfig.from_env({**ENV, "SHTROBA_SIGNUP": " Any "})
+    assert any_signup is not None and any_signup.signup == "any"
+    with pytest.raises(ConfigError, match="SHTROBA_SIGNUP"):
+        AuthConfig.from_env({**ENV, "SHTROBA_SIGNUP": "firms"})
 
 
 def _folder(root: Path, name: str) -> None:
@@ -68,15 +74,18 @@ def test_closed_without_login_and_open_auth_routes(auth: Auth, root: Path) -> No
     assert me == {
         "auth": True,
         "user": None,
+        "plan": None,
         "visitor": False,
         "code": None,
         "code_revoked": False,
         "google": False,
+        "signup": "any",  # AuthConfig made in code; the environment's default is personal
         "email": False,
         "telegram": False,
         "dev": False,
         "visitor_allowed": True,
         "feedback": False,  # product feedback: only with projects in the database
+        "upload": False,  # the upload without an account: likewise
     }
     assert client.get("/api/auth/google/login").status_code == 503  # no Google keys
 
@@ -158,7 +167,7 @@ def test_account_type_and_bad_invite(auth: Auth, root: Path) -> None:
     )
     assert r.status_code == 200 and r.json()["account_type"] == "pro"
     assert r.json()["space"] == {
-        "kind": "studio", "name": "Искра", "business": "electric", "city": "Киев"
+        "kind": "studio", "name": "Искра", "business": "electric", "city": "Киев", "plan": "free"
     }  # fmt: skip
     assert client.post("/api/auth/account-type", json={"type": "client"}).status_code == 409
     _, error = _login(auth, "late", "нет-такого")
@@ -268,7 +277,7 @@ def test_access_code_login(auth: Auth, root: Path) -> None:
     assert ok.json() == {"ok": True, "project": "kv1"}
     me = client.get("/api/auth/me").json()
     assert me["user"] is None and me["visitor"] is False
-    assert me["code"] == {"project": "kv1", "name": "Кв 1"}
+    assert me["code"] == {"project": "kv1", "name": "Кв 1", "email": None}
     assert [p["name"] for p in client.get("/api/projects").json()] == ["kv1"]
     assert client.get("/api/projects/kv1").status_code == 200
     assert client.get("/api/projects/kv2").status_code == 404
@@ -414,3 +423,68 @@ def test_studios_have_own_folders_and_price_lists(auth: Auth, root: Path) -> Non
     assert client.get("/api/projects/b1").status_code == 404
     a_rows = {r["key"]: r["price"] for r in client.get("/api/prices").json()["rows"]}
     assert a_rows["work.chase"] == 222  # A reads the root list, not B's
+
+
+def _personal(pg: Engine, **kw: object) -> Auth:
+    config = AuthConfig(SECRET, "http://t", signup="personal", **kw)  # type: ignore[arg-type]
+    return Auth(config, make_sessions(pg))
+
+
+def test_personal_signup_makes_a_client_at_once(pg: Engine, root: Path) -> None:
+    """SHTROBA_SIGNUP=personal: the first login gives «Мой ремонт» on free, no type choice; firm
+    registration is 403; a superuser and the folder owner are left to choose."""
+    auth = _personal(pg, superusers=("boss@example.com",), owner="own@example.com")
+    client = TestClient(create_viewer(root, auth))
+    token, _ = _login(auth, "ann")
+    client.cookies.set(COOKIE, token)
+    me = client.get("/api/auth/me").json()
+    assert me["signup"] == "personal" and me["plan"] == "free"
+    assert me["user"]["account_type"] == "client" and me["user"]["space"]["kind"] == "personal"
+    firm = {"name": "Искра", "business": "electric"}
+    assert client.post("/api/auth/firm", json=firm).status_code == 403
+    _login(auth, "ann")  # a second login changes nothing
+    with auth.db() as db:
+        user = acc.session_user(db, token)
+        assert user is not None and acc.own_studio(db, user) is not None
+    for sub in ("boss", "own"):
+        other, _ = _login(auth, sub)
+        client.cookies.set(COOKIE, other)
+        assert client.get("/api/auth/me").json()["user"]["account_type"] is None
+    assert client.post("/api/auth/firm", json=firm).status_code == 200  # the owner may
+
+
+def test_personal_signup_gives_way_to_an_invite(pg: Engine, root: Path) -> None:
+    """An invite accepted at login gives its type; accepted after the login, it drops the still
+    empty «Мой ремонт»; a refused invite keeps the space; a space with a project stays."""
+    auth = _personal(pg, owner="owner@example.com")  # the firm's owner chooses
+    owner, _ = _login(auth, "owner")
+    with auth.db() as db:
+        user = acc.session_user(db, owner)
+        assert user is not None
+        firm = acc.register_firm(db, user, "Искра", "electric")
+        at_login = acc.create_invite(db, user, "installer", studio=firm)
+        later = acc.create_invite(db, user, "designer", studio=firm)
+        project = acc.create_project_for(db, user, "Кв", "kv1")
+        client_invite = acc.create_invite(db, user, "client", project=project)
+    hand, error = _login(auth, "hand", at_login)
+    assert error is None
+    designer, _ = _login(auth, "designer")
+    taken, _ = _login(auth, "taken")
+    with auth.db() as db:
+        for token, kind in ((hand, "pro"), (designer, "client"), (taken, "client")):
+            user = acc.session_user(db, token)
+            assert user is not None and user.account_type == kind
+    client = TestClient(create_viewer(root, auth))
+    client.cookies.set(COOKIE, designer)
+    assert client.post(f"/api/invites/{later}/accept").status_code == 200
+    me = client.get("/api/auth/me").json()["user"]
+    assert me["account_type"] == "pro" and me["space"]["name"] == "Искра"
+    # A client with an upload in «Мой ремонт» keeps it: a client invite is refused, nothing lost
+    with auth.db() as db:
+        user = acc.session_user(db, taken)
+        space = acc.own_studio(db, user) if user is not None else None
+        assert space is not None
+        db.add(Project(studio_id=space.id, name="Своя", slug="own"))
+    client.cookies.set(COOKIE, taken)
+    assert client.post(f"/api/invites/{client_invite}/accept").status_code == 409
+    assert client.get("/api/auth/me").json()["user"]["space"]["kind"] == "personal"

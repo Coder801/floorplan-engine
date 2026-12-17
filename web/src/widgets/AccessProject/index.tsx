@@ -3,6 +3,8 @@
 // expired one too) or "Remove" — and its access codes (view or client code) with the code text
 // while active, "Copy" and "Revoke"; under them "Invite to the project" and "Access code" open
 // an inline form (widgets/AccessInvite). Every change answers with the whole access payload.
+// In a free space (invite false) there is no "Invite to the project": the server refuses it with
+// 403 plan_required (docs/my-renovation-launch.md, decision 8); a line says it is in the paid version.
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,11 +27,12 @@ interface Props {
   onToggle: () => void;
   apply: (a: StudioAccess) => void;   // a change answered with the payload
   refresh: () => void;                // an invite or a code answered with its link: fetch the lists again
+  invite?: boolean;                   // may invite people (false — a free space); codes are given anyway
 }
 
 const STATE_TONE = { active: "ok", accepted: "default", revoked: "muted", expired: "major" } as const;
 
-export function AccessProject({ project, open, onToggle, apply, refresh }: Props) {
+export function AccessProject({ project, open, onToggle, apply, refresh, invite = true }: Props) {
   const { t } = useTranslation();
   const [form, setForm] = useState<"invite" | "code" | null>(null);
   const body = `access-project-${project.id}`;
@@ -67,9 +70,12 @@ export function AccessProject({ project, open, onToggle, apply, refresh }: Props
                             refresh(); return r.code;
                           }} />
           ) : (
-            <Stack direction="row" gap={2}>
-              <Button className={css.btn} onClick={() => setForm("invite")}>{t("access.inviteProject")}</Button>
-              <Button className={css.btn} onClick={() => setForm("code")}>{t("access.newCode")}</Button>
+            <Stack gap={2}>
+              <Stack direction="row" gap={2}>
+                {invite && <Button className={css.btn} onClick={() => setForm("invite")}>{t("access.inviteProject")}</Button>}
+                <Button className={css.btn} onClick={() => setForm("code")}>{t("access.newCode")}</Button>
+              </Stack>
+              {!invite && <Text size="small" tone="muted">{t("access.planRequiredHint")}</Text>}
             </Stack>
           )}
         </Stack>

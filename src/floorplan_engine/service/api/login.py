@@ -1,7 +1,7 @@
 """Login routes of the viewer: /api/auth/* (who is logged in, Google, an e-mail code, Telegram,
-an access code, development logins, logout, account type and firm registration) and
-/api/invites/*. The rules are db/access; the session, the cookie and the access check are
-api/auth.Auth (`login_router` is installed by Auth.install)."""
+an access code, development logins, logout, account type and firm registration, deleting one's
+own account) and /api/invites/*. The rules are db/access; the session, the cookie and the access
+check are api/auth.Auth (`login_router` is installed by Auth.install)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,11 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from floorplan_engine.service import erasure
 from floorplan_engine.service.api.auth_config import COOKIE, WEBHOOK_PATH, client_ip
 from floorplan_engine.service.api.mail import MailError, send_code
 from floorplan_engine.service.db import access as acc
-from floorplan_engine.service.db import access_codes, studio_access
+from floorplan_engine.service.db import access_codes, plans, studio_access
 from floorplan_engine.service.db import email_codes as codes
 from floorplan_engine.service.db import telegram_login as tg
 from floorplan_engine.service.db.models import AppUser, Project
@@ -47,8 +48,15 @@ def user_json(db: Session, user: AppUser) -> dict[str, Any]:
             "name": space.name,
             "business": space.business,
             "city": space.city,
+            "plan": plans.plan_of(space),
         },
     }
+
+
+def _own_plan(db: Session, user: AppUser | None) -> str | None:
+    """free | pro of the user's workspace; None — not logged in or no workspace yet."""
+    space = acc.user_space(db, user) if user is not None else None
+    return plans.plan_of(space) if space is not None else None
 
 
 def code_json(db: Session, who: acc.Principal | None) -> dict[str, Any] | None:
@@ -60,7 +68,9 @@ def code_json(db: Session, who: acc.Principal | None) -> dict[str, Any] | None:
     project = db.get(Project, who.code_project)
     if project is None:
         return None
-    return {"project": project.slug, "name": project.name}
+    # The letters of an upload without an account go here: told to the client only, not to a viewer
+    email = project.contact_email if who.code_role == "client_code" else None
+    return {"project": project.slug, "name": project.name, "email": email}
 
 
 def login_router(auth: Auth) -> APIRouter:
@@ -71,6 +81,7 @@ def login_router(auth: Auth) -> APIRouter:
     _code_routes(auth, r)
     _account_routes(auth, r)
     _invite_routes(auth, r)
+    _delete_route(auth, r)
     return r
 
 
@@ -91,15 +102,22 @@ def _session_routes(auth: Auth, r: APIRouter) -> None:
             return {
                 "auth": True,
                 "user": user_json(db, user) if user is not None else None,
+                # The plan of the caller's own workspace (db/plans.py): the "free version" badge
+                "plan": _own_plan(db, user),
                 "visitor": who is not None and who.visitor,
                 "code": code_json(db, who),
                 "code_revoked": revoked,
                 "google": cfg.google,
+                # Who registers (SHTROBA_SIGNUP): personal — no type choice and no firm
+                # registration on the first login screen; any — as before
+                "signup": cfg.signup,
                 "email": auth.mailer is not None,
                 "telegram": auth.telegram is not None,
                 "dev": cfg.dev_login,
                 "visitor_allowed": cfg.visitor,
                 "feedback": auth.feedback,
+                # The page /upload takes a project without an account (api/uploads.py)
+                "upload": auth.uploads,
             }
 
     @r.get("/api/auth/google/login")
@@ -317,17 +335,46 @@ def _account_routes(auth: Auth, r: APIRouter) -> None:
         city: str = Body("", embed=True),
         phone: str = Body("", embed=True),
     ) -> dict[str, Any]:
-        """Firm registration on first login: name, kind, city, phone."""
+        """Firm registration on first login: name, kind, city, phone. Closed while
+        SHTROBA_SIGNUP=personal (403), except for the platform's own (Auth.may_register_firm)."""
         with auth.db() as db:
             who = auth.principal(db, request)
             if who is None or who.user is None:
                 raise HTTPException(401, "нужен вход")
+            if not auth.may_register_firm(who.user):
+                raise HTTPException(403, "регистрация студий пока закрыта — только «Мой ремонт»")
             try:
                 acc.register_firm(db, who.user, name, business, city, phone)
             except acc.AccessError as exc:
                 raise HTTPException(409, str(exc)) from exc
             auth._adopt(db, who.user)
             return user_json(db, who.user)
+
+
+def _delete_route(auth: Auth, r: APIRouter) -> None:
+    """Deleting one's own account (service/erasure.py, docs/my-renovation-launch.md, «Личные
+    данные»)."""
+
+    @r.delete("/api/auth/me", status_code=204)
+    def delete_me(request: Request, confirm: str = Body("", embed=True)) -> Response:
+        """{confirm: own e-mail or phone}: the account, its «Мой ремонт» with the projects and
+        their files; a mismatch — 422, a firm with other people or projects — 409. Logs out."""
+        if auth.store is None:
+            raise HTTPException(503, "удаление учётки — только с проектами в базе")
+        with auth.sessions() as db:
+            who = auth.principal(db, request)
+            if who is None or who.user is None:
+                raise HTTPException(401, "нужен вход")
+            try:
+                erasure.delete_account(db, auth.store, who.user, confirm)
+            except erasure.ErasureError as exc:
+                db.rollback()
+                raise HTTPException(exc.status, str(exc)) from exc
+            db.commit()
+        request.session.clear()
+        response = Response(status_code=204)
+        response.delete_cookie(COOKIE, path="/")
+        return response
 
 
 def _invite_routes(auth: Auth, r: APIRouter) -> None:

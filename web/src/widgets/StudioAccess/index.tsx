@@ -25,7 +25,8 @@ import css from "./StudioAccess.module.scss";
 
 const STATE_TONE = { active: "ok", accepted: "default", revoked: "muted", expired: "major" } as const;
 
-export function StudioAccess() {
+// invite false — a free space: no "Invite to the project" (403 plan_required on the server)
+export function StudioAccess({ invite = true }: { invite?: boolean }) {
   const { t } = useTranslation();
   const [data, setData] = useState<Access | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +76,8 @@ export function StudioAccess() {
             {data.projects.length ? (
               <ul className={css.list}>
                 {data.projects.map((p) => (
-                  <AccessProject key={p.id} project={p} open={opened.has(p.id)} onToggle={() => toggle(p.id)} apply={setData} refresh={refresh} />
+                  <AccessProject key={p.id} project={p} open={opened.has(p.id)} onToggle={() => toggle(p.id)} apply={setData} refresh={refresh}
+                                 invite={invite} />
                 ))}
               </ul>
             ) : <Text tone="muted">{t("access.noProjects")}</Text>}

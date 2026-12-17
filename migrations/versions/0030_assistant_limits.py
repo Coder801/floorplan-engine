@@ -1,7 +1,7 @@
 """assistant limits
 
 Revision ID: 0030
-Revises: 0027
+Revises: 0029
 Create Date: 2026-12-17
 
 Spend limits of the chat assistant (docs/assistant-chat.md, docs/database.md, «Лимиты
@@ -14,9 +14,6 @@ Spend limits of the chat assistant (docs/assistant-chat.md, docs/database.md, «
 - studio.assistant_usd, project.assistant_usd — another limit per month set by the admin;
   project.assistant_on — the assistant answers the client by itself; off until the admin
   switches it on for the project (decision 2026-12-17).
-
-0028 and 0029 are taken in develop (studio plan intake, guest upload): when this branch is merged
-there, down_revision becomes "0029".
 """
 
 from __future__ import annotations
@@ -27,7 +24,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0030"
-down_revision: str | None = "0027"
+down_revision: str | None = "0029"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

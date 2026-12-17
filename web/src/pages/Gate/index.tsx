@@ -1,14 +1,19 @@
 // Login (service/api/auth.py): until logged in, a login card in the middle (Telegram by phone
 // number, Google or an e-mail code; at the bottom a project access code from the studio,
-// without an account); on first login, "who are you" in a similar card; an invite link
+// without an account), the links to the privacy policy and the terms at the bottom; on first login,
+// "who are you" in a similar card — unless the server registers everyone as "Мой ремонт"
+// (Me.signup "personal", docs/my-renovation-launch.md, decision 1): then the type is set without
+// asking, and the viewer opens on the upload screen; an invite link
 // (?invite=…) is accepted after login. A session whose access code the studio revoked comes
 // back with code_revoked: the code section says so. With login off on the server ({"auth": false},
 // locally) the page is open, as before.
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { acceptInvite, chooseAccountType, devLogin, enterAsVisitor, getInvite, getMe, logout, type Invite, type Me } from "@/shared/auth";
 import { cx } from "@/shared/cx";
+import { UPLOAD_PATH } from "@/shared/intake";
+import { legalHref } from "@/shared/legal";
 import { hideSplash } from "@/shared/splash";
 import { BRAND, STAGE } from "@/shared/version";
 import { Button } from "@/ui/Button";
@@ -45,6 +50,10 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
   const [firm, setFirm] = useState(false);  // first login: the firm registration step
   const { t } = useTranslation();
   const token = params().get("invite");
+  const typeless = !!me?.user && !me.user.account_type && !token;
+  // Registration is "Мой ремонт" only: no choice to show. The server already makes new users
+  // clients; an account left without a type (made before) gets it here, once
+  const personal = typeless && me?.signup === "personal";
 
   const refresh = () => getMe().then(setMe).catch((e: Error) => setError(e.message));
   useEffect(() => { void refresh(); }, []);
@@ -59,10 +68,16 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
       .then((r) => { cleanUrl(); if (r.project) location.hash = encodeURIComponent(r.project); void refresh(); })
       .catch((e: Error) => { setError(e.message); cleanUrl(); });
   }, [token, me?.user?.id]);
+  const typed = useRef(false);  // asked once (StrictMode runs effects twice)
+  useEffect(() => {
+    if (!personal || typed.current) return;
+    typed.current = true;
+    chooseAccountType("client").then(refresh).catch((e: Error) => setError(e.message));
+  }, [personal]);
 
   // The splash leaves when Gate shows its own screen (login, account type, an error); the viewer
   // removes it itself once the projects are loaded
-  const own = me === null ? !!error : me.auth && !(me.user || me.visitor || me.code) || (!!me.user && !me.user.account_type && !token);
+  const own = me === null ? !!error : me.auth && !(me.user || me.visitor || me.code) || typeless;
   useEffect(() => { if (own) hideSplash(); }, [own]);
 
   // Product mark and name above the form
@@ -80,6 +95,9 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
     name: me.user?.name || me.user?.email || me.user?.phone || me.code?.name || (me.visitor ? t("gate.guest") : ""),
     plan: me.user?.account_type ?? null,
     space: me.user?.space?.kind === "studio" ? me.user.space.name : null,
+    personal: me.user?.space?.kind === "personal",
+    email: me.user?.email ?? me.code?.email ?? null,
+    phone: me.user?.phone ?? null,
     firm: me.user?.space?.kind === "studio" ? me.user.space : null,
     prices: !!me.user?.prices,
     access: !!me.user?.access,
@@ -87,10 +105,27 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
     visitor: !me.user && !!me.visitor,
     code: !me.user && !!me.code,
     feedback: !!me.feedback,
+    spacePlan: me.plan ?? null,
     logout: () => run(async () => { await logout(); cleanUrl(); }),
+    // The account is deleted and the session ended by the server: back to the login, no project open
+    deleted: () => { history.replaceState(null, "", location.pathname); setError(null); void refresh(); },
   };
 
-  if (me.user && !me.user.account_type && !token) {
+  if (personal) {
+    return (
+      <div className={css.gate}>
+        <Card padding="lg" className={css.card}>
+          {brand}
+          {error ? <Text tone="critical" role="alert">{error}</Text> : <Text tone="muted" role="status">{t("gate.preparing")}</Text>}
+          <span className={css.account}>
+            <Text as="span" size="small" tone="muted">{account.name}</Text>
+            <Button size="sm" onClick={account.logout}>{t("common.logout")}</Button>
+          </span>
+        </Card>
+      </div>
+    );
+  }
+  if (typeless) {
     return (
       <div className={css.gate}>
        <Card padding="lg" className={cx(css.card, css.wide)}>
@@ -171,6 +206,13 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
           void refresh();
         }} />
       </section>
+      {me.upload && (
+        <section className={css.byCode}>
+          <Heading level={2} size="subheading">{t("gate.upload")}</Heading>
+          <Text size="small" tone="muted">{t("gate.uploadNote")}</Text>
+          <a href={UPLOAD_PATH}>{t("gate.uploadLink")}</a>
+        </section>
+      )}
       {me.dev && (
         <Button size="lg" block className={css.dev} disabled={busy} onClick={() => run(devLogin)}>{t("gate.dev")}</Button>
       )}
@@ -178,6 +220,10 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
         <Button size="lg" block disabled={busy} onClick={() => run(enterAsVisitor)}>{t("gate.visitor")}</Button>
       )}
       {error && <Text tone="critical" role="alert">{error}</Text>}
+      <nav className={css.docs} aria-label={t("gate.docs")}>
+        <a href={legalHref("privacy")} target="_blank" rel="noopener">{t("gate.privacy")}</a>
+        <a href={legalHref("terms")} target="_blank" rel="noopener">{t("gate.terms")}</a>
+      </nav>
      </Card>
     </div>
   );

@@ -2,6 +2,10 @@
 
 export type State = "active" | "accepted" | "revoked" | "expired";
 export type StudioKind = "studio" | "personal" | "unowned";
+// Plan of a space (docs/free-plan.md): free — sheets with the mark, no DXF and Excel, no invites
+export type Plan = "free" | "pro";
+// "Мой ремонт" intake (docs/my-renovation-launch.md): null — not in the queue (a studio project)
+export type IntakeStatus = "queued" | "in_progress" | "ready" | "needs_input";
 
 export interface Me {
   auth: boolean;
@@ -28,6 +32,7 @@ export interface StudioBrief {
   city: string;
   phone: string;
   folder: string;
+  plan?: Plan;  // an old server sends none
   created: string | null;
 }
 
@@ -40,6 +45,10 @@ export interface ProjectBrief {
   created: string | null;
   // Services switched on for the project (SERVICES keys); an old server may send none
   services?: string[];
+  // "Мой ремонт" intake (db/intake_queue.card): the status, what the operator asked for, since when
+  intake_status?: IntakeStatus | null;
+  intake_reason?: string | null;
+  intake_since?: string | null;
 }
 
 export interface Summary {
@@ -156,4 +165,23 @@ export interface FeedbackPage {
   items: FeedbackItem[];
   total: number;  // under the filter
   counts: Record<FeedbackStatus, number>;  // by status, over all feedback
+}
+
+// The "Мой ремонт" queue (GET /api/admin/intake, db/intake_queue.queue): queued, in progress and
+// waiting for data, the oldest first; late — waits in this status for more than a day
+export interface IntakeRow {
+  id: string;
+  name: string;
+  slug: string | null;
+  intake_status: IntakeStatus;
+  intake_reason: string | null;
+  intake_since: string | null;
+  created: string | null;
+  owner: { id: string; email: string | null; phone: string | null; lang: string } | null;
+  contact_email?: string | null;  // uploaded without an account (/upload): no owner, letters go here
+  files: { name: string; kind: string }[];
+  file_count: number;
+  waiting_seconds: number;
+  late: boolean;
+  pull: string;  // "uv run floorplan-engine project pull <slug>" to copy
 }

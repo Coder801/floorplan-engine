@@ -11,6 +11,8 @@ Environment:
   SHTROBA_SECRET               signing key for the OAuth state cookie (a long random string)
   SHTROBA_PUBLIC_URL           page address: https://… (with /api there) or http://127.0.0.1:5173
   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   Google OAuth client; without it there is no Google button
+                               (/api/auth/me `google: false`). Left unset on the server at the
+                               «Мой ремонт» launch (decision 3): login by e-mail code and Telegram
   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM   login code e-mails (mail.py);
                                without SMTP over http (locally) the code goes to the server log,
                                over https there is no code login
@@ -31,6 +33,13 @@ Environment:
                                environment
   FEEDBACK_NOTIFY_EMAIL        where a notice of new product feedback goes (api/feedback.py), by
                                the login mailer; without it there is no notice
+  OPERATOR_TELEGRAM_CHAT_ID    «Мой ремонт» operator chats, comma-separated: new uploads, added
+                               files, answers in threads (api/notify.py), by the login bot
+  OPERATOR_NOTIFY_EMAIL        the operator's e-mail for the same notices, by the login mailer
+  SHTROBA_SIGNUP               personal (default) — only «Мой ремонт»: a new account becomes a
+                               client with a personal space on first login, POST /api/auth/firm
+                               is 403; any — the person chooses, as before. A superuser and
+                               SHTROBA_OWNER are never made clients and may register a firm
   DATABASE_URL                 database (db/session.py)
 """
 
@@ -50,7 +59,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
-from floorplan_engine.service.api import telegram
+from floorplan_engine.service.api import notify, telegram
 from floorplan_engine.service.api.admin import PREFIX as ADMIN_PREFIX
 from floorplan_engine.service.api.admin import admin_router
 from floorplan_engine.service.api.auth_config import (
@@ -66,13 +75,16 @@ from floorplan_engine.service.api.mail import Mailer
 from floorplan_engine.service.api.studio_access import PREFIX as STUDIO_PREFIX
 from floorplan_engine.service.api.studio_access import studio_router
 from floorplan_engine.service.db import access as acc
-from floorplan_engine.service.db import access_codes, studio_access
+from floorplan_engine.service.db import access_codes, plans, studio_access
+from floorplan_engine.service.db import intake_queue as iq
 from floorplan_engine.service.db.models import AppUser, Project
+from floorplan_engine.service.objects import ObjectStore
 
 log = logging.getLogger(__name__)
 GOOGLE_METADATA = "https://accounts.google.com/.well-known/openid-configuration"
 # No login needed: the login itself, invites (to see what you are invited to), API docs
 OPEN_PREFIXES = ("/api/auth/", "/api/invites/")
+OPEN_PATHS = ("/api/intake",)  # the upload without an account (api/uploads.py)
 PRICES_PATH = "/api/prices"  # studio price page (viewer.py): studio accounts only
 
 # Re-exported: callers and tests import the settings from here
@@ -103,17 +115,25 @@ def project_access(
     """Access to a project, the same in the viewer (Auth.check) and the service API
     (project_guard): a project the caller cannot see gives 404 (other people's projects are not
     revealed), no permission gives 403, support access goes to the journal. None means let it
-    through, with the role in request.state.role."""
+    through, with the role in request.state.role and the rights the project's workspace
+    withholds from it (acc.withheld: `review` in «Мой ремонт», `invite` on free) in
+    request.state.withheld — the card's `can` reads both (viewer_common.permitted)."""
     role = acc.project_role(db, who, project)
     if not acc.can(role, "view"):
         return denied(404, f"проекта {key} нет")
-    if not acc.can(role, action):
+    if not acc.allowed(role, action, project):
         return denied(403, "нет права на это действие")
     if role == "support" and project is not None:
         payload = {"path": request.url.path}
         acc.audit(db, "support_access", user=who.user, project=project, payload=payload)
     request.state.role = role
+    request.state.withheld = acc.withheld(role, project)
     return None
+
+
+async def plan_required(_: Request, exc: Exception) -> Response:
+    """What the free plan closes (plans.PlanRequired): 403 with the code the front reads."""
+    return JSONResponse({"detail": str(exc), "code": plans.PLAN_REQUIRED}, status_code=403)
 
 
 @dataclass
@@ -126,8 +146,12 @@ class Auth:
     mailer: Mailer | None = None  # login code e-mails; None means no code login
     telegram: telegram.TelegramApi | None = None  # bot for phone login; None means no button
     folders: Callable[[], Collection[str]] | None = None  # project folders (set by create_viewer)
+    # File storage of database projects (set by create_viewer with store): deleting sources in
+    # the admin and one's own account (service/erasure.py); None — projects in folders
+    store: ObjectStore | None = None
     limiter: CodeLimiter = field(default_factory=CodeLimiter)  # access code guessing
     feedback: bool = False  # product feedback is on (api/feedback.py: projects in the database)
+    uploads: bool = False  # «Мой ремонт» uploads are on (api/uploads.py: likewise)
     _bot_name: str | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -140,11 +164,45 @@ class Auth:
                 client_kwargs={"scope": "openid email profile"},
             )
 
+    @property
+    def notifier(self) -> notify.Notifier:
+        """Notices of «Мой ремонт» by the login mailer and bot (api/notify.py)."""
+        return notify.Notifier(
+            mailer=self.mailer,
+            bot=self.telegram,
+            operator_chats=self.config.operator_chats,
+            operator_email=self.config.operator_email,
+            public_url=self.config.public_url,
+        )
+
     @contextmanager
     def db(self) -> Iterator[Session]:
         with self.sessions() as s:
             yield s
             s.commit()
+
+    def _exempt(self, user: AppUser) -> bool:
+        """The platform's own people are not made «Мой ремонт» and may register a firm whatever
+        SHTROBA_SIGNUP says: a superuser (the operator) and the owner of folder projects
+        (SHTROBA_OWNER), who must choose a firm to adopt the folders."""
+        owner = self.config.owner
+        return user.is_superuser or (owner is not None and owner in (user.email, user.phone))
+
+    def signs_up_personal(self, db: Session, user: AppUser) -> bool:
+        """SHTROBA_SIGNUP=personal (decision 1 of docs/my-renovation-launch.md): a person who
+        logs in with no account type and no workspace becomes a client with «Мой ремонт» (plan
+        free) at once, without the choice. An invite accepted at login has given the type
+        already; an invite accepted later drops the still empty space (acc.accept_invite)."""
+        return (
+            self.config.signup == "personal"
+            and user.account_type is None
+            and not self._exempt(user)
+            and acc.user_space(db, user) is None
+        )
+
+    def may_register_firm(self, user: AppUser) -> bool:
+        """Firm registration is open: SHTROBA_SIGNUP=any, or one of the platform's own."""
+        return self.config.signup == "any" or self._exempt(user)
 
     def _adopt(self, db: Session, user: AppUser) -> None:
         """The folder owner (SHTROBA_OWNER) logged in or chose an account type: folders without a
@@ -220,6 +278,8 @@ class Auth:
         path = request.url.path
         if not path.startswith("/api/") or path.startswith(OPEN_PREFIXES):
             return None
+        if path.rstrip("/") in OPEN_PATHS:
+            return None
         with self.db() as db:
             who = self.principal(db, request)
             if who is None:
@@ -265,15 +325,33 @@ class Auth:
             elif request.method == "POST" and parts[4:5] == ["revisions"]:
                 # Revisions (api/viewer_revisions.py): fixing, a label, a rebuild — the studio
                 action = "review"
+            elif request.method == "POST" and parts[4:] == ["sources"]:
+                # More files to a «Мой ремонт» project waiting for data (api/uploads.py):
+                # its owner, or the client's code of an upload without an account
+                action = "answer" if who.by_code else "manage"
             # POST /wizard writes both: viewer_common.wizard_body checks each part by the body
             refused = project_access(db, who, request, parts[3], project, action)
             if refused is not None:
                 return refused
+            # The card itself and the person's own files stay open while the project waits
+            if project is not None and len(parts) > 4 and parts[4] not in ("sources", "source"):
+                pending = self._intake_pending(project, request)
+                if pending is not None:
+                    return pending
             # Where the project folder is: its studio folder; a folder without a row — the root
             request.state.folder = (
                 acc.studio_folder(project.studio) if project is not None else acc.ROOT_FOLDER
             )
         return None
+
+    def _intake_pending(self, project: Project, request: Request) -> Response | None:
+        """A «Мой ремонт» project still in the operator's queue (db/intake_queue.py): its person
+        sees the card, not the sheets, the model or the threads — 409 `intake_pending`. The
+        operator (a superuser) and support see everything to check it."""
+        if not iq.pending(project) or request.state.role in ("superuser", "support"):
+            return None
+        detail = "проект ещё разбирается — листы появятся после разбора"
+        return JSONResponse({"detail": detail, "code": iq.PENDING_CODE}, status_code=409)
 
     def _prices(self, db: Session, who: acc.Principal, request: Request) -> Response | None:
         """Studio price list: the owner or designer of a studio account edits the list of its own
@@ -331,6 +409,7 @@ class Auth:
             same_site="lax",
             https_only=self.config.secure,
         )
+        app.add_exception_handler(plans.PlanRequired, plan_required)
         app.include_router(login_router(self))
         app.include_router(admin_router(self))
         app.include_router(studio_router(self))
@@ -370,5 +449,7 @@ class Auth:
                     acc.accept_invite(db, user, invite)
                 except acc.AccessError as exc:
                     error = str(exc)
+            if self.signs_up_personal(db, user):
+                acc.set_account_type(db, user, "client")
             self._adopt(db, user)
             return acc.create_session(db, user, user_agent), error

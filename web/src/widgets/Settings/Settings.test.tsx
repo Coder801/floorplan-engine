@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import i18n, { setLanguage } from "@/shared/i18n";
+import { stubApi } from "@/shared/testApi";
 import type { Account } from "./index";
 import { Settings } from "./index";
 
@@ -116,5 +117,35 @@ describe("Settings", () => {
     await user.click(screen.getByRole("button", { name: "Настройки" }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("links the privacy policy and the terms", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Настройки" }));
+    expect(screen.getByRole("link", { name: "Политика конфиденциальности" })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByRole("link", { name: "Условия использования" })).toHaveAttribute("href", "/terms");
+  });
+
+  it("deletes the account after the own e-mail is typed, then goes back to the login", async () => {
+    const user = userEvent.setup();
+    const deleted = vi.fn();
+    const sent = stubApi({ "DELETE /api/auth/me": null });
+    open({ account: account({ id: "u1", email: "ivan@example.com", deleted }) });
+    await user.click(screen.getByRole("button", { name: "Настройки" }));
+    await user.click(screen.getByRole("button", { name: "Удалить учётку" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Удалить учётку" });
+    const go = within(dialog).getByRole("button", { name: "Удалить навсегда" });
+    expect(go).toBeDisabled();
+    await user.type(within(dialog).getByRole("textbox"), "ivan@example.com");
+    await user.click(go);
+    expect(sent).toEqual([{ method: "DELETE", path: "/api/auth/me", body: { confirm: "ivan@example.com" } }]);
+    await waitFor(() => expect(deleted).toHaveBeenCalledOnce());
+  });
+
+  it("no «Delete account» for a guest, a code or without the handler", async () => {
+    const user = userEvent.setup();
+    open({ account: account({ id: null, code: true, deleted: vi.fn() }) });
+    await user.click(screen.getByRole("button", { name: "Настройки" }));
+    expect(screen.queryByRole("button", { name: "Удалить учётку" })).toBeNull();
   });
 });

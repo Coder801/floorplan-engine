@@ -1,16 +1,19 @@
 // Settings, a gear in the header (and on the welcome screen): account (who is logged in, "Log
-// out"), plan (account type), "Studio settings" (pages/Studio, studio only), "Leave feedback"
+// out", "Delete account" — widgets/DeleteAccount, a confirm with the own e-mail or phone), plan (account type), "Studio settings" (pages/Studio, studio only), "Leave feedback"
 // (widgets/Feedback, when the server takes it), interface mode (simple or engineering, shared/mode.ts; what each shows is a tooltip on its button, ui/Tooltip), theme and interface language (i18n: Ukrainian, Russian, English; the choice is remembered);
 // at the bottom the product version and stage with the build number (shared/version.ts) and
-// "What's new" (widgets/Changelog, when there is a changelog)
+// "What's new" (widgets/Changelog, when there is a changelog), the privacy policy and the terms (shared/legal.ts)
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Space } from "@/shared/auth";
 import { themesFor, type Theme } from "@/shared/consts";
 import { cx } from "@/shared/cx";
 import { LANGUAGES, setLanguage } from "@/shared/i18n";
+import { legalHref } from "@/shared/legal";
 import { UI_MODES, type UiMode } from "@/shared/mode";
 import { usePopover } from "@/shared/popover";
+import type { Plan } from "@/shared/types";
 import { APP_VERSION, BRAND, BUILD_ID, STAGE } from "@/shared/version";
 import menu from "@/shared/styles/menu.module.scss";
 import { Button } from "@/ui/Button";
@@ -22,6 +25,7 @@ import { MenuItem } from "@/ui/MenuItem";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { Text } from "@/ui/Text";
 import { useTooltip } from "@/ui/Tooltip";
+import { DeleteAccount } from "@/widgets/DeleteAccount";
 import css from "./Settings.module.scss";
 
 // Who is logged in, from Gate; null if login is off (local viewing)
@@ -30,6 +34,9 @@ export interface Account {
   name: string;
   plan: "client" | "pro" | null;
   space?: string | null;  // firm name ("Мой ремонт" has none)
+  personal?: boolean;     // own space is "Мой ремонт" (studio.kind personal): the upload screen instead of an empty list
+  email?: string | null;  // where the "project received / ready" letters go (pages/Intake)
+  phone?: string | null;  // a Telegram login: no e-mail, the bot writes instead
   firm?: Space | null;    // the firm's profile for the studio settings (kind "studio" only)
   prices?: boolean;       // may see the studio price list (User.prices: owner, designer, superuser); installers may not
   access?: boolean;       // may give access in the studio settings (User.access: owner and designer of a firm)
@@ -37,7 +44,9 @@ export interface Account {
   visitor: boolean;
   code?: boolean;         // logged in by a project access code (no account)
   feedback?: boolean;     // the server takes product feedback (Me.feedback): "Leave feedback"
+  spacePlan?: Plan | null; // plan of the own space (Me.plan, docs/free-plan.md): free — no invites to projects
   logout: () => void;
+  deleted?: () => void;   // the account was deleted (DELETE /api/auth/me): back to the login; none — no "Delete account"
 }
 
 
@@ -57,6 +66,9 @@ export function Settings({ account, theme, onTheme, mode, onMode, onStudio, onFe
   const { t } = useTranslation();
   const modeTip = useTooltip();
   const plan = account?.visitor ? "guest" : account?.code ? "code" : account?.plan ?? "none";
+  const [deleting, setDeleting] = useState(false);
+  // Only a real account is deleted: not a guest or an access code (they have no id)
+  const deletable = !!account?.id && !account.visitor && !account.code && !!account.deleted && !!(account.email || account.phone);
   return (
     <div ref={ref} className={cx(menu.wrap, css.settings)}>
       <IconButton variant="framed" label={t("settings.title")} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
@@ -72,6 +84,11 @@ export function Settings({ account, theme, onTheme, mode, onMode, onStudio, onFe
                 <Button size="sm" onClick={account.logout}>{t("common.logout")}</Button>
               </div>
             ) : <Text size="small" tone="muted">{t("settings.loginOff")}</Text>}
+            {deletable && (
+              <Button size="sm" variant="danger" className={css.changes} onClick={() => { setOpen(false); setDeleting(true); }}>
+                {t("settings.deleteAccount")}
+              </Button>
+            )}
           </section>
           {account && (
             <section>
@@ -117,8 +134,16 @@ export function Settings({ account, theme, onTheme, mode, onMode, onStudio, onFe
             {onChanges && (
               <Button size="sm" className={css.changes} onClick={() => { setOpen(false); onChanges(); }}>{t("settings.changes")}</Button>
             )}
+            <nav className={css.docs} aria-label={t("settings.docs")}>
+              <a href={legalHref("privacy")} target="_blank" rel="noopener">{t("settings.privacy")}</a>
+              <a href={legalHref("terms")} target="_blank" rel="noopener">{t("settings.terms")}</a>
+            </nav>
           </section>
         </Menu>
+      )}
+      {deleting && account?.deleted && (
+        <DeleteAccount email={account.email ?? null} phone={account.phone ?? null}
+                       onClose={() => setDeleting(false)} onDeleted={account.deleted} />
       )}
     </div>
   );

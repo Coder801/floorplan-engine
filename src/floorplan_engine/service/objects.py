@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import uuid
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, BinaryIO, Protocol
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -51,8 +52,13 @@ def project_prefix(project_id: uuid.UUID) -> str:
     return check_key(f"projects/{project_id}")
 
 
+def sources_prefix(project_id: uuid.UUID) -> str:
+    """Every source file of a project (the admin deletes them, service/erasure.py)."""
+    return check_key(f"{project_prefix(project_id)}/sources")
+
+
 def source_key(project_id: uuid.UUID, sha256: str, name: str) -> str:
-    return check_key(f"projects/{project_id}/sources/{sha256}/{safe_name(name)}")
+    return check_key(f"{sources_prefix(project_id)}/{sha256}/{safe_name(name)}")
 
 
 def build_prefix(project_id: uuid.UUID, build_id: uuid.UUID) -> str:
@@ -79,6 +85,11 @@ def feedback_photo_key(feedback_id: uuid.UUID, photo_id: uuid.UUID, ext: str) ->
 
 class ObjectStore(Protocol):
     def put(self, key: str, data: bytes) -> None: ...
+    def put_stream(self, key: str, stream: BinaryIO) -> None:
+        """Write from a stream in chunks, from where it is now: a big upload never sits in memory
+        whole (db/intake_queue.py)."""
+        ...
+
     def get(self, key: str) -> bytes: ...
     def exists(self, key: str) -> bool: ...
     def delete_prefix(self, prefix: str) -> None: ...
@@ -107,6 +118,14 @@ class LocalObjectStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
         tmp.write_bytes(data)
+        tmp.replace(path)
+
+    def put_stream(self, key: str, stream: BinaryIO) -> None:
+        path = self._path(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        with tmp.open("wb") as out:
+            shutil.copyfileobj(stream, out, 1024 * 1024)
         tmp.replace(path)
 
     def get(self, key: str) -> bytes:
@@ -155,6 +174,9 @@ class S3ObjectStore:
 
     def put(self, key: str, data: bytes) -> None:
         self.client.put_object(Bucket=self.bucket, Key=check_key(key), Body=data)
+
+    def put_stream(self, key: str, stream: BinaryIO) -> None:
+        self.client.put_object(Bucket=self.bucket, Key=check_key(key), Body=stream)
 
     def get(self, key: str) -> bytes:
         try:

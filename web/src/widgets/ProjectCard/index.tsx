@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { base, getText } from "@/shared/api";
 import { cx } from "@/shared/cx";
 import { label, locale } from "@/shared/i18n";
+import { pendingOf } from "@/shared/intake";
 import type { ProjectSummary } from "@/shared/types";
 import { Card } from "@/ui/Card";
 import { Tag } from "@/ui/Tag";
@@ -88,6 +89,7 @@ export function ProjectCard({ p, onOpen, current = false }: {
 }) {
   const { t } = useTranslation();
   const built = date(p.built);
+  const pending = pendingOf(p);
   return (
     <Card as="button" type="button" variant="panel" padding="none" interactive selected={current} className={css.card}
           aria-current={current || undefined} onClick={() => onOpen(p.id)}>
@@ -103,7 +105,9 @@ export function ProjectCard({ p, onOpen, current = false }: {
           ))}
         </div>
         <div className={cx(css.meta, "small")}>
-          <span className="muted">{built ? t("welcome.built", { date: built }) : t("welcome.notBuilt")}</span>
+          {/* "Мой ремонт" before the operator publishes it: where it is in the queue, not the build */}
+          {pending ? <span className={pending === "needs_input" ? "sev-major" : "muted"}>{t(`intake.status.${pending}`)}</span>
+            : <span className="muted">{built ? t("welcome.built", { date: built }) : t("welcome.notBuilt")}</span>}
           {p.open_questions > 0 && <span className="sev-major">{t("welcome.questions", { n: p.open_questions })}</span>}
           {p.stale && <span className="sev-critical">{t("welcome.stale")}</span>}
         </div>

@@ -68,6 +68,7 @@ from floorplan_engine.pipeline import (
 )
 from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.api.report import result_page, result_pdf, result_xlsx
+from floorplan_engine.service.api.uploads import install_upload_routes
 from floorplan_engine.service.api.viewer_common import (
     Side,
     answer_body,
@@ -468,6 +469,7 @@ def create_viewer(
     if store is not None:
         if auth is None:
             raise ValueError("проекты из базы — только со входом (SHTROBA_AUTH=on)")
+        auth.store = store  # the admin's and the person's deletions (service/erasure.py)
         auth.install(app)
 
         @app.get("/")
@@ -475,6 +477,7 @@ def create_viewer(
             return {"service": f"{BRAND} · API просмотра", "front": FRONT_HINT, "docs": "/docs"}
 
         install_db_routes(app, auth, store, root)
+        install_upload_routes(app, auth, store, project_finder(auth))  # «Мой ремонт»
         notes = NoteIndex(store)  # the latest builds' elements: the pins and the notes' list
         install_thread_routes(app, auth, project_finder(auth), check_thread, notes.drawn, assistant)
         install_note_routes(app, auth, store, project_finder(auth), notes)

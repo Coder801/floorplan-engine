@@ -28,13 +28,16 @@ from floorplan_engine.service.db.session import make_sessions
 from floorplan_engine.service.objects import LocalObjectStore
 from tests.electrical.test_variants import _project
 from tests.service.conftest import PNG
+from tests.service.test_uploads import Env, _model
 from tests.service.test_viewer_threads import INTAKE
 
 SECRET = "x" * 40
 PROJECT_PREFIX = re.compile(r"^/api/projects/\{(key|name)\}(/|$)")
 # /api routes that are not about one project: each checks the caller its own way (auth.py:
 # login and invites are open, admin — superuser, studio — its owner and designer, prices — the
-# caller's studio, the list — visible_projects, feedback — the project by its key in the form)
+# caller's studio, the list — visible_projects, an upload (POST /api/projects) — into the
+# caller's own «Мой ремонт» only, feedback — the project by its key in the form, the upload without
+# an account (POST /api/intake) — open, makes a new project and reads none)
 OUTSIDE_A_PROJECT = {
     "/api/admin/",
     "/api/auth/",
@@ -44,6 +47,7 @@ OUTSIDE_A_PROJECT = {
     "/api/prices",
     "/api/projects",
     "/api/feedback",
+    "/api/intake",
 }
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 # One body for every JSON route, valid enough to pass the field checks that some handlers make
@@ -286,3 +290,74 @@ def _lists_show_only_own(firms: Firms) -> None:
     for value in firms.b.ids.values():
         if len(value) == 36:  # uuids of B's rows
             assert value not in threads and value not in work
+
+
+def test_plan_intake_and_uploads_stay_with_their_owner(pg: Engine, tmp_path: Path) -> None:
+    """A firm does not set its own plan or a queue status (the admin's), and one person's upload
+    in «Мой ремонт» is 404 to another person: the card, its files and adding files."""
+    auth, _, client = _viewer(pg, tmp_path)
+    firm, ann, bob = _login(auth, "a"), _login(auth, "ann"), _login(auth, "bob")
+    with auth.db() as db:
+        owner = acc.session_user(db, firm)
+        assert owner is not None
+        sid = str(acc.register_firm(db, owner, "A", "electric").id)
+        for token in (ann, bob):
+            user = acc.session_user(db, token)
+            assert user is not None
+            acc.set_account_type(db, user, "client")
+    client.cookies.set(COOKIE, ann)
+    pdf = [("files", ("plan.pdf", b"%PDF-1.7 x", "application/pdf"))]
+    made = client.post("/api/projects", data={"name": "Кв", "consent": "true"}, files=pdf)
+    assert made.status_code == 201, made.text
+    pid = made.json()["id"]
+    client.cookies.set(COOKIE, firm)
+    assert client.put(f"/api/admin/studios/{sid}/plan", json={"plan": "pro"}).status_code == 403
+    intake = client.put(f"/api/admin/projects/{pid}/intake", json={"status": "ready"})
+    assert intake.status_code == 403
+    assert client.get("/api/admin/intake").status_code == 403
+    client.cookies.set(COOKIE, bob)
+    assert client.get("/api/projects").json() == []
+    assert client.get(f"/api/projects/{pid}").status_code == 404
+    assert client.get(f"/api/projects/{pid}/source/plan.pdf").status_code == 404
+    assert client.post(f"/api/projects/{pid}/sources", files=pdf).status_code == 404
+
+
+def test_my_renovation_person_stays_in_their_lane(pg: Engine, tmp_path: Path) -> None:
+    """«Мой ремонт» (docs/my-renovation-launch.md, decisions 7 and 8; «Личные данные»): the
+    person answers but does not accept their own answer — the operator does; their free space
+    invites nobody; deleting their account takes only their data, another person's project and
+    files stay."""
+    env = Env(pg, tmp_path)
+    ann, bob, boss = env.login("ann"), env.login("bob"), env.login("boss", kind=None)
+    ann_pid, bob_pid = env.upload(ann).json()["id"], env.upload(bob).json()["id"]
+    for pid in (ann_pid, bob_pid):
+        _model(env, pid)
+        ready = env.act(boss).put(f"/api/admin/projects/{pid}/intake", json={"status": "ready"})
+        assert ready.status_code == 200, ready.text
+    base = f"/api/projects/{ann_pid}"
+    card = env.act(ann).get(base).json()
+    assert card["can"]["answer"] and not card["can"]["review"] and not card["can"]["invite"]
+    thread = next(t for t in env.act(ann).get(f"{base}/threads").json()["threads"] if t["question"])
+    r = env.act(ann).post(f"{base}/threads/{thread['id']}/messages", json={"text": "1800"})
+    assert r.status_code == 201, r.text
+    message = r.json()["messages"][0]["id"]
+    url = f"{base}/threads/{thread['id']}"
+    assert env.act(ann).post(f"{url}/accept", json={"message_id": message}).status_code == 403
+    assert env.act(ann).post(f"{url}/close", json={}).status_code == 403
+    assert env.act(boss).get(base).json()["can"]["review"] is True  # the operator accepts
+    taken = env.act(boss).post(f"{url}/accept", json={"message_id": message})
+    assert taken.status_code == 202, taken.text
+    # The personal space has no "Команда и доступ" to invite from: the studio API is refused
+    invite = env.act(ann).post(f"/api/studio/projects/{ann_pid}/invites", json={"role": "client"})
+    assert invite.status_code == 403
+    firm = env.login("firm", "pro")  # a firm on free: its own invites are closed too
+    staff = env.act(firm).post("/api/studio/invites", json={"role": "installer"})
+    assert staff.status_code == 403 and staff.json()["code"] == "plan_required"
+    # Bob deletes his account: Ann's project, files and threads stay as they were
+    before = env.act(ann).get(f"{base}/threads").json()
+    gone = env.act(bob).request("DELETE", "/api/auth/me", json={"confirm": "bob@example.com"})
+    assert gone.status_code == 204
+    assert env.act(ann).get(f"{base}/threads").json() == before
+    assert env.act(ann).get(f"{base}/sheets").status_code == 200
+    assert env.act(ann).get(f"{base}/source/plan.pdf").status_code == 200
+    assert env.act(boss).get(f"/api/projects/{bob_pid}").status_code == 404

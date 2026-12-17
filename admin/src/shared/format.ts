@@ -24,6 +24,15 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
   return date(iso, false);
 }
 
+/** How long a project waits in the queue: "12 мин", "3 ч 20 мин", "2 дн 4 ч". */
+export function waited(seconds: number): string {
+  const m = Math.max(0, Math.floor(seconds / 60));
+  if (m < 60) return `${m} мин`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return m % 60 ? `${h} ч ${m % 60} мин` : `${h} ч`;
+  return h % 24 ? `${Math.floor(h / 24)} дн ${h % 24} ч` : `${Math.floor(h / 24)} дн`;
+}
+
 /** Access term of a project member: "до 03.11.2026", "бессрочно" (null) or "истёк" once past. */
 export function term(iso: string | null | undefined, now = Date.now()): { text: string; expired: boolean } {
   if (!iso) return { text: "бессрочно", expired: false };

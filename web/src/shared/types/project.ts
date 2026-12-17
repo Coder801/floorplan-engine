@@ -46,6 +46,13 @@ export interface Report {
   issues: Issue[];
 }
 
+// "Мой ремонт" intake (docs/my-renovation-launch.md): the user uploads files, the operator parses
+// them. queued — waiting, in_progress — the operator works on it, needs_input — more files are
+// asked (intake_reason), ready — published; null — the old flow (a studio project): as before
+export type IntakeStatus = "queued" | "in_progress" | "ready" | "needs_input";
+// Plan of the project's space (docs/free-plan.md)
+export type Plan = "free" | "pro";
+
 export interface ProjectSummary {
   // Key of the project in addresses (/api/projects/{id}, #id): the id in the database (projects in
   // the database, docs/database.md), the folder name in the folder viewer
@@ -61,13 +68,21 @@ export interface ProjectSummary {
   // Services switched on for the project (electrical, plumbing, demolition; set in the admin):
   // the sections of the others are hidden (shared/domains.ts). Missing on an old server: all on
   services?: string[];
+  // "Мой ремонт" intake; missing on an old server: the old flow. While it is queued, in_progress
+  // or needs_input, sheets and the model answer 409 intake_pending: the page shows the waiting screen
+  intake_status?: IntakeStatus | null;
+  intake_reason?: string | null;  // what the operator asks for (needs_input), in the project language
+  intake_since?: string | null;   // ISO time the status was set
+  plan?: Plan;                    // plan of the project's space; missing on an old server
 }
 
 export interface Project extends ProjectSummary {
   // Missing on an old server: everything allowed, except answers (they write nothing there)
   // review: take a client answer into account or send it back (the studio)
+  // review: in a "Мой ремонт" project only the operator (a superuser) has it, not the owner
   // note: put pins on sheets and write in notes (docs/notes-mode.md; the database viewer only)
-  can?: { choose_variant: boolean; answer?: boolean; review?: boolean; note?: boolean };
+  // invite: invite people to the project — false in a free space (403 plan_required)
+  can?: { choose_variant: boolean; answer?: boolean; review?: boolean; note?: boolean; invite?: boolean };
   // Whose screen it is (the database viewer only): the client has the chat button (widgets/ChatButton)
   side?: "client" | "installer" | "studio";
   // Notes whose edit is in the model and waits for the redraw, of the caller's side (database only)

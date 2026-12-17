@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -35,6 +36,14 @@ def test_put_get_exists(store: S3ObjectStore) -> None:
     assert store.exists(key)
     assert store.get(key) == b"%PDF"
     assert store.local_path(key) is None
+
+
+def test_put_stream_writes_from_the_current_position(store: S3ObjectStore) -> None:
+    """A big upload goes to the bucket from its file, as LocalObjectStore.put_stream."""
+    stream = io.BytesIO(b"--" + b"x" * 1000)
+    stream.seek(2)
+    store.put_stream("projects/1/big.pdf", stream)
+    assert store.get("projects/1/big.pdf") == b"x" * 1000
 
 
 def test_get_missing_is_file_not_found(store: S3ObjectStore) -> None:

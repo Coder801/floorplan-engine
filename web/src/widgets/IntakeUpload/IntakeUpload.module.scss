@@ -1,0 +1,37 @@
+// "Мой ремонт" upload: the fields in a column, the drop zone framed by a dashed line, the file list
+// as rows "name · size · ×"
+
+@use "@/shared/styles/mixins" as *;
+
+.upload { display: grid; gap: var(--space-5); min-width: 0; }
+.fields {
+  display: grid; gap: var(--space-5); min-width: 0;
+  margin: 0; padding: 0; border: 0;
+}
+
+// The personal data hint: a warning band, above the files
+.privacy {
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--warn); background: var(--soft);
+}
+
+.drop {
+  display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-5) var(--space-4);
+  border: 1px dashed var(--line); background: var(--panel); text-align: center;
+  transition: border-color var(--t) var(--ease), background var(--t) var(--ease);
+}
+.over { border-color: var(--hl); background: var(--soft); }
+
+.list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.file {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-1) var(--space-2); border-bottom: 1px solid var(--line);
+}
+.fileName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.policy {
+  @include type(small);
+  // under the consent text: the box (16 px) and its gap
+  align-self: start; justify-self: start; margin-left: calc(16px + var(--space-2)); color: var(--text); text-decoration: underline;
+  @include focus-ring;
+}

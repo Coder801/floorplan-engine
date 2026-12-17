@@ -7,7 +7,7 @@
 // fetched, and #@studio/prices opens the profile. "Team and access" is the studio team, the people
 // and access codes of its projects and the recent invites (widgets/StudioAccess), only with
 // Account.access (owner and designer of a firm; login off — not shown: access lives in the
-// database). Plumbing prices come later.
+// database; a free space — no invites to projects, Account.spacePlan). Plumbing prices come later.
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -77,7 +77,7 @@ export function Studio({ account, section: asked, onSection, onBack }: Props) {
           </nav>
           <main className={css.main}>
             {section === "profile" ? <Profile account={account} />
-              : section === "access" ? <StudioAccess />
+              : section === "access" ? <StudioAccess invite={account?.spacePlan !== "free"} />
               : <PriceList onDirty={setDirty} />}
           </main>
         </div>

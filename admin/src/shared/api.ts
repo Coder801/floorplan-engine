@@ -1,7 +1,8 @@
 // Requests to the admin API /api/admin/* (service/api/admin.py). A broken access rule comes back
 // as 409 with a Russian reason: it is thrown as ApiError and shown next to the action.
 import type {
-  ClientRow, EventRow, FeedbackItem, FeedbackPage, FeedbackStatus, Me, ProjectDetail, ProjectRow, StudioDetail, StudioRow, Summary, UserDetail, UserRow,
+  ClientRow, EventRow, FeedbackItem, FeedbackPage, FeedbackStatus, IntakeRow, IntakeStatus, Me, Plan, ProjectDetail, ProjectRow, StudioDetail, StudioRow, Summary,
+  UserDetail, UserRow,
 } from "./types";
 
 export class ApiError extends Error {
@@ -41,6 +42,7 @@ export const removeStudioMember = (id: string, user: string) =>
   call<StudioDetail>("DELETE", `${A}/studios/${q(id)}/members/${q(user)}`);
 export const setStudioAssistant = (id: string, limit_usd: number | null) =>
   call<StudioDetail>("PUT", `${A}/studios/${q(id)}/assistant`, { limit_usd });
+export const setStudioPlan = (id: string, plan: Plan) => call<StudioDetail>("PUT", `${A}/studios/${q(id)}/plan`, { plan });
 export const studioInvite = (id: string, role: string, email: string | null, days: number) =>
   call<{ url: string }>("POST", `${A}/studios/${q(id)}/invites`, { role, email, days });
 
@@ -62,6 +64,12 @@ export const setProjectServices = (id: string, services: string[]) =>
   call<ProjectDetail>("PUT", `${A}/projects/${q(id)}/services`, { services });
 export const setProjectAssistant = (id: string, on: boolean, limit_usd: number | null) =>
   call<ProjectDetail>("PUT", `${A}/projects/${q(id)}/assistant`, { on, limit_usd });
+// "Мой ремонт": the queue and the status of a project in it (ready needs a successful build: 409),
+// deleting the uploaded sources of a project (the model and builds stay; re-parsing is impossible)
+export const intake = () => call<IntakeRow[]>("GET", `${A}/intake`);
+export const setIntake = (id: string, status: IntakeStatus, reason?: string) =>
+  call<ProjectDetail>("PUT", `${A}/projects/${q(id)}/intake`, reason === undefined ? { status } : { status, reason });
+export const deleteSources = (id: string) => call<{ deleted: number }>("DELETE", `${A}/projects/${q(id)}/sources`);
 export const projectInvite = (id: string, role: string, email: string | null, days: number) =>
   call<{ url: string }>("POST", `${A}/projects/${q(id)}/invites`, { role, email, days });
 export const revokeInvite = (invite: string) => call<{ ok: boolean }>("DELETE", `${A}/invites/${q(invite)}`);

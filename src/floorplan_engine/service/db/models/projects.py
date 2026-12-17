@@ -33,7 +33,18 @@ if TYPE_CHECKING:
 class Project(Base):
     __tablename__ = "project"
     # The name (slug) is unique inside a studio: two studios may each have their own kv42
-    __table_args__ = (UniqueConstraint("studio_id", "slug", name="uq_project_studio_slug"),)
+    __table_args__ = (
+        UniqueConstraint("studio_id", "slug", name="uq_project_studio_slug"),
+        CheckConstraint(
+            "intake_status IN ('queued', 'in_progress', 'ready', 'needs_input')",
+            name="project_intake_status",
+        ),
+        Index(
+            "ix_project_intake_queue",
+            "intake_since",
+            postgresql_where=text("intake_status IN ('queued', 'in_progress', 'needs_input')"),
+        ),
+    )
     id: Mapped[uuid.UUID] = _id()
     studio_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("studio.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(200))
@@ -51,6 +62,28 @@ class Project(Base):
     # admin switches it on; its spend per month, $ (None — the default)
     assistant_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     assistant_usd: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False))
+    # The operator's queue for a project uploaded in «Мой ремонт» (decision 2026-12-05,
+    # db/intake_queue.py): queued → in_progress → ready | needs_input. None — the project is not
+    # in the intake flow (studio projects, everything made before): it behaves as always,
+    # in the flow. Loaded on first use (deferred, one group): migration 0022 reads projects
+    # through this model on a schema without these columns
+    intake_status: Mapped[str | None] = mapped_column(
+        String(20), deferred=True, deferred_group="intake"
+    )
+    intake_reason: Mapped[str | None] = mapped_column(  # why needs_input
+        Text, deferred=True, deferred_group="intake"
+    )
+    intake_since: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), deferred=True, deferred_group="intake"
+    )
+    # Uploaded without an account (decision 2026-12-17, db/guest_upload.py): where the letters
+    # about the project go, and their language. Not verified: it opens nothing
+    contact_email: Mapped[str | None] = mapped_column(
+        String(320), deferred=True, deferred_group="intake"
+    )
+    contact_lang: Mapped[str | None] = mapped_column(
+        String(5), deferred=True, deferred_group="intake"
+    )
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     studio: Mapped[Studio] = relationship(back_populates="projects")

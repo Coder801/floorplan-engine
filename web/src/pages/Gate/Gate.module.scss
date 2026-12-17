@@ -39,3 +39,10 @@
 @media (max-width: $phone) {
   .choice { grid-template-columns: 1fr; }
 }
+// Privacy policy and terms under the login: small links, one row
+.docs {
+  @include type(small);
+  display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-4);
+  a { color: var(--muted); }
+  a:hover { color: var(--text); }
+}

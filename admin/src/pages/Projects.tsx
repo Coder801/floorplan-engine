@@ -1,10 +1,13 @@
 // Projects: list; detail with services (ticks; the viewer hides the sections of those off), members (client, outside installer) with their access terms, access codes (the code stays in the list to copy while it works),
-// invite links and support access. Every section has its own add button.
+// invite links and support access. Every section has its own add button. A "Мой ремонт" project
+// shows its place in the queue (status, reason, since when; the actions — in "Очередь"); any
+// project may have its uploaded sources deleted (a question first: re-parsing becomes impossible,
+// the model and the builds stay), the answer says how many files went.
 import { useMemo, useState } from "react";
 import * as api from "@/shared/api";
 import { accessDays, ago, contact, date, who } from "@/shared/format";
 import { href } from "@/shared/route";
-import { CODE_ROLES, PROJECT_ROLES, ROLE, SERVICES, word } from "@/shared/text";
+import { CODE_ROLES, INTAKE, PROJECT_ROLES, ROLE, SERVICES, word } from "@/shared/text";
 import type { ProjectDetail } from "@/shared/types";
 import { IssueForm, OneTime, PersonPicker } from "@/components/dialogs";
 import { AssistantLimit } from "@/components/assistant";
@@ -49,6 +52,7 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
   const action = useAction();
   const [open, setOpen] = useState<Dialogs>(null);
   const [secret, setSecret] = useState<{ title: string; value: string } | null>(null);
+  const [deleted, setDeleted] = useState<number | null>(null);  // sources deleted just now
   const p = detail.data;
   if (detail.error) return <ErrorLine error={detail.error} />;
   if (!p) return <div className={css.muted}>Загрузка…</div>;
@@ -69,6 +73,13 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
         <a className={css.link} href={href("events", null, { project: p.id })}>журнал</a>
         <a className={css.link} href={`/#${encodeURIComponent(p.id)}`} target="_blank" rel="noreferrer">открыть в просмотре ↗</a>
       </div>
+      {p.intake_status && (
+        <div className={css.meta}>
+          <span>«Мой ремонт»: <b>{word(INTAKE, p.intake_status)}</b>{p.intake_since ? ` с ${date(p.intake_since)}` : ""}</span>
+          {p.intake_reason && <span title={p.intake_reason}>«{p.intake_reason}»</span>}
+          {p.intake_status !== "ready" && <a className={css.link} href={href("intake")}>в очереди</a>}
+        </div>
+      )}
       <ErrorLine error={action.error} />
 
       <Section title="Сервисы">
@@ -190,6 +201,16 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
             </tr>
           ))}
         </tbody></table>
+      </Section>
+
+      <Section title="Исходники" action={
+        <Confirm text label="Удалить исходники" icon="trash" disabled={action.busy}
+                 question="Удалить загруженные файлы проекта? Это необратимо: переразобрать проект будет нельзя. Модель и сборки останутся, пересобрать можно."
+                 onYes={() => void action.run(() => api.deleteSources(id), (r) => { setDeleted(r.deleted); onChanged(); })} />
+      }>
+        {deleted === null
+          ? <div className={css.muted}>Файлы, загруженные для разбора. Модель и сборки не трогаются.</div>
+          : <div role="status">Удалено файлов: {deleted}</div>}
       </Section>
 
       {open === "member" && (

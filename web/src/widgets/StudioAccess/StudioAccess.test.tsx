@@ -88,6 +88,23 @@ describe("StudioAccess", () => {
     expect(sent.find((s) => s.path.endsWith("/codes"))?.body).toEqual({ label: "Сосед", role: "client_code", days: 30 });
   });
 
+  it("a free space has no «Invite to the project», codes stay; a refused invite says it is paid", async () => {
+    const user = userEvent.setup();
+    stubApi({
+      [GET]: accessPage(),
+      "POST /api/studio/invites": fail(403, "приглашения — в платной версии", "plan_required"),
+    });
+    render(<StudioAccess invite={false} />);
+    await user.click(await screen.findByRole("button", { name: /Квартира на Подоле/ }));
+    expect(screen.queryByRole("button", { name: "Пригласить в проект" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Код доступа" })).toBeInTheDocument();
+    expect(screen.getByText("Приглашать в проект можно в платной версии. Коды доступа работают.")).toBeInTheDocument();
+    // An invite the server refuses for the plan: the interface words, not the server text
+    await user.click(screen.getByRole("button", { name: "Пригласить в студию" }));
+    await user.click(within(screen.getByRole("form", { name: "Пригласить в студию" })).getByRole("button", { name: "Создать ссылку" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Приглашения — в платной версии. Напишите нам, чтобы подключить.");
+  });
+
   it("extends an expired term and applies the answer", async () => {
     const user = userEvent.setup();
     const after = accessPage();

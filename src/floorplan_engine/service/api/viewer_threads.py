@@ -460,7 +460,8 @@ def install_thread_routes(
     ) -> dict[str, Any]:
         """{text} — a message of the caller (right `answer`; in a note — `note`), only to an open
         thread: a thread on check or over (resolved, superseded, closed; a note applied) is
-        read-only (decision 2026-11-28)."""
+        read-only (decision 2026-11-28). The person of a «Мой ремонт» project writing in a
+        question thread — a notice to the operator, who accepts the answer (api/notify.py)."""
         text = body_text(data.get("text"), "text", required=True)
         with auth.db() as db:
             project = project_of(db, request, key)
@@ -472,6 +473,15 @@ def install_thread_routes(
                 raise HTTPException(409, f"тред {READ_ONLY[t.state]}: писать в него нельзя")
             th.add_message(db, t, caller.writer(), text)
             queued = heard(db, t, caller)
+            if (
+                project.studio.kind == "personal"
+                and not nt.is_note(t)
+                and caller.role not in ("superuser", "support")
+            ):
+                notifier = auth.notifier
+                qid = question.qid if question is not None else str(t.id)
+                notice = notifier.thread_message(project, qid, caller.label, text)
+                background.add_task(notifier.operator, notice)
             body = one(db, t, question, caller)
         if queued is not None and assistant is not None:
             background.add_task(assistant.submit, queued)  # after the commit
