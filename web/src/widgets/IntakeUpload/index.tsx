@@ -3,14 +3,16 @@
 // a list with sizes and "remove" — a hint to strip personal data first, what we can parse, and the
 // consent with a link to the policy. "Send" is on with the box ticked, a name and a file; the upload
 // shows its progress and can be cancelled, a refusal shows the server's detail.
+// With onGuest set — an upload without an account (pages/Upload): an e-mail for the letters too, and the
+// answer is the access code instead of a card.
 // With project set — more files for a project that waits for them (needs_input): files only.
 
 import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { addSources, createProject } from "@/shared/api";
+import { addSources, createGuestProject, createProject, type GuestUpload } from "@/shared/api";
 import { cx } from "@/shared/cx";
 import { locale } from "@/shared/i18n";
-import { ACCEPT, addFiles, canSend, failureOf, FILE_MAX, FILES_MAX, megabytes, NAME_MAX } from "@/shared/intake";
+import { ACCEPT, addFiles, canSend, emailOk, failureOf, FILE_MAX, FILES_MAX, GUEST_TOTAL_MAX, megabytes, NAME_MAX, totalOk } from "@/shared/intake";
 import type { ProjectSummary } from "@/shared/types";
 import { UploadAborted, UploadError, type UploadOptions } from "@/shared/upload";
 import { Button } from "@/ui/Button";
@@ -27,16 +29,18 @@ export type IntakeSend = (body: { name: string; files: File[] }, opts: UploadOpt
 
 interface Props {
   project?: string | null;     // the key of a project waiting for files (needs_input): files only
-  onDone: (card: ProjectSummary) => void;
+  onDone?: (card: ProjectSummary) => void;
+  onGuest?: (made: GuestUpload) => void;  // without an account
   send?: IntakeSend;           // Storybook and tests: without the API
   initial?: { name?: string; files?: File[]; consent?: boolean };  // Storybook: a filled form
 }
 
 const LIMIT_MB = FILE_MAX / 1024 / 1024;
 
-export function IntakeUpload({ project = null, onDone, send, initial }: Props) {
+export function IntakeUpload({ project = null, onDone, onGuest, send, initial }: Props) {
   const { t } = useTranslation();
   const [name, setName] = useState(initial?.name ?? "");
+  const [email, setEmail] = useState("");
   const [files, setFiles] = useState<File[]>(initial?.files ?? []);
   const [refused, setRefused] = useState<string[]>([]);
   const [consent, setConsent] = useState(initial?.consent ?? false);
@@ -47,7 +51,7 @@ export function IntakeUpload({ project = null, onDone, send, initial }: Props) {
   const abort = useRef<AbortController | null>(null);
   const filesId = useId();
   const sending = progress !== null;
-  const ok = canSend({ name, files, consent, needName: !project });
+  const ok = canSend({ name, files, consent, needName: !project }) && (!onGuest || emailOk(email));
 
   const add = (picked: File[]) => {
     if (!picked.length) return;
@@ -71,15 +75,26 @@ export function IntakeUpload({ project = null, onDone, send, initial }: Props) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ok || sending) return;
+    if (onGuest && !totalOk(files)) {  // refused here: the server would cut the connection halfway
+      setError(t("intake.errors.total", { mb: GUEST_TOTAL_MAX / 1024 / 1024 }));
+      return;
+    }
     const ctl = new AbortController();
     abort.current = ctl;
     setError(null);
     setProgress(0);
+    const opts: UploadOptions = { onProgress: setProgress, signal: ctl.signal };
     const run: IntakeSend = send ?? ((body, opts) => (project ? addSources(project, body.files, opts) : createProject(body.name, body.files, opts)));
     try {
-      const card = await run({ name: name.trim(), files }, { onProgress: setProgress, signal: ctl.signal });
+      if (onGuest) {
+        const made = await createGuestProject(name, email, files, opts);
+        setProgress(null);
+        onGuest(made);
+        return;
+      }
+      const card = await run({ name: name.trim(), files }, opts);
       setProgress(null);
-      onDone(card);
+      onDone?.(card);
     } catch (err) {
       setProgress(null);
       if (err instanceof UploadAborted) return;
@@ -97,6 +112,10 @@ export function IntakeUpload({ project = null, onDone, send, initial }: Props) {
         {!project && (
           <TextField label={t("intake.name")} hint={t("intake.nameHint")} value={name} maxLength={NAME_MAX}
                      autoComplete="off" required onChange={(e) => setName(e.target.value)} />
+        )}
+        {onGuest && (
+          <TextField label={t("intake.email")} hint={t("intake.emailHint")} type="email" value={email} maxLength={320}
+                     autoComplete="email" required onChange={(e) => setEmail(e.target.value)} />
         )}
         <Stack as="section" gap={2} aria-labelledby={filesId}>
           <Heading level={2} size="subheading" id={filesId}>{t("intake.files")}</Heading>

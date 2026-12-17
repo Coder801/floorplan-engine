@@ -70,6 +70,14 @@ class Project(Base):
     intake_since: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), deferred=True, deferred_group="intake"
     )
+    # Uploaded without an account (decision 2026-12-17, db/guest_upload.py): where the letters
+    # about the project go, and their language. Not verified: it opens nothing
+    contact_email: Mapped[str | None] = mapped_column(
+        String(320), deferred=True, deferred_group="intake"
+    )
+    contact_lang: Mapped[str | None] = mapped_column(
+        String(5), deferred=True, deferred_group="intake"
+    )
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     studio: Mapped[Studio] = relationship(back_populates="projects")

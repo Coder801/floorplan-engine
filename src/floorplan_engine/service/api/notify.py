@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from floorplan_engine.service.api import telegram
 from floorplan_engine.service.api.auth_config import ConfigError, operator_chats
 from floorplan_engine.service.api.mail import Mailer, mailer_from_env
+from floorplan_engine.service.db import guest_upload
 from floorplan_engine.service.db import intake_queue as iq
 from floorplan_engine.service.db import telegram_login as tg
 from floorplan_engine.service.db.models import AppUser, OAuthAccount, Project
@@ -83,6 +84,66 @@ USER_TEXTS: dict[str, dict[str, tuple[str, str]]] = {
             "Shtroba: project “{name}” needs more information",
             "To process “{name}” we need more information:\n\n{reason}\n\nAdd files on the site "
             "and the project goes back to the queue: {url}",
+        ),
+    },
+}
+
+# The same for a project uploaded without an account (decision 2026-12-17, db/guest_upload.py): the
+# way in is the code. «accepted» goes to an address nobody has verified, so it carries no text of
+# the uploader's (the project name): the open page must not send other people's words to strangers
+GUEST_TEXTS: dict[str, dict[str, tuple[str, str]]] = {
+    "accepted": {
+        "ru": (
+            "Shtroba: ваш код проекта {code}",
+            "Мы получили ваш дизайн-проект. Разберём его в течение одного рабочего дня и напишем, "
+            "когда чертежи будут готовы.\n\nКод проекта: {code}\nСохраните его: по нему вы "
+            "откроете проект на сайте {url}\n\nЕсли вы ничего не загружали, просто удалите это "
+            "письмо.",
+        ),
+        "uk": (
+            "Shtroba: ваш код проєкту {code}",
+            "Ми отримали ваш дизайн-проєкт. Розберемо його протягом одного робочого дня і "
+            "напишемо, коли креслення будуть готові.\n\nКод проєкту: {code}\nЗбережіть його: за "
+            "ним ви відкриєте проєкт на сайті {url}\n\nЯкщо ви нічого не завантажували, просто "
+            "видаліть цей лист.",
+        ),
+        "en": (
+            "Shtroba: your project code {code}",
+            "We have received your design project. We will process it within one working day and "
+            "write to you when the drawings are ready.\n\nProject code: {code}\nKeep it: it opens "
+            "your project at {url}\n\nIf you did not upload anything, just delete this email.",
+        ),
+    },
+    "ready": {
+        "ru": (
+            "Shtroba: проект «{name}» готов",
+            "Чертежи по проекту «{name}» готовы.\n\nОткройте {url} и введите код проекта: {code}",
+        ),
+        "uk": (
+            "Shtroba: проєкт «{name}» готовий",
+            "Креслення за проєктом «{name}» готові.\n\nВідкрийте {url} і введіть код проєкту: "
+            "{code}",
+        ),
+        "en": (
+            "Shtroba: project “{name}” is ready",
+            "The drawings for “{name}” are ready.\n\nOpen {url} and enter the project code: {code}",
+        ),
+    },
+    "needs_input": {
+        "ru": (
+            "Shtroba: по проекту «{name}» нужны данные",
+            "Чтобы разобрать проект «{name}», нам не хватает данных:\n\n{reason}\n\nОткройте "
+            "{url}, введите код проекта {code} и добавьте файлы — проект вернётся в очередь.",
+        ),
+        "uk": (
+            "Shtroba: для проєкту «{name}» потрібні дані",
+            "Щоб розібрати проєкт «{name}», нам бракує даних:\n\n{reason}\n\nВідкрийте {url}, "
+            "введіть код проєкту {code} і додайте файли — проєкт повернеться в чергу.",
+        ),
+        "en": (
+            "Shtroba: project “{name}” needs more information",
+            "To process “{name}” we need more information:\n\n{reason}\n\nOpen {url}, enter the "
+            "project code {code} and add files: the project goes back to the queue.",
         ),
     },
 }
@@ -197,11 +258,15 @@ class Notifier:
             f"{short}\n\nАдминка: {self.admin_url(project)}",
         )
 
-    def for_user(self, kind: str, project: Project, lang: str, reason: str = "") -> Notice:
-        """«accepted», «ready» or «needs_input» in the person's language."""
-        subject, body = USER_TEXTS[kind].get(lang, USER_TEXTS[kind]["ru"])
+    def for_user(
+        self, kind: str, project: Project, lang: str, reason: str = "", code: str | None = None
+    ) -> Notice:
+        """«accepted», «ready» or «needs_input» in the person's language; with code — for a person
+        without an account (GUEST_TEXTS)."""
+        texts = (USER_TEXTS if code is None else GUEST_TEXTS)[kind]
+        subject, body = texts.get(lang, texts["ru"])
         url = f"{self.public_url}/" if self.public_url else ""
-        values = {"name": project.name, "url": url, "reason": reason}
+        values = {"name": project.name, "url": url, "reason": reason, "code": code or ""}
         return Notice(subject.format(**values), body.format(**values).rstrip())
 
 
@@ -224,10 +289,17 @@ def status_notice(
     session: Session, notifier: Notifier, project: Project
 ) -> tuple[Recipient | None, Notice] | None:
     """The person's notice of the project's intake status: «ready» or «needs_input» (with the
-    reason) to the owner of its «Мой ремонт»; other statuses tell nobody."""
+    reason) to the owner of its «Мой ремонт», or to the contact e-mail of an upload without an
+    account, with its code (no live code — the operator issues a new one); other statuses tell
+    nobody."""
     status = project.intake_status
     if status not in ("ready", "needs_input"):
         return None
+    if project.contact_email:
+        lang = iq.lang_of(project.contact_lang)
+        code = guest_upload.live_code(session, project) or "—"
+        notice = notifier.for_user(status, project, lang, project.intake_reason or "", code)
+        return Recipient(project.contact_email, None, lang), notice
     owner = iq.owner_of(session, project)
     lang = iq.lang_of(owner.lang if owner is not None else None)
     notice = notifier.for_user(status, project, lang, project.intake_reason or "")

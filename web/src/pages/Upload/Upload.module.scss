@@ -1,0 +1,27 @@
+// The page /upload: one column like the waiting screen of "Мой ремонт" (pages/Intake)
+
+@use "@/shared/styles/mixins" as *;
+
+.upload { position: fixed; inset: 0; @include scroll-box; background: var(--bg); }
+.inner {
+  display: grid; gap: var(--space-6); width: 100%; max-width: 640px; margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-10);
+}
+
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.brand {
+  display: inline-flex; align-items: center; gap: var(--space-2); color: inherit; text-decoration: none;
+  b { font-family: $brand; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: .02em; }
+}
+.card { min-width: 0; box-shadow: var(--px) var(--px) 0 var(--shade); }
+
+// The code is read aloud and copied by hand: large, one line, selected with one click
+.code {
+  padding: var(--space-4); border: 1px solid var(--line); background: var(--panel);
+  font-family: $mono; font-size: 32px; line-height: 40px; letter-spacing: .08em; text-align: center;
+  white-space: nowrap; user-select: all;
+}
+
+@media (max-width: $phone) {
+  .inner { gap: var(--space-4); padding: var(--space-4) var(--space-3) var(--space-8); }
+}

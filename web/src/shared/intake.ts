@@ -7,6 +7,7 @@ import type { IntakeStatus, ProjectSummary } from "./types";
 export const CONSENT_VERSION = "2026-12-05";       // the consent text the user agreed to (the audit log keeps it)
 export const FILE_MAX = 100 * 1024 * 1024;         // bytes per file (decision 10); more — 413 on the server too
 export const FILES_MAX = 20;                       // files in one upload
+export const GUEST_TOTAL_MAX = 500 * 1024 * 1024;  // bytes per upload without an account, all files together
 export const NAME_MAX = 200;                       // project name, characters
 export const FILE_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png"];
 export const ACCEPT = [...FILE_EXTENSIONS, "application/pdf", "image/jpeg", "image/png"].join(",");
@@ -47,6 +48,14 @@ export const nameOk = (name: string) => {
 // "Send" is on with the consent ticked, at least one file and, for a new project, a name
 export const canSend = ({ name, files, consent, needName }: { name: string; files: File[]; consent: boolean; needName: boolean }) =>
   consent && files.length > 0 && files.length <= FILES_MAX && (!needName || nameOk(name));
+
+// Upload without an account (pages/Upload): its own path, like the documents (shared/legal.ts)
+export const UPLOAD_PATH = "/upload";
+export const isUploadPath = (pathname: string) => pathname.replace(/\/+$/, "") === UPLOAD_PATH;
+
+// The server's rule (db/email_codes.py): something@domain.zone, no spaces
+export const emailOk = (email: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+export const totalOk = (files: readonly { size: number }[]) => files.reduce((sum, f) => sum + f.size, 0) <= GUEST_TOTAL_MAX;
 
 // Megabytes for the file list: one decimal, never 0 for a non-empty file
 export const megabytes = (bytes: number) => (bytes <= 0 ? 0 : Math.max(0.1, Math.round(bytes / 1024 / 1024 * 10) / 10));

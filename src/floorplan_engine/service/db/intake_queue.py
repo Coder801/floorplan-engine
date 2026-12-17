@@ -155,18 +155,26 @@ def create_upload(
     the consent goes into the journal (`upload_consent`, the text version and the time). One
     project per personal space: a second one is 409."""
     studio = personal_space(session, user)
-    clean = check_name(name)
+    check_name(name)
     if client_projects(session, user) >= 1:
         raise IntakeError("в «Моём ремонте» уже есть проект — один проект на пространство", 409)
+    user.lang = lang_of(lang)
+    return queue_project(session, studio, user, name, consent_version)
+
+
+def queue_project(
+    session: Session, studio: Studio, user: AppUser | None, name: str, consent_version: str
+) -> Project:
+    """A project of this space in the queue, with the journal entries; user None — an upload
+    without an account (db/guest_upload.py)."""
     project = Project(
         studio_id=studio.id,
-        name=clean,
+        name=check_name(name),
         slug=_new_slug(session),
         intake_status="queued",
         intake_since=now(),
     )
     session.add(project)
-    user.lang = lang_of(lang)
     session.flush()
     audit(session, "project_create", user=user, project=project, payload={"upload": True})
     audit(
@@ -219,7 +227,11 @@ def store_files(
 
 
 def add_files(
-    session: Session, store: ObjectStore, user: AppUser, project: Project, files: list[Upload]
+    session: Session,
+    store: ObjectStore,
+    user: AppUser | None,
+    project: Project,
+    files: list[Upload],
 ) -> list[Source]:
     """More files to a project that needs them (needs_input) → back to the queue (queued)."""
     if project.intake_status != "needs_input":
@@ -382,6 +394,8 @@ def queue(session: Session) -> list[dict[str, Any]]:
                     "phone": owner.phone,
                     "lang": lang_of(owner.lang),
                 },
+                # Uploaded without an account (db/guest_upload.py): no owner, only where to write
+                "contact_email": p.contact_email,
                 "files": [{"name": s.file_name, "kind": s.kind} for s in files],
                 "file_count": int(counts.get(p.id, 0)),
                 "waiting_seconds": waiting,

@@ -112,7 +112,7 @@ def use_code(session: Session, value: str) -> AccessCode:
     row = session.scalar(select(AccessCode).where(AccessCode.code_hash == wanted))
     if row is not None and row.revoked_at is not None:
         raise AccessError(REVOKED_CODE)
-    if row is None or not _alive(row):
+    if row is None or not is_alive(row):
         raise AccessError(BAD_CODE)
     row.uses += 1
     row.last_used_at = now()
@@ -125,7 +125,7 @@ def use_code(session: Session, value: str) -> AccessCode:
 def active_code(session: Session, code_id: uuid.UUID) -> AccessCode | None:
     """Code by id, for checking every request: None if revoked, expired or deleted."""
     row = session.get(AccessCode, code_id)
-    return row if row is not None and _alive(row) else None
+    return row if row is not None and is_alive(row) else None
 
 
 def is_revoked(session: Session, code_id: uuid.UUID) -> bool:
@@ -134,7 +134,7 @@ def is_revoked(session: Session, code_id: uuid.UUID) -> bool:
     return row is not None and row.revoked_at is not None
 
 
-def _alive(row: AccessCode) -> bool:
+def is_alive(row: AccessCode) -> bool:
     return row.revoked_at is None and aware(row.expires_at) > now()
 
 

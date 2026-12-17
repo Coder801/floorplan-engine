@@ -168,6 +168,7 @@ export interface IntakeRow {
   intake_since: string | null;
   created: string | null;
   owner: { id: string; email: string | null; phone: string | null; lang: string } | null;
+  contact_email?: string | null;  // uploaded without an account (/upload): no owner, letters go here
   files: { name: string; kind: string }[];
   file_count: number;
   waiting_seconds: number;

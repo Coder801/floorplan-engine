@@ -12,6 +12,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { acceptInvite, chooseAccountType, devLogin, enterAsVisitor, getInvite, getMe, logout, type Invite, type Me } from "@/shared/auth";
 import { cx } from "@/shared/cx";
+import { UPLOAD_PATH } from "@/shared/intake";
 import { legalHref } from "@/shared/legal";
 import { hideSplash } from "@/shared/splash";
 import { BRAND, STAGE } from "@/shared/version";
@@ -95,7 +96,7 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
     plan: me.user?.account_type ?? null,
     space: me.user?.space?.kind === "studio" ? me.user.space.name : null,
     personal: me.user?.space?.kind === "personal",
-    email: me.user?.email ?? null,
+    email: me.user?.email ?? me.code?.email ?? null,
     phone: me.user?.phone ?? null,
     firm: me.user?.space?.kind === "studio" ? me.user.space : null,
     prices: !!me.user?.prices,
@@ -205,6 +206,13 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
           void refresh();
         }} />
       </section>
+      {me.upload && (
+        <section className={css.byCode}>
+          <Heading level={2} size="subheading">{t("gate.upload")}</Heading>
+          <Text size="small" tone="muted">{t("gate.uploadNote")}</Text>
+          <a href={UPLOAD_PATH}>{t("gate.uploadLink")}</a>
+        </section>
+      )}
       {me.dev && (
         <Button size="lg" block className={css.dev} disabled={busy} onClick={() => run(devLogin)}>{t("gate.dev")}</Button>
       )}

@@ -10,7 +10,7 @@ describe("CodeLogin", () => {
     const sent = stubApi({ "POST /api/auth/code": { ok: true, project: "p1" } });
     const onDone = vi.fn();
     render(<CodeLogin onDone={onDone} />);
-    const field = screen.getByRole("textbox", { name: "Код от студии" });
+    const field = screen.getByRole("textbox", { name: "Код проекта" });
     const open = screen.getByRole("button", { name: "Открыть проект" });
     await user.type(field, "k7q2");
     expect(open).toBeDisabled();
@@ -26,7 +26,7 @@ describe("CodeLogin", () => {
     stubApi({ "POST /api/auth/code": fail(403, "Код истёк") });
     const onDone = vi.fn();
     render(<CodeLogin onDone={onDone} />);
-    await user.type(screen.getByRole("textbox", { name: "Код от студии" }), "K7Q2MXAB{Enter}");
+    await user.type(screen.getByRole("textbox", { name: "Код проекта" }), "K7Q2MXAB{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("Код истёк");
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Открыть проект" })).toBeEnabled();

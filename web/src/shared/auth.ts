@@ -28,7 +28,8 @@ export interface Space {
 
 // auth: false means login is off on the server (local viewing), nothing else comes
 // Logged in by an access code: one project (folder and name), no account, view only
-export interface CodeAccess { project: string | null; name: string }
+// email — where the letters of an upload without an account go (client code only)
+export interface CodeAccess { project: string | null; name: string; email?: string | null }
 
 export interface Me {
   auth: boolean;
@@ -42,6 +43,7 @@ export interface Me {
   dev?: boolean;            // "Log in for development" (locally, SHTROBA_DEV_LOGIN)
   visitor_allowed?: boolean;
   feedback?: boolean;       // "Leave feedback" is open (POST /api/feedback); never in the folder viewer
+  upload?: boolean;         // the page /upload takes a project without an account (POST /api/intake)
   plan?: Plan | null;       // plan of the user's own space (docs/free-plan.md); missing on an old server
   // Who registers (docs/my-renovation-launch.md, decision 1): personal — every new user is made a
   // "Мой ремонт" client by the server, the "who are you" choice is not shown; any (or missing) — as before

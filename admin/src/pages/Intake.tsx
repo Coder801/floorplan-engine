@@ -43,8 +43,8 @@ export function Intake({ version, onChanged }: { version: number; onChanged: () 
                 <td title={`${r.name} · ${r.slug ?? ""}`}>
                   <a className={css.link} href={href("projects", r.id)}>{r.name}</a> <span className={cx(css.mono, css.muted)}>{r.slug}</span>
                 </td>
-                <td className={css.muted} title={r.owner ? contact(r.owner) : undefined}>
-                  {r.owner ? <a className={css.link} href={href("users", r.owner.id)}>{contact(r.owner)}</a> : "—"}
+                <td className={css.muted} title={r.owner ? contact(r.owner) : r.contact_email ?? undefined}>
+                  {r.owner ? <a className={css.link} href={href("users", r.owner.id)}>{contact(r.owner)}</a> : r.contact_email ? `${r.contact_email} · по коду` : "—"}
                 </td>
                 <td className={css.mono} title={r.files.map((f) => f.name).join("\n") || undefined}>{r.file_count}</td>
                 <td title={r.intake_reason ?? undefined}>{word(INTAKE, r.intake_status)}</td>

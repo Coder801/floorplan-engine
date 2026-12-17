@@ -53,7 +53,18 @@ describe("Gate", () => {
     stubApi({ "GET /api/auth/me": { auth: true, user: null } });
     render(<Gate>{inside}</Gate>);
     expect(await screen.findByText("Вход через Telegram, Google и почту ещё не настроен на сервере.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Код от студии" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Код проекта" })).toBeInTheDocument();
+  });
+
+  it("offers the upload without an account only when the server takes it", async () => {
+    stubApi({ "GET /api/auth/me": { auth: true, user: null, upload: true } });
+    const { unmount } = render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("link", { name: "Загрузить проект" })).toHaveAttribute("href", "/upload");
+    unmount();
+    stubApi({ "GET /api/auth/me": { auth: true, user: null } });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("heading", { level: 1, name: "Вход" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Загрузить проект" })).toBeNull();
   });
 
   it("says the access code was revoked", async () => {
@@ -71,7 +82,7 @@ describe("Gate", () => {
       "POST /api/auth/code": { ok: true, project: "p1" },
     });
     render(<Gate>{inside}</Gate>);
-    await user.type(await screen.findByRole("textbox", { name: "Код от студии" }), "K7Q2MXAB{Enter}");
+    await user.type(await screen.findByRole("textbox", { name: "Код проекта" }), "K7Q2MXAB{Enter}");
     expect(await screen.findByText("Проекты: Иван")).toBeInTheDocument();
     expect(location.hash).toBe("#p1");
     expect(inside.mock.lastCall?.[0]).toMatchObject({ code: true, id: null });

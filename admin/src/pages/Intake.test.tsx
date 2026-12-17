@@ -28,6 +28,12 @@ describe("Intake", () => {
     expect(screen.getByText("2 в очереди, ждут нас 1")).toBeInTheDocument();
   });
 
+  it("shows the contact e-mail of an upload without an account", async () => {
+    stubApi({ [LIST]: [intakeRow({ owner: null, contact_email: "guest@example.com" })] });
+    render(<Intake version={0} onChanged={vi.fn()} />);
+    expect(await screen.findByText("guest@example.com · по коду")).toBeInTheDocument();
+  });
+
   it("copies the pull command", async () => {
     const user = userEvent.setup();
     const write = vi.fn().mockResolvedValue(undefined);

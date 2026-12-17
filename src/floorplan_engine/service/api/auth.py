@@ -84,6 +84,7 @@ log = logging.getLogger(__name__)
 GOOGLE_METADATA = "https://accounts.google.com/.well-known/openid-configuration"
 # No login needed: the login itself, invites (to see what you are invited to), API docs
 OPEN_PREFIXES = ("/api/auth/", "/api/invites/")
+OPEN_PATHS = ("/api/intake",)  # the upload without an account (api/uploads.py)
 PRICES_PATH = "/api/prices"  # studio price page (viewer.py): studio accounts only
 
 # Re-exported: callers and tests import the settings from here
@@ -150,6 +151,7 @@ class Auth:
     store: ObjectStore | None = None
     limiter: CodeLimiter = field(default_factory=CodeLimiter)  # access code guessing
     feedback: bool = False  # product feedback is on (api/feedback.py: projects in the database)
+    uploads: bool = False  # «Мой ремонт» uploads are on (api/uploads.py: likewise)
     _bot_name: str | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -276,6 +278,8 @@ class Auth:
         path = request.url.path
         if not path.startswith("/api/") or path.startswith(OPEN_PREFIXES):
             return None
+        if path.rstrip("/") in OPEN_PATHS:
+            return None
         with self.db() as db:
             who = self.principal(db, request)
             if who is None:
@@ -322,8 +326,9 @@ class Auth:
                 # Revisions (api/viewer_revisions.py): fixing, a label, a rebuild — the studio
                 action = "review"
             elif request.method == "POST" and parts[4:] == ["sources"]:
-                # More files to a «Мой ремонт» project waiting for data (api/uploads.py)
-                action = "manage"
+                # More files to a «Мой ремонт» project waiting for data (api/uploads.py):
+                # its owner, or the client's code of an upload without an account
+                action = "answer" if who.by_code else "manage"
             # POST /wizard writes both: viewer_common.wizard_body checks each part by the body
             refused = project_access(db, who, request, parts[3], project, action)
             if refused is not None:

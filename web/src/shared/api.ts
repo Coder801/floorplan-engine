@@ -49,6 +49,21 @@ export function createProject(name: string, files: File[], opts?: UploadOptions)
   return upload<ProjectSummary>("/api/projects", form, opts);
 }
 
+// Without an account (docs/my-renovation-launch.md, «Загрузка без входа»): the answer is the project
+// access code, and the browser is already logged in by it. mailed: false — the server sends no letters
+export interface GuestUpload { project: string; code: string; email: string; mailed: boolean }
+
+export function createGuestProject(name: string, email: string, files: File[], opts?: UploadOptions): Promise<GuestUpload> {
+  const form = new FormData();
+  form.append("name", name.trim());
+  form.append("email", email.trim());
+  for (const f of files) form.append("files", f);
+  form.append("consent", "true");
+  form.append("consent_version", CONSENT_VERSION);
+  form.append("lang", i18n.language);
+  return upload<GuestUpload>("/api/intake", form, opts);
+}
+
 export function addSources(key: string, files: File[], opts?: UploadOptions): Promise<ProjectSummary> {
   const form = new FormData();
   for (const f of files) form.append("files", f);

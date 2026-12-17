@@ -68,7 +68,9 @@ def code_json(db: Session, who: acc.Principal | None) -> dict[str, Any] | None:
     project = db.get(Project, who.code_project)
     if project is None:
         return None
-    return {"project": project.slug, "name": project.name}
+    # The letters of an upload without an account go here: told to the client only, not to a viewer
+    email = project.contact_email if who.code_role == "client_code" else None
+    return {"project": project.slug, "name": project.name, "email": email}
 
 
 def login_router(auth: Auth) -> APIRouter:
@@ -114,6 +116,8 @@ def _session_routes(auth: Auth, r: APIRouter) -> None:
                 "dev": cfg.dev_login,
                 "visitor_allowed": cfg.visitor,
                 "feedback": auth.feedback,
+                # The page /upload takes a project without an account (api/uploads.py)
+                "upload": auth.uploads,
             }
 
     @r.get("/api/auth/google/login")

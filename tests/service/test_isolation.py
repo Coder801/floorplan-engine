@@ -36,7 +36,8 @@ PROJECT_PREFIX = re.compile(r"^/api/projects/\{(key|name)\}(/|$)")
 # /api routes that are not about one project: each checks the caller its own way (auth.py:
 # login and invites are open, admin — superuser, studio — its owner and designer, prices — the
 # caller's studio, the list — visible_projects, an upload (POST /api/projects) — into the
-# caller's own «Мой ремонт» only, feedback — the project by its key in the form)
+# caller's own «Мой ремонт» only, feedback — the project by its key in the form, the upload without
+# an account (POST /api/intake) — open, makes a new project and reads none)
 OUTSIDE_A_PROJECT = {
     "/api/admin/",
     "/api/auth/",
@@ -46,6 +47,7 @@ OUTSIDE_A_PROJECT = {
     "/api/prices",
     "/api/projects",
     "/api/feedback",
+    "/api/intake",
 }
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 # One body for every JSON route, valid enough to pass the field checks that some handlers make

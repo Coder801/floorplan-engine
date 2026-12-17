@@ -85,6 +85,7 @@ def test_closed_without_login_and_open_auth_routes(auth: Auth, root: Path) -> No
         "dev": False,
         "visitor_allowed": True,
         "feedback": False,  # product feedback: only with projects in the database
+        "upload": False,  # the upload without an account: likewise
     }
     assert client.get("/api/auth/google/login").status_code == 503  # no Google keys
 
@@ -276,7 +277,7 @@ def test_access_code_login(auth: Auth, root: Path) -> None:
     assert ok.json() == {"ok": True, "project": "kv1"}
     me = client.get("/api/auth/me").json()
     assert me["user"] is None and me["visitor"] is False
-    assert me["code"] == {"project": "kv1", "name": "Кв 1"}
+    assert me["code"] == {"project": "kv1", "name": "Кв 1", "email": None}
     assert [p["name"] for p in client.get("/api/projects").json()] == ["kv1"]
     assert client.get("/api/projects/kv1").status_code == 200
     assert client.get("/api/projects/kv2").status_code == 404
