@@ -63,6 +63,16 @@ export function ownLayers(d: Drawing, page: Page, view: ElectricalView, cables =
   return new Set([...own].filter((l) => !hides(l)));
 }
 
+// The preliminary sketch of the first visit (pages/Sketch): every point and the panel on the flat,
+// with the room names and furniture of the plan; no lines, boxes, point labels or dimensions
+const SKETCH_HIDES = new Set(["E-TEXT", "A-DIMS", "E-LINK"]);
+const SKETCH_ADDS = new Set(["A-TEXT", "F-FURN"]);
+export function sketchLayers(d: Drawing, page: Page): Set<string> {
+  const all = new Set(d.items.map((i) => i.l));
+  const own = d.own.get(page) ?? all;
+  return new Set([...all].filter((l) => (own.has(l) || SKETCH_ADDS.has(l)) && !SKETCH_HIDES.has(l) && !WIRING.test(l)));
+}
+
 // A label or a box is visible with its object: a label with one of its points, a box with one of
 // its lines (chains of the wiring sheet). An object not on the drawing stays visible
 export function objectVisible(o: string, shown: (layer: string) => boolean, layerOf: Map<string, string>,

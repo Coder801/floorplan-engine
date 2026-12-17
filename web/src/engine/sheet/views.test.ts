@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Page, SideTable } from "@/shared/types";
 import type { Drawing } from "./drawing";
-import { lengthHidden, linkEnds, objectVisible, ownLayers, repeatsNumbers, systemOf, viewLayers, viewOfLayer, viewTables } from "./views";
+import { lengthHidden, linkEnds, objectVisible, ownLayers, repeatsNumbers, sketchLayers, systemOf, viewLayers, viewOfLayer, viewTables } from "./views";
 
 const own = new Set(["A-WALL", "E-SOCKET", "E-SWITCH", "E-LIGHT", "E-LED", "E-DATA", "E-BOARD", "E-TEXT"]);
 const all = [...own, "W-BOX", "W-TEXT", "W-CABLE-LIGHT", "W-CABLE-SOCKET", "W-CABLE-SOCKET-RCD", "W-CABLE-DEVICE", "W-CABLE-LOW"];
@@ -43,6 +43,14 @@ describe("views of the electrical tab", () => {
     const v = viewLayers(new Set([...own, "W-BOX"]), all, "sockets", false);
     expect(v.has("E-SOCKET") && v.has("E-BOARD") && v.has("A-WALL")).toBe(true);
     for (const l of ["W-BOX", "W-TEXT", "W-CABLE-SOCKET", "W-CABLE-DEVICE"]) expect(v.has(l)).toBe(false);
+  });
+
+  it("the sketch: every point with the room names of the plan, no lines, boxes, point labels or dimensions", () => {
+    const electrical = { stage: "electrical" } as Page;
+    const layers = [...all, "A-TEXT", "A-DIMS", "F-FURN", "P-PIPE"];
+    const d = { own: new Map([[electrical, new Set([...own, "W-BOX"])]]), items: layers.map((l) => ({ l })) } as unknown as Drawing;
+    expect([...sketchLayers(d, electrical)].sort())
+      .toEqual(["A-TEXT", "A-WALL", "E-BOARD", "E-DATA", "E-LED", "E-LIGHT", "E-SOCKET", "E-SWITCH", "F-FURN"]);
   });
 
   it("the wiring sheet in the simple mode: lines and boxes, no labels", () => {
