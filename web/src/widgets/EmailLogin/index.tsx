@@ -10,7 +10,8 @@ import { TextField } from "@/ui/TextField";
 import { CODE_LENGTH, codeDigits, secondsLeft } from "./code";
 import css from "./EmailLogin.module.scss";
 
-export function EmailLogin({ onDone }: { onDone: () => void }) {
+// autoFocus: the form was opened by a button, the person goes straight to typing
+export function EmailLogin({ onDone, autoFocus }: { onDone: () => void; autoFocus?: boolean }) {
   const { t, i18n } = useTranslation();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -62,7 +63,7 @@ export function EmailLogin({ onDone }: { onDone: () => void }) {
     <form className={css.form} onSubmit={submit}>
       {!sent ? (
         <>
-          <TextField id="login-email" label={t("gate.emailLabel")} size="lg" type="email" autoComplete="email" required value={email}
+          <TextField id="login-email" label={t("gate.emailLabel")} size="lg" type="email" autoComplete="email" autoFocus={autoFocus} required value={email}
                      placeholder="you@example.com" onChange={(e) => setEmail(e.target.value)} />
           <Button type="submit" variant="primary" size="lg" block disabled={busy || !email.trim()}>{t("gate.getCode")}</Button>
         </>

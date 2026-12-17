@@ -1,5 +1,6 @@
-// Login: a card in the middle of the page (mark, heading, Telegram, "or", Google, "or", e-mail;
-// at the bottom the project access code as a separate block); "who are you" goes in a similar, wider card
+// Login (LoginScreen): the mark, the heading and one card in the middle with two large tabs, "I'm new
+// here" and "I have a project"; with an invite, or without the upload, the same card without tabs.
+// "Who are you" goes in a card in the middle
 
 @use "@/shared/styles/mixins" as *;
 
@@ -19,7 +20,7 @@
   i { @include type(caps); font-style: normal; font-size: 10px; font-weight: 500; color: var(--muted); }  // stage: "alpha"
 }
 .head { display: grid; gap: var(--space-1); }
-.invite { padding: var(--space-3); border-radius: var(--radius-md); background: var(--soft); }
+.invite { padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-left: 3px solid var(--hl); background: var(--raise); }
 .choice { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); width: 100%; }
 .option { gap: var(--space-2); min-height: 110px; }
 // "or" between Google and the e-mail code, with lines on both sides
@@ -29,8 +30,22 @@
   color: var(--muted);
   &::before, &::after { content: ""; border-top: 1px solid var(--line); }
 }
-// Project access code as its own block under a line: it is not an account but a key to one project
-.byCode { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.screen { display: grid; gap: var(--space-5); width: 100%; max-width: 480px; }
+// With tabs the card hangs from the top: centred, the tabs would jump when the panels differ in height
+.hung { place-items: start center; padding-top: clamp(var(--space-5), 12vh, 140px); }
+.window { box-shadow: var(--px) var(--px) 0 var(--shade); }
+.screen .tabbed { overflow: visible; }  // the "no passwords" tip sticks out of the card
+.panel { padding: var(--space-8); }
+.intro { display: grid; gap: var(--space-4); }
+.noFiles { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+// One way to open a project (by code, by account); the second one goes under a line.
+// "Create an account" moves the focus to the account: the ring shows after a mouse click too
+.way {
+  display: grid; align-content: start; gap: var(--space-3);
+  &:focus { outline: 2px solid var(--hl); outline-offset: var(--space-2); }
+}
+.ways { display: grid; gap: var(--space-5); > * + * { padding-top: var(--space-5); border-top: 1px solid var(--line); } }
+.debug { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
 // Development login, local only: a dashed frame so it is not confused with the real login
 .dev { border-style: dashed; color: var(--muted); }
 .titleRow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -38,11 +53,13 @@
 
 @media (max-width: $phone) {
   .choice { grid-template-columns: 1fr; }
+  .gate { padding: var(--space-5) var(--space-3); }
+  .panel { padding: var(--space-6) var(--space-5); }
 }
 // Privacy policy and terms under the login: small links, one row
 .docs {
   @include type(small);
   display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-4);
-  a { color: var(--muted); }
+  a { padding: 14px 0; color: var(--muted); }  // a finger target of 44px
   a:hover { color: var(--text); }
 }

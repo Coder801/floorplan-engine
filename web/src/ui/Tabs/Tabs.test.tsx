@@ -36,4 +36,17 @@ describe("Tabs", () => {
     await user.keyboard("{Home}");
     expect(onChange).toHaveBeenLastCalledWith("work");
   });
+
+  it("with panels all of them stay mounted and only the chosen one is shown", async () => {
+    const user = userEvent.setup();
+    const panels = { work: <input aria-label="поле" />, lines: <p>строки</p>, feed: <p>лента</p> };
+    const { rerender } = render(<Tabs label="Разделы" tabs={TABS} value="work" onChange={vi.fn()} panels={panels} />);
+    await user.type(screen.getByRole("textbox", { name: "поле" }), "abc");
+    expect(screen.getByText("строки")).not.toBeVisible();
+    rerender(<Tabs label="Разделы" tabs={TABS} value="lines" onChange={vi.fn()} panels={panels} />);
+    expect(screen.getByRole("tabpanel", { name: /Позиции/ })).toHaveTextContent("строки");
+    expect(screen.queryByRole("textbox", { name: "поле" })).toBeNull();
+    rerender(<Tabs label="Разделы" tabs={TABS} value="work" onChange={vi.fn()} panels={panels} />);
+    expect(screen.getByRole("textbox", { name: "поле" })).toHaveValue("abc");
+  });
 });

@@ -1,6 +1,6 @@
 // A heading. level is the document outline (h1–h4: one h1 per screen, no skipped levels); size is
 // the look from the type scale, by default the level's own: 1 title, 2 heading, 3 subheading, 4
-// caps. A section label in capitals at level 3 is size="caps". display is the welcome screen only.
+// caps. A section label in capitals at level 3 is size="caps". display is the welcome and login screens only.
 
 import type { ReactNode } from "react";
 import { cx } from "@/shared/cx";

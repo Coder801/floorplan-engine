@@ -1,5 +1,5 @@
 // Tabs of a block: plain names, names with a count and a mark, more names than the width holds
-// (the bar scrolls sideways), the dark theme. The story keeps the choice and shows the panel
+// (the bar scrolls sideways), large ones, the dark theme. The story keeps the choice and shows the panel
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Tabs, type Tab } from ".";
@@ -36,4 +36,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const CountsAndMark: Story = { args: { tabs: RICH, value: "lines" } };
 export const Scrolling: Story = { args: { tabs: MANY, value: "План" } };
+export const Large: Story = {
+  args: { size: "lg", tabs: [{ value: "new", label: "Я здесь впервые" }, { value: "project", label: "У меня есть проект" }], value: "new" },
+};
 export const Dark: Story = { args: { tabs: RICH }, globals: { theme: "dark" } };

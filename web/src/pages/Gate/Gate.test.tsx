@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, stubApi } from "@/shared/testApi";
@@ -56,22 +56,147 @@ describe("Gate", () => {
     expect(screen.getByRole("textbox", { name: "Код проекта" })).toBeInTheDocument();
   });
 
-  it("offers the upload without an account only when the server takes it", async () => {
-    stubApi({ "GET /api/auth/me": { auth: true, user: null, upload: true } });
+  const full = { auth: true, user: null, upload: true, telegram: true, email: true };
+
+  it("two tabs when the server takes uploads: the new one is open and leads to /upload", async () => {
+    const userEv = userEvent.setup();
+    stubApi({ "GET /api/auth/me": full });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("heading", { level: 1, name: "С чего начнём?" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Я здесь впервые", "У меня есть проект"]);
+    expect(screen.getByRole("tab", { name: "Я здесь впервые" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("link", { name: "Загрузить проект" })).toHaveAttribute("href", "/upload");
+    expect(screen.queryByRole("textbox", { name: "Код проекта" })).toBeNull();
+
+    await userEv.click(screen.getByRole("tab", { name: "У меня есть проект" }));
+    const panel = within(screen.getByRole("tabpanel", { name: "У меня есть проект" }));
+    expect(panel.getByRole("textbox", { name: "Код проекта" })).toBeInTheDocument();
+    expect(panel.getByRole("button", { name: "Войти через Telegram" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Загрузить проект" })).toBeNull();
+    expect(panel.queryByRole("textbox", { name: "Почта" })).toBeNull();
+    await userEv.click(panel.getByRole("button", { name: "Войти по почте" }));
+    expect(panel.getByRole("textbox", { name: "Почта" })).toHaveFocus();
+  });
+
+  it("opens on the tab used last in this browser", async () => {
+    const userEv = userEvent.setup();
+    stubApi({ "GET /api/auth/me": full });
+    const first = render(<Gate>{inside}</Gate>);
+    await userEv.click(await screen.findByRole("tab", { name: "У меня есть проект" }));
+    first.unmount();
+    const second = render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("tab", { name: "У меня есть проект" })).toHaveAttribute("aria-selected", "true");
+    await userEv.click(screen.getByRole("tab", { name: "Я здесь впервые" }));
+    second.unmount();
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("tab", { name: "Я здесь впервые" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it.each([
+    ["an account", me()],
+    ["an access code", { auth: true, user: null, code: { name: "Иван", project: "kv42" } }],
+  ])("after a login by %s the next one opens on the project tab", async (_, logged) => {
+    stubApi({ "GET /api/auth/me": logged });
     const { unmount } = render(<Gate>{inside}</Gate>);
-    expect(await screen.findByRole("link", { name: "Загрузить проект" })).toHaveAttribute("href", "/upload");
+    expect(await screen.findByText("Проекты: Иван")).toBeInTheDocument();
     unmount();
-    stubApi({ "GET /api/auth/me": { auth: true, user: null } });
+    stubApi({ "GET /api/auth/me": full });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("tab", { name: "У меня есть проект" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("«Создать аккаунт» opens the project tab at the account login", async () => {
+    const userEv = userEvent.setup();
+    stubApi({ "GET /api/auth/me": full });
+    render(<Gate>{inside}</Gate>);
+    await userEv.click(await screen.findByRole("button", { name: "Создать аккаунт" }));
+    expect(screen.getByRole("tab", { name: "У меня есть проект" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("region", { name: "Войти в аккаунт" })).toHaveFocus();
+  });
+
+  it("switching tabs keeps the typed code and the step of the e-mail login", async () => {
+    const userEv = userEvent.setup();
+    stubApi({ "GET /api/auth/me": full, "POST /api/auth/email/start": { sent: true, resend_in: 0 } });
+    render(<Gate>{inside}</Gate>);
+    await userEv.click(await screen.findByRole("tab", { name: "У меня есть проект" }));
+    await userEv.type(screen.getByRole("textbox", { name: "Код проекта" }), "K7Q2");
+    await userEv.click(screen.getByRole("button", { name: "Войти по почте" }));
+    await userEv.type(screen.getByRole("textbox", { name: "Почта" }), "ivan@example.com{Enter}");
+    await userEv.type(await screen.findByRole("textbox", { name: "Код из письма" }), "123");
+    await userEv.click(screen.getByRole("tab", { name: "Я здесь впервые" }));
+    expect(screen.queryByRole("textbox", { name: "Код из письма" })).toBeNull();
+    await userEv.click(screen.getByRole("tab", { name: "У меня есть проект" }));
+    expect(screen.getByRole("textbox", { name: "Код проекта" })).toHaveValue("K7Q2");
+    expect(screen.getByRole("textbox", { name: "Код из письма" })).toHaveValue("123");
+  });
+
+  it("a started Telegram login goes on under the other tab", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const userEv = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    let done = false;
+    stubApi({
+      "GET /api/auth/me": () => (done ? me() : full),
+      "POST /api/auth/telegram/start": { token: "tick", url: "https://t.me/bot?start=tick", expires_in: 600 },
+      "GET /api/auth/telegram/status": () => { done = true; return { status: "done" }; },
+    });
+    render(<Gate>{inside}</Gate>);
+    await userEv.click(await screen.findByRole("tab", { name: "У меня есть проект" }));
+    await userEv.click(screen.getByRole("button", { name: "Войти через Telegram" }));
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await userEv.click(screen.getByRole("tab", { name: "Я здесь впервые" }));
+    await act(() => vi.advanceTimersByTimeAsync(2100));
+    expect(await screen.findByText("Проекты: Иван")).toBeInTheDocument();
+  });
+
+  it("after a failed login the project tab is open, with the error above", async () => {
+    history.replaceState(null, "", "/?auth_error=Google%20отказал");
+    stubApi({ "GET /api/auth/me": { ...full, google: true } });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Google отказал");
+    expect(screen.getByRole("link", { name: "Продолжить с Google" })).toBeInTheDocument();
+  });
+
+  it("with the upload but no account login the new window does not offer an account", async () => {
+    stubApi({ "GET /api/auth/me": { auth: true, user: null, upload: true } });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByRole("link", { name: "Загрузить проект" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Создать аккаунт" })).toBeNull();
+    expect(screen.getByText("Вход через Telegram, Google и почту ещё не настроен на сервере.")).toBeInTheDocument();
+  });
+
+  it("one window when the server takes no uploads: a new person is told the account creates itself", async () => {
+    stubApi({ "GET /api/auth/me": { auth: true, user: null, email: true } });
     render(<Gate>{inside}</Gate>);
     expect(await screen.findByRole("heading", { level: 1, name: "Вход" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Загрузить проект" })).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getByText("Аккаунта ещё нет? Он создастся при первом входе.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Код проекта" })).toBeInTheDocument();
   });
 
-  it("says the access code was revoked", async () => {
-    stubApi({ "GET /api/auth/me": { auth: true, user: null, code: null, code_revoked: true } });
+  it("says by the code field that the access code was revoked", async () => {
+    stubApi({ "GET /api/auth/me": { auth: true, user: null, code: null, code_revoked: true, upload: true } });
     render(<Gate>{inside}</Gate>);
-    expect(await screen.findByText("Ваш код отозван. Попросите у студии новый.")).toBeInTheDocument();
+    const byCode = within(await screen.findByRole("region", { name: "Открыть по коду" }));
+    expect(byCode.getByRole("alert")).toHaveTextContent("Ваш код отозван. Попросите у студии новый.");
+    expect(byCode.getByRole("textbox", { name: "Код проекта" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "У меня есть проект" })).toHaveAttribute("aria-selected", "true");
     expect(inside).not.toHaveBeenCalled();
+  });
+
+  it("an invite leaves one window with the account first, without the upload", async () => {
+    history.replaceState(null, "", "/?invite=tok#");
+    stubApi({
+      "GET /api/auth/me": { auth: true, user: null, email: true, upload: true },
+      "GET /api/invites/tok": { role: "client", project: "Квартира 42" },
+    });
+    render(<Gate>{inside}</Gate>);
+    expect(await screen.findByText(/Войдите, чтобы принять приглашение/)).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Почта" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Загрузить проект" })).toBeNull();
+    expect(screen.getAllByRole("region").map((r) => r.querySelector("h2")?.textContent)).toEqual(["Войти в аккаунт", "Открыть по коду"]);
   });
 
   it("an access code opens its project", async () => {

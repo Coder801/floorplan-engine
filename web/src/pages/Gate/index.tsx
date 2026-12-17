@@ -1,38 +1,28 @@
-// Login (service/api/auth.py): until logged in, a login card in the middle (Telegram by phone
-// number, Google or an e-mail code; at the bottom a project access code from the studio,
-// without an account), the links to the privacy policy and the terms at the bottom; on first login,
-// "who are you" in a similar card — unless the server registers everyone as "Мой ремонт"
-// (Me.signup "personal", docs/my-renovation-launch.md, decision 1): then the type is set without
-// asking, and the viewer opens on the upload screen; an invite link
-// (?invite=…) is accepted after login. A session whose access code the studio revoked comes
-// back with code_revoked: the code section says so. With login off on the server ({"auth": false},
-// locally) the page is open, as before.
+// Login (service/api/auth.py): until logged in, the login screen (LoginScreen.tsx: "I'm new here"
+// and "I have a project"); on first login, "who are you" in a card — unless the server registers
+// everyone as "Мой ремонт" (Me.signup "personal", docs/my-renovation-launch.md, decision 1): then
+// the type is set without asking, and the viewer opens on the upload screen. An invite link
+// (?invite=…) is accepted after login. A session whose access code the studio revoked comes back
+// with code_revoked: the login screen says so by the code field. With login off on the server
+// ({"auth": false}, locally) the page is open, as before.
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { acceptInvite, chooseAccountType, devLogin, enterAsVisitor, getInvite, getMe, logout, type Invite, type Me } from "@/shared/auth";
 import { cx } from "@/shared/cx";
-import { UPLOAD_PATH } from "@/shared/intake";
-import { legalHref } from "@/shared/legal";
 import { hideSplash } from "@/shared/splash";
 import { BRAND, STAGE } from "@/shared/version";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { EmptyState } from "@/ui/EmptyState";
-import { GoogleButton } from "@/ui/GoogleButton";
 import { Heading } from "@/ui/Heading";
-import { HelpTip } from "@/ui/HelpTip";
 import { Logo } from "@/ui/Logo";
 import { Text } from "@/ui/Text";
-import { CodeLogin } from "@/widgets/CodeLogin";
-import { EmailLogin } from "@/widgets/EmailLogin";
 import { FirmForm } from "@/widgets/FirmForm";
 import type { Account } from "@/widgets/Settings";
-import { TelegramLogin } from "@/widgets/TelegramLogin";
+import { rememberTab } from "./lastTab";
+import { LoginScreen } from "./LoginScreen";
 import css from "./Gate.module.scss";
-
-const ROLES = ["client", "installer", "designer"] as const;
-const isRole = (r: string): r is (typeof ROLES)[number] => (ROLES as readonly string[]).includes(r);
 
 const params = () => new URLSearchParams(location.search);
 
@@ -74,6 +64,10 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
     typed.current = true;
     chooseAccountType("client").then(refresh).catch((e: Error) => setError(e.message));
   }, [personal]);
+
+  // Logged in by an account or a code: the next login opens the project tab
+  const known = !!(me?.user || me?.code);
+  useEffect(() => { if (known) rememberTab("project"); }, [known]);
 
   // The splash leaves when Gate shows its own screen (login, account type, an error); the viewer
   // removes it itself once the projects are loaded
@@ -169,63 +163,13 @@ export function Gate({ children }: { children: (account: Account | null) => Reac
   }
   if (me.user || me.visitor || me.code) return <>{children(account)}</>;
 
-  const login = `/api/auth/google/login${token ? `?invite=${encodeURIComponent(token)}` : ""}`;
-  const ways = [me.telegram, me.google, me.email].filter(Boolean).length;
-  const or = <span className={css.or}>{t("gate.or")}</span>;
   return (
-    <div className={css.gate}>
-     <Card as="main" padding="lg" className={css.card}>
-      {brand}
-      <header className={css.head}>
-        <div className={css.titleRow}>
-          <Heading level={1}>{t("gate.title")}</Heading>
-          {ways > 0 && <HelpTip label={t("gate.whyNoPasswords")} text={t("gate.noPasswords")} />}
-        </div>
-        <Text tone="muted">{t("gate.subtitle")}</Text>
-      </header>
-      {invite && (
-        <p className={css.invite}>
-          {t("gate.invited", {
-            project: invite.project ?? t("gate.studioProject"),
-            role: isRole(invite.role) ? t(`gate.role.${invite.role}`) : invite.role,
-          })}{" "}
-          {t("gate.acceptInvite")}
-        </p>
-      )}
-      {me.telegram && <TelegramLogin invite={token} onDone={() => void refresh()} />}
-      {me.telegram && me.google && or}
-      {me.google && <GoogleButton href={login} label={t("gate.google")} />}
-      {(me.telegram || me.google) && me.email && or}
-      {me.email && <EmailLogin onDone={() => void refresh()} />}
-      {ways === 0 && <Text tone="muted">{t("gate.loginOff")}</Text>}
-      <section className={css.byCode}>
-        <Heading level={2} size="subheading">{t("gate.code")}</Heading>
-        {me.code_revoked && <Text tone="critical" role="alert">{t("gate.codeRevoked")}</Text>}
-        <CodeLogin onDone={(project) => {
-          if (project) location.hash = encodeURIComponent(project);  // straight into the code's project
-          void refresh();
-        }} />
-      </section>
-      {me.upload && (
-        <section className={css.byCode}>
-          <Heading level={2} size="subheading">{t("gate.upload")}</Heading>
-          <Text size="small" tone="muted">{t("gate.uploadNote")}</Text>
-          <a href={UPLOAD_PATH}>{t("gate.uploadLink")}</a>
-        </section>
-      )}
-      {me.dev && (
-        <Button size="lg" block className={css.dev} disabled={busy} onClick={() => run(devLogin)}>{t("gate.dev")}</Button>
-      )}
-      {me.visitor_allowed && (
-        <Button size="lg" block disabled={busy} onClick={() => run(enterAsVisitor)}>{t("gate.visitor")}</Button>
-      )}
-      {error && <Text tone="critical" role="alert">{error}</Text>}
-      <nav className={css.docs} aria-label={t("gate.docs")}>
-        <a href={legalHref("privacy")} target="_blank" rel="noopener">{t("gate.privacy")}</a>
-        <a href={legalHref("terms")} target="_blank" rel="noopener">{t("gate.terms")}</a>
-      </nav>
-     </Card>
-    </div>
+    <LoginScreen me={me} token={token} invite={invite} error={error} busy={busy} brand={brand}
+                 onDone={() => void refresh()}
+                 onCode={(project) => {
+                   if (project) location.hash = encodeURIComponent(project);  // straight into the code's project
+                   void refresh();
+                 }}
+                 onDev={() => run(devLogin)} onVisitor={() => run(enterAsVisitor)} />
   );
 }
-

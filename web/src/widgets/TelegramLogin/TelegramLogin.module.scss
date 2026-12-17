@@ -12,6 +12,7 @@
   &:disabled { opacity: .6; cursor: default; }
 }
 .icon { width: 18px; height: 18px; fill: currentColor; }
+.blue { fill: #2aabee; }
 .waiting {
   @include type(body);
   display: flex; align-items: flex-start; gap: var(--space-3);

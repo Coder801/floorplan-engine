@@ -5,13 +5,15 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { startTelegramLogin, telegramLoginStatus, type TelegramTicket } from "@/shared/auth";
+import { cx } from "@/shared/cx";
 import { Button } from "@/ui/Button";
 import { Text } from "@/ui/Text";
 import css from "./TelegramLogin.module.scss";
 
 const POLL_MS = 2000;
 
-export function TelegramLogin({ onDone, invite }: { onDone: () => void; invite?: string | null }) {
+// quiet: an ordinary button with the blue mark, where Telegram is not the main way in
+export function TelegramLogin({ onDone, invite, quiet }: { onDone: () => void; invite?: string | null; quiet?: boolean }) {
   const { t, i18n } = useTranslation();
   const [ticket, setTicket] = useState<TelegramTicket | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,14 +53,18 @@ export function TelegramLogin({ onDone, invite }: { onDone: () => void; invite?:
   }, [ticket, invite, onDone, t]);
 
   if (!ticket) {
+    const icon = (
+      <svg className={cx(css.icon, quiet && css.blue)} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21.9 4.6 18.8 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-8c.4-.3-.1-.5-.6-.2L6.7 13.3 2 11.8c-1-.3-1-1 .2-1.5L20.6 3.3c.9-.3 1.6.2 1.3 1.3Z" />
+      </svg>
+    );
     return (
       <div className={css.box}>
-        <button type="button" className={css.button} disabled={busy} onClick={() => void start()}>
-          <svg className={css.icon} viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21.9 4.6 18.8 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-8c.4-.3-.1-.5-.6-.2L6.7 13.3 2 11.8c-1-.3-1-1 .2-1.5L20.6 3.3c.9-.3 1.6.2 1.3 1.3Z" />
-          </svg>
-          {t("gate.telegram")}
-        </button>
+        {quiet ? (
+          <Button size="lg" block icon={icon} disabled={busy} onClick={() => void start()}>{t("gate.telegram")}</Button>
+        ) : (
+          <button type="button" className={css.button} disabled={busy} onClick={() => void start()}>{icon}{t("gate.telegram")}</button>
+        )}
         {error && <Text size="small" tone="critical" role="alert">{error}</Text>}
       </div>
     );
