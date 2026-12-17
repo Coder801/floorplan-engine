@@ -98,13 +98,11 @@ def latest_request(messages: list[ThreadMessage]) -> ThreadMessage | None:
     return None
 
 
-def confirmed_request(messages: list[ThreadMessage]) -> dict[str, Any] | None:
-    """The latest request the client confirmed, for the edit by the AI (agent 2)."""
-    for message in reversed(messages):
-        request = request_of(message)
-        if request is not None and request.get("status") == "confirmed":
-            return request
-    return None
+def confirmed_requests(messages: list[ThreadMessage]) -> list[dict[str, Any]]:
+    """The requests of the thread the client confirmed, oldest first, for the edit by the AI
+    (agent 2). None of them is in the model yet: the edit closes the thread for messages."""
+    found = (request_of(m) for m in messages)
+    return [r for r in found if r is not None and r.get("status") == "confirmed"]
 
 
 def _set_request(message: ThreadMessage, **fields: Any) -> None:

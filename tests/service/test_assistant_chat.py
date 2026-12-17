@@ -18,6 +18,7 @@ from sqlalchemy import Engine, select
 
 from floorplan_engine.service import assistant_chat as ac
 from floorplan_engine.service.analysis import assistant as asst
+from floorplan_engine.service.analysis.check_answer import note_prompt
 from floorplan_engine.service.analysis.llm_backends import AnalyzerError
 from floorplan_engine.service.answer_check import gather_note
 from floorplan_engine.service.api.auth import Auth, AuthConfig
@@ -219,15 +220,42 @@ def test_the_edit_sees_the_confirmed_request(world: World, tmp_path: Path) -> No
     with world.auth.db() as db:
         thread = db.get(QuestionThread, uuid.UUID(tid))
         assert thread is not None
-        assert gather_note(db, thread, tmp_path).request is None  # proposed only
+        assert gather_note(db, thread, tmp_path).requests == []  # proposed only
     world.act("client").post(
         world.url(f"/{tid}/request/confirm"), json={"message_id": str(answer.id)}
     )
     with world.auth.db() as db:
         thread = db.get(QuestionThread, uuid.UUID(tid))
         assert thread is not None
-        request = gather_note(db, thread, tmp_path).request
-    assert request is not None and request["summary"] == ADD["summary"]
+        inp = gather_note(db, thread, tmp_path)
+    assert [r["summary"] for r in inp.requests] == [ADD["summary"]]
+    assert "Заявок несколько" not in note_prompt(inp)
+
+
+def test_the_edit_sees_every_confirmed_request(world: World, tmp_path: Path) -> None:
+    """Two confirmed, the one between them replaced before its «Да»: both confirmed ones go to the
+    edit in order, the replaced one does not."""
+    dropped = {**ADD, "summary": "К: розетка у двери."}
+    world.answers += [ADD, dropped, _moved()]
+    tid = world.say("client", "Две розетки у окна")["id"]
+    confirm = world.url(f"/{tid}/request/confirm")
+
+    def yes() -> None:
+        answer = world.messages(tid)[-1]
+        sent = world.act("client").post(confirm, json={"message_id": str(answer.id)})
+        assert sent.status_code < 300, sent.text
+
+    yes()
+    world.say("client", "И у двери")
+    world.say("client", "Нет, лучше ту розетку выше")
+    yes()
+    with world.auth.db() as db:
+        thread = db.get_one(QuestionThread, uuid.UUID(tid))
+        inp = gather_note(db, thread, tmp_path)
+    assert [r["summary"] for r in inp.requests] == [ADD["summary"], _moved()["summary"]]
+    prompt = note_prompt(inp)
+    assert "Заявок несколько" in prompt and dropped["summary"] not in prompt
+    assert prompt.index(ADD["summary"]) < prompt.index(_moved()["summary"])
 
 
 def test_whose_turn_after_the_assistant() -> None:
@@ -242,7 +270,7 @@ def test_whose_turn_after_the_assistant() -> None:
 
 
 def test_confirm_rules() -> None:
-    assert ac.latest_request([]) is None and ac.confirmed_request([]) is None
+    assert ac.latest_request([]) is None and ac.confirmed_requests([]) == []
     plain = ThreadMessage(author="analyzer", text="x", meta={})
     assert ac.request_of(plain) is None
     user = ThreadMessage(author="user", text="x", meta={ac.REQUEST: {"status": "confirmed"}})

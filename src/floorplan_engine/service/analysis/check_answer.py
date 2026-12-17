@@ -196,9 +196,9 @@ class NoteInput:
     accepted: str
     files: dict[str, str] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
-    # The change request the client confirmed in the chat (docs/ai-agents.md, agent 1): a hint
-    # for the edit, the rules of the prompt come first
-    request: dict[str, Any] | None = None
+    # The change requests the client confirmed in the chat, oldest first (docs/ai-agents.md,
+    # agent 1): a hint for the edit, the rules of the prompt come first
+    requests: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def writable(self) -> tuple[str, ...]:
@@ -332,11 +332,18 @@ def note_prompt(inp: NoteInput) -> str:
         parts.append(f"Элемент в модели:\n{element}")
     elif element is not None:
         parts.append("Элемента в модели нет: его удалили или переименовали.")
-    if inp.request:
-        shown = {k: inp.request.get(k) for k in ("summary", "changes")}
+    if inp.requests:
+        shown = [{k: r.get(k) for k in ("summary", "changes")} for r in inp.requests]
+        several = (
+            " Заявок несколько, по порядку, ни одна ещё не внесена: внеси все. Более поздняя про "
+            "то же самое заменяет раннюю, а не складывается с ней; неясно, замена это или "
+            "добавка, — вопрос автору."
+            if len(shown) > 1
+            else ""
+        )
         parts.append(
-            "Заявка ассистента, подтверждена заказчиком (подсказка: правила главнее, неясное — "
-            "вопрос автору):\n" + json.dumps(shown, ensure_ascii=False, indent=1)
+            "Заявки ассистента, подтверждены заказчиком (подсказка: правила главнее, неясное — "
+            f"вопрос автору).{several}\n" + json.dumps(shown, ensure_ascii=False, indent=1)
         )
     said = [
         f"- [{who(m)}]{' (принято студией)' if m.accepted else ''}: {m.text}" for m in inp.messages

@@ -592,7 +592,7 @@
   сообщение заказчика в его общем треде — `pending` («печатает…», `thinking`), очередь
   `AssistantReplies` (по треду, `recover` при старте), ответ `analyzer` с заявкой `meta.request`
   или «передал студии», замена неподтверждённой заявки, «Да» заказчика `confirm`, ждёт ли ответ ассистента заказчика `asks` (для `waiting_for`), подтверждённая
-  заявка для правки ИИ `confirmed_request`, расход в `usage` (`kind = assistant`); лимиты до вызова —
+  заявка для правки ИИ `confirmed_requests` (все, по порядку), расход в `usage` (`kind = assistant`); лимиты до вызова —
   `service/db/assistant_limits.py`: `reached` (выключен, сервер, студия, проект, человек), суммы
   `spent`, виды для админки и студии `project_view`, `studio_view`;
   `service/answer_check.py` — очередь проверок (`AnswerChecks`: `check_thread` после принятия,

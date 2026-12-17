@@ -54,7 +54,7 @@ from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.analysis import check_answer as ca
 from floorplan_engine.service.analysis.llm_backends import Backend, Reply
-from floorplan_engine.service.assistant_chat import confirmed_request
+from floorplan_engine.service.assistant_chat import confirmed_requests
 from floorplan_engine.service.db import notes, questions, threads
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
@@ -189,7 +189,7 @@ def gather_note(session: Session, thread: QuestionThread, folder: Path) -> ca.No
         accepted=accepted.text if accepted is not None else "",
         files={n: (folder / n).read_text("utf-8") for n in ca.NOTE_SHOWN if (folder / n).is_file()},
         errors=[str(e) for e in validate_project(folder).errors],
-        request=confirmed_request(messages),
+        requests=confirmed_requests(messages),
     )
 
 
