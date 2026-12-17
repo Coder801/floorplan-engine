@@ -72,6 +72,16 @@ export function rightsOf(t: Pick<Thread, "state" | "question" | "kind">, can: { 
 
 export const acceptable = (m: ThreadMessage) => m.author === "user" && m.text.trim() !== "";
 
+// The chat assistant (docs/ai-agents.md, agent 1) is answering a message of the thread
+export const isThinking = (t: Pick<Thread, "assistant">) => t.assistant?.thinking === true;
+// Something happens to the thread without a person: the page asks for it again every POLL_MS
+export const isMoving = (t: Pick<Thread, "state" | "assistant">) => t.state === "checking" || isThinking(t);
+// A message of the chat assistant, not of the AI check of an accepted answer
+export const byAssistant = (m: ThreadMessage) => m.author === "analyzer" && (!!m.meta.request || m.meta.assistant === "forwarded");
+// The thread's latest request — the only one the client may confirm
+export const latestRequest = (messages: ThreadMessage[]): ThreadMessage | null =>
+  [...messages].reverse().find((m) => m.author === "analyzer" && m.meta.request) ?? null;
+
 // The last message that says something, for a folded row
 export function lastWords(t: Thread): ThreadMessage | null {
   return [...t.messages].reverse().find((m) => m.text.trim() !== "") ?? null;

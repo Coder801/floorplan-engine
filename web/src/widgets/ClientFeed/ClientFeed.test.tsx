@@ -9,7 +9,7 @@ import { ThreadError, type ThreadsApi } from "@/shared/threads";
 import type { Project } from "@/shared/types";
 import { ask, thread } from "@/widgets/Threads/mock";
 import { ClientFeed } from "./index";
-import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi } from "./mock";
+import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi, requestThread, thinkingThread, UNDERSTOOD } from "./mock";
 
 const CLIENT = project({ id: "p1", work: true, can: { choose_variant: true, answer: true, review: false, note: true } });
 
@@ -184,6 +184,59 @@ describe("ClientFeed", () => {
     await user.type(screen.getByRole("textbox", { name: "Сообщение студии" }), "И ещё одно");
     await user.click(screen.getByRole("button", { name: "Отправить" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("ваше сообщение студии на проверке: дождитесь её");
+  });
+
+  it("the assistant understood a message: «Да» confirms the request", async () => {
+    const api = clientThreadsApi([requestThread()], { delay: 0 });
+    const confirm = vi.spyOn(api, "confirm");
+    const user = userEvent.setup();
+    setup({ api, notes: [] });
+    expect(await screen.findByText(UNDERSTOOD)).toBeInTheDocument();
+    expect(screen.queryByText(/Студия ответила/)).toBeNull();
+    expect(screen.queryByText("Спасибо!")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Да" }));
+    expect(confirm).toHaveBeenCalledWith("p1", "r1", "rm2");
+    expect(await screen.findByText("Да, верно.")).toBeInTheDocument();
+    expect(screen.getByText(/^передано студии/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Да" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Исправить" })).toBeNull();
+  });
+
+  it("«Исправить» turns the input to the studio's message while a question is being asked", async () => {
+    const api = clientThreadsApi([...CLIENT_THREADS, requestThread()], { delay: 0 });
+    const general = vi.spyOn(api, "general");
+    const send = vi.spyOn(api, "send");
+    const user = userEvent.setup();
+    setup({ api });
+    await user.click(await screen.findByRole("button", { name: "Начать" }));
+    expect(screen.getByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Исправить" }));
+    const input = screen.getByRole("textbox", { name: "Что исправить?" });
+    expect(input).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Не исправлять" }));
+    expect(screen.getByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Исправить" }));
+    await user.type(screen.getByRole("textbox", { name: "Что исправить?" }), "Три розетки{Enter}");
+    expect(general).toHaveBeenCalledWith("p1", "Три розетки");
+    expect(send).not.toHaveBeenCalled();
+    // The question goes on
+    expect(await screen.findByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
+  });
+
+  it("the assistant is answering: «печатает», no thanks; a refused «Да» says why and reads the chat again", async () => {
+    const off = setup({ api: clientThreadsApi([thinkingThread()], { delay: 0 }), notes: [] });
+    expect(await screen.findByRole("status", { name: "Ассистент печатает…" })).toBeInTheDocument();
+    expect(screen.queryByText("Спасибо!")).toBeNull();
+    expect(screen.queryByText(/Все вопросы отвечены/)).toBeNull();
+    off.unmount();
+    const api = clientThreadsApi([requestThread()], { delay: 0 });
+    vi.spyOn(api, "confirm").mockRejectedValueOnce(new ThreadError(409, "подтвердить можно только последнюю заявку ассистента"));
+    const list = vi.spyOn(api, "list");
+    const user = userEvent.setup();
+    setup({ api, notes: [] });
+    await user.click(await screen.findByRole("button", { name: "Да" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("только последнюю заявку");
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(4));
   });
 
   it("a view code (no right note) has no field for the studio", async () => {

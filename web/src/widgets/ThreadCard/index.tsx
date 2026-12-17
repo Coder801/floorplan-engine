@@ -9,17 +9,21 @@
 // A note (kind note, docs/notes-mode.md) is the same card: accepting it makes the AI edit the
 // model; applied — the edit is in the model and waits for the redraw (the studio is told so, the
 // author — that it will show after the redraw); its own words for the check and the hints.
+// In a client's general thread the chat assistant answers first (docs/ai-agents.md): its message
+// carries the change request (widgets/RequestCard), «Принять» of a confirmed one accepts the
+// client's «Да»; while the assistant is answering nothing can be accepted (the server — 409).
 
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/cx";
 import i18n, { anyKey, locale } from "@/shared/i18n";
-import { acceptable, acceptedIn, rightsOf } from "@/shared/threadList";
+import { acceptable, acceptedIn, byAssistant, isThinking, latestRequest, rightsOf } from "@/shared/threadList";
 import { threadsApi, type Thread, type ThreadMessage, type ThreadsApi } from "@/shared/threads";
 import type { Project } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { Text } from "@/ui/Text";
 import { TextArea } from "@/ui/TextArea";
+import { RequestCard } from "@/widgets/RequestCard";
 import css from "./ThreadCard.module.scss";
 import { useThread } from "./useThread";
 
@@ -61,6 +65,13 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
   const kind = d?.kind ?? summary.kind;
   const note = kind === "note" || kind === "general";
 
+  const thinking = d !== null && isThinking(d);
+  // The confirmed request is accepted from its card: that is the client's «Да», the last message
+  const request = d ? latestRequest(d.messages) : null;
+  const yes = request?.meta.request?.status === "confirmed" ? d?.messages.findLast((m) => m.meta.assistant === "confirm") : undefined;
+  const accept = (m: ThreadMessage) => (rights.accept && acceptable(m) && !th.busy && !thinking
+    ? () => void th.run(() => api.accept(projectKey, summary.id, m.id)) : undefined);
+
   const send = async () => {
     const text = draft.trim();
     if (!text) return;
@@ -93,11 +104,11 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
           <ol className={css.feed}>
             {d.messages.map((m) => (
               <Message key={m.id} m={m} accepted={m.accepted || m.id === accepted} note={note}
-                       onAccept={rights.accept && acceptable(m) && !th.busy
-                         ? () => void th.run(() => api.accept(projectKey, summary.id, m.id)) : undefined} />
+                       onAccept={m === request && yes ? accept(yes) : m === yes ? undefined : accept(m)} />
             ))}
           </ol>
         ))}
+      {thinking && studio && <Text size="small" tone="muted" role="status">{t("threads.thinking")}</Text>}
       {rights.write && d && (
         <form className={css.reply} onSubmit={(ev) => { ev.preventDefault(); void send(); }}>
           {options.length > 0 && (
@@ -159,8 +170,9 @@ function Message({ m, accepted, note, onAccept }: { m: ThreadMessage; accepted: 
   const tr = anyKey(t);
   // An unknown role reads as it came
   const role = m.role && (i18n.exists(`threads.roles.${m.role}`) ? tr(`threads.roles.${m.role}`) : m.role);
-  const who = m.author === "user" ? [m.author_label, role, m.mine && t("threads.you")].filter(Boolean).join(" · ") : t(`threads.author.${m.author}`);
+  const who = m.author === "user" ? [m.author_label, role, m.mine && t("threads.you")].filter(Boolean).join(" · ") : byAssistant(m) ? t("threads.assistant") : t(`threads.author.${m.author}`);
   const meta = m.author === "analyzer" ? m.meta : null;
+  const request = meta?.request && meta.request.kind !== "other" ? meta.request : null;
   return (
     <li className={cx(css.message, m.author !== "user" && css.machine, accepted && css.accepted)}>
       <div className={css.who}>
@@ -176,8 +188,9 @@ function Message({ m, accepted, note, onAccept }: { m: ThreadMessage; accepted: 
           <ul className={css.changes}>{meta.changes.map((c) => <li key={c}>{c}</li>)}</ul>
         </div>
       )}
+      {request && <RequestCard request={request} onAccept={onAccept} />}
       {accepted && <div className={css.acceptedMark}>{`✓ ${t(note ? "notes.accepted" : "threads.accepted")}`}</div>}
-      {onAccept && !accepted && (
+      {onAccept && !accepted && !request && (
         <div className={css.actions}>
           <Button size="sm" onClick={onAccept}>{t(note ? "notes.accept" : "threads.accept")}</Button>
         </div>

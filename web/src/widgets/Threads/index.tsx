@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/cx";
 import i18n, { label } from "@/shared/i18n";
 import type { QuestionsMemory } from "@/shared/questions";
-import { audienceOf, firstTab, isLive, lastWords, mergeGeneral, POLL_MS, tabCounts, threadOrder } from "@/shared/threadList";
+import { audienceOf, firstTab, isLive, isMoving, lastWords, mergeGeneral, POLL_MS, tabCounts, threadOrder } from "@/shared/threadList";
 import { ThreadError, threadsApi, type Thread, type ThreadList, type ThreadsApi } from "@/shared/threads";
 import type { Audience, Project } from "@/shared/types";
 import { Button } from "@/ui/Button";
@@ -79,8 +79,8 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
   // Read again when the project is read again (an answer by a form, a rebuild)
   useEffect(() => { void load(); }, [load, p]);
 
-  // A thread is checked with its card closed: only the list tells when it ends
-  const unseen = threads?.some((x) => x.state === "checking" && x.id !== openId) ?? false;
+  // A thread is checked (or answered by the chat assistant) with its card closed: only the list tells when it ends
+  const unseen = threads?.some((x) => isMoving(x) && x.id !== openId) ?? false;
   useEffect(() => {
     if (!unseen) return;
     const timer = setTimeout(() => void load(), POLL_MS);

@@ -103,6 +103,17 @@ export const uk: Messages = {
     roles: { owner: "власник", designer: "проєктувальник", superuser: "Shtroba", installer: "монтажник", client: "замовник", client_code: "замовник", viewer: "перегляд" },
     readOnly: "Лише перегляд.", options: "Варіанти відповіді", you: "ви",
     general: "Повідомлення студії", generalFrom: "Повідомлення від {{who}}",
+    assistant: "Асистент", thinking: "Асистент відповідає замовнику — прийняти можна після відповіді.",
+    // A change request of the chat assistant (widgets/RequestCard)
+    request: {
+      title: "Заявка замовника", what: "Що", where: "Де", height: "{{n}} мм від підлоги", target: "точка {{id}}",
+      status: { proposed: "чекає на «Так» замовника", confirmed: "підтверджена замовником", superseded: "замінена новою", noted: "асистент уточнює" },
+      action: { add: "додати", remove: "прибрати", move: "зсунути", change: "змінити", separate_circuit: "окрема лінія", connect: "підключити" },
+      element: {
+        socket: "розетка", switch: "вимикач", pass_switch: "прохідний вимикач", light: "світильник", downlight: "точковий світильник", pendant: "підвісний світильник", sconce: "бра",
+        data: "інтернет", tv: "ТВ", led_output: "вивід під підсвітку", outlet: "вивід кабелю", fan: "вивід під вентилятор", thermostat: "терморегулятор", group: "група",
+      },
+    },
   },
   // Notes on sheets (docs/notes-mode.md): the mode, the composer, the list, the redraw
   notes: {
@@ -155,6 +166,7 @@ export const uk: Messages = {
     value: "Ваша відповідь, {{unit}}", options: "Варіанти відповіді", show: "Показати на кресленні",
     earlier: "Показати раніші: {{n}}", showEarlier: "Показати раніше",
     message: "Ваша відповідь", generalMessage: "Повідомлення студії", send: "Надіслати",
+    confirm: "Так", fix: "Виправити", cancelFix: "Не виправляти", fixMessage: "Що виправити?", confirmSay: "Так, правильно.", confirmGroup: "Чи правильно зрозумів асистент",
   },
   drawer: {
     questions: "Питання", notes: "Нотатки", sources: "Джерела", project: "Проєкт",

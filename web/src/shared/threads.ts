@@ -19,6 +19,40 @@ export interface MessageMeta {
   changes?: string[];  // "room.yaml: w2.length 4000 → 4100"
   quote?: string;
   previous_thread_id?: string;
+  // The chat assistant (docs/ai-agents.md, agent 1): of the client's message — pending (not answered
+  // yet), done, confirm (their «Да»); of the assistant's — forwarded (sent to the studio as it is)
+  assistant?: "pending" | "done" | "confirm" | "forwarded";
+  request?: ChangeRequest;  // the assistant's message: what it understood
+}
+
+export type ChangeAction = "add" | "remove" | "move" | "change" | "separate_circuit" | "connect";
+
+export interface RequestedChange {
+  action: ChangeAction;
+  element: string;             // a point type (socket, switch…) or group
+  room: string | null;         // ids of the model; room_name, target_note — what a person reads
+  room_name?: string;
+  target: string | null;
+  target_note?: string;
+  quantity: number | null;
+  location: string;            // the client's words
+  appliance: string | null;
+  height_mm: number | null;
+  detail: string;
+}
+
+// What the client asks to change, as the assistant understood it. proposed — waits for the client's
+// «Да»; superseded — replaced by a newer one; noted — nothing to confirm (a question to the client,
+// or not about a change)
+export interface ChangeRequest {
+  version: number;
+  status: "proposed" | "confirmed" | "superseded" | "noted";
+  kind: "modification" | "clarification" | "other";
+  summary: string;
+  changes: RequestedChange[];
+  clarify: string[];
+  confirmed_at?: string;
+  confirmed_by?: string;
 }
 
 export interface ThreadMessage {
@@ -76,6 +110,9 @@ export interface Thread {
   waiting_for: Audience | null;     // who acts next in an open thread
   waiting_for_you: boolean;         // that is the caller's side
   mine?: boolean;                   // the caller started it (a note: its author); missing on an older server
+  // The chat assistant in a client's general thread: thinking — it is answering; null or missing —
+  // it does not listen here
+  assistant?: { thinking: boolean } | null;
 }
 
 // A thread read alone: all its messages and the earlier threads of its chain the caller sees
@@ -122,6 +159,8 @@ export interface ThreadsApi {
   // A message to the studio without a question or an anchor (right note): a new general thread, or
   // the person's live one with the message added; 409 while it is checked
   general: (key: string, text: string) => Promise<Thread>;
+  // The client's «Да» to the assistant's latest proposed request; 409 — no longer the latest
+  confirm: (key: string, id: string, messageId: string) => Promise<Thread>;
 }
 
 export const threadsApi: ThreadsApi = {
@@ -131,4 +170,5 @@ export const threadsApi: ThreadsApi = {
   accept: (key, id, messageId) => call<Thread>(`${one(key, id)}/accept`, post({ message_id: messageId })),
   close: (key, id, comment) => call<Thread>(`${one(key, id)}/close`, post(comment ? { comment } : undefined)),
   general: (key, text) => call<Thread>(threads(key), post({ text })),
+  confirm: (key, id, messageId) => call<Thread>(`${one(key, id)}/request/confirm`, post({ message_id: messageId })),
 };

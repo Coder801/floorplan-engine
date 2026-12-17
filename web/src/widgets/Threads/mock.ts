@@ -145,6 +145,16 @@ export function fakeThreadsApi(start: ThreadDetail[] = THREADS, { delay = 300, c
       all.set(d.id, d);
       return out(d);
     },
+    async confirm(_key, id, messageId) {
+      await wait(delay);
+      const d = find(id);
+      const asked = d.messages.find((m) => m.id === messageId)?.meta.request;
+      if (asked?.status !== "proposed") throw new Error("409: подтвердить можно только последнюю заявку ассистента");
+      asked.status = "confirmed";
+      d.messages.push(message({ id: `m${n++}`, text: "Да, верно.", created_at: new Date().toISOString(), mine: true, meta: { assistant: "confirm" } }));
+      Object.assign(d, { waiting_for: "studio", waiting_for_you: false });
+      return out(d);
+    },
     async close(_key, id, comment) {
       await wait(delay);
       const d = find(id);

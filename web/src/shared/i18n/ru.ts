@@ -103,6 +103,17 @@ export const ru = {
     roles: { owner: "владелец", designer: "проектировщик", superuser: "Shtroba", installer: "монтажник", client: "заказчик", client_code: "заказчик", viewer: "просмотр" },
     readOnly: "Только просмотр.", options: "Варианты ответа", you: "вы",
     general: "Сообщение студии", generalFrom: "Сообщение от {{who}}",
+    assistant: "Ассистент", thinking: "Ассистент отвечает заказчику — принять можно после ответа.",
+    // A change request of the chat assistant (widgets/RequestCard)
+    request: {
+      title: "Заявка заказчика", what: "Что", where: "Где", height: "{{n}} мм от пола", target: "точка {{id}}",
+      status: { proposed: "ждёт «Да» заказчика", confirmed: "подтверждена заказчиком", superseded: "заменена новой", noted: "ассистент уточняет" },
+      action: { add: "добавить", remove: "убрать", move: "сдвинуть", change: "изменить", separate_circuit: "отдельная линия", connect: "подключить" },
+      element: {
+        socket: "розетка", switch: "выключатель", pass_switch: "проходной выключатель", light: "светильник", downlight: "точечный светильник", pendant: "подвесной светильник", sconce: "бра",
+        data: "интернет", tv: "ТВ", led_output: "вывод под подсветку", outlet: "вывод кабеля", fan: "вывод под вентилятор", thermostat: "терморегулятор", group: "группа",
+      },
+    },
   },
   // Notes on sheets (docs/notes-mode.md): the mode, the composer, the list, the redraw
   notes: {
@@ -155,6 +166,7 @@ export const ru = {
     value: "Ваш ответ, {{unit}}", options: "Варианты ответа", show: "Показать на чертеже",
     earlier: "Показать раньше: {{n}}", showEarlier: "Показать раньше",
     message: "Ваш ответ", generalMessage: "Сообщение студии", send: "Отправить",
+    confirm: "Да", fix: "Исправить", cancelFix: "Не исправлять", fixMessage: "Что исправить?", confirmSay: "Да, верно.", confirmGroup: "Верно ли понял ассистент",
   },
   drawer: {
     questions: "Вопросы", notes: "Заметки", sources: "Исходники", project: "Проект",

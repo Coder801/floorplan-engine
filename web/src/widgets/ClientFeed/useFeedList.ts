@@ -1,11 +1,12 @@
 // The client's question threads and general threads for the dialog: read on open and when the project is read again;
-// while a thread is checked the list is asked again every POLL_MS, and a thread that left checking
+// while a thread is checked or the chat assistant answers in it the list is asked again every
+// POLL_MS, and a thread that left checking
 // (resolved — a new model version and a build) makes the page read the project again (onSettled).
 // GET /threads answering 404 — no threads on this server: onUnavailable, the panel goes back to
 // answers.yaml. reload answers with the list it read (null — it failed).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { mergeGeneral, POLL_MS } from "@/shared/threadList";
+import { isMoving, mergeGeneral, POLL_MS } from "@/shared/threadList";
 import { ThreadError, type ThreadList, type ThreadsApi } from "@/shared/threads";
 import type { Project } from "@/shared/types";
 
@@ -45,7 +46,7 @@ export function useFeedList(api: ThreadsApi, project: Project, onUnavailable: ()
 
   useEffect(() => { void reload(); }, [reload, project]);
 
-  const waits = list?.threads.some((x) => x.state === "checking") ?? false;
+  const waits = list?.threads.some(isMoving) ?? false;
   useEffect(() => {
     if (!waits) return;
     const timer = setTimeout(() => void reload(), POLL_MS);

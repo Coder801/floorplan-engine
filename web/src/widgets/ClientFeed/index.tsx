@@ -21,6 +21,11 @@
 // pin; a question's element, question.object, else its target — only when it is on the drawing of
 // the page, present) has a small "Показать на чертеже" link and lights the element on hover; the
 // question being asked is shown on the sheet on a wide screen.
+// The chat assistant of the server (docs/ai-agents.md, agent 1) answers a message to the studio in
+// its own words: "typing" while the thread says thinking (useFeedList polls), then «Понял так…
+// Верно?» with «Да» (POST …/request/confirm) and «Исправить» under the bubble. «Исправить» turns the
+// input to the studio's message even while a question is being asked; that message makes the
+// assistant propose anew. Without the assistant on the server the chat is as before.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -119,6 +124,8 @@ export function ClientFeed({
   const [typing, setTyping] = useState<string | null>(null);   // the chat shows up to this line, then "typing"
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
+  const dock = useRef<HTMLDivElement | null>(null);
+  const [fixing, setFixing] = useState(false);                 // «Исправить»: the input corrects the assistant's request
   const answers = p.can?.answer === true;
 
   const items = list ? feedItems(list.threads, notes) : [];
@@ -128,7 +135,9 @@ export function ClientFeed({
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // The newest line in view
   const count = d.lines.length;
-  useEffect(() => { if (!older) end.current?.scrollIntoView?.({ block: "end" }); }, [count, typing, currentId, older]);
+  useEffect(() => { if (!older) end.current?.scrollIntoView?.({ block: "end" }); }, [count, typing, currentId, older, d.thinking]);
+  // «Исправить»: straight to the input
+  useEffect(() => { if (fixing) dock.current?.querySelector("textarea")?.focus(); }, [fixing]);
   // The question being asked shows its element on the sheet (a wide screen: on a phone the panel covers it)
   useEffect(() => {
     const link = d.current && linkOf(d.current, stages, present);
@@ -168,7 +177,8 @@ export function ClientFeed({
     setFailure(null);
     try {
       const sent = await out();
-      onDraft(clear, "");
+      if (clear) onDraft(clear, "");
+      if (!x) setFixing(false);
       setFull(({ [sent.id]: _, ...rest }) => rest);
       if (x?.note) onNotesChanged?.();
       const id = sent.id;
@@ -191,6 +201,11 @@ export function ClientFeed({
   const general = (text: string) => {
     if (text.trim()) void write(() => api.general(p.id, text.trim()), GENERAL, null);
   };
+  const confirm = (thread: string, message: string) => {
+    setFixing(false);
+    // A refusal (a newer message, another tab): the chat is read again, its buttons with it
+    void write(() => api.confirm(p.id, thread, message).catch((e: unknown) => { void reload(); throw e; }), "", null);
+  };
   const earlier = async (id: string) => {
     try {
       const got = await api.get(p.id, id);
@@ -203,7 +218,10 @@ export function ClientFeed({
   const cut = typing ? d.lines.findIndex((l) => l.id === typing) : -1;
   const shown = (cut >= 0 ? d.lines.slice(0, cut + 1) : d.lines).slice(older ? 0 : d.from)
     .filter((l) => answers || (l.id !== "greet" && l.id !== "later"));
-  const current = d.current;
+  // Correcting a request: the question being asked waits, the input writes to the studio
+  const proposed = d.lines.some((l) => l.kind === "assistant" && l.confirm);
+  const correcting = fixing && proposed && p.can?.note === true;
+  const current = correcting ? null : d.current;
   const writable = answers && current !== null && rightsOf(current.thread, p.can).write;
   const waiting = typing !== null;
   const q = current?.thread.question ?? null;
@@ -221,7 +239,8 @@ export function ClientFeed({
 
   // Pill chips above the input: what the client may answer with one tap
   const chips: { key: string; label: string; primary?: boolean; on: () => void }[] = [];
-  if (answers && !waiting && (d.stage === "greet" || d.stage === "later")) {
+  if (correcting) chips.push({ key: "cancelFix", label: t("feed.cancelFix"), on: () => setFixing(false) });
+  else if (answers && !waiting && (d.stage === "greet" || d.stage === "later")) {
     chips.push({ key: "start", label: t("feed.start"), primary: true, on: () => go({ ...session, started: "yes" }, () => "start") });
     if (d.stage === "greet") chips.push({ key: "later", label: t("feed.postpone"), on: () => go({ ...session, started: "later" }, () => "greet") });
   }
@@ -261,19 +280,21 @@ export function ClientFeed({
             <Group key={r.id} side={r.kind}>
               {r.lines.map((l, i) => (
                 <Bubble key={l.id} line={l} last={i === r.lines.length - 1} item={itemOf("thread" in l ? l.thread : undefined)}
-                        stages={stages} present={present} titleOf={titleOf} onShow={show} />
+                        stages={stages} present={present} titleOf={titleOf} onShow={show}
+                        busy={busy} onConfirm={p.can?.note === true && !correcting ? confirm : undefined}
+                        onFix={() => setFixing(true)} />
               ))}
             </Group>
           );
         })}
-        {waiting && (
+        {(waiting || d.thinking) && (
           <Group side="assistant">
             <div className={cx(css.bubble, css.dots)} role="status" aria-label={t("feed.typing")}><i /><i /><i /></div>
           </Group>
         )}
       </div>
       {(chips.length > 0 || input || failure) && (
-        <div className={css.dock}>
+        <div className={css.dock} ref={dock}>
           {chips.length > 0 && (
             <div className={css.chips} role="group" aria-label={t("feed.options")}>
               {chips.map((c) => (
@@ -294,7 +315,7 @@ export function ClientFeed({
                   {unit && <span className={css.unit} aria-hidden="true">{unit}</span>}
                 </div>
               ) : (
-                <Grow label={current && writable ? t("feed.message") : t("feed.generalMessage")} value={draft} disabled={waiting}
+                <Grow label={t(correcting ? "feed.fixMessage" : current && writable ? "feed.message" : "feed.generalMessage")} value={draft} disabled={waiting}
                       onChange={(v) => onDraft(draftKey, v)} onEnter={send} />
               )}
               <IconButton type="submit" variant="framed" size="lg" label={t("feed.send")} className={css.send}
@@ -348,11 +369,15 @@ interface BubbleProps {
   present?: (key: string) => boolean;
   titleOf?: (key: string) => string;
   onShow: (link: FeedLink) => void;
+  busy: boolean;
+  onConfirm?: (thread: string, message: string) => void;  // none — the person may not confirm, or is correcting
+  onFix: () => void;
 }
 
 // A bubble: the assistant's words (a question with its assumption), the client's (a note with its
-// pin); the link to the drawing inside, the status of the latest answer and the time under it
-function Bubble({ line: l, last, item, stages, present, titleOf, onShow }: BubbleProps) {
+// pin); the link to the drawing inside, the status of the latest answer and the time under it, the
+// buttons of a request that waits for the client
+function Bubble({ line: l, last, item, stages, present, titleOf, onShow, busy, onConfirm, onFix }: BubbleProps) {
   const { t } = useTranslation();
   if (l.kind === "earlier") return null;
   const linked = item && ((l.kind === "assistant" && l.ask) || (l.kind === "client" && l.note)) ? linkOf(item, stages, present) : null;
@@ -380,7 +405,7 @@ function Bubble({ line: l, last, item, stages, present, titleOf, onShow }: Bubbl
               {[t("feed.note", { n: l.note.number }), titleOf?.(l.note.anchor.key)].filter(Boolean).join(" · ")}
             </span>
           )}
-          <span>{l.start ? t("feed.startSay") : l.text}</span>
+          <span>{l.start ? t("feed.startSay") : l.yes ? t("feed.confirmSay") : l.text}</span>
           {link}
         </div>
       )}
@@ -388,6 +413,14 @@ function Bubble({ line: l, last, item, stages, present, titleOf, onShow }: Bubbl
         <span className={css.meta}>
           {[l.kind === "client" && l.status ? t(`feed.status.${l.status}`) : "", at].filter(Boolean).join(" · ")}
         </span>
+      )}
+      {l.kind === "assistant" && l.confirm && l.thread && onConfirm && (
+        <div className={css.chips} role="group" aria-label={t("feed.confirmGroup")}>
+          <Button variant="bare" className={css.chip} disabled={busy} onClick={() => onConfirm(l.thread ?? "", l.confirm ?? "")}>
+            <span className={cx(css.pill, css.primary)}>{t("feed.confirm")}</span>
+          </Button>
+          <Button variant="bare" className={css.chip} disabled={busy} onClick={onFix}><span className={css.pill}>{t("feed.fix")}</span></Button>
+        </div>
       )}
     </>
   );

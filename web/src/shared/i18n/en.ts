@@ -103,6 +103,17 @@ export const en: Messages = {
     roles: { owner: "owner", designer: "designer", superuser: "Shtroba", installer: "installer", client: "client", client_code: "client", viewer: "viewer" },
     readOnly: "View only.", options: "Answer options", you: "you",
     general: "Message to the studio", generalFrom: "Message from {{who}}",
+    assistant: "Assistant", thinking: "The assistant is answering the client — you can accept after that.",
+    // A change request of the chat assistant (widgets/RequestCard)
+    request: {
+      title: "Client's request", what: "What", where: "Where", height: "{{n}} mm from the floor", target: "point {{id}}",
+      status: { proposed: "waits for the client's “Yes”", confirmed: "confirmed by the client", superseded: "replaced by a newer one", noted: "the assistant is asking" },
+      action: { add: "add", remove: "remove", move: "move", change: "change", separate_circuit: "separate line", connect: "connect" },
+      element: {
+        socket: "socket", switch: "switch", pass_switch: "two-way switch", light: "light", downlight: "downlight", pendant: "pendant light", sconce: "wall light",
+        data: "data", tv: "TV", led_output: "LED strip outlet", outlet: "cable outlet", fan: "fan outlet", thermostat: "thermostat", group: "group",
+      },
+    },
   },
   // Notes on sheets (docs/notes-mode.md): the mode, the composer, the list, the redraw
   notes: {
@@ -155,6 +166,7 @@ export const en: Messages = {
     value: "Your answer, {{unit}}", options: "Answer options", show: "Show on the drawing",
     earlier: "Show earlier: {{n}}", showEarlier: "Show earlier",
     message: "Your answer", generalMessage: "Message to the studio", send: "Send",
+    confirm: "Yes", fix: "Correct it", cancelFix: "Leave as it is", fixMessage: "What should be corrected?", confirmSay: "Yes, that's right.", confirmGroup: "Did the assistant get it right",
   },
   drawer: {
     questions: "Questions", notes: "Notes", sources: "Sources", project: "Project",

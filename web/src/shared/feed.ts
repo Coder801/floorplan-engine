@@ -10,7 +10,7 @@
 import i18n from "./i18n";
 import { isNote, type Note } from "./notes";
 import { objectOf, plainNumber } from "./questions";
-import { acceptedIn } from "./threadList";
+import { acceptedIn, byAssistant, isThinking, latestRequest } from "./threadList";
 import type { Thread, ThreadMessage } from "./threads";
 
 // The state of a thread as the client reads it (i18n feed.state.*): an open thread waits for the
@@ -68,9 +68,9 @@ export function linkOf(item: FeedItem, stages: string[], present?: (key: string)
 
 // The messages of a thread the dialog tells: the quote of a follow-up is said by the assistant, so
 // the system message that only carries it goes; the AI check's verdict is the studio's (the client
-// reads the state word); empty messages go
+// reads the state word); empty messages go. What the chat assistant answered stays
 export function shownMessages(messages: ThreadMessage[]): ThreadMessage[] {
-  return messages.filter((m) => (m.author === "user") && m.text.trim() !== "");
+  return messages.filter((m) => (m.author === "user" || byAssistant(m)) && m.text.trim() !== "");
 }
 
 // The text a quick reply sends: a number with its unit ("1800 мм"), an option as a person reads it
@@ -91,9 +91,12 @@ export type AnswerStatus = Exclude<FeedWord, "waitingYou">;
 
 export type Line =
   // ask — the question of a thread (its element can be shown); now — the assumption of a value question
-  | { id: string; kind: "assistant"; say: Say; thread?: string; at?: string; ask?: boolean; now?: unknown }
+  // own — the chat assistant's own words (not a template, not the studio's); confirm — the message
+  // whose request waits for the client's «Да»
+  | { id: string; kind: "assistant"; say: Say; thread?: string; at?: string; ask?: boolean; now?: unknown; own?: boolean; confirm?: string }
   // start — "Начнём" of the client; note — the client's note (its pin); status — under the latest answer
-  | { id: string; kind: "client"; text: string; thread?: string; at?: string; start?: boolean; note?: Note; status?: AnswerStatus }
+  // yes — the client's «Да» to a request
+  | { id: string; kind: "client"; text: string; thread?: string; at?: string; start?: boolean; yes?: boolean; note?: Note; status?: AnswerStatus }
   | { id: string; kind: "earlier"; thread: string; hidden: number };
 
 // The session: the client pressed "Начать" or "Позже" (nothing — not yet), the threads put off by
@@ -106,6 +109,7 @@ export interface Dialog {
   queue: FeedItem[];          // what waits for the client, in the order it will be asked
   stage: "greet" | "later" | "asking" | "done";
   progress: { n: number; total: number } | null;
+  thinking: boolean;          // the chat assistant is answering the client's message
   from: number;               // the lines shown by default: the current conversation, the rest behind "Показать раньше"
 }
 
@@ -166,15 +170,21 @@ function threadLines(x: FeedItem, messages: ThreadMessage[], asking: boolean, wh
 interface Block { at: string; id: string; lines: Line[]; waiting?: boolean }
 
 // A general thread is told message by message, each at its own time among the questions: the
-// client's words on the right, the studio's reply relayed ("Студия ответила"), the status under the
-// client's latest words
+// client's words on the right, the assistant's own answer as it is («Понял так… Верно?» with the
+// buttons while its request is the latest and waits for the client), the studio's reply relayed
+// ("Студия ответила"), the status under the client's latest words
 function generalBlocks(x: FeedItem, messages: ThreadMessage[], whole: boolean): Block[] {
   const t = x.thread;
   const said = shownMessages(messages);
   const hidden = whole ? 0 : t.messages_count - messages.length;
-  const lines = markLatest(said.map((m): Line => (m.mine
-    ? { id: m.id, kind: "client", text: m.text, thread: t.id, at: m.created_at }
-    : { id: m.id, kind: "assistant", thread: t.id, at: m.created_at, say: { key: "relayGeneral", params: { text: m.text } } })), t);
+  const asked = t.state === "open" && !isThinking(t) ? latestRequest(messages) : null;
+  const open = asked?.meta.request?.status === "proposed" ? asked.id : undefined;
+  const lines = markLatest(said.map((m): Line => {
+    const at = { id: m.id, thread: t.id, at: m.created_at };
+    if (m.mine) return { ...at, kind: "client", text: m.text, yes: m.meta.assistant === "confirm" };
+    if (byAssistant(m)) return { ...at, kind: "assistant", own: true, say: { key: "relay", text: m.text }, confirm: m.id === open ? m.id : undefined };
+    return { ...at, kind: "assistant", say: { key: "relayGeneral", params: { text: m.text } } };
+  }), t);
   return lines.map((l, i) => ({
     at: said[i].created_at, id: l.id, waiting: waits(t) && i === lines.length - 1,
     lines: i === 0 && hidden > 0 ? [{ id: `${t.id}:earlier`, kind: "earlier", thread: t.id, hidden }, l] : [l],
@@ -184,11 +194,12 @@ function generalBlocks(x: FeedItem, messages: ThreadMessage[], whole: boolean): 
 const byTime = (a: Block, b: Block) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id);
 
 // One short thanks after the client's newest answer while it is with the studio (the status says
-// where it went; older thanks would only repeat it)
-function thank(lines: Line[]): Line[] {
+// where it went; older thanks would only repeat it), unless the assistant has answered it or is about to
+function thank(lines: Line[], thinking: boolean): Line[] {
   const i = lines.map((l) => l.kind === "client" && !l.start).lastIndexOf(true);
   const l = lines[i];
   if (i < 0 || l.kind !== "client" || l.status !== "sent") return lines;
+  if (thinking || lines.slice(i + 1).some((x) => x.kind === "assistant" && x.own && x.thread === l.thread)) return lines;
   return [...lines.slice(0, i + 1), { id: `${l.id}:ack`, kind: "assistant", thread: l.thread, say: { key: "ack" } }, ...lines.slice(i + 1)];
 }
 
@@ -221,15 +232,24 @@ export function dialog(items: FeedItem[], session: DialogSession = {}, full: Rec
   let lines: Line[] = history.flatMap((b) => b.lines);
   const total = ofSession.length + queue.length;
   const told1 = history.length || ofSession.length || after.length;
-  const done = (): Line[] => (replyWaits ? [] : [{ id: "done", kind: "assistant", say: { key: told1 ? "done" : "none" } }]);
+  const thinking = items.some((x) => x.thread.state === "open" && isThinking(x.thread));
+  // "All answered" — unless something of the general thread is the newest word
+  const finish = () => {
+    const newest = lines.at(-1);
+    if (!replyWaits && !thinking && !(newest?.kind === "assistant" && newest.own)) lines.push({ id: "done", kind: "assistant", say: { key: told1 ? "done" : "none" } });
+  };
   const result = (stage: Dialog["stage"], current: FeedItem | null, anchor: string | null): Dialog => {
-    lines = thank(lines);
+    lines = thank(lines, thinking);
     const k = anchor ? lines.findIndex((l) => l.id === anchor) : lines.length - 1;
     const progress = stage === "asking" ? { n: ofSession.length + 1, total } : null;
-    return { lines, current, queue, stage, progress, from: Math.max(0, (k < 0 ? lines.length - 1 : k) - RECENT) };
+    const recent = Math.max(0, (k < 0 ? lines.length - 1 : k) - RECENT);
+    // A request to confirm is never behind "Показать раньше"
+    const c = lines.findIndex((l) => l.kind === "assistant" && l.confirm);
+    return { lines, current, queue, stage, progress, thinking, from: c < 0 ? recent : Math.min(recent, c) };
   };
   if (!total) {
-    lines.push(...after.flatMap((b) => b.lines), ...done());
+    lines.push(...after.flatMap((b) => b.lines));
+    finish();
     return result("done", null, null);
   }
   lines.push({ id: "greet", kind: "assistant", say: { key: "greet", params: { count: total } } });
@@ -243,7 +263,7 @@ export function dialog(items: FeedItem[], session: DialogSession = {}, full: Rec
   lines.push(...after.flatMap((b) => b.lines));
   const current = queue[0] ?? null;
   if (!current) {
-    lines.push(...done());
+    finish();
     return result("done", null, null);
   }
   lines.push(...threadLines(current, read(current), true, !!full[current.thread.id]));

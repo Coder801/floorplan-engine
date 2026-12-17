@@ -1,10 +1,10 @@
 // One thread of the card: read on open; a write answers with the thread, which replaces it (the
 // chain read on open stays); while the AI checks the accepted answer (state checking) it is read
-// again every POLL_MS, until it leaves checking. A failed read during the check does not stop the
-// polling: the next tick asks again.
+// again every POLL_MS, until it leaves checking; the same while the chat assistant answers. A failed
+// read during the check does not stop the polling: the next tick asks again.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { POLL_MS } from "@/shared/threadList";
+import { isMoving, POLL_MS } from "@/shared/threadList";
 import { ThreadError, type Thread, type ThreadDetail, type ThreadsApi } from "@/shared/threads";
 
 export interface ThreadHandle {
@@ -41,13 +41,13 @@ export function useThread(api: ThreadsApi, key: string, id: string, onChanged: (
 
   useEffect(() => { setDetail(null); setError(null); void read(); }, [read]);
 
-  const checking = detail?.state === "checking";
+  const checking = detail !== null && isMoving(detail);
   useEffect(() => {
     if (!checking) return;
     const timer = setTimeout(() => {
       void read().then((d) => {
         if (!alive.current) return;
-        if (d && d.state !== "checking") changed.current();
+        if (d && !isMoving(d)) changed.current();
         else setTick((n) => n + 1);
       });
     }, POLL_MS);

@@ -7,7 +7,7 @@
 
 import type { Note } from "@/shared/notes";
 import { note, noteMessage } from "@/shared/testData";
-import type { ThreadsApi } from "@/shared/threads";
+import type { ChangeRequest, ThreadsApi } from "@/shared/threads";
 import { ask, fakeThreadsApi, message, thread, summaryOf } from "@/widgets/Threads/mock";
 
 const mine = (id: string, text: string, at: string, accepted = false) =>
@@ -77,6 +77,31 @@ export const CLIENT_GENERAL = [
   }),
 ];
 
+// What the chat assistant understood from a message (docs/ai-agents.md), waiting for the client's «Да»
+export const REQUEST: ChangeRequest = {
+  version: 1, status: "proposed", kind: "modification", clarify: [],
+  summary: "Кухня: добавить 2 розетки у рабочей поверхности; холодильник — на отдельную линию.",
+  changes: [
+    { action: "add", element: "socket", room: "kitchen", room_name: "Кухня", target: null, target_note: "", quantity: 2,
+      location: "у рабочей поверхности", appliance: null, height_mm: 1100, detail: "" },
+    { action: "separate_circuit", element: "socket", room: "kitchen", room_name: "Кухня", target: "k_sock_5", target_note: "", quantity: 1,
+      location: "", appliance: "холодильник", height_mm: null, detail: "" },
+  ],
+};
+export const UNDERSTOOD = "Понял так: на кухне добавить две розетки у рабочей поверхности, а холодильник подключить отдельной линией. Верно?";
+export const requestThread = (request: ChangeRequest = REQUEST) => thread({
+  id: "r1", kind: "general", question: null, audience: "client", anchor: null, mine: true, assistant: { thinking: false },
+  created_at: "2026-12-16T19:00:00Z", waiting_for: "client", waiting_for_you: true, messages_count: 2,
+  messages: [{ ...mine("rm1", "Хочу ещё две розетки на кухне и холодильник отдельно", "2026-12-16T19:00:00Z"), meta: { assistant: "done" } },
+             message({ id: "rm2", author: "analyzer", author_label: "", role: "", text: UNDERSTOOD, created_at: "2026-12-16T19:00:05Z", meta: { request } })],
+});
+// The assistant is still answering
+export const thinkingThread = () => {
+  const t = requestThread();
+  return { ...t, assistant: { thinking: true }, waiting_for: "studio" as const, waiting_for_you: false, messages_count: 1,
+           messages: [{ ...t.messages[0], meta: { assistant: "pending" as const } }] };
+};
+
 export const CLIENT_NOTES: Note[] = [
   note({
     id: "n1", number: 1, state: "applied", created_at: "2026-12-12T18:00:00Z", waiting_for: null,
@@ -103,6 +128,11 @@ export function clientThreadsApi(start = CLIENT_THREADS, opts?: { delay?: number
       const t = await api.send(key, id, text);
       answered.add(id);
       return turned({ ...t, messages: t.messages.map((m) => (m.mine ? { ...m, author_label: "Иван", role: "client" } : m)) });
+    },
+    async confirm(key, id, messageId) {
+      const t = await api.confirm(key, id, messageId);
+      answered.add(id);
+      return turned(t);
     },
     async general(key, text) {
       const t = await api.general(key, text);

@@ -10,6 +10,7 @@ import { useState } from "react";
 import type { ThreadDetail } from "@/shared/threads";
 import type { Project } from "@/shared/types";
 import { ask, fakeThreadsApi, summaryOf, thread, THREADS } from "@/widgets/Threads/mock";
+import { REQUEST, requestThread, thinkingThread } from "@/widgets/ClientFeed/mock";
 import { ThreadCard } from ".";
 
 const STUDIO: Project["can"] = { choose_variant: true, answer: true, review: true };
@@ -55,6 +56,17 @@ export const ClientChoice: Story = {
     return { summary: summaryOf(choice), can: CLIENT, api: fakeThreadsApi([choice]) };
   })(),
 };
+// The chat assistant's request in a client's message to the studio: not confirmed yet, confirmed
+// (accepted from its card), the assistant still answering
+const general = (d: ThreadDetail): Partial<Args> => ({ summary: summaryOf(d), can: STUDIO, api: fakeThreadsApi([d]) });
+const agreed = (): ThreadDetail => {
+  const d = requestThread({ ...REQUEST, status: "confirmed" });
+  return { ...d, waiting_for: "studio", messages: [...d.messages, { ...d.messages[0], id: "rm3", text: "Да, верно.", meta: { assistant: "confirm" } }] };
+};
+export const RequestProposed: Story = { args: general(requestThread()) };
+export const RequestConfirmed: Story = { args: general(agreed()) };
+export const AssistantThinking: Story = { args: general(thinkingThread()) };
+export const DarkRequest: Story = { args: general(agreed()), globals: { theme: "dark" } };
 export const Dark: Story = { args: of("t3"), globals: { theme: "dark" } };
 export const DarkChecking: Story = { args: of("t2"), globals: { theme: "dark" } };
 export const English: Story = { args: of("t5"), globals: { lang: "en" } };

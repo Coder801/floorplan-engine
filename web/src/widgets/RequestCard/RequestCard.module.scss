@@ -1,0 +1,16 @@
+// A change request inside a message of the thread card: the line, the table of changes, the status
+
+@use "@/shared/styles/mixins" as *;
+
+.request { display: grid; gap: var(--space-2); min-width: 0; padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-2); align-items: baseline; }
+.status { @include type(small); color: var(--muted); }
+.confirmed .status { color: var(--ok); font-weight: 500; }
+.superseded { color: var(--muted); }
+.summary { overflow-wrap: anywhere; }
+.changes {
+  @include type(small);
+  width: 100%; border-collapse: collapse;
+  th { text-align: left; font-weight: 500; color: var(--muted); }
+  th, td { width: 50%; padding: var(--space-1) var(--space-2) var(--space-1) 0; vertical-align: top; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); }
+}

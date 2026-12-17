@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 import type { QuestionsMemory } from "@/shared/questions";
 import type { Project } from "@/shared/types";
 import { ClientFeed } from ".";
-import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi } from "./mock";
+import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi, requestThread, thinkingThread } from "./mock";
 
 const base: Project = {
   id: "kv42", name: "kv42", title: "Квартира", built: 1, stale: false, stages: [], open_questions: 2, preview: false,
@@ -54,6 +54,9 @@ export const Wide: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ..
 export const Greeting: Story = {};
 // A message to the studio without a question and its reply; nothing to answer, the field writes to the studio
 export const General: Story = { args: { api: clientThreadsApi([...CLIENT_THREADS.filter((d) => !d.waiting_for_you), ...CLIENT_GENERAL]) } };
+// The chat assistant understood a message and asks «Верно?»; still answering
+export const Understood: Story = { args: { api: clientThreadsApi([CLIENT_THREADS[0], requestThread()]), notes: [] } };
+export const Thinking: Story = { args: { api: clientThreadsApi([CLIENT_THREADS[0], thinkingThread()]), notes: [] } };
 export const AllAnswered: Story = { args: { api: clientThreadsApi(CLIENT_THREADS.filter((d) => !d.waiting_for_you)) } };
 export const ReadOnly: Story = { args: { project: { ...base, can: { choose_variant: false, answer: false, review: false } } } };
 export const Empty: Story = { args: { api: clientThreadsApi([]), notes: [] } };
