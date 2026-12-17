@@ -51,17 +51,17 @@ questions:
   - id: q7
     stage: electrical
     target: points.living_floor_reg_1.offset
-    text: "Тёплый пол в коридоре: где регулятор? Сейчас — на стене у входа, рядом с выключателем коридора (мм от угла с санвузлом до середины)"
+    text: "Тёплый пол в коридоре: где регулятор? Сейчас — на стене у входа, в одной рамке с выключателем коридора (мм от угла с санвузлом до середины рамки)"
     answer: value
     unit: mm
-    assumption: 240
+    assumption: 195.5
   - id: q8
     stage: electrical
     target: points.living_floor_reg_2.offset
-    text: "Тёплый пол в санвузле: где регулятор? Сейчас — в коридоре снаружи санвузла, слева от его выключателя (мм от начала стены у выступа)"
+    text: "Тёплый пол в санвузле: где регулятор? Сейчас — в коридоре снаружи санвузла, в одной рамке с его выключателем, слева (мм от начала стены у выступа до середины рамки)"
     answer: value
     unit: mm
-    assumption: 780
+    assumption: 824.5
   - id: q9
     stage: electrical
     target: points.living_floor_reg_1.height

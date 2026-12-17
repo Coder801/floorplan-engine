@@ -26,6 +26,7 @@ from floorplan_engine.cli.documents import (
     symbols,
     trace,
 )
+from floorplan_engine.cli.objects import objects_app
 from floorplan_engine.cli.projects import project_app, studio_app
 from floorplan_engine.cli.sources import analyze, facts, facts_bench, pdf_facts
 
@@ -43,7 +44,9 @@ app = typer.Typer(
 
 # Service commands read .env (Google login, database, API key); build and check do not: they
 # need no environment, and CLI tests must not pick up someone else's .env
-ENV_COMMANDS = frozenset({"serve", "view", "dev", "analyze", "access", "project", "studio"})
+ENV_COMMANDS = frozenset(
+    {"serve", "view", "dev", "analyze", "access", "project", "studio", "objects"}
+)
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 DEV_PROJECTS_ENV = "SHTROBA_DEV_PROJECTS"  # projects folder for the `dev` API (survives restarts)
 STORAGE_ENV = "SHTROBA_STORAGE"  # db — projects from the database (stage B); otherwise folders
@@ -277,3 +280,4 @@ app.command()(symbols)
 app.add_typer(access_app, name="access")
 app.add_typer(project_app, name="project")
 app.add_typer(studio_app, name="studio")
+app.add_typer(objects_app, name="objects")

@@ -4,6 +4,9 @@ import { themesFor, type Theme } from "./consts";
 
 export const palette = {
   ink: "none", paper: "#ffffff", hl: "#e63c00", pin: "#1d5fd0", wallHatch: "none",
+  // Sheet ink by layer (sheetColor): cables and their labels, junction boxes, point symbols under
+  // the cables of the wiring tab. The theme's, not the .epd's: c stays the print colour
+  sheetCable: "#34465a", sheetBox: "#34465a", sheetSymbol: "#8a9099",
   // Note pins by the side of the author, a pin whose element is gone, the number on a pin
   noteStudio: "#6b3fc0", noteClient: "#1f7a4d", noteInstaller: "#b0600a", noteGone: "#9aa3b1", noteInk: "#ffffff",
 };
@@ -14,6 +17,9 @@ export function refreshPalette() {
   palette.ink = cssVar("--ink"); palette.paper = cssVar("--paper"); palette.hl = cssVar("--hl");
   palette.wallHatch = cssVar("--wall-hatch") || "none";
   palette.pin = cssVar("--pin") || palette.pin;
+  palette.sheetCable = cssVar("--sheet-cable") || palette.sheetCable;
+  palette.sheetBox = cssVar("--sheet-box") || palette.sheetBox;
+  palette.sheetSymbol = cssVar("--sheet-symbol") || palette.sheetSymbol;
   palette.noteStudio = cssVar("--note-studio") || palette.noteStudio;
   palette.noteClient = cssVar("--note-client") || palette.noteClient;
   palette.noteInstaller = cssVar("--note-installer") || palette.noteInstaller;
@@ -41,6 +47,31 @@ export function screenItemColor(it: { c: string; l: string; k: string }): string
   const hatch = palette.wallHatch;
   if (it.l === "A-WALL" && it.k === "s" && hatch && hatch !== "none" && !isGrey(it.c)) return hatch;
   return screenColor(it.c);
+}
+
+// Screen colour of a sheet primitive by its layer (decision 2026-12-10, "Graphite"): the colour of
+// a cable, a box and a symbol on the wiring tab is the theme's token, whatever the .epd says (its
+// c is the print colour: PNG and PDF are drawn from the same .epd without a theme). Width and
+// dash stay the sheet's. A white fill is a backdrop (the frame under a label, the inside of a
+// box) and stays paper; a layer without a token falls back to the sheet colour (screenItemColor).
+// stage is the tab the drawing is shown on: the point layers come from the electrical sheet,
+// and under the cables of the wiring tab they step back to the muted ink
+export function sheetColor(it: { c: string; l: string; k: string }, stage?: string): string {
+  const token = sheetToken(it.l, stage);
+  if (!token || (it.k === "f" && /^#ffffff/i.test(it.c))) return screenItemColor(it);
+  return token;
+}
+
+const CABLE_LAYER = /^W-CABLE(-|$)/;
+// Layers of point symbols on the plan (drawing/layers.py): socket, switch, light, LED, data, panel
+const SYMBOL_LAYERS = new Set(["E-SOCKET", "E-SWITCH", "E-LIGHT", "E-LED", "E-DATA", "E-BOARD"]);
+
+function sheetToken(l: string, stage?: string): string | null {
+  // W-TEXT: box captions, rises at the panel and the cable samples of the legend
+  if (CABLE_LAYER.test(l) || l === "W-TEXT") return palette.sheetCable;
+  if (l === "W-BOX") return palette.sheetBox;
+  if (stage === "wiring" && SYMBOL_LAYERS.has(l)) return palette.sheetSymbol;
+  return null;
 }
 
 function isGrey(c: string): boolean {

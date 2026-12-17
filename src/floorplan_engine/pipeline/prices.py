@@ -1,10 +1,16 @@
-"""Price lists: the studio's with the project's on top, the market sample, the studio price page.
+"""Price lists: the core studio's, the studio's and the project's on top, the market sample, the
+studio price page.
 
 Layers by key (decision 2026-11-25): the studio list (prices.yaml next to the projects, edited on
 the studio price page) is the base, the project list (prices.yaml in the project folder) changes
 only the keys it names, the price service fills the rest (pricing.Prices). Before, a project list
 replaced the studio one as a whole, so a studio edit never reached a project that had one. A
-project list should hold only the project's exceptions."""
+project list should hold only the project's exceptions.
+
+Under the studio list lies the core studio's (decision 2026-12-05): prices.core.yaml next to it,
+written by the service for every studio but the core one. A studio list holds only its own keys
+(its branch); a key it does not name comes from the core list and follows its edits. "Мой
+ремонт" has no list of its own: its estimate gets the core prices."""
 
 from __future__ import annotations
 
@@ -30,6 +36,7 @@ from floorplan_engine.electrical.market import (
     used_sources,
 )
 from floorplan_engine.electrical.price_list import (
+    CORE_PRICES_FILE,
     PRICES_FILE,
     PriceList,
     PriceSource,
@@ -69,23 +76,26 @@ def sheet_inputs(
 
 
 def price_files(project: Path) -> list[Path]:
-    """The price lists of the project that exist, bottom layer first: the studio list
+    """The price lists of the project that exist, bottom layer first: the core studio's
+    (prices.core.yaml next to the studio list; the core studio itself has none), the studio list
     (prices.yaml in the folder above the projects, next to studio.yaml), then the project's own
     (prices.yaml in its folder)."""
-    return [p for p in (project.parent / PRICES_FILE, project / PRICES_FILE) if p.is_file()]
+    studio = project.parent
+    layers = (studio / CORE_PRICES_FILE, studio / PRICES_FILE, project / PRICES_FILE)
+    return [p for p in layers if p.is_file()]
 
 
 def find_prices(project: Path) -> Path | None:
-    """The price list named in the estimate notes: the project's own if it has one (it is the
-    top layer), otherwise the studio list; None if neither exists."""
+    """The price list named in the estimate notes: the top layer — the project's own if it has
+    one, otherwise the studio list, otherwise the core one; None if none exists."""
     files = price_files(project)
     return files[-1] if files else None
 
 
 def load_price_layers(project: Path) -> tuple[PriceList | None, list[Issue]]:
-    """The estimate price list of the project: the studio list with the project's on top, key
-    by key (merge_prices). An error in either list stops it: None and the errors, as one list
-    did before; no list — None without errors."""
+    """The estimate price list of the project: the core list, the studio list over it and the
+    project's on top, key by key (merge_prices). An error in any list stops it: None and the
+    errors, as one list did before; no list — None without errors."""
     merged: PriceList | None = None
     for path in price_files(project):
         layer, issues = load_prices(path)
@@ -153,7 +163,12 @@ def load_market(path: Path) -> tuple[MarketSample | None, list[Issue]]:
 MARKET_RETIRED = frozenset(RETIRED - PLUMBING_LINES.keys())
 
 
-def price_page(root: Path, market_root: Path | None = None) -> dict[str, Any]:
+CORE_NAME = "Главная студия"  # the base list's name when the caller does not give one (a folder)
+
+
+def price_page(
+    root: Path, market_root: Path | None = None, *, core: bool = False, core_name: str = ""
+) -> dict[str, Any]:
     """Studio price page (viewer, GET /api/prices): the electrical estimate items in estimate
     order, then the plumbing ones (stage "electrical" or "plumbing": the studio list is one for
     both) — works (kind "work") and materials (kind "material", decision 2026-11-25: the page
@@ -161,24 +176,41 @@ def price_page(root: Path, market_root: Path | None = None) -> dict[str, Any]:
     the market spread from market.yaml (in market_root, by default in root: the sample is shared
     by all studios), the period of the market prices and its sources. A key with a parameter the
     file names (cable.3x1.5, work.chase.brick) is a row of its own after its base item. Errors of
-    either file — in issues."""
+    either file — in issues.
+
+    The core studio's list (root/prices.core.yaml, decision 2026-12-05) is the base: a row keeps
+    the studio's own price in "price" (None — not set) and the core one in "base"; currency, note
+    and splice are the effective ones (own over core), date — the studio list's own; "base" at
+    the top names the core list ({name, date}, core_name or CORE_NAME). core=True — this is the
+    core studio's own page: no base, the file is not read."""
     prices_path = root / PRICES_FILE
     own, issues = load_prices(prices_path) if prices_path.is_file() else (None, [])
+    core_path = root / CORE_PRICES_FILE
+    core_list, core_issues = (
+        load_prices(core_path) if not core and core_path.is_file() else (None, [])
+    )
+    shown = (
+        merge_prices(core_list, own)
+        if core_list is not None and own is not None
+        else own or core_list
+    )
     market, market_issues = load_market((market_root or root) / MARKET_FILE)
-    issues = [*issues, *market_issues]
+    issues = [*core_issues, *issues, *market_issues]
     rows = []
-    for key in _page_keys(own):
+    for key in _page_keys(shown):
         base, param = split_key(key)
         plumbing = base not in LINES
         section, unit, ru, uk = PLUMBING_LINES[base] if plumbing else LINES[base]
         price = own.price(key) if own is not None else None
+        core_price = core_list.price(key) if core_list is not None else None
         item = market.items.get(key) if market is not None else None
         spread = item_spread(market, key, MARKET_RETIRED) if market is not None else None
         name = {"ru": ru, "uk": uk}
         if param:
+            named = price if price is not None and price.name else core_price
             name = (
-                {"ru": price.name, "uk": price.name}
-                if price is not None and price.name
+                {"ru": named.name, "uk": named.name}
+                if named is not None and named.name
                 else {lang: f"{text} {param}" for lang, text in name.items()}
             )
         rows.append(
@@ -191,6 +223,7 @@ def price_page(root: Path, market_root: Path | None = None) -> dict[str, Any]:
                 "name": name,
                 "hint": HINTS.get(key),
                 "price": price.price if price is not None else None,
+                "base": core_price.price if core_price is not None else None,
                 "market": None
                 if item is None or spread is None
                 else {
@@ -207,12 +240,17 @@ def price_page(root: Path, market_root: Path | None = None) -> dict[str, Any]:
     return {
         "file": PRICES_FILE,
         "exists": prices_path.is_file(),
-        "currency": own.currency if own is not None else "грн",
+        "currency": shown.currency if shown is not None else "грн",
         "date": own.date if own is not None else "",
-        "note": own.note if own is not None else "",
-        # joints in switch flush boxes, the studio's choice; not set — the default (wago)
-        "splice": (own.splice if own is not None else None) or DEFAULT_SPLICE,
+        "note": shown.note if shown is not None else "",
+        # joints in switch flush boxes, the studio's choice; not set — the core's or the default
+        "splice": (shown.splice if shown is not None else None) or DEFAULT_SPLICE,
         "rows": rows,
+        # the core studio's list (decision 2026-12-05): this page is it, or the base under it
+        "core": core,
+        "base": None
+        if core_list is None
+        else {"name": core_name or CORE_NAME, "date": core_list.date},
         # finish materials the list still prices (before 2026-11-27): no longer counted, the next
         # save removes them (save_prices)
         "stale": stale_keys(own),
@@ -255,8 +293,8 @@ def stale_keys(own: PriceList | None) -> list[str]:
 def _page_keys(own: PriceList | None) -> list[str]:
     """Rows of the price page: every electrical item (LINES) in estimate order, then every
     plumbing one (plumbing.estimate.LINES), works first; after each electrical item, the keys with
-    a parameter the price list names (cable.3x1.5 after cable). Retired keys and finish materials
-    (no prices, LISTED_SECTIONS) are not shown."""
+    a parameter the price list names (cable.3x1.5 after cable; the studio's or the core's list).
+    Retired keys and finish materials (no prices, LISTED_SECTIONS) are not shown."""
     named = [k for k in (own.items if own is not None else {}) if split_key(k)[1]]
     out: list[str] = []
     for work in (True, False):

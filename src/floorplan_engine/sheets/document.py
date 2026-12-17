@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 
+from ezdxf.colors import int2rgb
 from ezdxf.document import Drawing
 from ezdxf.layouts.layout import Paperspace
 
@@ -110,6 +111,10 @@ def add_sheet(
     vp.dxf.flags = vp.dxf.flags | VIEWPORT_LOCKED
     shown = {s.name.upper() for s in spec.layers} | NEVER_FROZEN
     vp.frozen_layers = [lay.dxf.name for lay in doc.layers if lay.dxf.name.upper() not in shown]
+    for name, color in spec.tints:
+        overrides = doc.layers.get(name).get_vp_overrides()
+        overrides.set_rgb(vp.dxf.handle, int2rgb(color))
+        overrides.commit()
     for panel, at in p.panels:
         panel.draw(psp, at)
     return psp

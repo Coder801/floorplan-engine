@@ -3,7 +3,7 @@
 
 import { paint, type DrawItem } from "@/engine/sheet/paint";
 import type { WallPage } from "@/engine/sheet/walls";
-import { screenColor } from "@/shared/palette";
+import { sheetColor } from "@/shared/palette";
 import type { Box, Page } from "@/shared/types";
 
 export const THUMB_W = 240;  // card picture, CSS px (16:10)
@@ -26,5 +26,5 @@ export function drawThumb(canvas: HTMLCanvasElement, page: Page, wall: WallPage,
   ctx.setTransform(k * dpr, 0, 0, k * dpr, ox * dpr, oy * dpr);
   const items: DrawItem[] = page.items.filter((it) => it.o === wall.key)
     .map((it) => ({ ...it, box: [0, 0, 0, 0], path: new Path2D(it.d) }));
-  paint(ctx, items, k * dpr, (it) => [screenColor(it.c), 1, 1], () => true);
+  paint(ctx, items, k * dpr, (it) => [sheetColor(it, page.stage), 1, 1], () => true);
 }

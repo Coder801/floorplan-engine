@@ -8,7 +8,8 @@
 // The database viewer (project.work, docs/question-threads.md) shows threads instead
 // (widgets/Threads): a text answer is a message, the studio accepts it; a value, a choice or groups
 // of a studio question keep this form, above the thread feed. A server without threads (GET
-// /threads → 404) falls back to this list.
+// /threads → 404) falls back to this list. A person without the review right (the client) reads
+// the threads as one feed with the notes (widgets/ClientFeed) instead of rows and cards.
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,11 +20,13 @@ import {
   clarifies, forClient, groupOf, keepOrder, listOrder, nextOpen, parseNumber, plainNumber, returnedComment, shortMessage, shownOn, statusOf,
   type Answer, type Group, type QuestionsMemory, type Status,
 } from "@/shared/questions";
+import type { Note } from "@/shared/notes";
 import { answeredByForm } from "@/shared/threadList";
 import type { Project, Question } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { IconButton } from "@/ui/IconButton";
 import { Text } from "@/ui/Text";
+import { ClientFeed } from "@/widgets/ClientFeed";
 import { Threads } from "@/widgets/Threads";
 import css from "./Questions.module.scss";
 
@@ -37,6 +40,14 @@ interface Props {
   onShow: (to: { stage: string; key: string | null }) => void;
   memory: React.MutableRefObject<QuestionsMemory>;  // the panel closes, this stays
   onSettled?: () => void;  // threads: the AI check of an answer ended — read the project again
+  engineering?: boolean;   // the engineering interface (shared/mode.ts): the studio sees question ids
+  // The client's feed (widgets/ClientFeed): the notes of the page, what a note is pinned on, to its
+  // pin on the sheet, a reply to a note was sent
+  notes?: Note[];
+  noteTitle?: (key: string) => string;
+  present?: (key: string) => boolean;   // a question's element is on the drawing of the page
+  onShowNote?: (note: Note) => void;
+  onNotesChanged?: () => void;
 }
 
 type Failure = AnswerRefused | string;
@@ -47,6 +58,7 @@ interface CardProps {
   status: Status;
   can: boolean;       // this person may answer
   studio: boolean;    // ids, field paths, whole check messages
+  ids: boolean;       // the question id (q1…): the studio in the engineering interface
   reviewer: boolean;  // takes client answers into account or sends them back
   busy: boolean;
   working: boolean;   // this question's answer is being checked and the project rebuilt
@@ -63,7 +75,7 @@ interface CardProps {
   onReview: (outcome: ReviewOutcome, comment?: string) => void;
 }
 
-export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled }: Props) {
+export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled, engineering = true, notes, noteTitle, present, onShowNote, onNotesChanged }: Props) {
   const { t } = useTranslation();
   const qs = p.report?.questions ?? [];
   const can = p.can?.answer === true;
@@ -155,7 +167,7 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
   };
 
   const rowProps = (q: Question): RowProps => ({
-    q, answer: p.answers[q.id], status: status(q.id), can, studio, reviewer,
+    q, answer: p.answers[q.id], status: status(q.id), can, studio, ids: studio && engineering, reviewer,
     busy, working: working === q.id, editing: editing === q.id, asking: asking === q.id,
     draft: drafts[q.id], failure: failures[q.id],
     open: expanded === q.id,
@@ -193,12 +205,20 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
     </>
   );
 
+  if (threaded && !reviewer) {
+    return (
+      <ClientFeed project={p} notes={notes} titleOf={noteTitle} present={present} stages={stages} onShowQuestion={onShow} onShowNote={onShowNote}
+                  onNotesChanged={onNotesChanged} memory={memory} drafts={drafts}
+                  onDraft={(key, text) => setDrafts((all) => ({ ...all, [key]: text }))}
+                  onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} />
+    );
+  }
   if (threaded) {
     return (
       <Threads project={p} notice={bands} memory={memory} drafts={drafts}
                onDraft={(key, text) => setDrafts((all) => ({ ...all, [key]: text }))}
                extraFor={(qid) => { const q = byId.get(qid); return q ? <Extra {...rowProps(q)} /> : null; }}
-               onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} />
+               onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} ids={engineering} />
     );
   }
 
@@ -257,7 +277,7 @@ interface RowProps extends CardProps {
 }
 
 function Card(props: RowProps) {
-  const { q, answer, status, can, studio, reviewer, working, failure, open, onToggle, shows, onShow } = props;
+  const { q, answer, status, can, studio, ids, reviewer, working, failure, open, onToggle, shows, onShow } = props;
   const { t } = useTranslation();
   const word = working ? "rebuilding" : status === "open" ? null : status;
   const comment = returnedComment(answer);
@@ -269,7 +289,7 @@ function Card(props: RowProps) {
           <span className={`sev-${q.severity}`}>
             {`${label("severity", q.severity)} · ${label("stage", q.stage)}`}
             {studio && clarifies(q) && ` · ${t(forClient(q) ? "questions.forClient" : "questions.forInstaller")}`}
-            {studio && <span className={cx(css.id, "mono muted")}>{` · ${q.id}`}</span>}
+            {ids && <span className={cx(css.id, "mono muted")}>{` · ${q.id}`}</span>}
           </span>
           {word && <span className={cx(css.word, css[word])}>{t(`questions.status.${word}`)}</span>}
         </span>

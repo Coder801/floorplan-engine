@@ -49,6 +49,13 @@ describe("Questions", () => {
     expect(onAnswer).toHaveBeenCalledWith("q1", 2750.5);
   });
 
+  it("the question id is for the engineering interface only", () => {
+    const { rerender } = setup(withQuestions([question()]));
+    expect(screen.getByText("· q1")).toBeInTheDocument();
+    rerender({ engineering: false });
+    expect(screen.queryByText("· q1")).toBeNull();
+  });
+
   it("keeps the assumption by one button", async () => {
     const { onAnswer } = setup(withQuestions([question()]));
     await userEvent.click(screen.getByRole("button", { name: "Оставить 2700 мм" }));
@@ -240,6 +247,18 @@ describe("Questions", () => {
       expect(screen.queryByRole("textbox", { name: "Ваш ответ" })).toBeNull();
       expect(screen.queryByRole("button", { name: /Оставить/ })).toBeNull();
       expect(sent.every((s) => s.method === "GET")).toBe(true);
+    });
+
+    it("the client talks with the assistant instead of the thread list", async () => {
+      const client = thread({ id: "t2", waiting_for: "client", question: ask({ id: "q1", text: "Какая высота розетки?", kind: "value", unit: "mm", assumption: 2200 }), messages: [] });
+      stubApi({ [`GET ${T}`]: { threads: [client], waiting_for_you: 1 } });
+      const p = withQuestions([question({ audience: "client" })], { id: "p1", work: true, can: { choose_variant: true, answer: true, review: false } });
+      setup(p);
+      expect(await screen.findByText("По вашему проекту у студии 1 вопрос, это меньше минуты. Начнём?")).toBeInTheDocument();
+      expect(screen.queryByRole("tablist")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Начать" }));
+      expect(screen.getByText("Какая высота розетки?")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
     });
 
     it("a server without threads (404) keeps answers.yaml", async () => {

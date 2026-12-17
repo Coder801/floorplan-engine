@@ -124,6 +124,10 @@ class SheetSpec:
     # spill blocks always go page by page (wall elevations): as many sheets as it takes
     paged: bool = False
     continued: bool = False  # continuation sheet for the previous sheet's tables
+    # Layer colours of this sheet's viewport only (layer name, true color 0xRRGGBB): a viewport
+    # override, the other sheets keep the layer colour (the grey point symbols of the wiring
+    # sheet, 2026-12-10)
+    tints: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)

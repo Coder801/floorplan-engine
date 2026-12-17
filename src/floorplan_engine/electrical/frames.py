@@ -15,14 +15,19 @@ side, by the top (bottom) outer corner of the first mechanism, as installers do:
   comes square to the wall.
 
 Power and low voltage of one frame each have their own entry: they lie in chases apart. Wall
-lights, outputs and other points without a flush box keep the drop above the point.
+lights, outputs and other points without a flush box keep the drop above the point. Under a
+wall light the entry moves to the outer edge of the block clear of it (decision 2026-12-14,
+detours.py: the `place` of entries). A frame under a wall light with the light's switches at
+one end of its power part and other mechanisms (sockets) at the other is split by circuit
+(decision 2026-12-14, split_edges): each comes in at its own outer edge, in a chase of its own,
+so two bedside frames are mirror images.
 """
 
 from __future__ import annotations
 
 import itertools
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from floorplan_engine.electrical.wiring_model import Run
 from floorplan_engine.model.geometry import Vec
@@ -61,13 +66,104 @@ def frames(points: Sequence[ElectricalPoint]) -> list[list[ElectricalPoint]]:
     return [sorted(same, key=lambda p: p.type in LOW_VOLTAGE) for same in by_spot.values()]
 
 
+def post_offsets(frame: Sequence[ElectricalPoint]) -> list[tuple[ElectricalPoint, float]]:
+    """Post centres of a frame along the wall, left to right: (point, mm from the wall start).
+    The frame is centred on its offset, a point of `count` posts takes `count` of them."""
+    total = sum(posts(p) for p in frame)
+    left = (frame[0].offset or 0.0) - total * POST_PITCH_MM / 2
+    out: list[tuple[ElectricalPoint, float]] = []
+    for p in frame:
+        for _ in range(posts(p)):
+            out.append((p, left + (len(out) + 0.5) * POST_PITCH_MM))
+    return out
+
+
+def frame_edges(
+    pt: ElectricalPoint, points: Sequence[ElectricalPoint]
+) -> tuple[float, float] | None:
+    """Left and right edge of the frame of a mechanism along the wall, mm from the wall start;
+    None for a point that is not a mechanism in a flush box."""
+    if pt.type not in MECHANISMS or pt.wall is None or pt.offset is None or pt.height is None:
+        return None
+    for frame in frames([p for p in points if p.type in MECHANISMS]):
+        if any(p.id == pt.id for p in frame):
+            total = sum(posts(p) for p in frame)
+            left = (frame[0].offset or 0.0) - total * POST_PITCH_MM / 2
+            return left, left + total * POST_PITCH_MM
+    return None
+
+
+def close_frames(
+    points: Sequence[ElectricalPoint],
+) -> list[tuple[ElectricalPoint, ElectricalPoint, float]]:
+    """Frames of mechanisms on one wall at about one height (closer than a post) whose nearest
+    posts are less than two posts apart: their boxes overlap (under a post) or leave a part of a
+    post between them: likely one frame written with two offsets (a source symbol «socket ×2»
+    taken for the middle of its block). (nearer point of the left frame, of the right one, mm
+    between their post centres), left to right."""
+    by_wall: dict[tuple[str, str], list[list[ElectricalPoint]]] = defaultdict(list)
+    for frame in frames([p for p in points if p.type in MECHANISMS]):
+        by_wall[(frame[0].room, frame[0].wall or "")].append(frame)
+    out: list[tuple[ElectricalPoint, ElectricalPoint, float]] = []
+    for same in by_wall.values():
+        same.sort(key=lambda f: f[0].offset or 0.0)
+        for a, b in itertools.combinations(same, 2):
+            if abs((a[0].height or 0.0) - (b[0].height or 0.0)) >= POST_PITCH_MM:
+                continue
+            (p, x), (q, y) = post_offsets(a)[-1], post_offsets(b)[0]
+            if y - x < 2 * POST_PITCH_MM:
+                out.append((p, q, round(y - x, 1)))
+    return out
+
+
+def split_edges(frame: Sequence[ElectricalPoint], group: str) -> dict[str, float] | None:
+    """A frame's power part split by circuit (decision 2026-12-14): the mechanisms of `group`
+    (a wall light's switches) at one end of it come in at that outer edge, the others (sockets)
+    at the other one. Point id → its entry, mm from the wall start; None when the part has no
+    mechanism of the group, no other one, or they are not at opposite ends."""
+    left = (frame[0].offset or 0.0) - sum(posts(p) for p in frame) * POST_PITCH_MM / 2
+    power: list[tuple[ElectricalPoint, int, int]] = []
+    k = 0
+    for p in frame:
+        if p.type not in LOW_VOLTAGE:
+            power.append((p, k, k + posts(p)))
+        k += posts(p)
+    mine = [s for s in power if s[0].group == group]
+    other = [s for s in power if s[0].group != group]
+    if not mine or not other:
+        return None
+    lo, hi = power[0][1], power[-1][2]
+    if max(s[2] for s in mine) <= min(s[1] for s in other):
+        at_mine, at_other = lo, hi
+    elif min(s[1] for s in mine) >= max(s[2] for s in other):
+        at_mine, at_other = hi, lo
+    else:
+        return None
+    return {
+        p.id: round(left + (at_mine if p.group == group else at_other) * POST_PITCH_MM, 1)
+        for p, _, _ in power
+    }
+
+
+# The entry of a frame part where it is clear of the wall lights: (a point of the part, its
+# entry, the frame edges) → mm from the wall start
+Place = Callable[[ElectricalPoint, float, tuple[float, float]], float]
+
+
 def entries(
-    points: Sequence[ElectricalPoint], runs: Sequence[Run], wall_dirs: Mapping[str, Vec]
+    points: Sequence[ElectricalPoint],
+    runs: Sequence[Run],
+    wall_dirs: Mapping[str, Vec],
+    place: Place | None = None,
+    fixed: Mapping[str, float] | None = None,
 ) -> dict[str, float]:
     """Wall offset of the cable entry for every wall mechanism with a drop or rise (see the
     module doc): point id → mm from the wall start. A drop beside an opening (Run.end_drop,
     start_drop) keeps its own spot. wall_dirs: point id → wall direction on the plan (the
-    offset grows along it), to tell which side a route comes from."""
+    offset grows along it), to tell which side a route comes from; place moves an entry off a
+    wall light (detours.light_entry); fixed: the entries of the frames under a wall light split
+    by circuit (detours.light_feeds), taken as they are."""
+    fixed = fixed or {}
     sides = _sides(runs, wall_dirs)
     out: dict[str, float] = {}
     for frame in frames([p for p in points if p.type in MECHANISMS]):
@@ -82,9 +178,17 @@ def entries(
             part = [s for s in spans if (s[0].type in LOW_VOLTAGE) == low]
             if not part:
                 continue
+            if any(p.id in fixed for p, _, _ in part):
+                for p, _, _ in part:
+                    if p.id in fixed:
+                        out[p.id] = fixed[p.id]
+                continue
             post = _entry_post(part, total, _side([p.id for p, _, _ in part], sides))
+            at = left + post * POST_PITCH_MM
+            if place is not None:
+                at = place(part[0][0], at, (left, left + total * POST_PITCH_MM))
             for p, _, _ in part:
-                out[p.id] = round(left + post * POST_PITCH_MM, 1)
+                out[p.id] = round(at, 1)
     return out
 
 

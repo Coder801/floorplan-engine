@@ -208,7 +208,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const { revision, readOnly, revisionOpen, art, outUrl, pickRevision, fixCurrent, rebuildRevision } =
     revisionOf(current, { revisions, setRevisions, revisionParam, setRevisionParam, project, rebuilt });
   // Notes on sheets (useViewerNotes.ts): the list for the pins and the panel
-  const { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, titleOf } = useViewerNotes(current, project, {
+  const { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, revealNote, titleOf, present } = useViewerNotes(current, project, {
     readOnly, settleThreads, openNotes: () => { setDrawer("notes"); setClosing(false); }, pages, openSheet, setWallKey,
     closeDrawer, sheetDrawing, walls,
   });
@@ -481,8 +481,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                  variant={variantLabel ? { label: variantLabel, onOpen: openInfo } : null}
                  summaryTitle={workTab && !source ? t("work.side") : undefined}
                  summary={workTab && !source ? <WorkSummary state={work.state} /> : info && !source ? <OverviewSummary setup={setup} questions={project?.report?.questions ?? []} refreshing={refreshing || choosing}
-                                                             onWizard={setup?.total && !readOnly ? openWizard : undefined}
-                                                             onDrawer={openDrawer} /> : undefined}>
+                                                             onWizard={setup?.total && !readOnly ? openWizard : undefined} /> : undefined}>
         {shownTask && work.state && (
           <WorkCard key={shownTask.id} task={shownTask} state={work.state} run={work.run} busy={work.busy} error={work.error}
                     onError={work.clearError} me={account?.id ?? null} onClose={closeTask} onOpen={openTask}
@@ -498,12 +497,14 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                   busy={answering || refreshing} onAnswer={answerQuestion} onReview={reviewQuestion}
                   stages={pages.flatMap((pg) => pg.stage ?? []).filter((st) => stageShown(mode, st))} onShow={showQuestion} memory={questionsMemory}
                   onSettled={() => void settleThreads()}
+                  engineering={mode === "engineering"}
                   notes={notesOn ? (
                     <Notes project={project} list={notes.list} error={notes.error} onReload={() => void notes.reload()}
                            place={{ stage: sheetStage ?? null, wall: onWalls && wall ? wallOf(wall.key) : null }}
                            titleOf={titleOf} onShow={showNote}
                            drafts={noteDrafts} onDraft={(k, v) => setNoteDrafts((d) => ({ ...d, [k]: v }))} />
                   ) : undefined}
+                  feed={notesOn ? { notes: notes.list?.notes, titleOf, present, onShowNote: revealNote, onNotesChanged: () => void notes.reload() } : undefined}
                   closing={closing} onClose={closeDrawer} onClosed={drawerClosed} />
         )}
       </SidePanel>

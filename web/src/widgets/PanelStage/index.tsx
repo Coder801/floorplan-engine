@@ -1,5 +1,5 @@
 // "Panel" sheet: the panel front view in its own canvas (PanelView) from the panel data, zoom
-// buttons and weak spots under the drawing, a device card on click (DeviceCard). The album PNG
+// buttons, "?" with how to move it (a tooltip) and the totals and weak spots under the drawing, a device card on click (DeviceCard). The album PNG
 // comes from "Download" (Viewer): the whole sheet from page primitives. The switch on top opens
 // the stickers of the devices (StickersStage) and, with a backup, the groups kept on it
 // (ReserveStage); a mode the build has no data for has no button, and without any there is no switch.
@@ -11,6 +11,7 @@ import type { PanelMode } from "@/shared/consts";
 import ui from "@/shared/styles/ui.module.scss";
 import type { OverviewReserve, Page, PanelData } from "@/shared/types";
 import type { Zoom } from "@/shared/zoom";
+import { HelpTip } from "@/ui/HelpTip";
 import { ScaleBar } from "@/ui/ScaleBar";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { ZoomRail } from "@/ui/ZoomRail";
@@ -88,13 +89,13 @@ export function PanelStage({ page, panel, language, stickersPdf = NO_FILE, mode,
       <DeviceCard page={page} panel={panel} />
       <ZoomRail zoom={zoom} onStep={(s) => pv.current?.zoomTo(s)} onFit={() => pv.current?.fit()} fitLabel={t("panel.fit")} />
       <div className={ui.toolbar}>
+        <span className={ui.help}><HelpTip label={t("panel.help")} text={t("panel.hint")} side="above" align="left" size={22} /></span>
         <span className={ui.hint}>
           {t("panel.totals", {
             installed: kw(tot.installed), calculated: kw(tot.calculated), current: tot.current,
             input: `${panel.input.label}${panel.input.assumed ? "*" : ""}`,
           })}
           {major > 0 && ` · ${t("panel.weak", { n: major })}`}
-          {` · ${t("panel.hint")}`}
         </span>
         <ScaleBar zoom={zoom} />
       </div>

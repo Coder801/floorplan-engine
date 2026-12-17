@@ -89,3 +89,43 @@ def test_switch_outside_with_every_light_switched_gets_nothing() -> None:
         ]
     )
     assert "s_out" not in _links(elec)
+
+
+def test_light_named_in_controls_is_not_guessed_onto_another_switch() -> None:
+    # Decision 2026-12-09: the hall switch names its lights; the two-key switch without controls
+    # takes the rest of the room, not the hall's lights too
+    elec = _elec(
+        [
+            {"id": "s_hall", "type": "switch", "offset": 500, "controls": ["l_hall"], **SW},
+            {"id": "s_two", "type": "switch", "offset": 800, "keys": 2, **SW},
+            {"id": "l_hall", "ceiling": [500, 500], **CEIL},
+            {"id": "l_main", "ceiling": [2000, 1000], **CEIL},
+        ]
+    )
+    links = _links(elec)
+    assert links["s_hall"] == (("l_hall",), False)
+    assert links["s_two"] == (("l_main",), True)
+
+
+def test_named_lights_are_guessed_when_nothing_else_is_left() -> None:
+    elec = _elec(
+        [
+            {"id": "s1", "type": "switch", "offset": 500, "controls": ["l1"], **SW},
+            {"id": "s2", "type": "switch", "offset": 800, **SW},
+            {"id": "l1", "ceiling": [500, 500], **CEIL},
+        ]
+    )
+    assert _links(elec)["s2"] == (("l1",), True)  # as before: all lights of the group
+
+
+def test_pass_switch_controls_leave_its_lights_to_the_pair() -> None:
+    # The other pass switch of the pair turns on the same lights
+    elec = _elec(
+        [
+            {"id": "p1", "type": "pass_switch", "offset": 500, "controls": ["l1"], **SW},
+            {"id": "p2", "type": "pass_switch", "offset": 800, **SW},
+            {"id": "l1", "ceiling": [500, 500], **CEIL},
+            {"id": "l2", "ceiling": [2000, 1000], **CEIL},
+        ]
+    )
+    assert _links(elec)["p2"] == (("l1", "l2"), True)

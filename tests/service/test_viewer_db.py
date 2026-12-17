@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import uuid
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -209,6 +210,49 @@ def test_price_list_only_for_owner_and_designer(
     with auth.db() as db:
         [row] = db.query(PriceList).all()
         assert row.text is not None and "99" in row.text and row.updated_at is not None
+
+
+def test_price_page_over_the_core_list(
+    setup: tuple[TestClient, LocalObjectStore, dict[str, str]], auth: Auth
+) -> None:
+    """Decision 2026-12-05: firm A is the core studio, firm B branches off it: B's row keeps its
+    own price ("price") and A's ("base"); removing B's price falls back to A's; A's own page is
+    the core one, without a base."""
+    client, _, tokens = setup
+    with auth.db() as db:
+        a = acc.session_user(db, tokens["a"])
+        assert a is not None
+        core = acc.own_studio(db, a)
+        assert core is not None
+        acc.set_core(db, core)
+    client.cookies.set(COOKIE, tokens["a"])
+    saved = client.post("/api/prices", json={"items": {"work.chase": 150}, "date": "2026-12-01"})
+    page = saved.json()
+    assert page["core"] is True and page["base"] is None
+    assert {r["key"]: (r["price"], r["base"]) for r in page["rows"]}["work.chase"] == (150, None)
+
+    def chase(page: dict[str, Any]) -> tuple[float | None, float | None]:
+        row = next(r for r in page["rows"] if r["key"] == "work.chase")
+        return row["price"], row["base"]
+
+    client.cookies.set(COOKIE, tokens["b"])
+    page = client.get("/api/prices").json()
+    assert page["core"] is False and page["base"] == {"name": "А", "date": "2026-12-01"}
+    assert page["editable"] is True and chase(page) == (None, 150)
+    assert chase(client.post("/api/prices", json={"items": {"work.chase": 170}}).json()) == (
+        170,
+        150,
+    )
+    back = client.post("/api/prices", json={"items": {"work.chase": None}})
+    assert back.status_code == 200 and chase(back.json()) == (None, 150)
+    tokens["root"] = _login(auth, "root")  # a superuser without a studio: the core list, read only
+    with auth.db() as db:
+        root = acc.session_user(db, tokens["root"])
+        assert root is not None
+        root.is_superuser = True
+    client.cookies.set(COOKIE, tokens["root"])
+    page = client.get("/api/prices").json()
+    assert (page["core"], page["editable"], chase(page)) == (True, False, (150, None))
 
 
 def _with_questions(auth: Auth, store: LocalObjectStore, pid: str) -> None:

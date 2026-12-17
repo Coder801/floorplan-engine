@@ -1,5 +1,5 @@
 // Canvas zoom (sheet, panel, elevation, 3D): five fixed steps from "fit whole": the wheel,
-// pinch and the scale on the right (ZoomRail) move to a step smoothly (Glide); you cannot stop
+// pinch and the buttons on the right (ZoomRail) move to a step smoothly (Glide); you cannot stop
 // between steps or go past them. A scale bar (ScaleBar) at the bottom right in object mm:
 // model, panel, wall.
 
@@ -26,7 +26,7 @@ export function stepBelow(ratio: number): number {
   return k;
 }
 
-export const RAIL_PX = 52;  // the zoom scale sits on the right of the drawing: when fitting, that space is kept free
+export const RAIL_PX = 52;  // the zoom buttons sit on the right of the drawing: when fitting, that space is kept free
 
 const GLIDE_MS = 220;
 

@@ -27,6 +27,18 @@ intake.yaml is written by the analyzer (currently Claude, following the CLAUDE.m
         answer: choice
         options: ["yes", "no"]
         severity: major
+      - id: q4
+        stage: electrical
+        audience: client
+        object: point:kitchen_socket_2          # the element: point:<id> | wall:<room>.<wall>
+        text: "Розетка у окна кухни — под чайник или под обогреватель?"
+        answer: text
+        severity: minor
+
+`object` (decision 2026-12-15) links a question to one element of the drawing, in the key format of
+a note's anchor (docs/notes-mode.md): the viewer shows the element next to the question. Only the
+kinds of ANCHOR_KINDS that are on; the check (validation/answers.object_issues) warns when the
+model has no such element — the question still stands.
 
 Who is asked (decision 2026-11-11): a studio question is about the drawing (a size, a wall, the
 scale); its value or choice is put into the target, as the developer would edit the YAML. A client
@@ -53,7 +65,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from floorplan_engine.model.schema import ID_PATTERN, StrictModel
 
@@ -72,6 +84,30 @@ class Stage(StrEnum):
     WIRING = "wiring"
     PLUMBING = "plumbing"
     PANEL = "panel"  # questions built by code (panel_questions.panel_questions)
+
+
+# Kinds of a drawing element key — a note's anchor (service/db/notes.py) and a question's `object`:
+# True — on; False — planned but off (decision 2026-11-28: the panel waits for the rules of moving
+# it in analyzer_prompt.md, «Правка по заметке»)
+ANCHOR_KINDS: dict[str, bool] = {"point": True, "wall": True, "board": False}
+ELEMENT_KEY_MAX = 200
+
+
+def element_key_problem(key: str) -> str | None:
+    """Why a key is not an element of the drawing a note or a question may point at (None — it
+    is: point:<id> or wall:<room>.<wall>). Whether the model has the element is checked apart."""
+    kind, _, rest = key.partition(":")
+    if len(key) > ELEMENT_KEY_MAX:
+        return f"«{key[:40]}…» — длиннее {ELEMENT_KEY_MAX} символов"
+    if not rest:
+        return f"«{key}» — нужен ключ point:<id> или wall:<комната>.<стена>"
+    if kind not in ANCHOR_KINDS:
+        return f"«{key}» — только точка или стена (point:<id>, wall:<комната>.<стена>), не {kind}"
+    if not ANCHOR_KINDS[kind]:
+        return f"«{key}» — щит пока выключен: только точка или стена"
+    if kind == "wall" and "." not in rest:
+        return f"«{key}» — стена пишется wall:<комната>.<стена>"
+    return None
 
 
 # Who is asked: the studio (the drawing), the client or the installer (a clarification, never put
@@ -108,6 +144,10 @@ class Question(StrictModel):
     also: list[str] = Field(
         default_factory=list, description="Другие поля, куда подставляется тот же ответ"
     )
+    object: str | None = Field(
+        default=None,
+        description="Элемент чертежа, о котором вопрос: point:<id> или wall:<комната>.<стена>",
+    )
     answer: Literal["value", "choice", "text", "groups"] = Field(
         default="text",
         description="groups — список групп щита из options; такой вопрос строит только код",
@@ -124,6 +164,13 @@ class Question(StrictModel):
     severity: QSeverity | None = Field(
         default=None, description="Только для вопросов без target; иначе вес считает код"
     )
+
+    @field_validator("object")
+    @classmethod
+    def _element(cls, value: str | None) -> str | None:
+        if value is not None and (problem := element_key_problem(value)):
+            raise ValueError(problem)
+        return value
 
     @property
     def clarifying(self) -> bool:

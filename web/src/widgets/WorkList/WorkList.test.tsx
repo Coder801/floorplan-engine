@@ -25,6 +25,11 @@ describe("WorkList", () => {
     expect(onOpen).toHaveBeenCalledWith("cable");
   });
 
+  it("warns on top when the model changed after the plan", () => {
+    render(<WorkList state={workState({ can: CLIENT, model_version: 5 })} run={vi.fn()} busy={false} open={null} onOpen={vi.fn()} />);
+    expect(screen.getByText(/Модель менялась после плана \(версия 3 → 5\)/)).toBeInTheDocument();
+  });
+
   it("a plan with the client asks to approve it", async () => {
     const user = userEvent.setup();
     const sent = stubApi({ "POST /api/projects/p1/work/plan/approve": workState({ can: CLIENT }) });

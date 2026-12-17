@@ -16,6 +16,13 @@ its number in the project and the side of its author (audience: studio | client 
 - No `superseded` chain: there is no question to ask anew, the same thread goes on.
 - intake.yaml, answers.yaml, push and pull do not know notes; the folder viewer has none.
 
+A general thread (kind general, decision 2026-12-15; migration 0027) is a message to the studio
+with neither a question nor an anchor: anyone with the `note` right writes one (write_general).
+One live (open, checking) general thread per person and project — the user, or the access code
+of a code session — which they continue; a new one starts once it is closed, resolved or applied.
+Its side, states, accept and the AI edit are a note's (is_free: the threads without a question),
+without an anchor: what to change and where comes from the text alone.
+
 Functions take an open Session and do not commit, as repositories.py.
 """
 
@@ -33,20 +40,21 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from floorplan_engine.model.intake import ANCHOR_KINDS, ELEMENT_KEY_MAX
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import threads as th
 from floorplan_engine.service.db.models import ModelVersion, Project, QuestionThread, now
 
 KIND = "note"
+GENERAL = "general"  # a message to the studio: no question, no anchor
+FREE = (KIND, GENERAL)  # threads without a question: an accepted message is an edit by the AI
 APPLIED = "applied"  # the edit is in the model, not on the drawing yet
-# Anchor kinds: True — takes a pin; False — planned but off (decision 2026-11-28: the panel waits
-# for the rules of moving it in analyzer_prompt.md, «Правка по заметке»)
-ANCHOR_KINDS: dict[str, bool] = {"point": True, "wall": True, "board": False}
+LIVE = ("open", "checking")  # a general thread its author continues
 # The elevation sheet names a wall by its view: elevation:<room>.<wall> is the wall itself
 ELEVATION = "elevation"
 NOT_WALLS = ("ceiling", "floor")  # elevation:<room>.ceiling is a ceiling view, not a wall
 AUDIENCES = ("studio", "client", "installer")
-KEY_MAX = 200
+KEY_MAX = ELEMENT_KEY_MAX
 SHEET_MAX = 40
 COORD_MAX = 1e7  # mm: a click farther than 10 km is not a click
 MANIFEST = "manifest.json"  # epd/artifact.MANIFEST: the .epd is read here as plain zip and JSON
@@ -247,6 +255,16 @@ def is_note(thread: QuestionThread) -> bool:
     return thread.kind == KIND
 
 
+def is_general(thread: QuestionThread) -> bool:
+    return thread.kind == GENERAL
+
+
+def is_free(thread: QuestionThread) -> bool:
+    """A thread without a question — a note or a general thread: seen by the side of its author,
+    written with the `note` right, its accepted message applied by the AI as an edit."""
+    return thread.kind in FREE
+
+
 def next_number(session: Session, project_id: uuid.UUID) -> int:
     """The number of the next note of the project (№1, №2…): numbers are not reused."""
     last = session.scalar(
@@ -283,9 +301,65 @@ def create(
     return thread
 
 
+def live_general(
+    session: Session, project_id: uuid.UUID, writer: th.Writer
+) -> QuestionThread | None:
+    """The writer's open or checking general thread in the project: by their user, else by the
+    access code of their code session; None — none, or the writer is neither."""
+    if writer.user_id is not None:
+        whose = QuestionThread.author_user_id == writer.user_id
+    elif writer.code_id is not None:
+        whose = QuestionThread.author_code_id == writer.code_id
+    else:
+        return None
+    return session.scalar(
+        select(QuestionThread).where(
+            QuestionThread.project_id == project_id,
+            QuestionThread.kind == GENERAL,
+            QuestionThread.state.in_(LIVE),
+            whose,
+        )
+    )
+
+
+def write_general(
+    session: Session,
+    project: Project,
+    writer: th.Writer,
+    text: str,
+    version_id: uuid.UUID | None,
+) -> tuple[QuestionThread, bool]:
+    """A message to the studio without a question or a place on the drawing: into the writer's
+    open general thread, or a new one (True) with the side of their role when they have none
+    live. Under the check it takes no messages, as any thread (ThreadError). The project row is
+    locked: two messages at once go into one thread."""
+    if writer.user_id is None and writer.code_id is None:
+        raise th.ThreadError("писать студии можно только после входа или по коду доступа")
+    session.get(Project, project.id, with_for_update=True)
+    thread = live_general(session, project.id, writer)
+    if thread is not None:
+        if thread.state != "open":
+            raise th.ThreadError("ваше сообщение студии на проверке: дождитесь её")
+        th.add_message(session, thread, writer, text)
+        return thread, False
+    thread = QuestionThread(
+        project_id=project.id,
+        kind=GENERAL,
+        audience=side_of(writer.role),
+        author_user_id=writer.user_id,
+        author_code_id=writer.code_id if writer.user_id is None else None,
+        model_version_id=version_id,
+        state="open",
+    )
+    session.add(thread)
+    session.flush()
+    th.add_message(session, thread, writer, text)
+    return thread, True
+
+
 def _note(thread: QuestionThread) -> None:
-    if not is_note(thread):
-        raise th.ThreadError("это не заметка")
+    if not is_free(thread):
+        raise th.ThreadError("это не заметка и не общее сообщение")
 
 
 def apply(session: Session, thread: QuestionThread, version_id: uuid.UUID) -> None:
@@ -310,16 +384,17 @@ def ask(session: Session, thread: QuestionThread, question: str, meta: dict[str,
 
 
 def applied(session: Session, project_id: uuid.UUID) -> list[QuestionThread]:
-    """The notes of the project waiting for the redraw, by number."""
+    """The notes and general threads of the project waiting for the redraw, oldest first (the
+    notes so by number too)."""
     return list(
         session.scalars(
             select(QuestionThread)
             .where(
                 QuestionThread.project_id == project_id,
-                QuestionThread.kind == KIND,
+                QuestionThread.kind.in_(FREE),
                 QuestionThread.state == APPLIED,
             )
-            .order_by(QuestionThread.number)
+            .order_by(QuestionThread.created_at, QuestionThread.id)
         )
     )
 

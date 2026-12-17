@@ -25,6 +25,9 @@
 .basis { @include type(small); font-size: 11px; margin-top: 2px; }
 .changed td { background: var(--soft); }
 .far { color: var(--critical); font-weight: 500; }
+// Price cell: the field, under it a note on where the price comes from (core studio / own)
+.priceCell { display: grid; justify-items: end; gap: 2px; }
+.mark { @include type(small); display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .input {
   width: 84px; padding: 4px 6px; text-align: right; font: inherit; font-variant-numeric: tabular-nums;
   border: 1px solid var(--line); border-radius: 0; background: var(--raise); color: var(--text);

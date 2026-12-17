@@ -147,6 +147,73 @@ describe("PriceList", () => {
     expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 
+  it("a row without an own price takes the core studio's price, muted; typing makes it own", async () => {
+    const user = userEvent.setup();
+    const sent = stubApi({
+      "GET /api/prices": pricePage({ base: { name: "Shtroba", date: "2026-12-01" }, rows: [priceRow({ price: null, base: 110 })] }),
+      "POST /api/prices": pricePage(),
+    });
+    const onDirty = vi.fn();
+    render(<PriceList onDirty={onDirty} />);
+    const field = await screen.findByRole("textbox", { name: "Цена: Установка подрозетника" });
+    expect(field).toHaveValue("");
+    expect(field).toHaveAttribute("placeholder", "110,00");
+    const row = field.closest("tr")!;
+    expect(within(row).getByText("как в Shtroba")).toBeInTheDocument();
+    expect(within(row).getByText("-8%")).toBeInTheDocument();  // the inherited price against the median
+    expect(screen.getByText(/Прайс основан на ценах Shtroba от 01\.12\.2026/)).toBeInTheDocument();
+    await user.type(field, "130");
+    expect(within(row).queryByText("как в Shtroba")).toBeNull();
+    expect(within(row).getByText("своя")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(sent.at(-1)?.body).toEqual({ items: { "work.socket": 130 } });
+    expect(onDirty).toHaveBeenLastCalledWith(false);
+  });
+
+  it("an own price unlike the base is marked and returns to the base (null on save)", async () => {
+    const user = userEvent.setup();
+    const sent = stubApi({
+      "GET /api/prices": pricePage({ base: { name: "Shtroba", date: "2026-12-01" }, rows: [priceRow({ price: 100, base: 110 })] }),
+      "POST /api/prices": pricePage({ base: { name: "Shtroba", date: "2026-12-01" }, rows: [priceRow({ price: null, base: 110 })] }),
+    });
+    render(<PriceList />);
+    const field = await screen.findByRole("textbox", { name: /Цена:/ });
+    const row = field.closest("tr")!;
+    expect(within(row).getByText("своя")).toBeInTheDocument();
+    await user.click(within(row).getByRole("button", { name: "Вернуть цену Shtroba: 110,00" }));
+    expect(field).toHaveValue("");
+    expect(within(row).getByText("как в Shtroba")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(sent.at(-1)?.body).toEqual({ items: { "work.socket": null } });
+    expect(await screen.findByText("как в Shtroba")).toBeInTheDocument();
+  });
+
+  it("an own price equal to the base is plain own, with no way back", async () => {
+    stubApi({ "GET /api/prices": pricePage({ base: { name: "Shtroba", date: "2026-12-01" }, rows: [priceRow({ price: 110, base: 110 })] }) });
+    render(<PriceList />);
+    const field = await screen.findByRole("textbox", { name: /Цена:/ });
+    expect(field).toHaveValue("110,00");
+    expect(screen.queryByText("своя")).toBeNull();
+    expect(screen.queryByText("как в Shtroba")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Вернуть цену/ })).toBeNull();
+  });
+
+  it("read only: the inherited price is shown muted with its source", async () => {
+    stubApi({ "GET /api/prices": pricePage({ editable: false, base: { name: "Shtroba", date: "2026-12-01" },
+                                             rows: [priceRow({ price: null, base: 110 })] }) });
+    render(<PriceList />);
+    expect(await screen.findByText("как в Shtroba")).toBeInTheDocument();
+    expect(screen.getAllByText("110,00").length).toBeGreaterThan(0);
+  });
+
+  it("the core studio's page says its prices are the base for all", async () => {
+    stubApi({ "GET /api/prices": pricePage({ core: true, base: null }) });
+    render(<PriceList />);
+    expect(await screen.findByText(/Это базовые цены: их берут все студии/)).toBeInTheDocument();
+    expect(screen.queryByText(/Прайс основан на ценах/)).toBeNull();
+    expect(screen.queryByText(/как в/)).toBeNull();
+  });
+
   it("shows a load error", async () => {
     stubApi({ "GET /api/prices": fail(403, "Только студия") });
     render(<PriceList />);

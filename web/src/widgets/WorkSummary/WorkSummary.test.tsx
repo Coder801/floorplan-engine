@@ -14,6 +14,11 @@ describe("WorkSummary", () => {
     expect(screen.getByText(/Строк без цены: 1/)).toBeInTheDocument();
   });
 
+  it("the model warning is the banner over the tasks, not here", () => {
+    render(<WorkSummary state={workState({ model_version: 5 })} />);
+    expect(screen.queryByText(/Модель менялась после плана/)).toBeNull();
+  });
+
   it("nothing to show without a plan, or a draft to the client", () => {
     const { rerender } = render(<WorkSummary state={null} />);
     expect(screen.getByText("Плана работ пока нет.")).toBeInTheDocument();

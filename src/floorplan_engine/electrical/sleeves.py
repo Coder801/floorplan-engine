@@ -7,7 +7,7 @@ PUE clause 2.1.58: wiring through a wall goes in a pipe, the gaps are sealed wit
 removable non-combustible mass that lets the wiring be replaced.
 
 - the sleeve size follows the cables of the pass, like a shared conduit
-  (mounting_conduits.conduits): they fill at most SLEEVE_FILL of its inner cross-section
+  (mounting_conduits.shared_diameter): they fill at most SLEEVE_FILL of its inner cross-section
   (SLEEVE_INNER); the thickest cable first, each into the first sleeve it fits; more than one Ø40
   holds — the next pass. Power and low-voltage are in different holes already (chases.wall_holes)
   and never share a sleeve;

@@ -5,7 +5,7 @@
     uv run python scripts/server.py check                       # что в контейнере, без секретов
     uv run python scripts/server.py rebuild [имена…] [--wait]   # пересобрать текущим кодом
     uv run python scripts/server.py send <проект> room.yaml …   # файлы модели — новой версией
-    uv run python scripts/server.py studio-prices [--yes]       # прайс студии — с сервера в папку
+    uv run python scripts/server.py studio-prices [--yes]       # прайсы студии — с сервера в папку
     uv run python scripts/server.py backup [--to папка]         # копия базы и файлов на ноутбук
 
 Модель на сервере — правда (docs/database.md), поэтому send сначала показывает разницу с тем, что
@@ -13,14 +13,17 @@
 wiring.yaml; answers.yaml и variant.yaml пишет и просмотр — перед их разницей send предупреждает,
 что ответы и выбор, записанные на сервере и отсутствующие в папке, пропадут.
 
-studio-prices: прайс студии владельца ($SHTROBA_OWNER) с сервера — в projects/prices.yaml, после
-разницы с ним: рабочая копия для сборки из папки (в git её нет). Обратно на сервер прайс не шлётся:
-правда — база, прайс правится на странице прайса (решение 2026-11-27); прайс проекта — тоже.
+studio-prices: прайс студии владельца ($SHTROBA_OWNER) с сервера — в projects/prices.yaml, а прайс
+главной студии под ним — в projects/prices.core.yaml (если владелец — не главная студия; решение
+2026-12-05), после разницы с ними: рабочая копия для сборки из папки (в git её нет). Обратно на
+сервер прайс не шлётся: правда — база, прайс правится на странице прайса (решение 2026-11-27);
+прайс проекта — тоже.
 
 backup: база — pg_dump здесь, в Docker, по публичному адресу сервиса Postgres (в контейнере
-сервиса pg_dump нет); файлы хранилища — через ssh пачками tar. Ключ файла после записи не
-меняется (источник — по sha256, сборка — по своему id), поэтому файлы докачиваются: в папке
-копии лежит зеркало хранилища, а дамп базы и список файлов на тот момент — с датой.
+сервиса pg_dump нет); файлы хранилища (volume или бакет R2) — через ssh пачками tar. Ключ
+файла после записи не меняется (источник — по sha256, сборка — по своему id), поэтому файлы
+докачиваются: в папке копии лежит зеркало хранилища, а дамп базы и список файлов на тот
+момент — с датой.
 """
 
 from __future__ import annotations
@@ -60,6 +63,9 @@ MODEL_FILES = (
 VIEWER_FILES = ("answers.yaml", "variant.yaml")
 # Прайс — только в базе (решение 2026-11-27): send его не шлёт, studio-prices только забирает
 PRICES_FILE = "prices.yaml"
+CORE_PRICES_FILE = "prices.core.yaml"  # прайс главной студии — нижний слой (решение 2026-12-05)
+STUDIO_PRICES = (PRICES_FILE, CORE_PRICES_FILE)
+FILE_NEXT = "__shtroba_next__"  # между файлами в одном ответе
 SEND_FILES = MODEL_FILES
 # Студия и проекты на сервере — владельца из переменной контейнера
 OWNER = '--owner "${SHTROBA_OWNER:?не задан владелец}"'
@@ -67,9 +73,14 @@ DB_SERVICE = "Postgres"  # сервис базы в проекте Railway
 PG_IMAGE = "postgres:18"  # pg_dump не старше сервера быть не может, 18 снимает и 17
 BACKUP_DIR = Path.home() / "shtroba-backups"  # данные клиентов: вне репозитория
 BATCH_BYTES = 8 * 1024 * 1024  # файлов за один ssh: ответ идёт base64 в памяти
+# Хранилище — папка на volume или бакет R2 (s3://…). Папку читаем без CLI: backup идёт и перед
+# выкладкой, когда на сервере ещё версия без `objects`
 LIST_OBJECTS = (
-    'cd "$SHTROBA_OBJECTS"\n'
-    f"echo {FILE_START}\nfind . -type f -printf '%s %P\\n'\necho {FILE_END}\n"
+    f"echo {FILE_START}\n"
+    'case "$SHTROBA_OBJECTS" in\n'
+    "s3://*) floorplan-engine objects list ;;\n"
+    "*) (cd \"$SHTROBA_OBJECTS\" && find . -type f -printf '%s %P\\n') ;;\n"
+    f"esac\necho {FILE_END}\n"
 )
 WAIT_S = 900.0  # выкладка не дольше этого
 POLL_S = 20.0
@@ -83,8 +94,13 @@ PRELUDE = (
 )
 VERSION_CODE = "from importlib.metadata import version; print(version('floorplan-engine'))"
 CHECK = """
-echo "хранилище: $SHTROBA_OBJECTS, файлов: $(find "$SHTROBA_OBJECTS" -type f 2>/dev/null | wc -l)"
-echo "диск (должен быть отдельный том, а не overlay): $(df -P "$SHTROBA_OBJECTS" | tail -1)"
+case "$SHTROBA_OBJECTS" in
+s3://*) echo "хранилище: $SHTROBA_OBJECTS, файлов: $(floorplan-engine objects list | wc -l)" ;;
+*)
+  echo "хранилище: $SHTROBA_OBJECTS, файлов: $(find "$SHTROBA_OBJECTS" -type f 2>/dev/null | wc -l)"
+  echo "диск (должен быть отдельный том, а не overlay): $(df -P "$SHTROBA_OBJECTS" | tail -1)"
+  ;;
+esac
 for v in DATABASE_URL SHTROBA_OWNER SHTROBA_AUTH; do
   eval "set_=\\${$v+задана}"
   echo "$v: ${set_:-НЕ ЗАДАНА}"
@@ -233,33 +249,55 @@ def _diff(old: str, new: str, old_name: str, new_name: str) -> str:
     )
 
 
-def read_studio_prices() -> str:
-    """Прайс студии владельца на сервере; нет прайса — пустая строка."""
+def read_studio_prices() -> dict[str, str]:
+    """Прайсы студии владельца на сервере одним ssh: свой и главной студии (STUDIO_PRICES);
+    нет файла — пустая строка."""
+    files = "".join(
+        f'if [ -f "$w"/{name} ]; then base64 < "$w"/{name}; fi\necho {FILE_NEXT}\n'
+        for name in STUDIO_PRICES
+    )
     body = (
         "w=$(mktemp -d)\ntrap 'rm -rf \"$w\"' EXIT\n"
         f'floorplan-engine studio pull "$w" {OWNER} >&2\n'
-        f'echo {FILE_START}\nif [ -f "$w"/{PRICES_FILE} ]; then base64 < "$w"/{PRICES_FILE}; fi\n'
-        f"echo {FILE_END}\n"
+        f"echo {FILE_START}\n{files}echo {FILE_END}\n"
     )
-    return base64.b64decode(between(remote(body, capture=True))).decode("utf-8")
+    parts = between(remote(body, capture=True)).split(FILE_NEXT)
+    return {
+        name: base64.b64decode(parts[i] if i < len(parts) else "").decode("utf-8")
+        for i, name in enumerate(STUDIO_PRICES)
+    }
 
 
 def studio_prices(yes: bool = False) -> None:
-    """Прайс студии с сервера — в projects/prices.yaml (рабочая копия), разница и вопрос — до
-    записи."""
-    path = ROOT / "projects" / PRICES_FILE
-    ours = path.read_text(encoding="utf-8") if path.is_file() else ""
+    """Прайсы студии с сервера — в projects/ (рабочая копия): prices.yaml и prices.core.yaml
+    главной студии; разница и вопрос — до записи. Файла на сервере нет, а в папке есть — он
+    удаляется: иначе сборка из папки считала бы по устаревшему слою."""
+    folder = ROOT / "projects"
     theirs = read_studio_prices()
-    if not theirs:
+    if not any(theirs.values()):
         raise ServerError("у студии на сервере нет прайса: папка не менялась")
-    if ours == theirs:
-        print(f"{PRICES_FILE}: совпадает с сервером")
+    changed: dict[str, str] = {}
+    for name in STUDIO_PRICES:
+        path = folder / name
+        ours = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if ours == theirs[name]:
+            if ours:
+                print(f"{name}: совпадает с сервером")
+            continue
+        changed[name] = theirs[name]
+        print(_diff(ours, theirs[name], f"папка/{name}", f"сервер/{name}"))
+    if not changed:
         return
-    print(_diff(ours, theirs, f"папка/{PRICES_FILE}", f"сервер/{PRICES_FILE}"))
-    if not yes and input(f"Заменить {path} прайсом с сервера? [y/N] ").lower() != "y":
+    if not yes and input(f"Заменить в {folder} прайсами с сервера? [y/N] ").lower() != "y":
         raise ServerError("отменено, ничего не менялось")
-    path.write_text(theirs, encoding="utf-8")
-    print(f"{path}: прайс студии с сервера")
+    for name, text in changed.items():
+        path = folder / name
+        if text:
+            path.write_text(text, encoding="utf-8")
+            print(f"{path}: с сервера")
+        else:
+            path.unlink(missing_ok=True)
+            print(f"{path}: удалён — на сервере его нет")
 
 
 def database_url(service: str = DB_SERVICE) -> str:
@@ -316,7 +354,7 @@ def dump_database(url: str, dest: Path) -> int:
 
 
 def server_objects() -> dict[str, int]:
-    """Файлы хранилища на volume: ключ → размер."""
+    """Файлы хранилища сервера (volume или бакет): ключ → размер."""
     found: dict[str, int] = {}
     for line in between(remote(LIST_OBJECTS, capture=True)).splitlines():
         size, _, key = line.strip().partition(" ")
@@ -349,13 +387,17 @@ def batches(keys: list[str], sizes: dict[str, int], limit: int = BATCH_BYTES) ->
 
 
 def fetch(keys: list[str], mirror: Path) -> None:
-    """Пачка файлов хранилища — tar через ssh — в зеркало. Имена ключей без переводов строки
+    """Пачка файлов хранилища — tar через ssh — в зеркало; из бакета сервер сначала берёт их во
+    временную папку: ключи R2 на ноутбуке не нужны. Имена ключей без переводов строки
     (objects.check_key), поэтому список — построчно."""
     listing = base64.b64encode("".join(f"{k}\n" for k in keys).encode()).decode("ascii")
     script = (
-        "l=$(mktemp)\ntrap 'rm -f \"$l\"' EXIT\n"
+        'l=$(mktemp)\nd=$(mktemp -d)\ntrap \'rm -rf "$l" "$d"\' EXIT\n'
         f'echo {listing} | base64 -d > "$l"\n'
-        f'echo {FILE_START}\ntar -C "$SHTROBA_OBJECTS" -cf - -T "$l" | base64\necho {FILE_END}\n'
+        'from="$SHTROBA_OBJECTS"\n'
+        'case "$from" in s3://*)\n'
+        'floorplan-engine objects copy "$from" "$d" --keys "$l" >&2\nfrom="$d" ;;\nesac\n'
+        f'echo {FILE_START}\ntar -C "$from" -cf - -T "$l" | base64\necho {FILE_END}\n'
     )
     data = base64.b64decode(between(remote(script, capture=True)))
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:
@@ -395,7 +437,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("project")
     p.add_argument("files", nargs="+", help=", ".join(SEND_FILES))
     p.add_argument("--yes", action="store_true", help="не спрашивать")
-    p = sub.add_parser("studio-prices", help="прайс студии с сервера — в projects/prices.yaml")
+    p = sub.add_parser(
+        "studio-prices", help="прайс студии и главной студии с сервера — в projects/"
+    )
     p.add_argument("--yes", action="store_true", help="не спрашивать")
     p = sub.add_parser("backup", help="копия базы и файлов хранилища на этот компьютер")
     p.add_argument("--to", type=Path, default=BACKUP_DIR, help=f"папка (по умолчанию {BACKUP_DIR})")

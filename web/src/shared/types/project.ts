@@ -29,6 +29,9 @@ export interface Question {
   assumption?: unknown;
   unit?: string;
   target?: string;
+  // The element of the drawing the question is about (decision 2026-12-15): point:<id> or
+  // wall:<room>.<wall>, the key of a note's anchor and of the page objects; missing — none
+  object?: string;
 }
 
 export interface Issue {

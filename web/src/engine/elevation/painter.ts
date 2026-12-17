@@ -10,10 +10,10 @@ import { view } from "@/shared/store";
 import type { ElevWall, XY } from "@/shared/types";
 import { zoomLabel } from "@/shared/zoom";
 import { apply, flatToIso, wallOutline, type IsoScene } from "./iso";
-import { badgePlaces, handleSpan, HANDLE, leader, type Rect } from "./layout";
+import { badgePlaces, cableLanes, handleSpan, HANDLE, leader, type Rect } from "./layout";
 import { wallDraft, wallPins } from "./notes";
 import { ElevationCanvas } from "./canvas";
-import { BACK, BADGE_PX, BOX, CABLE_OUT, CABLE_PITCH_MM, CABLE_ROOM, CABLE_W, CHASE, CHASE_LOW, FIXING_ALPHA, FIXING_MM, GLASS, GREY, INK, LABEL_PX, LEADER, LIGHT, LOW, LOW_INK, MIN_R, PITCH_MM, SIDE_ALPHA, SWITCHES, SYMBOL_MM, WATER } from "./style";
+import { BACK, BADGE_PX, CABLE_OUT, CABLE_PITCH_MM, CABLE_ROOM, CABLE_W, CHASE, CHASE_LOW, FIXING_ALPHA, FIXING_MM, GLASS, GREY, INK, LABEL_PX, LEADER, LIGHT, LOW, LOW_INK, MIN_R, PITCH_MM, SIDE_ALPHA, SWITCHES, SYMBOL_MM, WATER } from "./style";
 
 // How to draw a wall: visible part from…to (mm), outline (mm; the neighbour has the wavy cut)
 // and whether to clip by it, dimension scales and which side heights go on (null means no
@@ -116,6 +116,13 @@ export class ElevationPainter extends ElevationCanvas {
     for (const c of elec ? e.chases : []) {
       const half = Math.max(((c.wide ? 50 : 30) / 2) * s, 1.5);
       ctx.fillStyle = screenColor(c.low ? CHASE_LOW : CHASE);
+      if (c.x1 !== undefined && c.y1 !== c.y0) {  // the 45° entry into a wall light
+        ctx.save();
+        ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 2 * half; ctx.lineCap = "butt";
+        ctx.beginPath(); ctx.moveTo(this.fx(c.x), this.sy(c.y0)); ctx.lineTo(this.fx(c.x1), this.sy(c.y1)); ctx.stroke();
+        ctx.restore();
+        continue;
+      }
       if (c.x1 !== undefined) {  // the turn past an opening, along the wall
         const a = Math.min(this.fx(c.x), this.fx(c.x1)), b = Math.max(this.fx(c.x), this.fx(c.x1));
         ctx.fillRect(a - half, this.sy(c.y0) - half, b - a + 2 * half, 2 * half);
@@ -123,34 +130,32 @@ export class ElevationPainter extends ElevationCanvas {
       }
       ctx.fillRect(this.fx(c.x) - half, this.sy(c.y1), 2 * half, (c.y1 - c.y0) * s);
     }
-    // Cables along the wall, those of one drop side by side in their group colour; a fixing is
-    // one line across the cables of its drop, their number "×5" at the top one (the clips snap
+    // Cables along the wall, those of one drop side by side in their group colour, those of a
+    // shared conduit as one line (decision 2026-12-15); a fixing is one line across the drop, their number "×5" at the top one (the clips snap
     // together: decision 2026-11-12)
     const lane = Math.max(CABLE_PITCH_MM * s, 3);
-    const drops = new Map<number, number>();
     const cables = elec ? e.cables ?? [] : [];
-    for (const c of cables) if (c.x1 === undefined) drops.set(c.x, (drops.get(c.x) ?? 0) + 1);
-    const placed = new Map<number, number>();
+    const { drops, places: inDrop, colors } = cableLanes(cables);
     // The turn past an opening: from the foot of its drop along the wall to the point
-    const lanes = new Map<string, number>();
-    for (const c of cables) {
-      if (c.x1 !== undefined) continue;
-      const n = drops.get(c.x)!, k = placed.get(c.x) ?? 0;
-      placed.set(c.x, k + 1);
-      lanes.set(`${c.key}@${c.x}`, (k - (n - 1) / 2) * lane);
-    }
+    const lanes = new Map([...inDrop].map(([id, k]) => [id, k * lane]));
     // A turn past an opening is an arc of its bend radius round one centre for the bundle: the
     // inner lane (nearest the side it turns to) at its radius, each outer one a lane further;
     // the radius never takes more than the arms have. "R130–160" outside the corner
     const turns = this.turns(cables, lanes);
-    placed.clear();
     for (const c of cables) {
+      const color = colors.get(`${c.key}@${c.x}`) ?? INK;
       const turn = turns.get(`${c.key}@${c.x}`);
+      if (c.x1 !== undefined && c.y1 !== c.y0) {  // into a wall light at 45°, no bend radius
+        const ax = this.fx(c.x), ay = this.sy(c.y0), bx = this.fx(c.x1), by = this.sy(c.y1);
+        this.line(ax, ay, bx, by, color, CABLE_W);
+        taken.push([Math.min(ax, bx) - CABLE_ROOM, Math.min(ay, by), Math.max(ax, bx) + CABLE_ROOM, Math.max(ay, by)]);
+        continue;
+      }
       if (c.x1 !== undefined) {
         if (!turn) continue;
         const { cx, cy, kx, ky, r: rr } = turn;
         ctx.save();
-        ctx.strokeStyle = screenColor(c.color ?? INK); ctx.lineWidth = CABLE_W;
+        ctx.strokeStyle = screenColor(color); ctx.lineWidth = CABLE_W;
         ctx.beginPath(); ctx.moveTo(kx, cy); ctx.arcTo(kx, ky, cx, ky, Math.max(rr, 0.01)); ctx.lineTo(this.fx(c.x1), ky); ctx.stroke();
         ctx.restore();
         const ex = this.fx(c.x1);
@@ -158,15 +163,13 @@ export class ElevationPainter extends ElevationCanvas {
         taken.push([Math.min(cx, ex), ky - CABLE_ROOM, Math.max(cx, ex), ky + CABLE_ROOM]);
         continue;
       }
-      const n = drops.get(c.x)!, k = placed.get(c.x) ?? 0;
-      placed.set(c.x, k + 1);
-      const x = this.fx(c.x) + (k - (n - 1) / 2) * lane;
+      const x = this.fx(c.x) + (lanes.get(`${c.key}@${c.x}`) ?? 0);
       // The end on the route plane goes on past the wall: the cable runs on in the floor or
       // ceiling; the end at a turn stops where its arc starts
       let lo = this.sy(c.y0) + (c.y0 <= 0.5 ? CABLE_OUT : 0);
       let hi = this.sy(c.y1) - (c.y1 >= d.height - 0.5 ? CABLE_OUT : 0);
       if (turn) { if (turn.cy < turn.ky) lo = turn.cy; else hi = turn.cy; }
-      this.line(x, lo, x, hi, c.color ?? INK, CABLE_W);
+      this.line(x, lo, x, hi, color, CABLE_W);
       taken.push([x - CABLE_ROOM, Math.min(lo, hi), x + CABLE_ROOM, Math.max(lo, hi)]);
     }
     // Plain labels (fixing counts, turn radii) go after the numbers, where there is room
@@ -253,7 +256,7 @@ export class ElevationPainter extends ElevationCanvas {
       const on = lit.has(b.key);
       ctx.fillStyle = palette.paper || "#ffffff";
       ctx.fillRect(cx - half, cy - half, 2 * half, 2 * half);
-      ctx.strokeStyle = on ? palette.hl : BOX; ctx.lineWidth = on ? 3 : 1.6;
+      ctx.strokeStyle = on ? palette.hl : palette.sheetBox; ctx.lineWidth = on ? 3 : 1.6;
       ctx.strokeRect(cx - half, cy - half, 2 * half, 2 * half);
       const box: Rect = [cx - half, cy - half, cx + half, cy + half];
       taken.push(box);
@@ -314,7 +317,7 @@ export class ElevationPainter extends ElevationCanvas {
     ctx.font = `600 ${BADGE_PX}px ${this.font}`;
     const labels = [
       ...points.map((p) => ({ key: p.key, text: String(p.n), color: p.color || INK, box: false, anchor: blocks.get(p.key)! })),
-      ...boxes.map((b) => ({ key: b.key, text: b.label, color: BOX, box: true, anchor: boxRects.get(b.key)! })),
+      ...boxes.map((b) => ({ key: b.key, text: b.label, color: palette.sheetBox, box: true, anchor: boxRects.get(b.key)! })),
       ...[...fixtures.values()].map((f) => ({ key: f.key, text: `${f.n}${f.assumed ? "*" : ""}`, color: WATER.sewer, box: false, anchor: f.rect })),
     ].map((l) => ({ ...l, w: ctx.measureText(l.text).width + 10 }));
     const places = badgePlaces(labels, BADGE_PX + 6, taken);
@@ -327,7 +330,7 @@ export class ElevationPainter extends ElevationCanvas {
     for (const l of last(labels.map((l, k) => ({ ...l, at: places[k].at, far: places[k].far })))) {
       const on = lit.has(l.key);
       if (l.far) this.line(...leader(l.at, l.anchor), LEADER, 0.8, [3, 3]);
-      if (l.box) this.text(l.text, (l.at[0] + l.at[2]) / 2, (l.at[1] + l.at[3]) / 2, BADGE_PX, on ? palette.hl : BOX, "center");
+      if (l.box) this.text(l.text, (l.at[0] + l.at[2]) / 2, (l.at[1] + l.at[3]) / 2, BADGE_PX, on ? palette.hl : palette.sheetBox, "center");
       else this.badge(l.text, l.at, on ? palette.hl : l.color, on);
       this.hit(l.key, l.at);
     }

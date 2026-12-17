@@ -29,7 +29,6 @@ from floorplan_engine.drawing.sample_legend import legend_variants as sample_leg
 from floorplan_engine.drawing.titleblock import LW_THICK
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.plumbing import FixtureType
-from floorplan_engine.model.scale import sheet
 from floorplan_engine.model.texts import Language
 from floorplan_engine.plumbing.rows import text as rows_text
 from floorplan_engine.plumbing.rules import Kind
@@ -74,7 +73,6 @@ def _legend_rows(lang: Language) -> list[tuple[str, LegendDraw]]:
             if surface:
                 attribs |= {
                     "linetype": SURFACE_LINETYPE,
-                    "ltscale": 1 / sheet(1.0),
                     "true_color": SURFACE_COLOR,
                 }
             psp.add_line(mid.as_tuple(), (mid.x + LEGEND_SAMPLE_MM, mid.y), dxfattribs=attribs)

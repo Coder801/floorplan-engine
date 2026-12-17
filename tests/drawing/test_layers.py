@@ -44,3 +44,21 @@ def test_ellipsis_is_measured_and_drawn_as_three_dots() -> None:
     texts += [e.text for e in doc.modelspace() if isinstance(e, MText)]
     texts += [a.dxf.text for a in ref.attribs] + [e.dxf.text for e in block if isinstance(e, Text)]
     assert texts == ["QF1 ...", "два...", "y...", "x..."]
+
+
+def test_line_types_are_in_sheet_mm_for_viewports() -> None:
+    """2026-12-10: a pattern in model mm came out 25 times longer in a 1:25 viewport (AutoCAD
+    with $PSLTSCALE = 1 scales it by the viewport): patterns are sheet mm, $PSLTSCALE is on."""
+    from floorplan_engine.drawing.layers import LINETYPES, LOW_LINETYPE, W_CABLES, new_document
+    from floorplan_engine.model.scale import drawing_scale
+
+    with drawing_scale(50):
+        doc = new_document()
+    assert doc.header["$PSLTSCALE"] == 1
+    low = doc.linetypes.get(LOW_LINETYPE)
+    assert [t.value for t in low.pattern_tags.tags if t.code == 49] == [2.0, -1.0]
+    assert LINETYPES[LOW_LINETYPE][1] == (2.0, -1.0)
+    # the cable layers: on the ceiling solid, low voltage a short dash, in the screed dash-dot
+    assert W_CABLES[("light", False, False)].linetype == "Continuous"
+    assert W_CABLES[("low", False, False)].linetype == LOW_LINETYPE
+    assert doc.layers.get(W_CABLES[("socket", True, False)].name).rgb == (0x34, 0x46, 0x5A)

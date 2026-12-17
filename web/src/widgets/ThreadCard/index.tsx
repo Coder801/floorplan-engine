@@ -57,7 +57,9 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
   // A clarifying choice: the options fill the reply, it is still sent as a message
   const options = q && q.kind === "choice" && q.audience !== "studio" ? q.options : [];
   const studio = can?.review === true;
-  const note = (d?.kind ?? summary.kind) === "note";
+  // A general thread (a message to the studio without a question) goes as a note without an anchor
+  const kind = d?.kind ?? summary.kind;
+  const note = kind === "note" || kind === "general";
 
   const send = async () => {
     const text = draft.trim();

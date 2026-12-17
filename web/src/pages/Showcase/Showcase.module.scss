@@ -1,0 +1,23 @@
+// Frames of the showcase shots: a fixed width, the drawing area of the viewer inside
+// (pages/Viewer .stage: the canvas fills it). Without chrome only the canvases stay visible:
+// the options, zoom rail, hint, legend and hover tip of the sheet are hidden, not removed, so
+// the widget works exactly as in the viewer
+
+.shot { position: relative; overflow: hidden; background: var(--paper); }
+
+.stage {
+  position: absolute; inset: 0;
+  canvas { display: block; width: 100%; height: 100%; outline: none; }
+}
+
+.bare .stage :global(*) { visibility: hidden; }
+.bare .stage canvas { visibility: visible; }
+
+// The estimate grows with its lines: the stage of EstimateStage is a scroll box over the area,
+// here it is plain flow, so the frame is as tall as the estimate
+.estimate {
+  background: var(--bg);
+  > div { position: static; overflow: visible; padding: var(--space-4); }
+}
+
+.warn { margin: var(--space-2) 0 0; color: var(--badge); font-size: 13px; }

@@ -14,8 +14,10 @@ estimate (wiring.py), here they are only unfolded by height. Model mm, Z axis up
   no holes: otherwise the background shows between rooms and in pockets between walls.
 - Route: a rise from the source (panel, box) to the route plane, ceiling or floor (route
   floor), the plan path in that plane, a drop to the point. Matching routes form a bundle,
-  cables PITCH_MM apart (lanes on the sheet are wider, that is a drawing device, not real
-  space in the flat). Ends are at the wall face, not at the sheet symbol tip.
+  lanes PITCH_MM apart (on the sheet they are wider, that is a drawing device, not real
+  space in the flat); the cables of one conduit or one stack share a lane, as on the sheet
+  (mounting_conduits.wiring_lanes, decision 2026-12-15), and run as one line.
+  Ends are at the wall face, not at the sheet symbol tip.
 - Opening heights missing in room.yaml are assumptions: a door is DOOR_TOP_MM, a sill
   WINDOW_SILL_MM, the window top is the ceiling (in 3D a window without a height goes up to
   the ceiling: simpler to draw, no wall above the window; elevations use the typical
@@ -37,11 +39,13 @@ from shapely.ops import unary_union
 from floorplan_engine.drawing.walls import convex
 from floorplan_engine.electrical.anchors import Anchor, board_anchor, point_anchor
 from floorplan_engine.electrical.bundles import lanes as lane_offsets
-from floorplan_engine.electrical.bundles import offset_path, segments
+from floorplan_engine.electrical.bundles import offset_path
 from floorplan_engine.electrical.colors import group_colors
+from floorplan_engine.electrical.detours import slant_foot
 from floorplan_engine.electrical.frames import BOX_HALF_MM
+from floorplan_engine.electrical.mounting_conduits import wiring_lanes
 from floorplan_engine.electrical.routing import fit_path
-from floorplan_engine.electrical.wiring_model import JunctionBox, Wiring
+from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, Wiring
 from floorplan_engine.epd.thumbnail import room_kind
 from floorplan_engine.model.geometry import (
     DOOR_TOP_MM,
@@ -54,7 +58,7 @@ from floorplan_engine.model.geometry import (
 )
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Opening, OpeningType, Plan
 
-PITCH_MM = 15.0  # cables of a bundle, apart from each other
+PITCH_MM = 15.0  # lanes of a bundle (a cable, a shared conduit, a stack), apart from each other
 WALL_GAP_MM = 20.0  # drop and point symbol off the wall face so they do not sink into it
 FLOOR_Z_MM = 20.0  # floor route (in the screed) slightly above the scene floor so it is visible
 MIN_AREA_MM2 = 100.0  # wall fragments smaller than this are not drawn
@@ -244,6 +248,27 @@ def _box_z(b: JunctionBox, ceiling: float) -> float:
     return b.rise_mm if b.route == "floor" else ceiling - b.rise_mm
 
 
+def _jump_slant(
+    r: Run, points: Mapping[str, ElectricalPoint], ends: Mapping[str, Anchor]
+) -> list[list[float]] | None:
+    """A line on one vertical into a wall light at 45° (Run.jump_entry, decision 2026-12-14):
+    from the other end's box edge along the wall at its frame entry to the turn past the light
+    (detours.slant_foot), then into the light. None when an end is not on a wall."""
+    assert r.jump_entry is not None
+    at, lid = r.jump_entry
+    oid = r.target if lid == r.source else r.source
+    light, other = points.get(lid), points.get(oid)
+    if light is None or other is None or light.height is None or other.height is None:
+        return None
+    a, b = ends.get(oid), ends.get(lid)
+    if a is None or b is None or a.wall_dir is None or other.offset is None:
+        return None
+    foot = slant_foot(light, at, r.route)
+    y = other.height + (BOX_HALF_MM if foot > other.height else -BOX_HALF_MM)
+    x = _face(a) + a.wall_dir * (at - other.offset)
+    return [_xyz(x, y), _xyz(x, foot), _xyz(_face(b), light.height)]
+
+
 def _wires(
     wiring: Wiring,
     ends: dict[str, Anchor],
@@ -255,8 +280,9 @@ def _wires(
     """Routes in 3D: rise from the source, plan path in the ceiling or floor plane, drop (between
     two points on one vertical, Run.jump_mm, straight along the wall from one to the other); a drop
     beside an opening (Run.end_drop, start_drop) turns along the wall to its point at the point
-    height; any other drop to a mechanism goes to its frame entry (Wiring.entries, the side of
-    the block) and stops at the box top (bottom). A line's room is the room of its target (point
+    height, a wall light's own (Run.end_slant) goes into it at 45°; any other drop to a mechanism
+    goes to its frame entry (Wiring.entries, the side of the block) and stops at the box top
+    (bottom). A line's room is the room of its target (point
     or box): the viewer filters by it."""
     entries = dict(wiring.entries)
 
@@ -273,45 +299,56 @@ def _wires(
             return z
         return z + BOX_HALF_MM if plane > z else z - BOX_HALF_MM
 
-    def beside(end: str, drop: float | None) -> tuple[Vec, Vec, float] | None:
-        """Drop spot beside an opening, the point and its height; None for a straight drop."""
+    def beside(
+        end: str, drop: float | None, slant: bool, plane: float
+    ) -> tuple[Vec, Vec, float, float] | None:
+        """Drop spot beside an opening (a wall light), the point, the height where the drop ends
+        and the point height: the drop past an opening ends at the point height and turns along
+        the wall; a wall light's own stops short and goes in at 45°. None for a straight drop."""
         p, a = points.get(end), ends[end]
         if drop is None or p is None or p.offset is None or a.wall_dir is None:
             return None
-        face = _face(a)
-        return face + a.wall_dir * (drop - p.offset), face, float(p.height or 0.0)
+        face, h = _face(a), float(p.height or 0.0)
+        foot = h
+        if slant:
+            foot += abs(drop - p.offset) if plane > h else -abs(drop - p.offset)
+        return face + a.wall_dir * (drop - p.offset), face, foot, h
 
     paths = [list(r.path) for r in wiring.runs]
-    for route in ("ceiling", "floor"):
-        idx = [k for k, r in enumerate(wiring.runs) if r.route == route]
-        segs = segments([wiring.runs[k].path for k in idx])
-        offsets = lane_offsets(segs, PITCH_MM, float("inf"))
-        for j, k in enumerate(idx):
+    routes: tuple[Route, ...] = ("ceiling", "floor")
+    for route in routes:
+        lanes = wiring_lanes(wiring, route, wiring.conduit)
+        offsets = lane_offsets(lanes.segs, PITCH_MM, float("inf"), numbers=lanes.numbers)
+        for j, k in enumerate(lanes.runs):
             run = wiring.runs[k].path
             shifts = [offsets.get((j, i), 0.0) for i in range(len(run) - 1)]
             paths[k] = offset_path(run, shifts)
     out: dict[str, Any] = {}
     for r, path in zip(wiring.runs, paths, strict=True):
-        first, last = beside(r.source, r.start_drop), beside(r.target, r.end_drop)
+        floor = r.route == "floor"
+        plane = FLOOR_Z_MM if floor else ceiling
+        first = beside(r.source, r.start_drop, r.start_slant, plane)
+        last = beside(r.target, r.end_drop, r.end_slant, plane)
         start = first[0] if first else side(r.source)
         end = last[0] if last else side(r.target)
         plan = fit_path(path, start, end) if len(path) >= 2 else [start, end]
-        floor = r.route == "floor"
-        plane = FLOOR_Z_MM if floor else ceiling
         z0 = r.rise_start_mm if floor else ceiling - r.rise_start_mm
         z1 = r.rise_end_mm if floor else ceiling - r.rise_end_mm
         if r.rise_start_mm > 0 and not first:
             z0 = box_edge(r.source, z0, plane)
         if r.rise_end_mm > 0 and not last:
             z1 = box_edge(r.target, z1, plane)
-        pts = [_xyz(first[1], first[2]), _xyz(plan[0], first[2])] if first else []
+        pts = [_xyz(first[1], first[3]), _xyz(plan[0], first[2])] if first else []
         pts += [] if first else [_xyz(plan[0], max(z0, 0.0))]
         pts += [_xyz(p, plane) for p in plan]
         if last:
-            pts += [_xyz(plan[-1], last[2]), _xyz(last[1], last[2])]
+            pts += [_xyz(plan[-1], last[2]), _xyz(last[1], last[3])]
         else:
             pts.append(_xyz(plan[-1], max(z1, 0.0)))
-        if r.jump_mm > 0:  # on one vertical (decision 2026-11-28): straight along the wall
+        slanted = _jump_slant(r, points, ends) if r.jump_entry is not None else None
+        if slanted is not None:
+            pts = slanted
+        elif r.jump_mm > 0:  # on one vertical (decision 2026-11-28): straight along the wall
             hs = [points[e].height if e in points else None for e in (r.source, r.target)]
             if hs[0] is not None and hs[1] is not None:
                 a, b = _face(ends[r.source]), _face(ends[r.target])

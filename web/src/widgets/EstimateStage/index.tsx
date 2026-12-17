@@ -24,8 +24,9 @@ import { ReportDialog } from "@/widgets/ReportDialog";
 import css from "./EstimateStage.module.scss";
 
 // report: project key for the PDF ("Estimate for print"); missing — no PDF button (plumbing, not built).
-// revision: an older revision the estimate is of (read only); missing — the current build
-export interface EstimateItem { table: SideTable; xlsx: string | null; report?: string | null; revision?: number | null }
+// revision: an older revision the estimate is of (read only); missing — the current build.
+// kind names the Excel button ("Electrical Excel"): with two estimates on the tab, two "Download Excel" read the same
+export interface EstimateItem { table: SideTable; xlsx: string | null; report?: string | null; revision?: number | null; kind?: "electrical" | "plumbing" }
 
 export function EstimateStage({ items }: { items: EstimateItem[] }) {
   return (
@@ -35,8 +36,9 @@ export function EstimateStage({ items }: { items: EstimateItem[] }) {
   );
 }
 
-function Estimate({ table, xlsx, report, revision }: EstimateItem) {
+function Estimate({ table, xlsx, report, revision, kind }: EstimateItem) {
   const { t } = useTranslation();
+  const excel = kind ? t(`estimate.excelOf.${kind}`) : t("estimate.excel");
   const al = (i: number) => (table.align[i] === "left" ? undefined : css.num);
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   const [dialog, setDialog] = useState<"pdf" | "xlsx" | null>(null);
@@ -53,8 +55,8 @@ function Estimate({ table, xlsx, report, revision }: EstimateItem) {
           <Heading level={1}>{table.title}</Heading>
           {(xlsx || report) && (
             <div className={css.downloads}>
-              {report ? <Button onClick={() => setDialog("xlsx")}>{t("estimate.excel")}</Button>
-                : xlsx && <Button variant="primary" href={xlsx} download>{t("estimate.excel")}</Button>}
+              {report ? <Button onClick={() => setDialog("xlsx")}>{excel}</Button>
+                : xlsx && <Button variant="primary" href={xlsx} download>{excel}</Button>}
               {report && <Button variant="primary" onClick={() => setDialog("pdf")}>{t("estimate.pdf")}</Button>}
             </div>
           )}

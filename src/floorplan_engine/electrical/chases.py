@@ -11,6 +11,8 @@ from dataclasses import replace
 
 from shapely.geometry import LineString, Point, Polygon
 
+from floorplan_engine.electrical.detours import slant_foot
+from floorplan_engine.electrical.mounting_conduits import one_conduit
 from floorplan_engine.electrical.route_bands import below_ceiling, opening_strip
 from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE
 from floorplan_engine.electrical.wiring_model import (
@@ -38,8 +40,9 @@ CHASE_CABLES = 4  # cables per chase, at most
 # Lines crossing a wall closer than route_search.WALL_HOLE_SHARE (300 mm) share a hole; the routing
 # follows the same rule, so a line goes into a hole already made rather than beside it
 
-# A drop to a point: wall offset, rise, point id, turn past an opening (offset and height)
-_Drop = tuple[float, float, str, tuple[float, float] | None]
+# A drop to a point: wall offset, rise, point id, turn past an opening (offset and height),
+# whether that turn is a wall light's 45° entry
+_Drop = tuple[float, float, str, tuple[float, float] | None, bool]
 
 
 def wall_chases(
@@ -57,30 +60,47 @@ def wall_chases(
     frames.py: the side of the block), without one above the point. A line between two points
     on one vertical (Run.jump_mm, decision 2026-11-28) lies in the chase from the route plane
     (ceiling height `ceiling`) to the farther of them: one more cable there, the chase as long as
-    that, so where the drop to that point already makes it, it is not counted twice."""
+    that, so where the drop to that point already makes it, it is not counted twice. When the
+    nearer of them has no drop of its own (a wall light fed from its switch under it, decision
+    2026-12-14), the chase is only between the two, on their axis (span)."""
     entries = entries or {}
     by_id = {p.id: p for p in points}
     drops: dict[ChaseKey, list[_Drop]] = defaultdict(list)
+    ends = [(r.target, r.rise_end_mm) for r in runs] + [(r.source, r.rise_start_mm) for r in runs]
+    dropped = {end for end, rise in ends if rise > 0}
+    spans: list[Chase] = []
     for r in runs:
+        if r.jump_mm > 0 and ceiling is not None and r.jump_entry is not None:
+            slanted = _jump_slant(r, by_id, entries, dropped, ceiling)
+            if slanted is not None:
+                chase, along = slanted
+                spans.append(chase)
+                if along is not None:
+                    drops[(chase.room, chase.wall, r.route, r.lay)].append(along)
+                continue
         if r.jump_mm > 0 and ceiling is not None:
+            between = _jump_span(r, by_id, dropped)
+            if between is not None:
+                spans.append(between)
+                continue
             far = _jump_drop(r, by_id, ceiling)
             if far is not None:
                 pt, up = far
                 assert pt.wall is not None and pt.offset is not None
                 drops[(pt.room, pt.wall, r.route, r.lay)].append(
-                    (entries.get(pt.id, pt.offset), up, pt.id, None)
+                    (entries.get(pt.id, pt.offset), up, pt.id, None, False)
                 )
         # In a daisy chain the line also leaves a point: a second cable in its chase
-        for end, rise, at in (
-            (r.target, r.rise_end_mm, r.end_drop),
-            (r.source, r.rise_start_mm, r.start_drop),
+        for end, rise, at, slant in (
+            (r.target, r.rise_end_mm, r.end_drop, r.end_slant),
+            (r.source, r.rise_start_mm, r.start_drop, r.start_slant),
         ):
             p = by_id.get(end)
             if rise <= 0 or p is None or p.wall is None or p.offset is None:
                 continue
             bend = None if at is None or p.height is None else (p.offset, p.height)
             drops[(p.room, p.wall, r.route, r.lay)].append(
-                (entries.get(p.id, p.offset) if at is None else at, rise, p.id, bend)
+                (entries.get(p.id, p.offset) if at is None else at, rise, p.id, bend, slant)
             )
     out: list[Chase] = []
     for key, items in sorted(drops.items()):
@@ -94,6 +114,7 @@ def wall_chases(
                 group = [carry] if carry is not None else []
             group.append(item)
         out.append(_shared(key, group))
+    out += spans
 
     def bundle(kind: str, room: str, wall: str, offset: float, source: str) -> None:
         for same in source_rises(runs, source):
@@ -112,6 +133,58 @@ def wall_chases(
             cables = min(CHASE_CABLES, n - k * CHASE_CABLES)
             out.append(Chase("box", b.room, "", 0.0, b.rise_mm, cables, (), b.route))
     return tuple(out)
+
+
+def _jump_span(r: Run, by_id: Mapping[str, ElectricalPoint], dropped: set[str]) -> Chase | None:
+    """The chase of a line between two points on one vertical when the one nearer the route
+    plane (the upper one for a ceiling route) has no drop of its own: it is fed only by this
+    line. Between their heights, on the line's axis (the source's offset, as the elevation draws
+    the cable); None when it has a drop, then the line lies in that chase (_jump_drop)."""
+    a, b = by_id.get(r.source), by_id.get(r.target)
+    if a is None or b is None or a.wall is None or a.offset is None:
+        return None
+    if a.height is None or b.height is None:
+        return None
+    (lo, low), (hi, high) = sorted(((a.height, a.id), (b.height, b.id)))
+    if (low if r.route == "floor" else high) in dropped:
+        return None
+    return Chase("point", a.room, a.wall, a.offset, hi - lo, 1, (low, high), r.route, r.lay,
+                 span=(lo, hi))  # fmt: skip
+
+
+def _jump_slant(
+    r: Run,
+    by_id: Mapping[str, ElectricalPoint],
+    entries: Mapping[str, float],
+    dropped: set[str],
+    ceiling: float,
+) -> tuple[Chase, _Drop | None] | None:
+    """A line on one vertical into a wall light at 45° (Run.jump_entry, decision 2026-12-14): the
+    chase along the wall at the entry of the other end up (down) to the turn and the 45° piece
+    into the light. When the other end has its own drop there (the light line from the route
+    plane), the line lies in that chase (one more cable, the returned drop) and only the 45°
+    piece is new. None when an end is missing."""
+    assert r.jump_entry is not None
+    at, lid = r.jump_entry
+    light = by_id.get(lid)
+    other = by_id.get(r.target if lid == r.source else r.source)
+    if light is None or other is None or light.wall is None or light.offset is None:
+        return None
+    if light.height is None or other.height is None:
+        return None
+    foot = slant_foot(light, at, r.route)
+    d = abs(at - light.offset)
+    along: _Drop | None = None
+    if other.id in dropped and entries.get(other.id) == at:
+        lo = hi = foot
+        up = other.height if r.route == "floor" else max(ceiling - other.height, 0.0)
+        along = (at, up, other.id, None, False)
+    else:
+        lo, hi = sorted((other.height, foot))
+    chase = Chase("point", light.room, light.wall, at, hi - lo + d * math.sqrt(2.0), 1,
+                  (other.id, light.id), r.route, r.lay, span=(lo, hi),
+                  bend=(light.offset, light.height), slant=True)  # fmt: skip
+    return chase, along
 
 
 def _jump_drop(
@@ -173,19 +246,20 @@ def before_plaster(chases: Sequence[Chase]) -> tuple[Chase, ...]:
 
 
 def with_conduit(
-    chases: Sequence[Chase], conduit: Conduit, loop: LoopConduit = "separate"
+    chases: Sequence[Chase], conduit: Conduit, joined: Mapping[str, int] | None = None
 ) -> tuple[Chase, ...]:
     """Mark the chases the cables go down in conduit (estimate.quantities.conduit_mm): floor
     routes always, ceiling routes with conduit in the walls. Such a chase is narrow only for one
-    conduit (CHASE_NARROW_CONDUIT). With loop "shared" a chain point's cable in and cable out go
-    in one conduit (decision 2026-11-11): a point twice in the chase is a pair, one conduit
+    conduit (CHASE_NARROW_CONDUIT). joined: chain point → how many of its cables out go in the
+    conduit of the cable in (shared_rises, decision 2026-11-11): so many conduits fewer
     (Chase.pairs). A cable channel is cut wide for cables that come later: unchanged."""
     out: list[Chase] = []
     for c in chases:
         if c.kind == "channel" or not (c.route == "floor" or conduit == "walls"):
             out.append(c)
             continue
-        pairs = c.cables - len(c.targets) if loop == "shared" and c.kind == "point" else 0
+        twice = max(c.cables - len(c.targets), 0) if c.kind == "point" else 0
+        pairs = min(twice, sum((joined or {}).get(t, 0) for t in c.targets))
         out.append(replace(c, conduit=True, pairs=pairs))
     return tuple(out)
 
@@ -195,21 +269,25 @@ def shared_rises(
 ) -> frozenset[str]:
     """Lines whose rise from a chain point shares one conduit with the cable coming in (loop
     "shared", decision 2026-11-11): a wall point with a cable in and a cable out, both down the
-    wall in conduit (floor routes always, ceiling routes with conduit in the walls). The same
-    pairs make Chase.pairs (with_conduit)."""
+    wall in conduit (floor routes always, ceiling routes with conduit in the walls). Up
+    to CONDUIT_CABLES and the fill go in one conduit, a heavy line and low voltage alone
+    (mounting_conduits.one_conduit, decision 2026-12-15); the cables out that do not fit have
+    conduits of their own. The same cables make Chase.pairs (with_conduit)."""
     if loop != "shared":
         return frozenset()
     on_wall = {p.id for p in points if p.wall is not None}
     coming = {r.target: r for r in runs}
-    return frozenset(
-        r.id
-        for r in runs
-        if r.source in on_wall
-        and r.rise_start_mm > 0
-        and r.source in coming
-        and coming[r.source].rise_end_mm > 0
-        and (r.route == "floor" or conduit == "walls")
-    )
+    inside: dict[str, list[Run]] = {}
+    for r in runs:
+        first = coming.get(r.source)
+        if r.source not in on_wall or first is None:
+            continue
+        if r.rise_start_mm <= 0 or first.rise_end_mm <= 0:
+            continue
+        together = inside.setdefault(r.source, [first])
+        if (r.route == "floor" or conduit == "walls") and one_conduit([*together, r]):
+            together.append(r)
+    return frozenset(r.id for together in inside.values() for r in together[1:])
 
 
 def with_material(chases: Sequence[Chase], plan: Plan) -> tuple[Chase, ...]:
@@ -222,22 +300,32 @@ def with_material(chases: Sequence[Chase], plan: Plan) -> tuple[Chase, ...]:
 
 def _shared(key: ChaseKey, group: Sequence[_Drop]) -> Chase:
     """Shared chase for a group of drops: middle along the wall, length to the farthest point; a
-    turn past an opening to the farthest point it reaches."""
+    turn past an opening to the farthest point it reaches. A wall light's 45° entry (decision
+    2026-12-14) leaves the chase at its own height while a drop to a point under it goes on down
+    (the light line of a bedside frame, detours.light_feeds): the vertical to the farthest drop,
+    plus the 45° piece."""
     room, wall, route, circuit = key
     offsets = [g[0] for g in group]
     middle = (min(offsets) + max(offsets)) / 2
-    bends = [g[3] for g in group if g[3] is not None]
+    bends = [(g[3], g[4]) for g in group if g[3] is not None]
+    bend = max(bends, key=lambda b: (abs(b[0][0] - middle), b)) if bends else None
+    length = max(g[1] for g in group)
+    if bend is not None and bend[1]:
+        diagonal = abs(bend[0][0] - middle) * math.sqrt(2.0)
+        vertical = max(g[1] - diagonal if g[4] else g[1] for g in group)
+        length = vertical + diagonal
     return Chase(
         "point",
         room,
         wall,
         middle,
-        max(g[1] for g in group),
+        length,
         len(group),
         tuple(dict.fromkeys(g[2] for g in group)),  # a chain passes a point twice
         route,
         circuit,
-        bend=max(bends, key=lambda b: (abs(b[0] - middle), b)) if bends else None,
+        bend=bend[0] if bend else None,
+        slant=bool(bend and bend[1]),
     )
 
 

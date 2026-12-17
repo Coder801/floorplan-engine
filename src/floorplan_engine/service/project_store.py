@@ -1,7 +1,8 @@
 """A project from the database (stage B, step B2; docs/database.md, "Переезд проектов из папок в
 базу"): the core builds from a folder, so the service lays the latest model version out in a
 temporary folder — the model files byte for byte, the project's own price list, and above the
-project the price list and profile of its studio — runs build_project there and takes out/ into
+project the price list and profile of its studio and the core studio's price list under them —
+runs build_project there and takes out/ into
 file storage (build, build_file). The folder is deleted afterwards.
 
 One build of a project at a time: a Postgres advisory lock by the project id, so it holds with
@@ -22,8 +23,9 @@ import yaml
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from floorplan_engine.electrical.price_list import PRICES_FILE
+from floorplan_engine.electrical.price_list import CORE_PRICES_FILE, PRICES_FILE
 from floorplan_engine.pipeline import OUT_DIR, AuditError, build_project
+from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import notes, questions, revisions
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
@@ -63,12 +65,18 @@ def lock(session: Session, project: Project) -> None:
 
 
 def studio_files(session: Session, studio_id: uuid.UUID) -> dict[str, str]:
-    """Files of a studio next to its project folders: prices.yaml (as written, with comments) and
-    studio.yaml (the profile: organization, stage, signatures)."""
+    """Files of a studio next to its project folders: prices.yaml (as written, with comments),
+    prices.core.yaml (the core studio's list, the bottom price layer, decision 2026-12-05; not
+    for the core studio itself) and studio.yaml (the profile: organization, stage, signatures)."""
     files: dict[str, str] = {}
     prices = session.scalar(select(PriceList).where(PriceList.studio_id == studio_id))
     if prices is not None and prices.text:
         files[PRICES_FILE] = prices.text
+    core = acc.core_studio(session)
+    if core is not None and core.id != studio_id:
+        base = session.scalar(select(PriceList).where(PriceList.studio_id == core.id))
+        if base is not None and base.text:
+            files[CORE_PRICES_FILE] = base.text
     profile = session.get(StudioProfile, studio_id)
     if profile is not None:
         data: dict[str, Any] = {

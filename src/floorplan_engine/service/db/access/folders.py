@@ -1,11 +1,11 @@
-"""Project folders of the viewer root: studio folders, the root owner, "no owner" projects
-written from the command line, new projects and adopting folders on the owner's login."""
+"""Project folders of the viewer root: studio folders, the root owner, the core studio, "no owner"
+projects written from the command line, new projects and adopting folders on the owner's login."""
 
 from __future__ import annotations
 
 from collections.abc import Collection
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from floorplan_engine.service.db.access.accounts import client_projects, own_studio
@@ -47,6 +47,27 @@ def claim_root(session: Session, studio: Studio) -> None:
         raise AccessError(f"у «{studio.name}» уже есть проекты в своей папке")
     studio.folder = ROOT_FOLDER
     session.flush()
+
+
+def core_studio(session: Session) -> Studio | None:
+    """The core studio (decision 2026-12-05): the operator's; its price list is the base layer of
+    every other studio's and the only one of "Мой ремонт". None — not set yet."""
+    return session.scalar(select(Studio).where(Studio.core))
+
+
+def set_core(session: Session, studio: Studio, user: AppUser | None = None) -> None:
+    """Make the studio the core one; the previous core studio stops being it (one at a time, a
+    partial unique index). Only a firm (kind studio): "Мой ремонт" and "no owner" have no price
+    page."""
+    if studio.kind != "studio":
+        raise AccessError(f"главной может быть только студия, а «{studio.name}» — {studio.kind}")
+    if studio.core:
+        return
+    session.execute(update(Studio).where(Studio.core).values(core=False))
+    session.flush()
+    studio.core = True
+    session.flush()
+    audit(session, "studio_core", user=user, payload={"studio": str(studio.id)})
 
 
 def unowned_studio(session: Session) -> Studio:

@@ -21,12 +21,15 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from floorplan_engine.electrical.bundles import STACK_MAX
 from floorplan_engine.electrical.mounting_conduits import (
+    CONDUIT_CABLES,
     CONDUIT_FILL,
     CONDUIT_INNER,
     FLAT_CABLE,
     cable_section,
     conduit_diameter,
+    conduit_of,
 )
 from floorplan_engine.electrical.mounting_fixings import (
     PAD,
@@ -81,6 +84,22 @@ def bend_size(mark: str, in_conduit: bool, norms: MountingNorms = PRACTICE) -> B
     return BendSize(width, max(norms.bare_bend, norms.bend_factor * thickness))
 
 
+def lane_size(
+    marks: Sequence[str], in_conduit: bool, norms: MountingNorms = PRACTICE
+) -> BendSize | None:
+    """How the cables of one lane take a turn, as one: a shared conduit with its own diameter, at
+    its radius or the largest of the cables inside (decision 2026-12-15); a stack as wide as its
+    widest cable, at the largest of their radii. None when none of them has sizes."""
+    sizes = [s for m in marks if (s := bend_size(m, in_conduit, norms)) is not None]
+    if not sizes:
+        return None
+    width, radius = max(s.width for s in sizes), max(s.radius for s in sizes)
+    if in_conduit and len(marks) > 1:
+        d = conduit_of(marks)
+        width, radius = float(d), max(CONDUIT_BEND[d], radius)
+    return BendSize(width, radius)
+
+
 def bundle_radii(lines: Sequence[BendSize]) -> list[float]:
     """Radii of a bundle turn, inner line first (studio rule, 2026-11-17 without the reserve
     lanes): the inner line is the reference and turns at its own radius, each next line goes out
@@ -121,12 +140,14 @@ TEXT: dict[str, dict[str, str]] = {
         "у товстого — не менше {k} товщин кабелю; гофра — не менше радіуса з таблиці.",
     },
     "bundle": {
-        "ru": "Поворот косы: внутренний кабель — опорный, гнётся по своему радиусу, каждый "
-        "следующий наружу — дальше на свою ширину (гофра — на свой диаметр). У поворота косы на "
-        "виде — радиусы внутреннего и внешнего кабеля, «R70–95».",
-        "uk": "Поворот коси: внутрішній кабель — опорний, гнеться по своєму радіусу, кожен "
-        "наступний назовні — далі на свою ширину (гофра — на свій діаметр). Біля повороту коси "
-        "на вигляді — радіуси внутрішнього і зовнішнього кабелю, «R70–95».",
+        "ru": "Поворот косы: внутренний кабель (стопка) — опорный, гнётся по своему радиусу, "
+        "каждый следующий наружу — дальше на свою ширину (гофра — на свой диаметр); стопка "
+        "гнётся целиком, одним радиусом. У поворота косы на виде — радиусы внутреннего и "
+        "внешнего, «R70–95».",
+        "uk": "Поворот коси: внутрішній кабель (стос) — опорний, гнеться по своєму радіусу, "
+        "кожен наступний назовні — далі на свою ширину (гофра — на свій діаметр); стос гнеться "
+        "цілком, одним радіусом. Біля повороту коси на вигляді — радіуси внутрішнього і "
+        "зовнішнього, «R70–95».",
     },
     "bends": {"ru": "Наименьший радиус изгиба, мм", "uk": "Найменший радіус вигину, мм"},
     "cable": {"ru": "Кабель", "uk": "Кабель"},
@@ -146,18 +167,24 @@ TEXT: dict[str, dict[str, str]] = {
         "uk": "Гофра — на всій трасі: по стелі, у спусках по стінах і по підлозі.",
     },
     "one_line": {
-        "ru": "Крепления косы — в одну линию: клипсы гофры соединяются пазом, площадки кабеля "
-        "без гофры ставятся рядом; на одном месте — по креплению на каждую гофру и на каждый "
-        "кабель без гофры.",
-        "uk": "Кріплення коси — в одну лінію: кліпси гофри з'єднуються пазом, площадки кабелю "
-        "без гофри ставляться поруч; на одному місці — по кріпленню на кожну гофру і на кожен "
-        "кабель без гофри.",
+        "ru": "Крепления косы — в одну линию: клипсы гофры соединяются пазом, по клипсе на "
+        "гофру; плоский кабель без гофры (свет и розетки) кладётся плашмя стопкой до {n} "
+        "кабелей на одну площадку со стяжкой, следующая стопка — на площадке рядом. Мощные "
+        "линии, интернет и ТВ в стопку не идут — по площадке на кабель.",
+        "uk": "Кріплення коси — в одну лінію: кліпси гофри з'єднуються пазом, по кліпсі на "
+        "гофру; плоский кабель без гофри (світло й розетки) кладеться плазом стосом до {n} "
+        "кабелів на одну площадку зі стяжкою, наступний стос — на площадці поруч. Потужні "
+        "лінії, інтернет і ТБ у стос не йдуть — по площадці на кабель.",
     },
     "shared": {
-        "ru": "Общая гофра: кабели, которые идут рядом, — в одной гофре, заполнение не больше "
-        "{pct} % внутреннего сечения (до Ø{d}); интернет и ТВ — в своей гофре.",
-        "uk": "Спільна гофра: кабелі, що йдуть поруч, — в одній гофрі, заповнення не більше "
-        "{pct} % внутрішнього перерізу (до Ø{d}); інтернет і ТБ — у своїй гофрі.",
+        "ru": "Общая гофра: кабели света и розеток, которые идут рядом, — до {n} в одной гофре, "
+        "заполнение не больше {pct} % внутреннего сечения (до Ø{d}); мощные линии, интернет и "
+        "ТВ — каждая в своей. Гофры лежат рядом, друг на друга не кладутся; на виде гофра — "
+        "одна линия.",
+        "uk": "Спільна гофра: кабелі світла й розеток, що йдуть поруч, — до {n} в одній гофрі, "
+        "заповнення не більше {pct} % внутрішнього перерізу (до Ø{d}); потужні лінії, інтернет "
+        "і ТБ — кожна у своїй. Гофри лежать поруч, одна на одну не кладуться; на вигляді гофра "
+        "— одна лінія.",
     },
     "apart": {
         "ru": "Интернет и ТВ — не ближе {mm} мм от силового кабеля, пересечение — под 90°; "
@@ -214,7 +241,7 @@ def mounting_notes(
     s, g = norms.steps, norms.conduit_steps
     return [
         text("gun", language),
-        text("one_line", language),
+        text("one_line", language, n=STACK_MAX),
         text(
             "steps",
             language,
@@ -228,7 +255,13 @@ def mounting_notes(
         text("bend", language, r=f"{norms.bare_bend:g}", k=f"{norms.bend_factor:g}"),
         text("bundle", language),
         text(f"conduit_{elec.conduit_level}", language),
-        text("shared", language, pct=f"{CONDUIT_FILL * 100:g}", d=max(CONDUIT_INNER)),
+        text(
+            "shared",
+            language,
+            n=CONDUIT_CABLES,
+            pct=f"{CONDUIT_FILL * 100:g}",
+            d=max(CONDUIT_INNER),
+        ),
         *(
             [text("apart", language, mm=f"{APART:g}", near=f"{PANEL_FREE:g}")]
             if any(p.type in (PointType.DATA, PointType.TV) for p in elec.points)

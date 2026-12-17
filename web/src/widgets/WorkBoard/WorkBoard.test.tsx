@@ -19,13 +19,16 @@ const drag = (from: HTMLElement, to: HTMLElement) => {
 };
 
 describe("WorkBoard", () => {
-  it("shows the approved plan with progress and tasks by status; a tile opens its card", async () => {
+  it("shows the approved plan and tasks by status; a tile opens its card", async () => {
     const onOpen = vi.fn();
     render(<WorkBoard state={workState()} run={live()} busy={false} open="cable" onOpen={onOpen} />);
     expect(screen.getByRole("heading", { level: 1, name: "Работы по плану" })).toBeInTheDocument();
     expect(screen.getByText("Утверждён")).toBeInTheDocument();
     expect(screen.getByText("Утверждён студией за заказчика — по звонку: звонок 2.11, Андрей")).toBeInTheDocument();
+    // Progress without money: the sums are said once, in the side panel (WorkSummary)
     expect(screen.getByText("Принято 1 из 7")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Принято 1 из 7" })).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.queryByText(/Оплачено/)).toBeNull();
     const review = screen.getByRole("region", { name: "На приёмке" });
     expect(within(review).getByRole("button", { name: /Распаечные коробки/ })).toBeInTheDocument();
     const returned = screen.getByRole("region", { name: "Возвращено" });
@@ -64,11 +67,12 @@ describe("WorkBoard", () => {
     expect(screen.queryByRole("textbox", { name: "Название" })).toBeNull();
   });
 
-  it("a draft is one column with its sum", () => {
+  it("a draft is one column; the plan sum is in the side panel, the tiles keep theirs", () => {
     render(<WorkBoard state={draftState("draft")} run={live()} busy={false} open={null} onOpen={vi.fn()} />);
     expect(screen.getAllByRole("region")).toHaveLength(1);
-    expect(screen.getByText(/Черновик из сметы/)).toBeInTheDocument();
-    expect(screen.getAllByText(/^работа .+ · материалы /).length).toBeGreaterThan(1);
+    expect(screen.getByText(/Черновик из сметы/)).not.toHaveTextContent("Сумма");
+    const tiles = screen.getAllByRole("region")[0].querySelectorAll("button").length;
+    expect(screen.getAllByText(/^работа .+ · материалы /)).toHaveLength(tiles);
     expect(screen.getByRole("button", { name: "Отправить заказчику" })).toBeInTheDocument();
   });
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -11,8 +12,8 @@ from shapely.ops import unary_union
 
 from floorplan_engine.electrical.frames import BOX_HALF_MM
 from floorplan_engine.electrical.wiring import box_wiring
-from floorplan_engine.epd.scene3d import FLOOR_Z_MM, build_scene
-from floorplan_engine.model.geometry import DOOR_TOP_MM, WINDOW_SILL_MM
+from floorplan_engine.epd.scene3d import FLOOR_Z_MM, PITCH_MM, build_scene
+from floorplan_engine.model.geometry import DOOR_TOP_MM, WINDOW_SILL_MM, Vec
 from floorplan_engine.model.schema import Electrical
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan
@@ -230,6 +231,28 @@ def test_wire_to_a_socket_under_a_window_turns_beside_it() -> None:
     assert along == pytest.approx(300, abs=1)
 
 
+def test_wire_to_a_sconce_goes_in_at_45_degrees_beside_its_axis() -> None:
+    """Decision 2026-12-14: down SLANT_MM beside the sconce, stopping SLANT_MM above it, then
+    straight into the box at 45°."""
+    plan = make_plan(RECT, [DOOR])
+    _, contours = validate_plan(plan)
+    sconce = {"id": "sc", "room": "r", "type": "sconce", "wall": "w3", "offset": 1500}
+    elec = Electrical.model_validate(
+        {
+            "points": [{**sconce, "height": 1500, "group": "QF1"}],
+            "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1700},
+        }
+    )
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    run = next(r for r in wiring.runs if r.target == "sc")
+    assert run.end_slant
+    *_, top, foot, box = build_scene(plan, contours, elec, wiring)["wires"][run.id]["pts"]
+    assert top[2] == 2700 and top[:2] == foot[:2]
+    assert (foot[2], box[2]) == (1560, 1500)
+    assert abs(foot[0] - box[0]) + abs(foot[1] - box[1]) == pytest.approx(60, abs=1)
+
+
 def test_line_on_one_vertical_runs_up_the_wall_not_on_the_ceiling() -> None:
     plan, contours, elec = vertical_pair()
     wiring = box_wiring(plan, contours, elec)
@@ -238,3 +261,26 @@ def test_line_on_one_vertical_runs_up_the_wall_not_on_the_ceiling() -> None:
     pts = build_scene(plan, contours, elec, wiring)["wires"][jumper.id]["pts"]
     assert pts[0][2] == pytest.approx(900) and pts[-1][2] == pytest.approx(1700)
     assert max(p[2] for p in pts) == pytest.approx(1700)  # never up to the ceiling
+
+
+def test_cables_of_a_shared_conduit_run_as_one_line() -> None:
+    """Decision 2026-12-15: 3D takes the lanes of the wiring sheet (wiring_lanes)."""
+    plan = make_plan(RECT, [DOOR, WINDOW])
+    _, contours = validate_plan(plan)
+    elec = base_elec(None)
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    first = wiring.runs[0]
+    path = (Vec(20, 500), Vec(20, 1000), Vec(1350, 1000), Vec(1350, 1450))
+    light = replace(first, route="ceiling", path=path, mark="3x1.5", circuit="power", heavy=False)
+    trio = [replace(light, id=f"w{k}") for k in range(2)]
+    trio.append(replace(trio[0], id="w2", heavy=True))
+
+    wiring = replace(wiring, runs=tuple(trio), conduit="walls")
+    wires = build_scene(plan, contours, elec, wiring)["wires"]
+    a, b, heavy = (
+        next(p[1] for p, q in itertools.pairwise(wires[w.id]["pts"]) if abs(p[0] - q[0]) > 1000)
+        for w in trio
+    )
+    assert a == b
+    assert abs(heavy - a) == pytest.approx(PITCH_MM)

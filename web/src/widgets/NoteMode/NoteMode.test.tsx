@@ -11,7 +11,7 @@ describe("NoteMode", () => {
     const user = userEvent.setup();
     view.set({ pinned: "wire:wire_1" });
     render(<NoteMode />);
-    const button = screen.getByRole("button", { name: "Заметки" });
+    const button = screen.getByRole("button", { name: "+ Заметка" });
     await user.click(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(view.get()).toMatchObject({ noteMode: true, pinned: null });

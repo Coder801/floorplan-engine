@@ -10,14 +10,21 @@
 - of routes of equal cost a line takes the one over no other ceiling point, crossing fewer lines
   of other groups and running on the cells of the lines of its own group routed before it on the
   plane (decision 2026-11-28, route_ties.py, _ties_of): the cables of one line lie together and
-  make one bundle; the cost of no route changes. Not at any angle;
+  make one bundle; the cost of no route changes. Not at any angle. Since 2026-12-10 a line also
+  lies along the lines of other groups of its circuit (route_ties ALONG), since 2026-12-14 lines
+  to lights too, except the lines of a group with a heavy load (_shares): parallel cables of
+  different groups make one bundle, stacked on pads (bundles.lane_numbers), on any common piece;
 - a 12 V LED line from the panel is searched with a heavier metre (Link.weight, routing.Router
   weight, decision 2026-11-23): it takes a pass or a turn sooner than a detour; the order of the
   lines is by the cost without the weight, so a 230 V line changes only when it goes into a hole
   the LED line made;
 - a box on the ceiling (floor) with 2 to ONE_SIDE_MAX cables takes them all from one side
   (decision 2026-11-18, _one_side): they leave it together, straight, for BOX_LEAD_MM and part
-  only there, so the cables lie evenly; boxes with more cables keep their routes;
+  only there, so the cables lie evenly; a box with more cables takes from one side the cables to
+  the points of one wall (decision 2026-12-14), the others keep their routes;
+- cables of one box to the points of one wall run as one line (decision 2026-12-14, _share): the
+  next cable follows the routes of the ones before it from the lead and turns off to its point
+  where that costs at most BUNDLE_SLACK more than its own way from the lead;
 - internet and TV apart from power (decision 2026-11-13, apart, route_search.apart_cells): on the
   ceiling and on the floor such a cable runs no closer than routing.APART (150 mm) beside a
   power cable and crosses it at 90°. It is routed after the power lines (with their manual
@@ -45,8 +52,16 @@ from shapely.geometry.base import BaseGeometry
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.boxes import anchor_end
+from floorplan_engine.electrical.detours import turn_mm
 from floorplan_engine.electrical.route_bands import Crossing, crossings, room_area
-from floorplan_engine.electrical.route_grid import fit_path, is_ortho, length
+from floorplan_engine.electrical.route_grid import (
+    STEP,
+    TURN_COST,
+    fit_path,
+    is_ortho,
+    length,
+    simplify,
+)
 from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE, End
 from floorplan_engine.electrical.route_ties import Laid, Ties
 from floorplan_engine.electrical.routing import Router
@@ -59,9 +74,16 @@ from floorplan_engine.model.schema import WireEdit
 # (decision 2026-11-18, _one_side): they leave it together, straight, for BOX_LEAD_MM
 ONE_SIDE_MAX = 3
 BOX_LEAD_MM = 150.0
+# mm: a cable to a point of a wall follows the cables of its box to that wall (decision
+# 2026-12-14, _share) if that costs at most this much more than its own way: one turn
+BUNDLE_SLACK = TURN_COST
+# mm: a point of a wall this close to the box along the wall is on neither side of it (_bundles)
+ABREAST_MM = 3 * STEP
 SIDES = (Vec(1.0, 0.0), Vec(0.0, 1.0), Vec(-1.0, 0.0), Vec(0.0, -1.0))
 
-Drop = tuple[Anchor, float]  # the route end beside an opening and the wall offset of the drop
+# The route end beside an opening (a wall light), the wall offset of the drop, whether it goes
+# into a wall light at 45° (its own drop, detours.slant_offset)
+Drop = tuple[Anchor, float, bool]
 
 
 def _comms(circuit: Circuit, led: bool) -> bool:
@@ -166,6 +188,7 @@ def route_runs(
     for k, ln in todo:
         by_source.setdefault(ln.source, []).append((k, ln))
     found: dict[int, tuple[Run, tuple[Router, End, Ties | None] | None]] = {}
+    placed: dict[int, _Placed] = {}  # routed lines in order, for _retie
     # Sorted when the source's turn comes: by the holes the sources before it made
     queue = (
         (k, ln)
@@ -177,7 +200,7 @@ def route_runs(
         target, end = routers.target_of(ln)
         start = routers.drops.get((ln.source, ln.route)) if ln.source_rise > 0 else None
         path: tuple[Vec, ...]
-        ties = None if ctx.any_angle else _ties_of(ln, laid, fixtures)
+        ties = None if ctx.any_angle else _ties_of(ctx, ln, laid, fixtures)
         if ln.wall:  # one frame: the cable does not leave the wall, no lane on the route grid
             path = (ctx.anchors[ln.source].node, ln.target_anchor.node)
         else:
@@ -191,12 +214,62 @@ def route_runs(
             ):
                 path = tuple(router.weighted(ln.weight).route(target, pick=ties))
             routers.note_holes(ln, path, router.bands)
-            laid.add(ln.route, ln.group, path)
+            placed[k] = _Placed(len(laid.runs), ln, router, target, start, end)
+            laid.add(ln.route, ln.group, path, _lay(ln), _shares(ctx, ln))
         way = None if ln.wall else (router, target, ties)
         found[k] = (_run_of(ctx, k, ln, path, start, end), way)
+    if not ctx.any_angle:
+        _retie(ctx, laid, placed, found, fixtures)
     runs = [found[k][0] for k, _ in todo]
     ways = [found[k][1] for k, _ in todo]  # each run's router and target, for _one_side
-    return _one_side(boxes, runs, ways) if beside is None else runs
+    return _one_side(boxes, runs, ways, _walls_of(ctx)) if beside is None else runs
+
+
+def _walls_of(ctx: Context) -> dict[str, tuple[str, str]]:
+    """Room and wall of each wall point: the cables of a box to one wall leave it together."""
+    return {pid: (p.room, p.wall) for pid, p in ctx.points.items() if p.wall is not None}
+
+
+@dataclass(frozen=True)
+class _Placed:
+    """A routed line for _retie: its index in Laid, the link, its router and ends."""
+
+    laid: int
+    ln: Link
+    router: Router
+    target: End
+    start: Drop | None
+    end: Drop | None
+
+
+def _retie(
+    ctx: Context,
+    laid: Laid,
+    placed: dict[int, _Placed],
+    found: dict[int, tuple[Run, tuple[Router, End, Ties | None] | None]],
+    fixtures: dict[str, Vec],
+) -> None:
+    """Every line chooses once more among its routes of equal cost, now seeing all the other
+    lines, the later ones too (decision 2026-12-10): a line routed first could not know that a
+    later parallel cable would come, so they could lie side by side a cell apart. The cost does
+    not change; a new route is taken only if it crosses walls and openings at the same holes,
+    since the later lines were routed through those (Router holes)."""
+    for k, p in placed.items():
+        old = laid.runs[p.laid][2]
+        ties = _ties_of(ctx, p.ln, laid, fixtures, p.laid)
+        path = tuple(p.router.weighted(p.ln.weight).route(p.target, pick=ties))
+        if path == old or not _same_holes(old, path, p.router.bands):
+            continue
+        laid.move(p.laid, path)
+        found[k] = (_run_of(ctx, k, p.ln, path, p.start, p.end), (p.router, p.target, ties))
+
+
+def _same_holes(old: Sequence[Vec], new: Sequence[Vec], bands: Sequence[Polygon]) -> bool:
+    """Both routes cross the walls and openings at the same places, within 1 mm."""
+    a, b = crossings(old, bands), crossings(new, bands)
+    return len(a) == len(b) and all(
+        ((p + q) * 0.5 - (r + s) * 0.5).length() <= 1.0 for (p, q), (r, s) in zip(a, b, strict=True)
+    )
 
 
 def _fixtures(ctx: Context, boxes: Sequence[JunctionBox]) -> dict[str, Vec]:
@@ -206,13 +279,21 @@ def _fixtures(ctx: Context, boxes: Sequence[JunctionBox]) -> dict[str, Vec]:
     return out | {b.id: b.anchor.node for b in boxes if b.on_ceiling}
 
 
-def _ties_of(ln: Link, laid: Laid, fixtures: dict[str, Vec]) -> Ties:
+def _ties_of(ctx: Context, ln: Link, laid: Laid, fixtures: dict[str, Vec], skip: int = -1) -> Ties:
     """The line's choice among equal routes (decision 2026-11-28): beside its group's cables on
     its plane, off other lines, and on the ceiling not over a point other than its own ends."""
     over = [] if ln.route != "ceiling" else [
         v for pid, v in sorted(fixtures.items()) if pid not in (ln.source, ln.target)
     ]  # fmt: skip
-    return laid.ties(ln.route, ln.group, over)
+    return laid.ties(ln.route, ln.group, over, _lay(ln), _shares(ctx, ln), skip)
+
+
+def _shares(ctx: Context, ln: Link) -> bool:
+    """The line lies along the lines of other groups of its circuit and they along it (decision
+    2026-12-10, route_ties ALONG): lights and sockets of different groups make one stack
+    (decision 2026-12-14, lines to lights too); a line of a group with a heavy load
+    (Context.heavy) goes on its own and draws no other cables."""
+    return ln.group not in ctx.heavy
 
 
 def _source_rank(boxes: Sequence[JunctionBox], sources: set[str]) -> dict[str, int]:
@@ -243,17 +324,20 @@ def _run_of(
         circuit=ln.circuit,
         end_drop=end[1] if end else None,
         start_drop=start[1] if start else None,
+        end_slant=bool(end and end[2]),
+        start_slant=bool(start and start[2]),
         led=ln.led,
         jump_mm=ln.jump,
     )
 
 
 def _turn(ctx: Context, pid: str, spot: Drop | None) -> float:
-    """Along the wall from a drop beside an opening to the point, mm; 0 without one."""
+    """What a drop beside the point adds to the straight one, mm (detours.turn_mm); 0 without
+    one."""
     p = ctx.points.get(pid)
     if spot is None or p is None or p.offset is None:
         return 0.0
-    return abs(spot[1] - p.offset)
+    return turn_mm(spot[1], p.offset, spot[2])
 
 
 @dataclass
@@ -278,6 +362,14 @@ class _LineRouters:
     def __post_init__(self) -> None:
         ctx, links = self.ctx, self.links
         self.routes = {ln.source: ln.route for ln in links}
+        # A wall light on one vertical with a chain neighbour already has its own cable on its
+        # axis (wall_jump): its drop from the ceiling stays straight, no 45° entry, and the
+        # neighbour's drop may go there
+        paired: dict[str, set[str]] = {}
+        for ln in links:
+            if ln.jump > 0:
+                paired.setdefault(ln.source, set()).add(ln.target)
+                paired.setdefault(ln.target, set()).add(ln.source)
         self.drops = {
             (pid, route): spot
             for ln in links
@@ -285,7 +377,7 @@ class _LineRouters:
                 (ln.source, ln.route, ln.source_rise),
                 (ln.target, ln.route, ln.target_rise),
             )
-            if rise > 0 and (spot := ctx.drop(pid, route)) is not None
+            if rise > 0 and (spot := ctx.drop(pid, route, paired.get(pid, set()))) is not None
         }
         self.box_anchors = {b.id: b.anchor for b in self.boxes}
         self.box_rooms = {b.id: b.room for b in self.boxes}
@@ -354,49 +446,221 @@ def _one_side(
     boxes: Sequence[JunctionBox],
     runs: Sequence[Run],
     ways: Sequence[tuple[Router, End, Ties | None] | None],
+    walls: dict[str, tuple[str, str]],
 ) -> list[Run]:
     """A box on the ceiling (floor) with 2 to ONE_SIDE_MAX cables takes them all from one side
     (decision 2026-11-18): the cables run together, straight, BOX_LEAD_MM out of that side and
-    part only there, so they lie evenly. The side is the one with the shortest cables in all,
-    with its lead inside the room and no cable turning back over the box (_via_lead). A cable
-    between two such boxes goes through both leads. A wall box needs none of it: its cables all
-    come down from the top. Boxes with more cables keep their routes. ways are each run's
-    router, target end and choice among equal routes."""
+    part only there, so they lie evenly. A box with more cables takes so the cables from it to the
+    points of one wall (walls: room and wall of each wall point, decision 2026-12-14); its other
+    cables keep their routes. The side is the one with the shortest cables in all, with its lead
+    inside the room and no cable turning back over the box (_via_lead). A cable between two boxes
+    of 2 to ONE_SIDE_MAX cables goes through both leads. A wall box needs none of it: its cables
+    all come down from the top. Out of the lead the cables to one wall run as one line (_share).
+    ways are each run's router, target end and choice among equal routes."""
     out = list(runs)
     nodes = {b.id: b.anchor.node for b in boxes}
-    leads: dict[str, Vec] = {}  # boxes given a side: the lead in front of it
+    leads: dict[str, Vec] = {}  # boxes whose every cable takes the side: the lead in front of it
     for b in boxes:
+        if not b.on_ceiling:
+            continue
         mine = [k for k, r in enumerate(out) if b.id in (r.source, r.target)]
-        if not b.on_ceiling or not 2 <= len(mine) <= ONE_SIDE_MAX:
-            continue
-        if any(ways[k] is None for k in mine):
-            continue
-        best: tuple[float, Vec, dict[int, _Via]] | None = None
-        for side in SIDES:
-            here = {**leads, b.id: b.anchor.node + side * BOX_LEAD_MM}
-            vias: dict[int, _Via] = {}
-            for k in mine:
-                way = ways[k]
-                assert way is not None
-                r = out[k]
-                start = (nodes[r.source], here[r.source]) if r.source in here else None
-                end = (here[r.target], nodes[r.target]) if r.target in here else None
-                via = _via_lead(start, end, *way)
-                if via is None:
-                    break
-                vias[k] = via
-            if len(vias) < len(mine):
+        whole = 2 <= len(mine) <= ONE_SIDE_MAX
+        bundles = [mine] if whole else _wall_bundles(b, mine, out, ways, walls)
+        for ks in bundles:
+            if any(ways[k] is None for k in ks):
                 continue
-            total = sum(length(v.path()) for v in vias.values())
-            if best is None or total < best[0] - 1e-6:
-                best = (total, here[b.id], vias)
-        if best is not None:
-            leads[b.id] = best[1]
-            for k, via in best[2].items():
-                with trace.scope(line=out[k].id, group=out[k].group, stage="one_side"):
-                    path = via.path()
+            best: tuple[float, Vec, dict[int, tuple[Vec, ...]], dict[int, _Via]] | None = None
+            for side in SIDES:
+                here = {**leads, b.id: b.anchor.node + side * BOX_LEAD_MM}
+                vias = _vias(ks, out, ways, nodes, here)
+                if vias is None:
+                    continue
+                paths, alone = _share(b, here[b.id], out, ways, walls, vias)
+                total = sum(length(p) for p in paths.values()) + alone * BUNDLE_SLACK
+                if best is None or total < best[0] - 1e-6:
+                    best = (total, here[b.id], paths, vias)
+            if best is None:
+                continue
+            if whole:
+                leads[b.id] = best[1]
+            for k, path in best[2].items():
+                if trace.on():  # the search out of the lead, for trace
+                    with trace.scope(line=out[k].id, group=out[k].group, stage="one_side"):
+                        best[3][k].path()
                 out[k] = replace(out[k], path=path, plan_mm=length(path))
     return out
+
+
+def _wall_bundles(
+    box: JunctionBox,
+    mine: Sequence[int],
+    runs: Sequence[Run],
+    ways: Sequence[tuple[Router, End, Ties | None] | None],
+    walls: dict[str, tuple[str, str]],
+) -> list[list[int]]:
+    """The cables out of the box to the points of one wall on one side of the box along it
+    (_bundles), two or more of them; none at any angle (economy)."""
+    if any(w is not None and w[0].any_angle for w in (ways[k] for k in mine)):
+        return []
+    return [ks for ks in _bundles(box.id, box.anchor.node, mine, runs, ways, walls) if len(ks) > 1]
+
+
+def _bundles(
+    box: str,
+    node: Vec,
+    ks: Sequence[int],
+    runs: Sequence[Run],
+    ways: Sequence[tuple[Router, End, Ties | None] | None],
+    walls: dict[str, tuple[str, str]],
+) -> list[list[int]]:
+    """The cables out of the box split by the wall of their point and the side of the box along
+    that wall (decision 2026-12-14): points of one wall above and below the box, or left and right
+    of it, are two bundles; a point within ABREAST_MM of the box along the wall joins the bigger
+    of them (the lower side on a tie). A cable to a point not on a wall is in none."""
+    along: dict[tuple[str, str], list[tuple[float, int]]] = {}
+    for k in ks:
+        r, way = runs[k], ways[k]
+        if r.source != box or r.target not in walls or way is None:
+            continue
+        end = way[1]
+        d = end.node.y - node.y if end.vertical_wall else end.node.x - node.x
+        along.setdefault(walls[r.target], []).append((d, k))
+    out: list[list[int]] = []
+    for wall in sorted(along):
+        sides: dict[int, list[int]] = {-1: [], 1: []}
+        for d, k in along[wall]:
+            if abs(d) > ABREAST_MM:
+                sides[1 if d > 0 else -1].append(k)
+        side = 1 if len(sides[1]) > len(sides[-1]) else -1
+        sides[side] += [k for d, k in along[wall] if abs(d) <= ABREAST_MM]
+        out += [sorted(ks) for ks in sides.values() if ks]
+    return out
+
+
+def _vias(
+    ks: Sequence[int],
+    runs: Sequence[Run],
+    ways: Sequence[tuple[Router, End, Ties | None] | None],
+    nodes: dict[str, Vec],
+    here: dict[str, Vec],
+) -> dict[int, _Via] | None:
+    """The cables through the leads here (_via_lead); None if one of them cannot go so."""
+    vias: dict[int, _Via] = {}
+    for k in ks:
+        way = ways[k]
+        assert way is not None
+        r = runs[k]
+        start = (nodes[r.source], here[r.source]) if r.source in here else None
+        end = (here[r.target], nodes[r.target]) if r.target in here else None
+        via = _via_lead(start, end, *way)
+        if via is None:
+            return None
+        vias[k] = via
+    return vias
+
+
+def _share(
+    box: JunctionBox,
+    lead: Vec,
+    runs: Sequence[Run],
+    ways: Sequence[tuple[Router, End, Ties | None] | None],
+    walls: dict[str, tuple[str, str]],
+    vias: dict[int, _Via],
+) -> tuple[dict[int, tuple[Vec, ...]], int]:
+    """Routes of the cables out of the lead (decision 2026-12-14) and how many cables to a wall
+    of another cable go alone: the cables from the box to the points of one wall run as one line.
+    One of them goes its own way (the trunk); each next one, the farthest first, follows the
+    routes laid before it and turns off to its point at the spot farthest along them where its
+    route costs at most BUNDLE_SLACK more than its own way from the lead (_branch); else it goes
+    alone. The trunk is the cable with the shortest routes in all, each cable alone counted
+    BUNDLE_SLACK longer: of equal lengths the one where the cables run together. Not at any
+    angle (economy): slanted pieces are not bundled."""
+    paths = {k: v.path() for k, v in vias.items()}
+    alone = 0
+    if any(v.router.any_angle for v in vias.values()):
+        return paths, alone  # at any angle (economy) the cables are not bundled (route_ties)
+    for ks in _bundles(box.id, box.anchor.node, sorted(paths), runs, ways, walls):
+        if len(ks) < 2:
+            continue
+        back: dict[int, tuple[Router, float]] = {}  # each cable searched from its point
+        for k in ks:
+            way = ways[k]
+            assert way is not None
+            rev = way[0].rebased(way[1])
+            back[k] = (rev, rev.cost(lead))
+        best: tuple[float, dict[int, tuple[Vec, ...]], int] | None = None
+        for trunk in ks:
+            laid = {trunk: paths[trunk]}
+            single = 0
+            for k in sorted((k for k in ks if k != trunk), key=lambda k: (-back[k][1], k)):
+                rev, own = back[k]
+                way = ways[k]
+                assert way is not None
+                branch = _branch(list(laid.values()), rev, own, way[2])
+                single += branch is None
+                laid[k] = branch or paths[k]
+            total = sum(length(p) for p in laid.values()) + single * BUNDLE_SLACK
+            if best is None or total < best[0] - 1e-6:
+                best = (total, laid, single)
+        assert best is not None
+        paths |= best[1]
+        alone += best[2]
+    return paths, alone
+
+
+def _branch(
+    laid: Sequence[tuple[Vec, ...]], rev: Router, own: float, ties: Ties | None
+) -> tuple[Vec, ...] | None:
+    """A cable along the routes laid (each box, lead, …, point) to the spot where it turns off to
+    its point (rev: its router searched from the point, own: its cost from the lead): the spot on
+    the grid past the lead with the cheapest route, of equal ones the farthest along, if it costs
+    at most BUNDLE_SLACK more than own; the turn-off not back along the route nor over the box.
+    None if no spot is so."""
+    grid = rev.grid
+    box = laid[0][0]
+    best: tuple[float, float, tuple[Vec, ...]] | None = None
+    for path in laid:
+        along = 0.0  # from the box; the lead is BOX_LEAD_MM of it
+        for i in range(len(path) - 2):  # up to the last cell before the point
+            a, b = path[i], path[i + 1]
+            span = (b - a).length()
+            for n in range(int(span // STEP) + 1):
+                p = a + (b - a) * (n * STEP / span) if span > 0 else a
+                shared = along + (p - a).length() - BOX_LEAD_MM
+                if shared <= 0 or (grid.center(grid.index(p)) - p).length() > 1.0:
+                    continue
+                cost = shared + rev.cost(p)
+                if cost > own + BUNDLE_SLACK + 1e-6:
+                    continue
+                if best is not None and (-cost, shared) <= (-best[1], best[0]):
+                    continue
+                tail = list(reversed(rev.route(End(p, False), pick=ties)))
+                raw = [*path[: i + 1], p, *tail]
+                if _turns_back(raw) or _over(tail, box):
+                    continue
+                best = (shared, cost, tuple(simplify(raw)))
+            along += span
+    return best[2] if best is not None else None
+
+
+def _turns_back(path: Sequence[Vec]) -> bool:
+    """The route goes back along itself somewhere: two pieces in a row in opposite directions."""
+    pts = [p for k, p in enumerate(path) if k == 0 or (p - path[k - 1]).length() > 1e-6]
+    for a, b, c in zip(pts, pts[1:], pts[2:], strict=False):
+        u, v = b - a, c - b
+        lu, lv = u.length(), v.length()
+        opposite = u.x * v.x + u.y * v.y < 0
+        if opposite and abs(u.x * v.y - u.y * v.x) <= 1e-6 * lu * lv:
+            return True
+    return False
+
+
+def _over(path: Sequence[Vec], box: Vec) -> bool:
+    """The piece passes over the box (closer than half its lead)."""
+    if len(path) < 2:
+        return len(path) == 1 and (path[0] - box).length() < BOX_LEAD_MM / 2
+    line = LineString([v.as_tuple() for v in path])
+    return line.distance(Point(box.as_tuple())) < BOX_LEAD_MM / 2
 
 
 @dataclass(frozen=True)

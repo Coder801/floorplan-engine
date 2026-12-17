@@ -30,7 +30,7 @@ flowchart LR
         admin["admin/ — админка платформы"]
         api["service/api — FastAPI"]
         db[("service/db — Postgres 18<br>SQLAlchemy, Alembic")]
-        files[("storage · objects<br>data/objects")]
+        files[("storage · objects<br>папка или Cloudflare R2")]
         tasks["tasks · workflow<br>очередь, состояния проекта"]
         analysis["service/analysis<br>LLM-анализатор"]
     end
@@ -125,9 +125,10 @@ classDiagram
         log: кто, когда
     }
     class Studio {
-        studio.yaml, prices.yaml
+        studio.yaml, prices.yaml, prices.core.yaml
         организация, стадия, подписи
         прайс работ и материалов
+        поверх прайса главной студии
     }
     Electrical ..> Plan : points.wall → walls.id
     Electrical ..> Electrical : cables.from, to → points.id
@@ -221,3 +222,6 @@ stateDiagram-v2
 
 Новый тред цепочки ссылается на прежний (`previous_thread_id`), прежний вопрос уходит из
 `intake.yaml`. Защиты от бесконечной цепочки кодом нет: студия видит её длину и закрывает вручную.
+Треды без вопроса — заметка на листе (`kind = note`, с якорем) и общий тред (`kind = general`,
+сообщение студии без якоря, решение 2026-12-15) — идут своей схемой: `open → checking → applied →
+resolved`, `checking → open`, `open → closed` ([notes-mode.md](notes-mode.md)).

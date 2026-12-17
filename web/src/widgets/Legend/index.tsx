@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { symbolBox, viewBoxOf } from "@/engine/sheet/legend";
 import { NARROW_PX } from "@/shared/consts";
 import { cx } from "@/shared/cx";
-import { refreshPalette, remember, remembered, screenColor } from "@/shared/palette";
+import { refreshPalette, remember, remembered, sheetColor } from "@/shared/palette";
 import { useView } from "@/shared/store";
 import type { Corner } from "@/engine/sheet/fit";
 import type { Item, LegendEntry } from "@/shared/types";
@@ -23,10 +23,11 @@ const STROKE_PX = 1.3;
 interface Props {
   entries: LegendEntry[];
   language?: string;
+  stage?: string;  // the tab: icons take the sheet colours of its layers (palette.ts, sheetColor)
   onBox?: (box: Corner | null) => void;
 }
 
-export function Legend({ entries, language, onBox }: Props) {
+export function Legend({ entries, language, stage, onBox }: Props) {
   const { t } = useTranslation();
   const title = t("legend.title", { lng: language });
   const [open, setOpen] = useState(() => (remembered(KEY) ?? (window.innerWidth > NARROW_PX ? "open" : "closed")) === "open");
@@ -57,7 +58,7 @@ export function Legend({ entries, language, onBox }: Props) {
         <ul className={css.rows}>
           {entries.map((e) => (
             <li key={e.key}>
-              <Symbol items={e.items} />
+              <Symbol items={e.items} stage={stage} />
               <span>{e.text}</span>
             </li>
           ))}
@@ -68,12 +69,12 @@ export function Legend({ entries, language, onBox }: Props) {
 }
 
 // Icon from the sheet: lines get one width on screen, fills (text on the panel) stay as they are
-function Symbol({ items }: { items: Item[] }) {
+function Symbol({ items, stage }: { items: Item[]; stage?: string }) {
   return (
     <svg className={css.icon} viewBox={viewBoxOf(symbolBox(items))} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       {items.map((it, i) => it.k === "f"
-        ? <path key={i} d={it.d} fill={screenColor(it.c)} />
-        : <path key={i} d={it.d} fill="none" stroke={screenColor(it.c)} strokeWidth={STROKE_PX}
+        ? <path key={i} d={it.d} fill={sheetColor(it, stage)} />
+        : <path key={i} d={it.d} fill="none" stroke={sheetColor(it, stage)} strokeWidth={STROKE_PX}
                 vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />)}
     </svg>
   );

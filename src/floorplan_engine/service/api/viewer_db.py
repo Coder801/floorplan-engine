@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import mimetypes
 import tempfile
+import uuid
 import zipfile
 from collections.abc import Callable
 from io import BytesIO
@@ -30,7 +31,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from floorplan_engine.electrical.price_list import PRICES_FILE
+from floorplan_engine.electrical.price_list import CORE_PRICES_FILE, PRICES_FILE
 from floorplan_engine.epd.thumbnail import PREVIEW_FILE
 from floorplan_engine.model.intake import ANSWERS_FILE, INTAKE_FILE, AnswerNote
 from floorplan_engine.pipeline import (
@@ -467,40 +468,50 @@ def _edit_routes(
 
 
 def _price_routes(app: FastAPI, auth: Auth, market_root: Path) -> None:
-    """The studio price page: the studio's price_list row."""
+    """The studio price page: the studio's price_list row over the core studio's (decision
+    2026-12-05): a row shows the studio's own price and the core one as its base."""
 
-    def studio_prices(db: Session, request: Request) -> str | None:
-        studio_id = getattr(request.state, "studio_id", None)
-        if studio_id is None:
-            return None
+    def list_text(db: Session, studio_id: uuid.UUID) -> str | None:
         row = db.scalar(select(PriceList).where(PriceList.studio_id == studio_id))
         return row.text if row is not None else None
 
-    def page(text: str | None, editable: bool) -> dict[str, Any]:
+    def page(db: Session, request: Request, editable: bool) -> dict[str, Any]:
+        """The caller's studio list over the core one; a caller without a studio (a superuser,
+        the guest) sees the core list itself, read only."""
+        studio_id: uuid.UUID | None = getattr(request.state, "studio_id", None)
+        core = acc.core_studio(db)
+        own_id = studio_id if studio_id is not None else (core.id if core else None)
+        is_core = core is not None and own_id == core.id
+        text = list_text(db, own_id) if own_id is not None else None
+        base = list_text(db, core.id) if core is not None and not is_core else None
         with tempfile.TemporaryDirectory(prefix="shtroba-prices-") as tmp:
             if text:
                 (Path(tmp) / PRICES_FILE).write_text(text, "utf-8")
-            return {**price_page(Path(tmp), market_root), "editable": editable}
+            if base:
+                (Path(tmp) / CORE_PRICES_FILE).write_text(base, "utf-8")
+            built = price_page(
+                Path(tmp), market_root, core=is_core, core_name=core.name if core else ""
+            )
+        return {**built, "editable": editable and studio_id is not None}
 
     @app.get("/api/prices")
     def prices(request: Request) -> dict[str, Any]:
         """The price list of the caller's studio next to the shared market spread."""
         with auth.db() as db:
-            editable = bool(getattr(request.state, "edit_prices", False))
-            has_studio = getattr(request.state, "studio_id", None) is not None
-            return page(studio_prices(db, request), editable and has_studio)
+            return page(db, request, bool(getattr(request.state, "edit_prices", False)))
 
     @app.post("/api/prices")
     def save_price_list(
         request: Request, changes: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
-        """Price edits of the caller's studio; projects are not rebuilt."""
+        """Price edits of the caller's studio (its own keys; None — back to the core price);
+        projects are not rebuilt."""
         studio_id = getattr(request.state, "studio_id", None)
         if not getattr(request.state, "edit_prices", False) or studio_id is None:
             raise HTTPException(403, "прайс правит только студия")
         with auth.db() as db:
             with tempfile.TemporaryDirectory(prefix="shtroba-prices-") as tmp:
-                text = studio_prices(db, request)
+                text = list_text(db, studio_id)
                 if text:
                     (Path(tmp) / PRICES_FILE).write_text(text, "utf-8")
                 issues = save_prices(Path(tmp), changes)
@@ -508,7 +519,7 @@ def _price_routes(app: FastAPI, auth: Auth, market_root: Path) -> None:
                     raise HTTPException(422, "; ".join(f"{i.path}: {i.message}" for i in issues))
                 text = (Path(tmp) / PRICES_FILE).read_text("utf-8")
             sync.put_price_list(db, {"studio_id": studio_id}, text)
-            return page(text, True)
+            return page(db, request, True)
 
 
 def project_finder(auth: Auth) -> Callable[[Session, Request, str], Project]:

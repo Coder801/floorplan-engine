@@ -67,6 +67,55 @@ def test_line_of_another_group_does_not_attract() -> None:
     assert _route(router, laid) in (list(LOW_L), list(HIGH_L))
 
 
+def _other_l(router: Router) -> list[Vec]:
+    """The L route the search did not keep: a line laid there draws the route only by ties."""
+    kept = _route(router)
+    return list(HIGH_L if kept == list(LOW_L) else LOW_L)
+
+
+def test_a_parallel_line_of_another_group_of_the_circuit_attracts() -> None:
+    """Decision 2026-12-10: cables of different groups side by side lie in one bundle."""
+    router = Router(ROOM, SOURCE)
+    other = _other_l(router)
+    laid = Laid()
+    laid.add("ceiling", "QF2", other, "power", True)
+    assert router.route(TARGET, pick=laid.ties("ceiling", "QF1", (), "power", True)) == other
+
+
+@pytest.mark.parametrize(
+    ("lay", "share", "own_share"),
+    [
+        ("power", False, True),  # the laid line is of a heavy group (decision 2026-12-14)
+        ("power", True, False),  # the routed line is of a heavy group
+        ("low", True, True),  # another circuit
+    ],
+)
+def test_a_heavy_line_or_another_circuit_does_not_attract(
+    lay: str, share: bool, own_share: bool
+) -> None:
+    router = Router(ROOM, SOURCE)
+    other = _other_l(router)
+    laid = Laid()
+    laid.add("ceiling", "QF2", other, lay, share)
+    got = router.route(TARGET, pick=laid.ties("ceiling", "QF1", (), "power", own_share))
+    assert got != other  # off the other line, as before
+
+
+def test_a_line_chooses_again_without_its_own_route() -> None:
+    """skip: a line re-chosen after all are laid (wiring_routes._retie) does not see itself, and
+    a moved route counts by its new cells."""
+    router = Router(ROOM, SOURCE)
+    kept = _route(router)
+    other = _other_l(router)
+    laid = Laid()
+    laid.add("ceiling", "QF1", kept, "power", True)  # the line itself
+    laid.add("ceiling", "QF2", other, "power", True)  # a later parallel line
+    ties = laid.ties("ceiling", "QF1", (), "power", True, skip=0)
+    assert router.route(TARGET, pick=ties) == other
+    laid.move(0, other)
+    assert laid.cells(router.grid, 0) == laid.cells(router.grid, 1)
+
+
 def test_a_line_of_another_plane_does_not_count() -> None:
     router = Router(ROOM, SOURCE)
     kept = _route(router)

@@ -5,7 +5,7 @@ The build (box_wiring) goes in stages, each in its module:
   routers from it (wiring_context.py, Context; a line before routing is a Link);
 - the lines of each panel group: through boxes, in a daisy chain or straight from the panel
   (wiring_links.py), light in a chain without boxes (light_chains.py), where a box stands
-  (box_spots.py);
+  (box_spots.py; a wet room's boxes outside by its door, wet_rooms.py);
 - lines outside the groups' boxes: the master switch control cable (_control_link), internet and
   TV without a group, the 12 V lines of LED supplies in the panel (low_links.py);
 - the routes: every line searched in a fixed order, with the ready holes, the box leads, the
@@ -64,7 +64,8 @@ of the block: nothing to add.
 from __future__ import annotations
 
 import itertools
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 import shapely
@@ -83,15 +84,18 @@ from floorplan_engine.electrical.chases import (
     with_conduit,
     with_material,
 )
+from floorplan_engine.electrical.detours import WALL_LIGHTS, jump_slant_mm, light_entry, light_feeds
 from floorplan_engine.electrical.floor_heating import heating_zones
-from floorplan_engine.electrical.frames import POST_PITCH_MM, entries
+from floorplan_engine.electrical.frames import POST_PITCH_MM, Place, entries
 from floorplan_engine.electrical.groups import group_key
 from floorplan_engine.electrical.led_supply import led_loads, length_weight
-from floorplan_engine.electrical.loads import LOW_TYPES
+from floorplan_engine.electrical.loads import LOW_TYPES, heavy_groups
 from floorplan_engine.electrical.low_links import led_link, led_sections, low_feeds, low_link
 from floorplan_engine.electrical.master import CONTROL_ID, CONTROL_MARK, master_point
+from floorplan_engine.electrical.mounting_conduits import with_stacks
 from floorplan_engine.electrical.route_bands import ceiling_passes, drillable_walls, free_area
 from floorplan_engine.electrical.sleeves import with_sleeves
+from floorplan_engine.electrical.wet_rooms import wet_exits, wet_note
 from floorplan_engine.electrical.wiring_context import Context, Link, rise
 from floorplan_engine.electrical.wiring_links import group_links
 from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, Wiring
@@ -143,6 +147,7 @@ def box_wiring(
     if edits is not None:
         boxes, links = moved_boxes(ctx, boxes, links, edits, edited, notes)
     boxes, runs, box_notes, wire_notes = _routed(ctx, boxes, links, edits, edited)
+    box_notes += _wet_notes(ctx, boxes)
     notes += wire_notes
     if led:
         runs = led_sections(runs, elec)
@@ -172,6 +177,7 @@ def _context(plan: Plan, contours: dict[str, Contour], elec: Electrical) -> Cont
         drillable_walls(rooms),
         ceiling_passes(rooms, plan.ceiling_height),
         {p.id: p for p in elec.points},
+        heavy_groups(elec),
     )
 
 
@@ -199,6 +205,21 @@ def _topology(
     weights = {ld.point: length_weight(ld.current) for ld in led_loads(elec)} if led else {}
     links += [led_link(ctx, elec, p, weights[p.id]) for p in led]
     return sized(boxes, links), links
+
+
+def _wet_notes(ctx: Context, boxes: Sequence[JunctionBox]) -> Notes:
+    """A box left inside a wet room (decision 2026-12-11, wet_rooms.py): why, IP44 and access to
+    it, for the report."""
+    rooms = {r.id: r for r in ctx.plan.rooms}
+    notes: Notes = []
+    for b in boxes:
+        room = rooms.get(b.room)
+        if room is None or not room.wet:
+            continue
+        height = b.rise_mm if b.route == "floor" else ctx.ceiling - b.rise_mm
+        has_exit = bool(wet_exits(ctx.geoms, b.room))
+        notes.append((b.id, wet_note(b.label, b.group, room.name, has_exit, height)))
+    return notes
 
 
 def _control_link(ctx: Context, elec: Electrical, p: ElectricalPoint) -> Link:
@@ -252,13 +273,17 @@ def _wiring(
     """The result for the sheets, the estimate and the viewer: the chases with their conduit and
     wall material, the wall passes, the frame entries, the floor heating zones."""
     plan = ctx.plan
+    runs = with_stacks(runs, ctx.heavy, elec.conduit_level)
     height_assumed = "ceiling_height" not in plan.model_fields_set
     wall_dirs = {k: a.wall_dir for k, a in ctx.anchors.items() if a.wall_dir is not None}
-    entry = entries(elec.points, runs, wall_dirs)
+    fixed, feeds = light_feeds(elec.points)
+    entry = entries(elec.points, runs, wall_dirs, _light_place(ctx, elec.points, runs), fixed)
+    runs = slant_jumps(runs, elec.points, feeds, entry)
+    shared = shared_rises(runs, elec.points, elec.conduit_level, elec.loop_conduit)
     drops = with_conduit(
         wall_chases(runs, elec.points, elec.board, boxes, elec.media, entry, ctx.ceiling),
         elec.conduit_level,
-        elec.loop_conduit,
+        Counter(r.source for r in runs if r.id in shared),
     )
     chases = drops + channel_chases(elec.cable_channels)
     if elec.plaster == "before":
@@ -266,7 +291,6 @@ def _wiring(
     chases = with_material(chases, plan)
     rooms = list(ctx.geoms.values())
     holes = with_sleeves(wall_holes(runs, passages(rooms, ctx.ceiling), ctx.walls, rooms), runs)
-    shared = shared_rises(runs, elec.points, elec.conduit_level, elec.loop_conduit)
     return Wiring(
         ctx.ceiling,
         height_assumed,
@@ -284,7 +308,62 @@ def _wiring(
         heating_zones(plan, contours, elec),
         box_notes=tuple(box_notes),
         entries=tuple(sorted(entry.items())),
+        conduit=elec.conduit_level,
     )
+
+
+def slant_jumps(
+    runs: Sequence[Run],
+    points: Sequence[ElectricalPoint],
+    feeds: Mapping[str, float],
+    entry: Mapping[str, float],
+) -> list[Run]:
+    """Lines on one vertical from a mechanism of a bedside frame split by circuit to the wall
+    light over it (decision 2026-12-14, detours.light_feeds): along the light line at the
+    mechanism's entry, then into the light at 45° (Run.jump_entry); jump_mm counts the detour."""
+    by_id = {p.id: p for p in points}
+    out: list[Run] = []
+    for r in runs:
+        a, b = by_id.get(r.source), by_id.get(r.target)
+        if r.jump_mm <= 0 or a is None or b is None:
+            out.append(r)
+            continue
+        light, other = (a, b) if a.type in WALL_LIGHTS else (b, a)
+        at = feeds.get(light.id)
+        if at is None or light.type not in WALL_LIGHTS or entry.get(other.id) != at:
+            out.append(r)
+            continue
+        extra = jump_slant_mm(light, other, at, r.route)
+        out.append(replace(r, jump_mm=r.jump_mm + extra, jump_entry=(at, light.id)))
+    return out
+
+
+def _light_place(ctx: Context, points: Sequence[ElectricalPoint], runs: Sequence[Run]) -> Place:
+    """Frame entries off the wall lights (decision 2026-12-14, detours.light_entry): by the
+    plane of the line down to the frame and the lights' own drops; a light on one vertical with
+    a point of the frame in a chain (Run.jump_mm) is no obstacle: its cable is there already."""
+    routes: dict[str, Route] = {}
+    spots: dict[str, float] = {}
+    paired: dict[str, set[str]] = {}
+    for r in runs:
+        if r.jump_mm > 0:
+            paired.setdefault(r.source, set()).add(r.target)
+            paired.setdefault(r.target, set()).add(r.source)
+        for end, up, drop in (
+            (r.target, r.rise_end_mm, r.end_drop),
+            (r.source, r.rise_start_mm, r.start_drop),
+        ):
+            if up > 0:
+                routes.setdefault(end, r.route)
+                if drop is not None:
+                    spots.setdefault(end, drop)
+
+    def place(p: ElectricalPoint, at: float, edges: tuple[float, float]) -> float:
+        route = routes.get(p.id, "ceiling")
+        others = [q for q in points if q.id not in paired.get(p.id, set())]
+        return light_entry(p, at, edges, others, ctx.ceiling, route, spots)
+
+    return place
 
 
 def through_block(runs: Sequence[Run], elec: Electrical, shared: frozenset[str]) -> list[Run]:

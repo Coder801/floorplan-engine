@@ -18,6 +18,11 @@ Notes on sheets (docs/notes-mode.md) are threads too (kind note, db/notes.py): l
 all of them; a message to a note needs the right `note` instead of `answer`. Putting a pin and
 the redraw are api/viewer_notes.py.
 
+A general thread (kind general, decision 2026-12-15; db/notes.write_general) is a message to the
+studio with neither a question nor an anchor: POST /threads with {text} (right `note`) writes into
+the caller's open general thread or starts one; listed with `?kind=general`; seen, written,
+accepted and closed as a note (the side of its author, the right `note`).
+
 The folder viewer (viewer.py without the database) has no threads.
 """
 
@@ -28,7 +33,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -44,6 +49,7 @@ from floorplan_engine.service.api.viewer_common import (
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import notes as nt
 from floorplan_engine.service.db import questions as qs
+from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db import threads as th
 from floorplan_engine.service.db.models import (
     ModelVersion,
@@ -63,7 +69,7 @@ ThreadCheck = Callable[[uuid.UUID, uuid.UUID], None]
 # The AI check backend of accepted answers: claude-code (subscription) | api (key); unset — off
 ANSWER_CHECK_ENV = "SHTROBA_ANSWER_CHECK"
 LAST_MESSAGES = 3  # messages of a thread in the list
-KINDS = ("question", "note")  # GET /threads?kind=…
+KINDS = ("question", nt.KIND, nt.GENERAL)  # GET /threads?kind=…
 # Why a thread takes no messages: only an open one is written to (decision 2026-11-28)
 READ_ONLY = {
     "checking": "на проверке",
@@ -79,9 +85,10 @@ def no_check(project_id: uuid.UUID, thread_id: uuid.UUID) -> None:
 
 
 def addressee(question: Question | None, thread: QuestionThread | None = None) -> Side:
-    """Whose answer the thread waits for: the client or the installer if asked of them (a note —
-    if written by them), else the studio (a studio question, a panel setting, a studio note)."""
-    if thread is not None and nt.is_note(thread):
+    """Whose answer the thread waits for: the client or the installer if asked of them (a note or
+    a general thread — if written by them), else the studio (a studio question, a panel setting, a
+    studio note)."""
+    if thread is not None and nt.is_free(thread):
         audience: str | None = thread.audience
     else:
         audience = question.audience if question is not None else "studio"
@@ -142,16 +149,18 @@ class Caller:
         return bool(self.label) and message.author_label == self.label
 
     def sees(self, question: Question | None, thread: QuestionThread | None = None) -> bool:
-        """A note — by the side of its author; a question thread — by its question."""
-        if thread is not None and nt.is_note(thread):
+        """A note or a general thread — by the side of its author; a question thread — by its
+        question."""
+        if thread is not None and nt.is_free(thread):
             return self.side == "studio" or self.side == thread.audience
         if question is None:
             return self.side == "studio"
         return sees(self.side, question.audience, question.stage)
 
     def may_write(self, thread: QuestionThread) -> bool:
-        """The right to write in the thread: `note` in a note, `answer` in a question thread."""
-        return acc.can(self.role or None, "note" if nt.is_note(thread) else "answer")
+        """The right to write in the thread: `note` in a note or a general thread, `answer` in a
+        question thread."""
+        return acc.can(self.role or None, "note" if nt.is_free(thread) else "answer")
 
 
 def _time(t: datetime | None) -> str | None:
@@ -179,6 +188,8 @@ def question_json(question: Question, wording: QuestionRevision | None) -> dict[
         "severity": wording.severity if wording is not None else None,
         "assumption": wording.assumption if wording is not None else None,
         "target": question.target,
+        # The element of the drawing it is about (point:<id> | wall:<room>.<wall>), None — none
+        "object": question.object,
         "unit": question.unit,
         "options": question.options,
         "option_labels": question.option_labels,
@@ -328,8 +339,8 @@ def install_thread_routes(
     @app.get("/api/projects/{key}/threads")
     def threads(request: Request, key: str, kind: str = "question") -> dict[str, Any]:
         """The threads of the project the caller's side sees, oldest first, with their last
-        messages; kind — question threads (by default) or notes (`note`, by number);
-        waiting_for_you — how many wait for the caller."""
+        messages; kind — question threads (by default), notes (`note`, by number) or general
+        threads (`general`); waiting_for_you — how many wait for the caller."""
         if kind not in KINDS:
             raise HTTPException(422, f"kind: {' | '.join(KINDS)}, а не {kind}")
         with auth.db() as db:
@@ -340,7 +351,7 @@ def install_thread_routes(
                 (QuestionThread.number,)
                 if kind == nt.KIND
                 else (QuestionThread.created_at, QuestionThread.id)
-            )
+            )  # notes by number; question and general threads oldest first
             rows = db.scalars(
                 select(QuestionThread)
                 .where(QuestionThread.project_id == project.id, QuestionThread.kind == kind)
@@ -357,6 +368,30 @@ def install_thread_routes(
                         thread_json(db, t, question, wording, caller, LAST_MESSAGES, elements)
                     )
             return {"threads": out, "waiting_for_you": sum(t["waiting_for_you"] for t in out)}
+
+    @app.post("/api/projects/{key}/threads", status_code=201)
+    def general(
+        request: Request, key: str, data: Annotated[dict[str, Any], Body()], response: Response
+    ) -> dict[str, Any]:
+        """{text} — a message to the studio without a question or a place on the drawing (right
+        `note`): into the caller's open general thread (200), or a new one (201) when they have
+        none live. Their general thread under the check takes no messages — 409."""
+        text = body_text(data.get("text"), "text", required=True)
+        with auth.db() as db:
+            project = project_of(db, request, key)
+            caller = Caller(db, auth, request)
+            if not acc.can(caller.role or None, "note"):
+                raise HTTPException(403, "нет прав писать студии")
+            version = repo.latest_model(db, project.id)
+            try:
+                t, created = nt.write_general(
+                    db, project, caller.writer(), text, version.id if version else None
+                )
+            except th.ThreadError as exc:
+                raise HTTPException(409, str(exc)) from exc
+            if not created:
+                response.status_code = 200
+            return one(db, t, None, caller)
 
     @app.get("/api/projects/{key}/threads/{thread_id}")
     def thread(request: Request, key: str, thread_id: str) -> dict[str, Any]:

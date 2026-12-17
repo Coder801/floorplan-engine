@@ -27,6 +27,7 @@ from floorplan_engine.drawing.layers import (
     TEXT_DIM_MM,
     TEXT_SMALL_MM,
     W_TEXT,
+    WIRE_INK,
     add_text,
     text_width,
 )
@@ -34,6 +35,7 @@ from floorplan_engine.drawing.openings import door_leaf
 from floorplan_engine.drawing.symbols import LEGEND_ORDER, SYMBOLS, SymbolSpec
 from floorplan_engine.drawing.tables import TEXT_GAP
 from floorplan_engine.drawing.walls import wall_pieces
+from floorplan_engine.drawing.wire_style import family_look
 from floorplan_engine.electrical.anchors import (
     BOARD_DEPTH,
     Anchor,
@@ -43,7 +45,7 @@ from floorplan_engine.electrical.anchors import (
     stack_shifts,
     symbol_key,
 )
-from floorplan_engine.electrical.colors import family_colors
+from floorplan_engine.electrical.colors import line_families
 from floorplan_engine.electrical.point_numbers import number_points, ranges
 from floorplan_engine.model.geometry import Contour, RoomGeometry, Vec, room_geometries
 from floorplan_engine.model.scale import sheet, sheet_scale
@@ -261,9 +263,8 @@ def draw_led_strip(msp: Modelspace, strip: LedStrip, geoms: dict[str, RoomGeomet
 LEGEND_ROW = 9.0  # sheet mm
 LEGEND_TEXT_X = 9.0  # from the legend left edge to the caption
 LEGEND_SYMBOL_X = 3.0
-LEGEND_LINE_W = 6.0  # LED and wire samples, sheet mm
-WIRE_SHADES = 3  # wire legend: up to this many shades of a family, one under another
-WIRE_SHADE_STEP = 1.2  # sheet mm between them
+LEGEND_LINE_W = 6.0  # LED sample, sheet mm
+WIRE_SAMPLE_W = 8.0  # wire sample, sheet mm: a whole LED dash-dot-dot period (layers.LINETYPES)
 
 
 @dataclass(frozen=True)
@@ -275,8 +276,7 @@ class LegendRow:
     step: float  # step from the previous row, sheet mm
     key: str | None = None
     led: bool = False
-    family: str | None = None  # wire colour family (colors.FAMILIES)
-    colors: tuple[int, ...] = ()  # its shades used in the project (true color)
+    family: str | None = None  # line kind: a colour family (colors.FAMILIES) or LED_FAMILY
 
     @property
     def tag(self) -> str | None:
@@ -311,13 +311,13 @@ def legend_rows(elec: Electrical, language: Language = "ru") -> list[LegendRow]:
 
 
 def wiring_legend_rows(elec: Electrical, language: Language = "ru") -> list[LegendRow]:
-    """Legend of the wiring sheet: line colour families present in the project (lighting,
-    sockets, heavy lines, low voltage), each with the shades its groups use. Which colour is
-    which group is in "Groups"."""
+    """Legend of the wiring sheet: line kinds present in the project (lighting, sockets, heavy
+    lines, low voltage, 12 V LED), each a sample as the sheet draws it: the wiring ink, the
+    kind's weight and pattern (wire_style). Which line is which group is its mark "QF3 3×1,5"."""
     rows = [LegendRow(tr("legend_wires", language), TEXT_DIM_MM, 0.0)]
-    for family, colors in family_colors(elec).items():
+    for family in line_families(elec):
         text = tr(f"wires_{family}", language)
-        rows.append(LegendRow(text, TEXT_SMALL_MM, LEGEND_ROW, family=family, colors=colors))
+        rows.append(LegendRow(text, TEXT_SMALL_MM, LEGEND_ROW, family=family))
     return rows
 
 
@@ -358,19 +358,15 @@ def draw_legend(psp: BaseLayout, rows: Sequence[LegendRow], top_left: Vec) -> No
                     dxfattribs={"layer": E_LED.name, "lineweight": LW_LED},
                 )
         if row.family is not None:
-            shades = row.colors[:WIRE_SHADES]
+            look = family_look(row.family)
+            attribs: dict[str, object] = {
+                "layer": W_TEXT.name,
+                "lineweight": look.lineweight,
+                "true_color": WIRE_INK,
+                "linetype": look.linetype,
+            }
             with tagged(psp, "legend", f"wires_{row.family}"):
-                for k, color in enumerate(shades):
-                    dy = ((len(shades) - 1) / 2 - k) * WIRE_SHADE_STEP
-                    psp.add_line(
-                        (x0, y + dy),
-                        (x0 + LEGEND_LINE_W, y + dy),
-                        dxfattribs={
-                            "layer": W_TEXT.name,
-                            "lineweight": LW_LED,
-                            "true_color": color,
-                        },
-                    )
+                psp.add_line((x0, y), (x0 + WIRE_SAMPLE_W, y), dxfattribs=attribs)
         x = x0 + (LEGEND_TEXT_X if row.tag else 0.0)
         add_text(psp, row.text, Vec(x, y), row.height, E_TEXT.name, align=left, scale=1.0)
 

@@ -1,4 +1,5 @@
-"""Answers applied on top of the model: code-built panel questions (apply_auto_answers)."""
+"""Answers applied on top of the model: code-built panel questions (apply_auto_answers); the
+element a question is about (object_issues)."""
 
 from __future__ import annotations
 
@@ -82,3 +83,37 @@ def test_malformed_groups_answer_is_an_error(project: Path) -> None:
     report = validate_project(project)
     error = next(i for i in report.errors if i.path == "answers.panel_reserve")
     assert "ожидается список групп из: QF1, QF2" in error.message
+
+
+def _intake(project: Path, *objects: str) -> None:
+    questions = [
+        {"id": f"q{k}", "stage": "electrical", "text": "?", "severity": "minor", "object": o}
+        for k, o in enumerate(objects, 1)
+    ]
+    (project / "intake.yaml").write_text(yaml.safe_dump({"questions": questions}), "utf-8")
+
+
+def test_a_question_object_the_model_lacks_is_a_warning(project: Path) -> None:
+    """point:<id> of electrical.yaml and wall:<room>.<wall> of room.yaml are found; a missing one
+    is a warning on the question's field — the question stands, the build goes on."""
+    _intake(project, "point:s1", "wall:r.w2", "point:s9", "wall:r.w9", "wall:hall.w1")
+    report = validate_project(project)
+    assert report.ok
+    found = {i.path: i.message for i in report.warnings if i.file == "intake.yaml"}
+    assert found == {
+        "questions[2].object": "элемента «point:s9» нет в electrical.yaml: вопрос не к чему "
+        "привязать на чертеже",
+        "questions[3].object": "элемента «wall:r.w9» нет в room.yaml: вопрос не к чему привязать "
+        "на чертеже",
+        "questions[4].object": "элемента «wall:hall.w1» нет в room.yaml: вопрос не к чему "
+        "привязать на чертеже",
+    }
+    assert all(i.severity is Severity.WARNING for i in report.issues if i.file == "intake.yaml")
+
+
+def test_a_question_object_is_not_checked_without_its_model(project: Path) -> None:
+    """No electrical.yaml: the points are not known, so not checked; the walls still are."""
+    (project / "electrical.yaml").unlink()
+    _intake(project, "point:s9", "wall:r.w9")
+    paths = [i.path for i in validate_project(project).warnings if i.file == "intake.yaml"]
+    assert paths == ["questions[1].object"]

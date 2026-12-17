@@ -3,7 +3,7 @@
 // is (waiting_for, waiting_for_you) — the server, shared/threads.ts; the rules —
 // docs/question-threads.md and docs/service-api.md, «Просмотр: вопросы и треды».
 
-import type { Thread, ThreadMessage, ThreadState } from "./threads";
+import type { Thread, ThreadList, ThreadMessage, ThreadState } from "./threads";
 import type { Audience, Question } from "./types";
 
 // How often an open card asks for its thread while the AI checks the accepted answer, ms
@@ -12,7 +12,8 @@ export const POLL_MS = 3000;
 export const AUDIENCES: Audience[] = ["client", "installer", "studio"];
 
 // A free thread (no question) is the studio's
-export const audienceOf = (t: Thread): Audience => t.question?.audience ?? "studio";
+// A general thread (kind general) is of its author's side, as a note
+export const audienceOf = (t: Thread): Audience => t.question?.audience ?? (t.kind === "general" ? t.audience ?? "studio" : "studio");
 export const isLive = (state: ThreadState) => state === "open" || state === "checking" || state === "applied";
 
 const SEVERITY: Record<string, number> = { critical: 0, major: 1, minor: 2 };
@@ -57,11 +58,11 @@ export const answeredByForm = (kind: Question["answer"] | undefined, audience: Q
 // open only reads): write — with the right answer or review; accept a message as the answer — the
 // studio (review), not in a studio form question; close — the studio. All only in an open thread
 export interface ThreadRights { write: boolean; accept: boolean; close: boolean }
-// A note is written with the right note (docs/notes-mode.md), a question — with answer
+// A note and a general thread are written with the right note (docs/notes-mode.md), a question — with answer
 export function rightsOf(t: Pick<Thread, "state" | "question" | "kind">, can: { answer?: boolean; review?: boolean; note?: boolean } | undefined): ThreadRights {
   const open = t.state === "open";
   const review = can?.review === true;
-  const writes = t.kind === "note" ? can?.note === true : can?.answer === true;
+  const writes = t.kind === "note" || t.kind === "general" ? can?.note === true : can?.answer === true;
   return {
     write: open && (review || writes),
     accept: open && review && !answeredByForm(t.question?.kind, t.question?.audience),
@@ -80,4 +81,11 @@ export function lastWords(t: Thread): ThreadMessage | null {
 export function acceptedIn(t: Thread | undefined): ThreadMessage | null {
   if (!t) return null;
   return t.messages.find((m) => m.accepted || m.id === t.accepted_message_id) ?? null;
+}
+
+// The questions and the general threads in one list (only threads of kind general are taken from
+// the second answer: an older server ignores ?kind and repeats the questions)
+export function mergeGeneral(questions: ThreadList, general: ThreadList | null): ThreadList {
+  const own = (general?.threads ?? []).filter((t) => t.kind === "general" && !questions.threads.some((q) => q.id === t.id));
+  return { threads: [...questions.threads, ...own], waiting_for_you: questions.waiting_for_you + own.filter((t) => t.waiting_for_you).length };
 }

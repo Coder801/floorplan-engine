@@ -21,13 +21,13 @@ from floorplan_engine.electrical.mounting import (
     bend_size,
     bundle_radii,
     fixing_rows,
+    lane_size,
     mounting_notes,
 )
 from floorplan_engine.electrical.mounting_conduits import (
-    conduits,
-    pair_diameter,
+    conduit_of,
     plan_conduits,
-    shared_pairs,
+    shared_drops,
     source_conduits,
 )
 from floorplan_engine.electrical.mounting_fixings import (
@@ -194,9 +194,9 @@ def test_shared_chain_drop_is_one_conduit_with_one_row_of_clips() -> None:
     the conduit of the cable coming in; that conduit takes both, so it is larger."""
     two, one = _chain("separate"), _chain("shared")
     assert not two.shared_rises and len(one.shared_rises) == 3  # all but the head of the chain
-    pairs = shared_pairs(one)
-    assert len(pairs) == 3 and {r.id for r in pairs.values()} == one.shared_rises
-    out = next(iter(pairs.values()))
+    pairs = shared_drops(one)
+    assert len(pairs) == 3 and {r.id for going in pairs.values() for r in going} == one.shared_rises
+    (out,) = next(iter(pairs.values()))
     wall = PRACTICE.steps["wall"]
     full, inner = run_fixings(out, "none"), run_fixings(out, "none", inside=True)
     assert [f for f in full if f.piece is not None] == [f for f in inner if f.piece is not None]
@@ -210,7 +210,7 @@ def test_shared_chain_drop_is_one_conduit_with_one_row_of_clips() -> None:
         return sum(n for (_, surface), n in c.items() if surface == "wall")
 
     assert walls(sep) - walls(shared) == 3 * per_rise
-    d = pair_diameter(out.mark, out.mark)
+    d = conduit_of([out.mark, out.mark])
     assert shared[(f"conduit_clip.{d}", "wall")] == 3 * per_rise
     lengths = conduit_lengths(one, "none")
     # besides the pair drops, the stretches lines share on the floor may take the same diameter
@@ -287,20 +287,20 @@ def test_conduit_is_fixed_wider_apart_than_bare_cable() -> None:
     assert len(plan_fixings(wiring, "ceiling")) == len(plan_fixings(wiring, "none"))
 
 
-def test_conduits_pack_power_together_and_internet_alone() -> None:
-    way = [Vec(0, 0), Vec(1000, 0)]
-    power = [replace(_run(way), id=f"p{k}", mark="3x2.5") for k in range(4)]
-    light = replace(_run(way), id="l1", mark="3x1.5")
-    lan = replace(_run(way), id="lan", mark="UTP", circuit="low")
-    led = [replace(_run(way), id=f"d{k}", mark="2x1.5", circuit="low", led=True) for k in range(2)]
-    assert conduits([power[0]]) == [(20, ("p0",))]
-    assert conduits(power[:3]) == [(32, ("p0", "p1", "p2"))]
-    # the fourth 3x2.5 does not fit: a conduit of its own, where the thinner 3x1.5 joins it
-    assert conduits([*power, light]) == [(32, ("p0", "p1", "p2")), (32, ("p3", "l1"))]
-    # internet never shares; 12 V LED lines from the panel lie with the power cables
-    # (decision 2026-11-13)
-    assert conduits([power[0], lan, *led]) == [(32, ("p0", "d0", "d1")), (20, ("lan",))]
-    assert led[0].lay == "power" and lan.lay == "low"
+def test_lane_size_of_a_shared_conduit_and_a_stack() -> None:
+    """Decision 2026-12-15: a shared conduit turns as one — its diameter, its radius; a stack as
+    its widest cable."""
+    assert lane_size(["3x2.5"] * 3, True) == BendSize(32.0, 130.0)
+    assert lane_size(["3x1.5"] * 2, True) == BendSize(25.0, 100.0)
+    assert lane_size(["3x2.5"], True) == bend_size("3x2.5", True)
+    assert lane_size(["3x1.5", "3x2.5"], False) == BendSize(13.0, 70.0)
+    assert lane_size(["UTP"], False) is None
+
+
+def test_memo_tells_a_shared_conduit() -> None:
+    _, elec = _wiring()
+    (note,) = [n for n in mounting_notes(elec, "ru") if n.startswith("Общая гофра")]
+    assert "до 3 в одной гофре" in note and "мощные" in note and "40 %" in note
 
 
 def test_plan_conduits_share_on_the_common_stretch_only() -> None:

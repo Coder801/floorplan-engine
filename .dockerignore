@@ -15,3 +15,5 @@ data
 projects/prices.yaml
 projects/studio.yaml
 projects/*/prices.yaml
+projects/prices.core.yaml
+projects/*/prices.core.yaml

@@ -39,7 +39,10 @@ describe("SheetStage", () => {
     const { unmount } = stage();
     const sv = sheets.at(-1)!;
     expect(screen.getByLabelText("Чертёж листа")).toBeInTheDocument();
-    expect(screen.getByText(/^A3 · колесо — масштаб/)).toBeInTheDocument();
+    // How to move the drawing is behind "?", without the paper format
+    expect(screen.queryByText(/колесо|A3/i)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Как управлять чертежом" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/^Колесо — масштаб по шагам/);
     act(() => sv.onZoom({ step: 1, label: "150%", pxPerMm: 0.2 }));
     await user.click(screen.getByRole("button", { name: "Увеличить" }));
     expect(sv.zoomTo).toHaveBeenCalledWith(2);
@@ -104,9 +107,9 @@ describe("SheetStage", () => {
     const user = userEvent.setup();
     const plan = { ...wiring, model: [0.01, 10, 300] as [number, number, number] };
     const { rerender, drawing } = stage({ page: plan });
-    expect(screen.queryByRole("button", { name: "Заметки" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Заметка" })).toBeNull();
     rerender(<SheetStage page={plan} drawing={drawing} canNote />);
-    await user.click(screen.getByRole("button", { name: "Заметки" }));
+    await user.click(screen.getByRole("button", { name: "+ Заметка" }));
     expect(view.get().noteMode).toBe(true);
     expect(screen.getByText(/режим заметок: нажмите на точку или стену/)).toBeInTheDocument();
     // The composer panel is open: clicks work as out of the mode, so does the hint

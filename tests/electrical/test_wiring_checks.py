@@ -15,13 +15,14 @@ from floorplan_engine.electrical.wiring_checks import (
     chase_violations,
     hole_violations,
     wall_violations,
+    wet_violations,
     wiring_violations,
 )
 from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Contour, Vec, room_geometries
 from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.validation.plan import validate_plan
-from tests.conftest import make_plan
+from tests.conftest import make_flat, make_plan
 from tests.electrical.conftest import DOOR, RECT, base_elec, two_rooms_with_door
 
 
@@ -161,6 +162,15 @@ def test_low_voltage_rule_skips_led_lines_and_the_own_ends() -> None:
     assert apart_violations(Wiring(2700.0, False, (), (POWER, led, end))) == []
 
 
+@pytest.mark.parametrize(("beside", "allowed"), [(100, True), (150, True), (200, False)])
+def test_low_voltage_may_run_a_short_stretch_beside_power(beside: int, allowed: bool) -> None:
+    """Decision 2026-12-15: up to 150 mm of a line beside power is not a violation."""
+    x = 1500
+    dip = ((500, 1600), (x, 1600), (x, 1100), (x + beside, 1100), (x + beside, 1600), (2900, 1600))
+    found = apart_violations(Wiring(2700.0, False, (), (POWER, _line("d", "low", *dip))))
+    assert (found == []) == allowed
+
+
 def _windowed() -> tuple[Plan, dict[str, Contour], Electrical, Wiring]:
     """A socket under a window on w3: the drop goes down beside it (detours.py)."""
     window = {"wall": "w3", "type": "window", "offset": 1000, "width": 1000, "sill": 900}
@@ -199,3 +209,28 @@ def test_drop_beside_a_window_reaches_the_point() -> None:
     short = replace(run, rise_end_mm=run.rise_end_mm - 100)
     (v,) = chase_violations(geoms, elec.points, replace(wiring, runs=(short,)))
     assert "спуск к s1" in v.message and "до точки на высоте 300 мм" in v.message
+
+
+def test_wet_rule_box_inside_a_wet_room_with_a_door() -> None:
+    """Decision 2026-12-11: the build puts the bathroom's box outside, by its door; the same box
+    moved inside is a violation, and inside a wet room without a door into a dry room it is not."""
+    plan = make_flat()
+    socket = {"id": "s1", "room": "bath", "type": "socket", "wall": "w1", "offset": 1000,
+              "height": 1100, "group": "QF1"}  # fmt: skip
+    elec = Electrical.model_validate(
+        {
+            "points": [socket, {**socket, "id": "s2", "wall": "w2"}],
+            "board": {"room": "kitchen", "wall": "w3", "offset": 1250, "height": 1700},
+        }
+    )
+    contours, wiring = _built(plan, elec)
+    geoms = room_geometries(plan, contours)
+    assert wiring.boxes and wet_violations(geoms, wiring) == []
+    inside = replace(wiring, boxes=tuple(replace(b, room="bath") for b in wiring.boxes))
+    found = wet_violations(geoms, inside)
+    assert [v.rule for v in found] == ["wet"] * len(wiring.boxes)
+    assert "kitchen" in found[0].message
+    data = plan.model_dump()
+    data["rooms"][1]["wet"] = True  # the kitchen is wet too: no dry room to go to
+    wet_flat = Plan.model_validate(data)
+    assert wet_violations(room_geometries(wet_flat, contours), inside) == []

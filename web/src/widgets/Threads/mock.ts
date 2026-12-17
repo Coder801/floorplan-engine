@@ -1,7 +1,8 @@
 // Threads for stories and tests (no API), in the shapes of docs/service-api.md («Просмотр: вопросы
 // и треды»): factories, one thread in every state, and a fake ThreadsApi in memory — a message is
 // added, accept puts the thread into checking and the AI check "answers" after checkMs (resolved,
-// with an analyzer message) — a thread that is checking when first read too — close closes it.
+// with an analyzer message) — a thread that is checking when first read too — close closes it; a
+// general message goes into the caller's live general thread or a new one (GET ?kind=general).
 
 import type { Thread, ThreadDetail, ThreadList, ThreadMessage, ThreadQuestion, ThreadsApi } from "@/shared/threads";
 
@@ -111,7 +112,11 @@ export function fakeThreadsApi(start: ThreadDetail[] = THREADS, { delay = 300, c
   const kick = () => { for (const d of all.values()) if (d.state === "checking") check(d); };
   const mine = (text: string) => message({ id: `m${n++}`, author_label: "Олег", role: "designer", text, created_at: new Date().toISOString(), mine: true });
   return {
-    async list() { kick(); await wait(delay); return listOf([...all.values()]); },
+    async list(_key, kind) {
+      kick();
+      await wait(delay);
+      return listOf([...all.values()].filter((d) => (d.kind === "general") === (kind === "general")));
+    },
     async get(_key, id) { kick(); await wait(delay); return structuredClone(find(id)); },
     async send(_key, id, text) {
       await wait(delay);
@@ -126,6 +131,18 @@ export function fakeThreadsApi(start: ThreadDetail[] = THREADS, { delay = 300, c
       Object.assign(d, { state: "checking", accepted_message_id: messageId, waiting_for: null, waiting_for_you: false });
       d.messages = d.messages.map((m) => ({ ...m, accepted: m.id === messageId }));
       check(d);
+      return out(d);
+    },
+    // A general thread: the caller's live one gets the message, else a new one
+    async general(_key, text) {
+      await wait(delay);
+      const live = [...all.values()].find((d) => d.kind === "general" && d.mine && d.state !== "closed" && d.state !== "resolved" && d.state !== "applied");
+      if (live?.state === "checking") throw new Error("409: ваше сообщение студии на проверке: дождитесь её");
+      const d = live ?? thread({ id: `g${n++}`, kind: "general", question: null, audience: "client", anchor: null, mine: true,
+                                created_at: new Date().toISOString(), messages: [], messages_count: 0 });
+      d.messages.push(message({ id: `m${n++}`, author_label: "Иван", role: "client", text, created_at: new Date().toISOString(), mine: true }));
+      Object.assign(d, { state: "open", waiting_for: "studio", waiting_for_you: false });
+      all.set(d.id, d);
       return out(d);
     },
     async close(_key, id, comment) {

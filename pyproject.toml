@@ -1,6 +1,6 @@
 [project]
 name = "floorplan-engine"
-version = "0.29.3"
+version = "0.32.0"
 description = "DXF drawings (room plan, electrical) from a YAML description"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -29,7 +29,9 @@ packages = ["src/floorplan_engine"]
 dev = [
     "commitizen>=4.19.3",
     "httpx2>=2.15.1",
+    "boto3-stubs[s3]>=1.36",
     "import-linter>=2.1",
+    "moto[s3]>=5.1",
     "mypy>=1.10",
     "pytest>=8.0",
     "pytest-cov>=7.1.0",
@@ -43,6 +45,7 @@ service = [
     "alembic>=1.20.1",
     "anthropic>=2.0",
     "authlib>=1.9.1",
+    "boto3>=1.36",
     "fastapi>=0.151.0",
     "httpx>=0.28.1",
     "itsdangerous>=2.2.0",

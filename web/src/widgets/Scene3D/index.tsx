@@ -57,6 +57,8 @@ interface Props {
 // Transparent draw order: points and lines before walls (a wall lies over what is behind it),
 // wall depth, wall colour; the faint "behind the wall" and running dashes on top of everything
 const WALL_DEPTH = 8, WALL_COLOR = 9, ON_TOP = 10;
+// A lit or chosen cable goes over the others of its conduit: they run along one line
+const WIRE_FRONT = 1;
 
 // Object layer when it is not on the drawing: a line by its route, a box, the panel
 const fallbackLayer = (key: string, w?: SceneWire) =>
@@ -404,7 +406,8 @@ function WireLines({ id, w, s, lit, alpha, handlers, flowLines }: {
   return (
     <>
       <Line points={w.pts} color={color} lineWidth={lit ? WIRE_LIT_PX : on ? WIRE_SEL_PX : WIRE_PX}
-            transparent opacity={alpha} userData={{ key }} {...handlers} />
+            transparent opacity={alpha} userData={{ key }} {...handlers}
+            renderOrder={lit || on ? WIRE_FRONT : 0} />
       {/* Hidden by a wall: faint, on top of everything */}
       <Line points={w.pts} color={color} lineWidth={2} transparent opacity={GHOST_ALPHA * alpha}
             depthTest={false} renderOrder={ON_TOP} raycast={() => null} />

@@ -7,7 +7,14 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from floorplan_engine.cli.common import ProjectArg, database, exit_on, fail, find_project
+from floorplan_engine.cli.common import (
+    ProjectArg,
+    database,
+    exit_on,
+    fail,
+    find_project,
+    owner_studio,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -22,26 +29,6 @@ studio_app = typer.Typer(help="Прайс и профиль студии из б
 OwnerOpt = Annotated[
     str | None, typer.Option(help="Почта или телефон владельца студии (уже входил и выбрал тип)")
 ]
-
-
-def _owner_studio(db: Session, owner: str | None) -> Studio | None:
-    """The studio of its owner by e-mail or phone; None without --owner; exit with a hint if there
-    is none."""
-    from sqlalchemy import func, or_, select
-
-    from floorplan_engine.service.db import access as acc
-    from floorplan_engine.service.db.models import AppUser
-
-    if owner is None:
-        return None
-    key = owner.strip().lower()
-    user = db.scalar(
-        select(AppUser).where(or_(func.lower(AppUser.email) == key, AppUser.phone == key))
-    )
-    studio = acc.own_studio(db, user) if user is not None else None
-    if studio is None:
-        fail(f"Нет студии у {owner} — пусть войдёт и выберет тип")
-    return studio
 
 
 def _push_one(db: Session, folder: Path, studio: Studio | None, build: bool) -> None:
@@ -75,7 +62,7 @@ def project_push(
     исходники, сборка. Новый проект — в студию --owner. Отказ, если в базе версия новее той,
     с которой папка выгружена (сначала pull)."""
     with database() as db:
-        _push_one(db, project, _owner_studio(db, owner), build)
+        _push_one(db, project, owner_studio(db, owner), build)
 
 
 @project_app.command("pull")
@@ -94,7 +81,7 @@ def project_pull(
     from floorplan_engine.service.objects import store_from_env
 
     with database() as db:
-        target = find_project(db, slug, _owner_studio(db, owner))
+        target = find_project(db, slug, owner_studio(db, owner))
         if target is None:
             fail(f"Проекта {slug} в базе нет")
         slug = target.slug or str(target.id)
@@ -128,7 +115,7 @@ def project_publish(
     if needs_input is not None and not needs_input.strip():
         fail("--needs-input: напишите причину")
     with database() as db:
-        target = find_project(db, slug, _owner_studio(db, owner))
+        target = find_project(db, slug, owner_studio(db, owner))
         if target is None:
             fail(f"Проекта {slug} в базе нет")
         with exit_on(iq.IntakeError):
@@ -162,7 +149,7 @@ def project_build(
 
     failed = False
     with database() as db:
-        studio = _owner_studio(db, owner)
+        studio = owner_studio(db, owner)
         if slugs and every:
             fail("Укажите имена проектов или --all, не вместе")
         if slugs:
@@ -211,7 +198,7 @@ def project_revision(
     from floorplan_engine.service.objects import store_from_env
 
     with database() as db:
-        target = find_project(db, slug, _owner_studio(db, owner))
+        target = find_project(db, slug, owner_studio(db, owner))
         if target is None:
             fail(f"Проекта {slug} в базе нет")
         with exit_on(ps.NoModelError), exit_on(rv.RevisionError):
@@ -234,7 +221,7 @@ def project_revisions(
     from floorplan_engine.service.db import revisions as rv
 
     with database() as db:
-        target = find_project(db, slug, _owner_studio(db, owner))
+        target = find_project(db, slug, owner_studio(db, owner))
         if target is None:
             fail(f"Проекта {slug} в базе нет")
         found = rv.listed(db, target.id)
@@ -274,7 +261,7 @@ def project_import(
     from floorplan_engine.service.objects import store_from_env
 
     with database() as db:
-        studio = sync.ensure_owner(db, owner) if create_owner else _owner_studio(db, owner)
+        studio = sync.ensure_owner(db, owner) if create_owner else owner_studio(db, owner)
         assert studio is not None
         db.commit()
         typer.echo(f"Студия «{studio.name}»")
@@ -301,7 +288,7 @@ def studio_pull(
     from floorplan_engine.service import sync
 
     with database() as db:
-        studio = _owner_studio(db, owner)
+        studio = owner_studio(db, owner)
         assert studio is not None
         written = sync.pull_studio(db, studio, root)
     typer.echo(f"{root}: {', '.join(written) or 'у студии нет прайса и профиля'}")

@@ -1,7 +1,8 @@
 """Wiring drawing through junction boxes and the cable table for its sheet.
 
-The calculation is in wiring.py; here is only what goes into the DXF: boxes, cable lines by
-group (group colour as on the electrical sheet) and the "group → cable type → length" table.
+The calculation is in wiring.py; here is only what goes into the DXF: boxes, cable lines and the
+"group → cable type → length" table. Lines, boxes and labels are in one ink, the kind of a line is
+told by its weight and pattern (decision 2026-12-10, wire_style.py), the group by its mark.
 
 Cables whose routes lie on one line run as a bundle: each has its own lane offset by LANE_MM
 on the sheet (lanes), overlapping cables never share a lane; a bundle is at most BAND_MM wide
@@ -9,8 +10,12 @@ and does not run onto walls: next to a wall it shifts away from it, and the step
 if the space between walls is less than the bundle needs (clearance). A line is cut into
 pieces where the set of cables does not change (bundles); each piece gets one label on the
 bundle, in a frame with a white background over the cables (beside the bundle if no spot on it
-is free), in the group colour or dark grey for a bundle of several groups: piece length in m,
-and the number of cables if more than one: "L2,0 ×3". The label is tagged wire_len with the
+is free), in the wiring ink: piece length in m,
+and the number of cables if more than one: "L2,0 ×3". A stack of flat cables on one pad
+(decision 2026-12-14, bundles.lane_numbers) lies in one lane, so it is drawn as one line; where
+the piece has a stack and more than one lane, the label gives the cables of each lane, "L2,0 ×5
+(3+2)". The cables of a shared conduit (decision 2026-12-15) are one line too, with their
+numbers in square brackets: "L2,0 ×5 [3+2]". The label is tagged wire_len with the
 lines of its bundle: the viewer shows it only while one of them is selected.
 At a wall point there is a drop "↓h1,9", at the panel a rise "↑h1,0"; floor routes (own
 layer, dash-dot) are the other way round: a rise from the floor to the point "↑h0,3", a drop
@@ -45,17 +50,25 @@ from floorplan_engine.drawing.layers import (
     W_BOX,
     W_CABLES,
     W_TEXT,
+    WIRE_INK,
     add_text,
     text_descender,
     text_width,
 )
 from floorplan_engine.drawing.mounting import lane_turns, rounded
+from floorplan_engine.drawing.wire_style import LW_BOX, SOLID, run_look
 from floorplan_engine.drawing.wiring_marks import draw_marks
 from floorplan_engine.electrical.anchors import SYMBOL_DEPTH, symbol_key
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_center, box_square
-from floorplan_engine.electrical.bundles import Bundle, lane_paths
+from floorplan_engine.electrical.bundles import STACK_MAX, Bundle, lane_paths
 from floorplan_engine.electrical.chases import CHASE_CABLES, CHASE_SHARE
-from floorplan_engine.electrical.colors import LED_LINE, group_colors, rgb
+from floorplan_engine.electrical.colors import group_families
+from floorplan_engine.electrical.mounting_conduits import (
+    CONDUIT_CABLES,
+    plan_in_conduit,
+    plane_fits,
+    wiring_lanes,
+)
 from floorplan_engine.electrical.panel import OTHER_LINE, LineClass
 from floorplan_engine.electrical.sleeves import sleeve_counts
 from floorplan_engine.electrical.wiring_model import (
@@ -77,7 +90,6 @@ LENGTH = "L"
 VERT = "h"
 LENGTH_OFFSET_MM = 1.2  # a label beside a line: from the line (bundle edge) to the label
 WHITE = 0xFFFFFF
-MIXED = 0x5A5A5A  # label of a bundle of several groups: dark grey, it has no group colour
 LENGTH_KIND = "wire_len"  # object type of a length label, its id is the bundle lines with ","
 FRAME_PAD_MM = 0.4  # from the length label text to its frame
 LENGTH_SLOTS = (0.5, 0.3, 0.7, 0.15, 0.85)  # label spots along the piece, fractions of length
@@ -98,7 +110,7 @@ def draw_wiring(
     they can, the point labels of the electrical sheet: the sockets view shows both (2026-12-05);
     a label with no other spot still goes there, the printed wiring sheet loses nothing.
     Returns the groups no line mark found room for (none on a sheet with any space)."""
-    colors = group_colors(elec)
+    families = group_families(elec)
     layers = [cable_layer(r, classes) for r in wiring.runs]
     paths, plane_bundles = lay_out(wiring)
     labels = _Labels(paths)
@@ -108,10 +120,10 @@ def draw_wiring(
     for b in wiring.boxes:
         labels.block(Point(_box_center(b, size).as_tuple()).buffer(size))
     walls = {p.id: sheet(SYMBOL_DEPTH[symbol_key(p)]) for p in elec.points if p.wall is not None}
-    _draw_runs(msp, wiring, paths, layers, labels, colors, walls)
+    _draw_runs(msp, wiring, paths, layers, labels, families, walls)
     _draw_board_rises(msp, wiring, paths, labels)
-    missing = draw_marks(msp, wiring, paths, plane_bundles, layers, labels, colors)
-    _draw_bundle_lengths(msp, wiring, plane_bundles, layers, labels, colors)
+    missing = draw_marks(msp, wiring, paths, plane_bundles, layers, labels)
+    _draw_bundle_lengths(msp, wiring, plane_bundles, layers, labels)
     _draw_boxes(msp, wiring)
     return missing
 
@@ -135,7 +147,7 @@ LIGHT_CABLE = "W-CABLE-LIGHT"  # the layers of lighting lines (layers.W_CABLES)
 
 def lay_out(wiring: Wiring) -> tuple[list[list[Vec]], list[Bundle]]:
     """Line paths with lane shifts and bundle pieces (bundles.lane_paths)."""
-    return lane_paths(wiring.runs, wiring.free)
+    return lane_paths(wiring.runs, wiring.free, plane_fits(wiring.conduit))
 
 
 def turned(wiring: Wiring, paths: Sequence[Sequence[Vec]], conduit: Conduit) -> list[list[Vec]]:
@@ -164,21 +176,25 @@ def _draw_runs(
     paths: Sequence[Sequence[Vec]],
     layers: Sequence[str],
     labels: _Labels,
-    colors: dict[str, int],
+    families: dict[str, str],
     walls: dict[str, float] | None = None,
 ) -> None:
     """Lines with rounded corners and a drop (a rise for floor routes) at the point; the drop label
-    is on the line's layer, it goes away with the line. walls: wall point id → symbol depth (model
+    is on the line's layer, it goes away with the line. families: colour family of each group
+    (colors.group_families), it gives the line weight (wire_style). walls: wall point id → symbol
+    depth (model
     mm); a line that goes down (up) to such a point is drawn right up to the wall face, not to the
     symbol tip (feedback 2026-11-17), the route and its length stay as they are."""
     walls = walls or {}
     for k, run in enumerate(wiring.runs):
         floor = run.route == "floor"
-        attribs: dict[str, object] = {"layer": layers[k]}
-        # A 12 V LED line from the panel: its own colour, not the group's (decision 2026-11-13)
-        color = rgb(LED_LINE) if run.led else colors.get(run.group)
-        if color is not None:
-            attribs["true_color"] = color
+        look = run_look(run, families)
+        attribs: dict[str, object] = {
+            "layer": layers[k],
+            "true_color": WIRE_INK,
+            "lineweight": look.lineweight,
+            "linetype": look.linetype,
+        }
         with tagged(msp, "wire", run.id):
             drawn = _to_walls(paths[k], walls, run)
             msp.add_lwpolyline(fillet(drawn, sheet(FILLET_MM)), format="xyb", dxfattribs=attribs)
@@ -189,7 +205,7 @@ def _draw_runs(
                 )
                 if placed is not None:
                     text, at, angle = placed
-                    add_text(msp, text, at, LENGTH_MM, layers[k], angle, color=color)
+                    add_text(msp, text, at, LENGTH_MM, layers[k], angle, color=WIRE_INK)
 
 
 def _to_walls(path: Sequence[Vec], walls: dict[str, float], run: Run) -> list[Vec]:
@@ -217,29 +233,25 @@ def _draw_bundle_lengths(
     plane_bundles: Sequence[Bundle],
     layers: Sequence[str],
     labels: _Labels,
-    colors: dict[str, int],
 ) -> None:
     """Label for a bundle piece: length in m and the number of cables if more than one. On the
-    layer of the bundle's first line, in its group colour; a bundle of several groups in MIXED."""
+    layer of the bundle's first line, in the wiring ink."""
     for bundle in plane_bundles:
         runs = [wiring.runs[k] for k in bundle.runs]
-        text = length_label(bundle.length, len(runs))
+        in_conduit = plan_in_conduit(runs[0].route, wiring.conduit)
+        text = length_label(bundle.length, len(runs), [len(st) for st in bundle.stacks], in_conduit)
         placed = labels.place_bundle(text, bundle)
         if placed is None:
             continue
         (text, at, angle), frame = placed
-        groups = {r.group for r in runs}
-        color = colors.get(next(iter(groups))) if len(groups) == 1 else None
-        if color is None:
-            color = MIXED
         # on a cable layer, not W-TEXT: the viewer enlarges *-TEXT labels on screen, the text
         # would grow out of its frame and read as another font
         layer = layers[bundle.runs[0]]
         # its own object, not the line's: the viewer shows the label only with a selected line
         # of the bundle (decision 2026-11-22); the DXF, the print and the album keep them all
         with tagged(msp, LENGTH_KIND, ",".join(r.id for r in runs)):
-            _draw_frame(msp, frame, layer, color)
-            add_text(msp, text, at, LENGTH_MM, layer, angle, color=color)
+            _draw_frame(msp, frame, layer, WIRE_INK)
+            add_text(msp, text, at, LENGTH_MM, layer, angle, color=WIRE_INK)
 
 
 def _draw_frame(msp: Modelspace, frame: BaseGeometry, layer: str, color: int) -> None:
@@ -250,7 +262,9 @@ def _draw_frame(msp: Modelspace, frame: BaseGeometry, layer: str, color: int) ->
     hatch = msp.add_hatch(dxfattribs={"layer": layer, "true_color": WHITE})
     hatch.set_solid_fill(rgb=RGB(255, 255, 255))
     hatch.paths.add_polyline_path(corners, is_closed=True)
-    msp.add_lwpolyline(corners, close=True, dxfattribs={"layer": layer, "true_color": color})
+    # solid on a dashed cable layer (low voltage, the screed)
+    attribs = {"layer": layer, "true_color": color, "linetype": SOLID}
+    msp.add_lwpolyline(corners, close=True, dxfattribs=attribs)
 
 
 def _draw_board_rises(
@@ -273,7 +287,7 @@ def _draw_board_rises(
         if placed is not None:
             text, at, angle = placed
             with tagged(msp, "board", "board"):
-                add_text(msp, text, at, LENGTH_MM, W_TEXT.name, angle)
+                add_text(msp, text, at, LENGTH_MM, W_TEXT.name, angle, color=WIRE_INK)
 
 
 def _box_center(b: JunctionBox, size: float) -> Vec:
@@ -282,8 +296,9 @@ def _box_center(b: JunctionBox, size: float) -> Vec:
 
 def _draw_boxes(msp: Modelspace, wiring: Wiring) -> None:
     """Boxes: a white square at the wall (on the ceiling, on the axes at the box point) over
-    the lines, with its "К1" label inside (2026-11-18); what goes in and out of a box is in its
-    card in the viewer (decision 2026-11-17, epd.box_card)."""
+    the lines, with its "К1" label inside (2026-11-18), outline and label in the wiring ink
+    (2026-12-10); what goes in and out of a box is in its card in the viewer (decision
+    2026-11-17, epd.box_card)."""
     size = sheet(BOX_SIZE_MM)
     for b in wiring.boxes:
         corners = list(box_square(b.anchor, size).exterior.coords)[:-1]
@@ -291,8 +306,9 @@ def _draw_boxes(msp: Modelspace, wiring: Wiring) -> None:
             back = msp.add_hatch(dxfattribs={"layer": W_BOX.name, "true_color": WHITE})
             back.set_solid_fill(rgb=RGB(255, 255, 255))
             back.paths.add_polyline_path(corners, is_closed=True)
-            msp.add_lwpolyline(corners, close=True, dxfattribs={"layer": W_BOX.name})
-            add_text(msp, b.label, _box_center(b, size), BOX_TEXT_MM, W_BOX.name)
+            attribs = {"layer": W_BOX.name, "true_color": WIRE_INK, "lineweight": LW_BOX}
+            msp.add_lwpolyline(corners, close=True, dxfattribs=attribs)
+            add_text(msp, b.label, _box_center(b, size), BOX_TEXT_MM, W_BOX.name, color=WIRE_INK)
 
 
 # --- Bundles -----------------------------------------------------------------
@@ -474,13 +490,33 @@ def _readable(direction: Vec) -> Vec:
     return direction
 
 
-def length_label(mm: float, cables: int) -> str:
-    """Bundle piece label: "L1,4" is the length in m; "×3" is the cable count if more than one."""
-    return f"{LENGTH}{_m(mm)}" + (f" ×{cables}" if cables > 1 else "")
+def length_label(
+    mm: float, cables: int, stacks: Sequence[int] = (), in_conduit: bool = False
+) -> str:
+    """Bundle piece label: "L1,4" is the length in m; "×3" is the cable count if more than one;
+    "(3+2)" the cables of each lane across the bundle when a stack of two or more lies on one pad
+    (decision 2026-12-14, bundles.STACK_MAX): a stack is drawn as one line. In conduit the
+    cables of each conduit in square brackets, "[3+2]", a single shared conduit too, "[3]"
+    (decision 2026-12-15): the installer tells a conduit from a stack."""
+    out = f"{LENGTH}{_m(mm)}" + (f" ×{cables}" if cables > 1 else "")
+    if max(stacks, default=0) > 1 and (in_conduit or len(stacks) > 1):
+        listed = "+".join(str(n) for n in stacks)
+        out += f" [{listed}]" if in_conduit else f" ({listed})"
+    return out
 
 
 def _m(mm: float) -> str:
     return f"{mm / 1000:.1f}".replace(".", ",")
+
+
+def _shares_conduit(wiring: Wiring) -> bool:
+    """Whether any conduit on the sheet holds two cables or more."""
+    return any(
+        len(lane) > 1
+        for route in plane_fits(wiring.conduit)
+        for b in wiring_lanes(wiring, route, wiring.conduit).bundles({})
+        for lane in b.stacks
+    )
 
 
 def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
@@ -491,6 +527,10 @@ def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
         tr("wiring_lengths_note", language),
         tr("wiring_drops_note", language),
     ]
+    if any(r.stack for r in wiring.runs):
+        notes.append(tr("wiring_stacks_note", language, n=STACK_MAX))
+    if _shares_conduit(wiring):
+        notes.append(tr("wiring_conduits_note", language, n=CONDUIT_CABLES))
     if any(r.route == "floor" for r in wiring.runs):
         notes += [tr("wiring_floor_note", language), tr("wiring_floor_arrows", language)]
     if wiring.before_plaster:

@@ -14,7 +14,7 @@ from floorplan_engine.electrical.wiring_context import END_ALLOWANCE, LIGHT_LOOP
 from floorplan_engine.electrical.wiring_links import section
 from floorplan_engine.electrical.wiring_model import line_starts
 from floorplan_engine.model.scale import sheet
-from floorplan_engine.model.schema import Electrical
+from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan, room_wiring
 from tests.electrical.conftest import (
@@ -464,3 +464,93 @@ def test_box_different_sets_get_own_branches() -> None:
     assert sources["led1"] == sources["k1"] == sources["k2"] == box.id
     assert {sources["a"], sources["b"]} in ({box.id, "a"}, {box.id, "b"})
     assert {sources["p1"], sources["p2"]} in ({box.id, "p1"}, {box.id, "p2"})
+
+
+# 6000 × 3000 clockwise: w1 up (left), w2 and w3 right (top), w4 down (right), w5 and w6 left
+# (bottom); the hall is the left half (w6, w1, w2), the living room the right one (w3, w4, w5)
+OPEN_PLAN = [
+    {"length": 3000},
+    {"length": 3000, "turn": 180},
+    {"length": 3000},
+    {"length": 3000},
+    {"length": 3000, "turn": 180},
+    {"length": 3000},
+]
+HALL_ZONES = [
+    {"name": "Коридор", "walls": ["w1", "w2", "w6"]},
+    {"name": "Зал", "walls": ["w3", "w4", "w5"]},
+]
+
+
+def _zoned_wiring(points: list[dict[str, Any]], zones: list[dict[str, Any]]) -> Any:
+    data = make_plan(OPEN_PLAN).model_dump(exclude_unset=True)
+    data["rooms"][0]["zones"] = zones
+    plan = Plan.model_validate(data)
+    elec = Electrical.model_validate(
+        {"points": points, "board": {"room": "r", "wall": "w6", "offset": 2500, "height": 1700}}
+    )
+    return wiring_of(plan, elec)
+
+
+def _hall_and_living(**hall_switch: Any) -> list[dict[str, Any]]:
+    return [
+        {**wall_point("k1", "switch", "w1", 1500, 900, "QF1"), "controls": ["c1", "c2"],
+         **hall_switch},
+        _dl("c1", 1000, 1500),
+        _dl("c2", 2000, 1500),
+        {**wall_point("k2", "switch", "w4", 1500, 900, "QF1"), "controls": ["h1", "h2"]},
+        _dl("h1", 4000, 1500),
+        _dl("h2", 5000, 1500),
+    ]  # fmt: skip
+
+
+def _box_points(w: Any) -> list[set[str]]:
+    """Points hanging on each box, light chains behind it included."""
+    boxes = {b.id for b in w.boxes}
+    out = []
+    for b in w.boxes:
+        mine = {r.target for r in w.runs if r.source == b.id and r.target not in boxes}
+        while more := {r.target for r in w.runs if r.source in mine} - mine:
+            mine |= more
+        out.append(mine)
+    return out
+
+
+def test_boxes_split_by_zone_of_an_open_plan_room() -> None:
+    """Decision 2026-12-09: the hall's switch and lights get a box of their own, not the living
+    room's, though both fit one box; without zones the room keeps one box as before."""
+    w = _zoned_wiring(_hall_and_living(), HALL_ZONES)
+    groups = _box_points(w)
+    assert sorted(map(sorted, groups)) == [["c1", "c2", "k1"], ["h1", "h2", "k2"]]
+    hall = w.boxes[next(k for k, g in enumerate(groups) if "k1" in g)]
+    assert hall.anchor.node.x < 3000  # in the hall half
+    (single,) = _zoned_wiring(_hall_and_living(), []).boxes
+    assert single.room == "r"
+
+
+def test_zone_split_is_deterministic() -> None:
+    a = _zoned_wiring(_hall_and_living(), HALL_ZONES)
+    b = _zoned_wiring(_hall_and_living(), HALL_ZONES)
+    assert [(x.id, x.anchor) for x in a.boxes] == [(x.id, x.anchor) for x in b.boxes]
+    assert [(r.source, r.target, r.length_mm) for r in a.runs] == [
+        (r.source, r.target, r.length_mm) for r in b.runs
+    ]
+
+
+def test_switch_spanning_zones_stays_with_its_lights() -> None:
+    """A two-key switch in the hall that also turns on a living room light: the switch and all
+    its lights stay in one box, in the zone of most of them (the hall: k1, c1, c2 against h3)."""
+    points = [*_hall_and_living(keys=2), _dl("h3", 3500, 2500, "pendant")]
+    points[0]["controls"] = ["c1", "c2", "h3"]
+    groups = _box_points(_zoned_wiring(points, HALL_ZONES))
+    assert {"k1", "c1", "c2", "h3"} in groups
+    assert {"h1", "h2", "k2"} in groups
+
+
+def test_lone_point_of_a_zone_joins_the_nearest_zone_box() -> None:
+    """A zone with one socket and no light gets no box: the socket goes into the living room's
+    box, as a lone point of a room would; a zone with no points of the group gets none."""
+    points = [p for p in _hall_and_living() if p["id"] in {"k2", "h1", "h2"}]
+    points.append(wall_point("s1", "socket", "w2", 2500, 300, "QF1"))
+    w = _zoned_wiring(points, HALL_ZONES)
+    assert sorted(map(sorted, _box_points(w))) == [["h1", "h2", "k2", "s1"]]

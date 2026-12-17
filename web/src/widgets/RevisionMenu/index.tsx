@@ -74,7 +74,7 @@ export function RevisionMenu({ list, shown, onPick, onFix, details = false }: Pr
   return (
     <div ref={ref} className={css.revisions}>
       {busy && <RebuildModal title={t("revisions.fixing")} note={t("revisions.fixingNote")} />}
-      <Button size="sm" className={css.button} aria-haspopup="menu" aria-expanded={open}
+      <Button className={css.button} aria-haspopup="menu" aria-expanded={open}
               aria-label={t("revisions.button", { name })} title={opened?.label ?? live?.label ?? t("revisions.menu")}
               onClick={() => { setForm(false); toggle(); }}>
         <span className="mono">{name}</span> <span aria-hidden="true">▾</span>

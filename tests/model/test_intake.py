@@ -107,6 +107,47 @@ def test_question_schema(fields: dict[str, Any], message: str) -> None:
     assert message in " ".join(i.message for i in issues)
 
 
+@pytest.mark.parametrize(
+    ("key", "message"),
+    [
+        ("wire:wire_1", "только точка или стена (point:<id>, wall:<комната>.<стена>), не wire"),
+        ("board:board", "щит пока выключен"),
+        ("wall:r", "стена пишется wall:<комната>.<стена>"),
+        ("point:", "нужен ключ point:<id>"),
+        ("point:" + "x" * 300, "длиннее 200 символов"),
+    ],
+)
+def test_question_object_is_a_point_or_a_wall(key: str, message: str) -> None:
+    """object: the key format and the kinds of a note's anchor (ANCHOR_KINDS, the panel off)."""
+    intake, issues = parse_model(
+        Intake, {"questions": [_q(severity="minor", object=key)]}, "intake.yaml"
+    )
+    assert intake is None
+    (issue,) = issues
+    assert issue.path == "questions[0].object" and message in issue.message
+
+
+def test_question_object_in_the_report(tmp_path: Path) -> None:
+    """A question about one element: the object goes into report.json with the question; the
+    target and the object are independent."""
+    intake = {
+        "questions": [
+            _q(severity="minor", object="wall:r.w2"),
+            {**_q(target="rooms.r.walls.w2.length", assumption=4000, answer="value"), "id": "q2"},
+            {**_q(severity="minor", stage="electrical", object="point:s1"), "id": "q3"},
+        ]
+    }
+    path = _project(tmp_path, intake)
+    report = validate_project(path)
+    assert report.ok and not [i for i in report.warnings if i.file == "intake.yaml"]
+    data = json.loads(to_json("Тест", report, assess(report)))
+    assert {q["id"]: q.get("object") for q in data["questions"]} == {
+        "q": "wall:r.w2",
+        "q2": None,
+        "q3": "point:s1",
+    }
+
+
 def test_client_question_needs_no_target() -> None:
     q = Question.model_validate(
         _q(audience="client", answer="choice", options=["yes", "no"], severity="major")

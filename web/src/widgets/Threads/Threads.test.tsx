@@ -7,7 +7,7 @@ import { project } from "@/shared/testData";
 import { POLL_MS } from "@/shared/threadList";
 import type { Project } from "@/shared/types";
 import { Threads } from "./index";
-import { listOf, thread, THREADS } from "./mock";
+import { listOf, message, thread, THREADS } from "./mock";
 
 const T = "/api/projects/p1/threads";
 const STUDIO = project({ id: "p1", work: true });
@@ -53,9 +53,20 @@ describe("Threads", () => {
     expect(await screen.findByText("ждут вашего ответа")).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).toBeNull();
     const row = screen.getByRole("button", { name: /Где будет телевизор/ });
-    expect(row).toHaveTextContent("ждёт вас");
+    // Every live row waits for the client: the badge would tell nothing apart
+    expect(row).not.toHaveTextContent("ждёт вас");
     await userEvent.click(row);
     expect(await screen.findByRole("textbox", { name: "Сообщение" })).toBeInTheDocument();
+  });
+
+  it("question ids only in the engineering interface", async () => {
+    stubApi({ [`GET ${T}`]: listOf(THREADS) });
+    const { unmount } = setup(STUDIO);
+    const first = await screen.findByRole("button", { name: /Где будет телевизор в гостиной/ });
+    expect(first.textContent).toMatch(/ · q\d+/);
+    unmount();
+    setup(STUDIO, { ids: false });
+    expect((await screen.findByRole("button", { name: /Где будет телевизор в гостиной/ })).textContent).not.toMatch(/ · q\d+/);
   });
 
   it("the question panel adds its form above the feed of an opened thread", async () => {
@@ -86,7 +97,8 @@ describe("Threads", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const checking = THREADS.find((d) => d.state === "checking")!;
     let rows = [checking];
-    const sent = stubApi({ [`GET ${T}`]: () => listOf(rows) });
+    const all = stubApi({ [`GET ${T}`]: () => listOf(rows) });
+    const sent = { get length() { return all.filter((s) => !s.path.includes("kind=general")).length; } };  // the questions list
     const { onSettled } = setup(STUDIO);
     expect(await screen.findByText("проверяется")).toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
@@ -97,6 +109,19 @@ describe("Threads", () => {
     expect(onSettled).toHaveBeenCalledOnce();
     await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 2); });
     expect(sent).toHaveLength(3);
+  });
+
+  it("a general thread (no question) is a row of its author's side, named by the author, with the note's card", async () => {
+    const general = thread({ id: "g1", kind: "general", question: null, audience: "client", waiting_for: "studio", waiting_for_you: true,
+                             messages: [message({ id: "gm1", author_label: "Иван", role: "client", text: "Можно перенести розетку?" })] });
+    stubApi({ [`GET ${T}`]: listOf([]), [`GET ${T}?kind=general`]: listOf([general]), [`GET ${T}/g1`]: general });
+    const user = userEvent.setup();
+    setup(STUDIO);
+    const row = await screen.findByRole("button", { name: /Сообщение от Иван/ });
+    expect(screen.getByRole("tab", { name: /Заказчику/ })).toHaveAttribute("aria-selected", "true");
+    await user.click(row);
+    expect(await screen.findByRole("button", { name: "Принять — поправит ИИ" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Закрыть тред" })).toBeInTheDocument();
   });
 
   it("the open thread and the tab outlive the panel", async () => {

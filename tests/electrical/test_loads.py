@@ -19,6 +19,7 @@ from floorplan_engine.electrical.loads import (
     backup_share,
     group_kind,
     group_zone,
+    heavy_groups,
     panel_groups,
     point_load,
     rcd_of,
@@ -280,3 +281,22 @@ def test_switch_that_controls_a_point_is_not_a_load() -> None:
     hood_switch = _point("switch", "витяжка").model_copy(update={"controls": ["f1"]})
     assert point_load(hood_switch, "Пральня", "uk") is None
     assert point_load(_point("switch", "витяжка"), "Пральня", "uk") is not None
+
+
+def test_heavy_groups_by_the_load_from_heavy_w() -> None:
+    """Decision 2026-12-14: a group with a load from HEAVY_W goes on its own, not in a stack."""
+
+    def pt(pid: str, group: str, **extra: Any) -> dict[str, Any]:
+        return {"id": pid, "room": "r", "type": "socket", "wall": "w1", "offset": 100,
+                "height": 300, "group": group, **extra}  # fmt: skip
+
+    elec = Electrical.model_validate(
+        {
+            "points": [
+                pt("a", "QF1"),
+                pt("b", "QF2", power=2000, note="духовка"),
+                pt("c", "QF3", power=1999),
+            ]
+        }
+    )
+    assert heavy_groups(elec) == {"QF2"}

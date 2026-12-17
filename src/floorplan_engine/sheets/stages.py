@@ -68,6 +68,7 @@ from floorplan_engine.drawing.schedules import (
 )
 from floorplan_engine.drawing.symbols import define_blocks
 from floorplan_engine.drawing.tables import Table, draw_table, room_schedule
+from floorplan_engine.drawing.wire_style import SYMBOL_GREY, WireLook, run_looks
 from floorplan_engine.drawing.wiring import (
     cable_layer,
     draw_wiring,
@@ -77,7 +78,7 @@ from floorplan_engine.drawing.wiring import (
 )
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
 from floorplan_engine.electrical.ceilings import ceiling_views
-from floorplan_engine.electrical.colors import group_colors
+from floorplan_engine.electrical.colors import group_colors, group_families
 from floorplan_engine.electrical.elevation_views import (
     WallElevation,
     WaterMap,
@@ -136,6 +137,10 @@ WIRING_SHEET_LAYERS = (
     E_LED,
     E_BOARD,
     *WIRING_LAYERS,
+)
+# Point symbols and the panel on the wiring sheet in grey (2026-12-10): the cables are its subject
+WIRING_TINTS = tuple(
+    (spec.name, SYMBOL_GREY) for spec in (E_SOCKET, E_SWITCH, E_LIGHT, E_DATA, E_LED, E_BOARD)
 )
 # Mounting: the wiring sheet plus fixing strokes on the lines
 # Plumbing: walls, openings, pipes, fixtures, risers, obstacles; no electrical
@@ -346,6 +351,7 @@ def draw_stages(
                     ),
                     legends=legend_columns(wiring_legend_rows(elec, plan.language)),
                     notes=notes("wiring"),
+                    tints=WIRING_TINTS,
                 )
             )
         board = panel_spec(plan, elec)
@@ -499,8 +505,11 @@ def electrical_elevations_spec(
     notes: list[Panel] = [notes_panel([tr("elev_notes", lang)], width=ELEV_NOTES_W)]
     if wiring is not None:
         notes += _mounting_panels(wiring, elec, lang)
+    looks = run_looks(wiring.runs, group_families(elec)) if wiring is not None else {}
+    classes = line_classes(plan, elec)
+    layers = {r.id: cable_layer(r, classes) for r in wiring.runs} if wiring is not None else {}
     return _elevations_spec(
-        plan, walls, group_colors(elec), notes, ceilings, "tab_elevations", "elevations_image"
+        plan, walls, notes, ceilings, "tab_elevations", "elevations_image", looks, layers
     )
 
 
@@ -511,26 +520,29 @@ def plumbing_elevations_spec(plan: Plan, walls: Sequence[WallElevation]) -> Shee
         return None
     notes = [notes_panel([tr("elev_notes_plumbing", plan.language)], width=ELEV_NOTES_W)]
     return _elevations_spec(
-        plan, walls, {}, notes, {}, "tab_plumbing_elevations", "plumbing_elevations_image"
+        plan, walls, notes, {}, "tab_plumbing_elevations", "plumbing_elevations_image"
     )
 
 
 def _elevations_spec(
     plan: Plan,
     walls: Sequence[WallElevation],
-    colors: Mapping[str, int],
     notes: Sequence[Panel],
     ceilings: Mapping[str, list[Panel]],
     tab: str,
     image: str,
+    looks: Mapping[str, WireLook] | None = None,
+    cable_layers: Mapping[str, str] | None = None,
 ) -> SheetSpec:
-    """Elevations sheets: the notes, then room by room its ceilings and walls, page by page."""
+    """Elevations sheets: the notes, then room by room its ceilings and walls, page by page;
+    looks and cable_layers: the cable lines as on the wiring sheet (wire_style.run_looks,
+    wiring.cable_layer)."""
     scale = sheet_scale()
     blocks: list[Panel] = []
     for room in plan.rooms:
         blocks += ceilings.get(room.id, [])
         blocks += [
-            _panel(elevation_panel(e, scale, plan.language, colors))
+            _panel(elevation_panel(e, scale, plan.language, looks, cable_layers))
             for e in walls
             if e.room == room.id
         ]
@@ -551,13 +563,13 @@ def _ceiling_blocks(
     paths, plane_bundles = lay_out(wiring)
     turns = lane_turns(wiring, paths, conduit)
     spots = fixing_bands(wiring, plane_bundles, conduit)
-    colors = group_colors(elec)
     classes = line_classes(plan, elec)
     cable_layers = {r.id: cable_layer(r, classes) for r in wiring.runs}
+    looks = run_looks(wiring.runs, group_families(elec))
     out: dict[str, list[Panel]] = {}
     for view in ceiling_views(plan, contours, elec, wiring):
         block = ceiling_panel(
-            view, wiring, paths, turns, colors, cable_layers, spots, sheet_scale(), lang
+            view, wiring, paths, turns, cable_layers, looks, spots, sheet_scale(), lang
         )
         out.setdefault(view.room, []).append(_panel(block))
     return out

@@ -1,7 +1,8 @@
 """Fixing spots (mounting.py, decisions 2026-11-11, 2026-11-12 and 2026-11-17): along each
 straight stretch `offset` from its ends and evenly between, no closer than the step of the
-surface; a bundle is fixed in one line, a clip per conduit or a pad per bare cable; the counts by
-estimate item and surface, as drawn, and the estimate with the reserve.
+surface; a bundle is fixed in one line, a clip per conduit or a pad per bare cable — on the
+plan routes a pad per stack of up to three flat cables (decision 2026-12-14, bundles.STACK_MAX);
+the counts by estimate item and surface, as drawn, and the estimate with the reserve.
 """
 
 from __future__ import annotations
@@ -12,14 +13,15 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from floorplan_engine.electrical.bundles import Bundle, bundles, segments
+from floorplan_engine.electrical.bundles import Bundle
 from floorplan_engine.electrical.mounting_conduits import (
     AXIS_TOL_MM,
     conduit_diameter,
-    conduits,
-    pair_diameter,
-    shared_pairs,
+    conduit_of,
+    plan_in_conduit,
+    shared_drops,
     source_conduits,
+    wiring_lanes,
 )
 from floorplan_engine.electrical.mounting_norms import PRACTICE, MountingNorms, Surface
 from floorplan_engine.electrical.wiring_model import Route, Run, Wiring
@@ -58,7 +60,7 @@ class Fixing:
     in_conduit: bool
     piece: int | None
     at: float
-    pair: bool = False  # on the conduit of a chain pair (shared_pairs): a clip of pair_diameter
+    pair: bool = False  # on the conduit of a chain drop several cables share (shared_drops)
 
 
 def fixing_spans(run: Run, conduit: Conduit) -> list[tuple[bool, Surface, float]]:
@@ -85,7 +87,7 @@ def run_fixings(
     pair: bool = False,
 ) -> list[Fixing]:
     """Fixings of a line: along each piece of the plan route, then along each rise. A chain pair
-    in one conduit (shared_pairs) is fixed once: the line going out (inside) has none on its
+    in one conduit (shared_drops) is fixed once: the line going out (inside) has none on its
     first rise, the clips of the line coming in hold both (pair)."""
     out: list[Fixing] = []
     (plan_in, plane, _), (start_in, wall, start), (end_in, _, end) = fixing_spans(run, conduit)
@@ -112,9 +114,11 @@ def run_fixings(
 class PlanFixing:
     """A fixing spot on the ceiling or the floor (decision 2026-11-12): one line across the
     bundle — the conduit clips of the cables snap together by their groove, the pads stand side
-    by side — so a bundle is fixed at one spot with one clip or pad per line. at is the spot on
-    the bundle axis, along the line direction; runs are the line ids held there. A slanted piece
-    (routing.any_angle) is not bundled: one line, axis None."""
+    by side — so a bundle is fixed at one spot with one clip per conduit and one pad per stack of
+    bare flat cables (decision 2026-12-14: up to three lie one on another on a pad, a cable that
+    may not stack has a pad of its own). at is the spot on the bundle axis, along the line
+    direction; runs are the line ids held there, stacks the ids by pad (bare cable). A slanted
+    piece (routing.any_angle) is not bundled: one line, axis None."""
 
     route: Route
     at: Vec
@@ -123,9 +127,10 @@ class PlanFixing:
     axis: str | None = None  # "h" / "v": the bundle line; fixed is its coordinate across
     fixed: float = 0.0
     first: bool = True  # the first spot of its bundle piece: the number of fixings is signed here
-    # Fixings at the spot by estimate item: a pad per bare cable, a clip per conduit (lines that
-    # share a conduit have one, conduits)
+    # Fixings at the spot by estimate item: a pad per stack of bare cable, a clip per conduit
+    # (lines that share a conduit have one)
     keys: tuple[str, ...] = ()
+    stacks: tuple[tuple[str, ...], ...] = ()  # bare cable: the line ids on each pad
 
 
 def plan_fixings(
@@ -136,32 +141,34 @@ def plan_fixings(
     between, no closer together than the step of the surface (in conduit or bare: on the floor
     always in conduit, on the ceiling as chosen); the same along a slanted piece. A spot holds
     the lines of the bundle piece it falls on: a cable joining or leaving the bundle does not
-    start a new row of fixings (decision 2026-11-17: they crowded at every branch). In conduit
-    the lines of a piece share conduits (conduits): a clip per conduit, by its diameter."""
+    start a new row of fixings (decision 2026-11-17: they crowded at every branch). A fixing
+    per lane (mounting_conduits.wiring_lanes): in conduit a clip by its diameter (the lines of a
+    lane share it), bare a pad per stack (decision 2026-12-14)."""
     out: list[PlanFixing] = []
-    for route in ("ceiling", "floor"):
-        idx = [k for k, r in enumerate(wiring.runs) if r.route == route]
+    routes: tuple[Route, ...] = ("ceiling", "floor")
+    for route in routes:
         surface: Surface = "floor" if route == "floor" else "ceiling"
-        in_conduit = route == "floor" or conduit in ("ceiling", "walls")
+        in_conduit = plan_in_conduit(route, conduit)
         step = norms.step(surface, in_conduit)
-        for stretch in stretches(bundles(segments([wiring.runs[k].path for k in idx]), {})):
+        plane = wiring_lanes(wiring, route, conduit)
+        for stretch in stretches(plane.bundles({})):
             lo, hi = stretch[0].lo, stretch[-1].hi
             last: Bundle | None = None
             for t in spots(hi - lo, step, norms.offset):
                 pos = lo + t
                 b = next((b for b in stretch if pos <= b.hi + AXIS_TOL_MM), stretch[-1])
-                lines = [wiring.runs[idx[j]] for j in b.runs]
-                keys = (
-                    tuple(f"{CLIP}.{d}" for d, _ in conduits(lines))
-                    if in_conduit
-                    else (PAD,) * len(lines)
-                )
+                lanes = [[wiring.runs[k] for k in lane] for lane in b.stacks]
+                pads = () if in_conduit else tuple(tuple(r.id for r in lane) for lane in lanes)
+                marks = [[r.mark for r in lane] for lane in lanes]
+                keys = tuple(f"{CLIP}.{conduit_of(m)}" if in_conduit else PAD for m in marks)
                 along = Vec(1.0, 0.0) if b.axis == "h" else Vec(0.0, 1.0)
                 at = Vec(pos, b.fixed) if b.axis == "h" else Vec(b.fixed, pos)
-                ids = tuple(r.id for r in lines)
-                out.append(PlanFixing(route, at, along, ids, b.axis, b.fixed, b != last, keys))
+                ids = tuple(wiring.runs[k].id for k in b.runs)
+                out.append(
+                    PlanFixing(route, at, along, ids, b.axis, b.fixed, b != last, keys, pads)
+                )
                 last = b
-        for k in idx:
+        for k in plane.runs:
             r = wiring.runs[k]
             for a, c in itertools.pairwise(r.path):
                 d = c - a
@@ -170,8 +177,9 @@ def plan_fixings(
                 length = d.length()
                 u = d * (1 / length)
                 key = fixing_key(r, in_conduit)
+                pads = () if in_conduit else ((r.id,),)
                 out += [
-                    PlanFixing(route, a + u * t, u, (r.id,), keys=(key,))
+                    PlanFixing(route, a + u * t, u, (r.id,), keys=(key,), stacks=pads)
                     for t in spots(length, step, norms.offset)
                 ]
     return out
@@ -202,9 +210,9 @@ def fixing_counts(
     wiring: Wiring, conduit: Conduit, norms: MountingNorms = PRACTICE
 ) -> Counter[tuple[str, Surface]]:
     """Fixings by (estimate item, surface), as drawn, without the reserve: on the plan routes a
-    pad per bare cable or a clip per conduit at each bundle spot (plan_fixings), on the rises
-    along each rise; a chain pair in one conduit by its clips of pair_diameter; the rise from the
-    panel or the cabinet in conduit by the conduits its lines share (source_conduits)."""
+    pad per stack of bare cable or a clip per conduit at each bundle spot (plan_fixings), on the
+    rises along each rise; a chain pair in one conduit by the clips of that conduit; the rise
+    from the panel or the cabinet in conduit by the conduits its lines share (source_conduits)."""
     count: Counter[tuple[str, Surface]] = Counter()
     for spot in plan_fixings(wiring, conduit, norms):
         surface: Surface = "floor" if spot.route == "floor" else "ceiling"
@@ -215,15 +223,16 @@ def fixing_counts(
         from_source.update(piece.runs)
         n = len(spots(piece.length, norms.step("wall", True), norms.offset))
         count[(f"{CLIP}.{piece.diameter}", "wall")] += n
-    pairs = shared_pairs(wiring)
+    drops = shared_drops(wiring)
     for r in wiring.runs:
-        out = pairs.get(r.id)
+        going = drops.get(r.id, ())
         inside = r.id in wiring.shared_rises or r.id in from_source
-        for f in run_fixings(r, conduit, norms, inside=inside, pair=out is not None):
+        for f in run_fixings(r, conduit, norms, inside=inside, pair=bool(going)):
             if f.piece is not None:
                 continue  # the plan part: by bundle spots above
-            paired = f"{CLIP}.{pair_diameter(r.mark, out.mark)}" if f.pair and out else None
-            count[(paired or fixing_key(r, f.in_conduit), f.surface)] += 1
+            together = f"{CLIP}.{conduit_of([r.mark, *(g.mark for g in going)])}"
+            key = together if f.pair else fixing_key(r, f.in_conduit)
+            count[(key, f.surface)] += 1
     return count
 
 

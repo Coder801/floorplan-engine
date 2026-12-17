@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -32,7 +33,11 @@ class Studio(Base):
     owner (`personal`, one project). The access boundary is the studio."""
 
     __tablename__ = "studio"
-    __table_args__ = (CheckConstraint("plan IN ('free', 'pro')", name="studio_plan"),)
+    # At most one core studio (decision 2026-12-05)
+    __table_args__ = (
+        CheckConstraint("plan IN ('free', 'pro')", name="studio_plan"),
+        Index("uq_studio_one_core", "core", unique=True, postgresql_where=text("core")),
+    )
     # plan is not fetched back on insert (RETURNING): rows are written on older schemas in tests
     __mapper_args__ = {"eager_defaults": False}  # noqa: RUF012
     id: Mapped[uuid.UUID] = _id()
@@ -48,6 +53,9 @@ class Studio(Base):
     # Plan of the workspace (decision 2026-12-05, docs/free-plan.md, db/plans.py): free | pro
     # Only a server default: an insert does not name the column (tests write on older schemas)
     plan: Mapped[str] = mapped_column(String(10), server_default="free")
+    # The core studio (the operator's, decision 2026-12-05): its price list is the base layer of
+    # every other studio's and the only one of "Мой ремонт" (access.core_studio, set_core)
+    core: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created()
     profile: Mapped[StudioProfile | None] = relationship(back_populates="studio")
     projects: Mapped[list[Project]] = relationship(back_populates="studio")

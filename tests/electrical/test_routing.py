@@ -75,6 +75,17 @@ def test_low_voltage_route_keeps_apart_from_power_and_crosses_at_right_angle() -
     )
 
 
+def test_low_voltage_route_passes_a_short_stretch_beside_power_rather_than_a_long_detour() -> None:
+    """Decision 2026-12-15: half a metre beside power is cheaper than going round by 4 m."""
+    # two ways from left to right: straight through a narrow neck, or round the block below it
+    area = box(0, 0, 4000, 3400).difference(box(1700, 800, 2300, 2900))
+    power = _v((1650, 3150), (2350, 3150))  # fills the neck above the block
+    router = Router(area, End(Vec(250, 3150), False)).apart_from([power])
+    path = router.route(End(Vec(3750, 3150), False))
+    assert length(path) < 4000
+    assert 0 < beside_mm(path, [power]) <= 1000
+
+
 def test_apart_cells_by_direction() -> None:
     grid = Grid.of(box(0, 0, 2000, 2000))
     along_x, along_y = apart_cells(grid, [_v((250, 1050), (1550, 1050), (1550, 250))])

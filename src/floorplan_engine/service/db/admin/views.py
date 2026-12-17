@@ -102,6 +102,8 @@ def studio_brief(studio: Studio) -> dict[str, Any]:
         "phone": studio.phone,
         "folder": studio_folder(studio),
         "plan": plan_of(studio),  # db/plans.py
+        # the core studio: its price list is the base of every other one (decision 2026-12-05)
+        "core": studio.core,
         "created": _time(studio.created_at),
     }
 
@@ -180,11 +182,17 @@ def studio_detail(session: Session, studio: Studio) -> dict[str, Any]:
 
 
 def _studio_prices(session: Session, studio: Studio) -> dict[str, Any]:
-    """The studio price list as written (read-only): its text and when it was last written."""
+    """The studio price list as written (read-only): its text, when it was last written and the
+    core studio its keys fall back to (None for the core studio itself or without one): the
+    text holds only the studio's own prices."""
     row = session.scalar(select(PriceList).where(PriceList.studio_id == studio.id))
+    core = session.scalar(select(Studio).where(Studio.core))
     return {
         "text": row.text if row is not None else None,
         "updated": _time(row.updated_at) if row is not None else None,
+        "base": None
+        if core is None or core.id == studio.id
+        else {"id": str(core.id), "name": core.name},
     }
 
 

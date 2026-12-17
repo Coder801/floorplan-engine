@@ -12,7 +12,8 @@ from shapely.geometry import LineString
 from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_model import Wiring
-from floorplan_engine.electrical.wiring_routes import BOX_LEAD_MM
+from floorplan_engine.electrical.wiring_routes import BOX_LEAD_MM, _turns_back
+from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Electrical
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan
@@ -22,7 +23,9 @@ from tests.electrical.conftest import (
     base_elec,
     crossings_of,
     edited_wiring,
+    four_sockets,
     two_rooms_with_door,
+    wall_point,
     wiring_of,
 )
 
@@ -54,6 +57,65 @@ def test_box_with_few_cables_takes_them_from_one_side() -> None:
                 # The lead is straight out of the box, at least BOX_LEAD_MM long in all
                 end = r.path[1] if r.source == b.id else r.path[-2]
                 assert (end - b.anchor.node).length() >= BOX_LEAD_MM - 50  # grid snap
+
+
+def _shared_mm(a: tuple[Vec, ...], b: tuple[Vec, ...]) -> float:
+    """Length of the common start of two routes from one box, mm."""
+    out = 0.0
+    for (p, q), (r, s) in zip(itertools.pairwise(a), itertools.pairwise(b), strict=False):
+        if (p - r).length() > 1e-6:
+            break
+        d, e = q - p, s - r
+        if abs(d.x * e.y - d.y * e.x) > 1e-6 or d.x * e.x + d.y * e.y <= 0:
+            break
+        out += min(d.length(), e.length())
+        if (q - s).length() > 1e-6:
+            break
+    return out
+
+
+def test_cables_to_one_wall_leave_the_box_as_one_line() -> None:
+    """Decision 2026-12-14: a box of more than three cables takes the cables to the points of one
+    wall from one side, and they run as one line until each turns off to its point; the cables to
+    other walls leave by their own sides. a2 is abreast of the box along w4 and joins a1."""
+    pts = [
+        wall_point("a1", "socket", "w4", 1000, 300, "QF2"),
+        wall_point("a2", "socket", "w4", 1600, 300, "QF2"),
+        wall_point("b", "socket", "w2", 2000, 300, "QF2"),
+        wall_point("c", "socket", "w3", 1500, 300, "QF2"),
+        wall_point("d", "socket", "w1", 2000, 300, "QF2"),
+    ]
+    elec = Electrical.model_validate(
+        {"board": {"room": "r", "wall": "w1", "offset": 500, "height": 1500}, "points": pts}
+    )
+    w = wiring_of(make_plan(walls=RECT), elec)
+    (box,) = w.boxes
+    assert box.on_ceiling and len([r for r in w.runs if box.id in (r.source, r.target)]) == 6
+    by_target = {r.target: r for r in w.runs}
+    a1, a2 = by_target["a1"].path, by_target["a2"].path
+    # Together down to the wall, apart only by it
+    assert _shared_mm(a1, a2) >= 1000
+    assert all(not _turns_back(r.path) for r in w.runs)
+
+
+def test_points_on_both_sides_of_the_box_along_a_wall_are_two_lines() -> None:
+    """Four sockets on one wall, the box between them: those above it and those below it are two
+    bundles, each out of its own side; no cable goes round to reach its side (no loops)."""
+    plan = make_plan(walls=RECT)
+    w = wiring_of(plan, four_sockets())
+    by_target = {r.target: r.path for r in w.runs}
+    up, down = (by_target["s1"], by_target["s2"]), (by_target["s3"], by_target["s4"])
+    assert _shared_mm(*up) > 0 and _shared_mm(*down) > 0
+    assert (up[0][1] - up[0][0]).y * (down[0][1] - down[0][0]).y < 0  # opposite sides
+    assert all(not _turns_back(r.path) for r in w.runs)
+
+
+def test_turns_back() -> None:
+    v = Vec
+    assert _turns_back([v(0, 0), v(100, 0), v(50, 0)])
+    assert _turns_back([v(0, 0), v(100, 0), v(100, 0), v(50, 0)])  # through a repeated point
+    assert not _turns_back([v(0, 0), v(100, 0), v(100, 100), v(0, 100)])
+    assert not _turns_back([v(0, 0), v(100, 0), v(200, 0)])
 
 
 def test_internet_runs_apart_from_power() -> None:
@@ -192,3 +254,38 @@ def test_economy_routes_shorter_at_any_angle() -> None:
         for p, q in itertools.pairwise(r.path[1:-1]):
             if abs(p.x - q.x) > 1 and abs(p.y - q.y) > 1:
                 assert inner.covers(LineString([p.as_tuple(), q.as_tuple()]))
+
+
+def _light_and_socket(power: float | None = None) -> Wiring:
+    """A light on the ceiling (a chain from the panel: its line goes to the light) and a socket
+    of another group by the same far corner; with power the socket is a heavy appliance."""
+    sock = wall_point("s", "socket", "w2", 3000, 300, "QF2")
+    if power is not None:
+        sock |= {"power": power, "note": "духовка"}
+    pts = [{"id": "l", "room": "r", "type": "downlight", "ceiling": [2600, 3000], "group": "QF1"}]
+    elec = Electrical.model_validate(
+        {
+            "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1500},
+            "points": [*pts, sock],
+            "light_wiring": "chain",
+        }
+    )
+    w: Wiring = wiring_of(make_plan(walls=RECT), elec)
+    return w
+
+
+def _together_mm(w: Wiring) -> float:
+    from floorplan_engine.electrical.bundles import bundles, segments
+
+    return sum(b.length for b in bundles(segments([r.path for r in w.runs]), {}) if len(b.runs) > 1)
+
+
+def test_light_and_socket_lines_lie_together_a_heavy_line_apart() -> None:
+    """Decision 2026-12-14: a line to a light lies along a socket line of another group (one stack
+    on the pads), at equal cost; a line of a group with a heavy load (from HEAVY_W) goes on its
+    own and draws no other cable."""
+    shared = _light_and_socket()
+    assert {r.target for r in shared.runs} == {"l", "s"}
+    assert _together_mm(shared) >= 3000
+    heavy = _light_and_socket(3000)
+    assert _together_mm(heavy) < 500

@@ -3,6 +3,8 @@ prices, editing prices.yaml."""
 
 from __future__ import annotations
 
+import yaml
+
 from floorplan_engine.electrical.price_list import (
     Price,
     PriceList,
@@ -181,3 +183,18 @@ def test_prices_are_read_and_written_to_the_cent() -> None:
         "b": {"price": 0.23},
         "c": "x",
     }
+
+
+def test_edit_price_items_empty_section_stays_a_map() -> None:
+    """Removing the last price leaves `items: {}` (a bare `items:` is null and does not parse);
+    a new price turns it back into a section (decision 2026-12-05: a studio may hold no own
+    prices and take every one from the core list)."""
+    emptied = edit_price_items(
+        "currency: грн\nitems:  # свои цены\n  work.chase: 150\n", {"work.chase": None}
+    )
+    assert emptied == "currency: грн\nitems: {}  # свои цены\n"
+    assert PriceList.model_validate(yaml.safe_load(emptied)).items == {}
+    assert edit_price_items(emptied, {"socket_box": 20}) == (
+        "currency: грн\nitems:  # свои цены\n  socket_box: 20\n"
+    )
+    assert edit_price_items("items:\n", {}) == "items: {}\n"

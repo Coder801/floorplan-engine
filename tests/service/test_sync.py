@@ -487,3 +487,65 @@ def test_intake_pull_push_publish_commands(
     with make_sessions(pg)() as db:
         row = acc.project_by_slug(db, slug)
         assert row is not None and row.intake_status == "ready"
+
+
+CORE_PRICES = (
+    "# главная\ncurrency: грн\nsplice: crimp\nitems:\n  work.chase: 150\n  socket_box: 20\n"
+)
+
+
+def test_core_prices_under_every_other_studio(db: Session, tmp_path: Path) -> None:
+    """Decision 2026-12-05: the core studio's list is the bottom price layer of every other studio
+    and the only one of "Мой ремонт": a database build and a pulled folder price the same; the
+    core studio itself gets no base file; a key removed from a studio list falls back to it."""
+    from floorplan_engine.pipeline import load_price_layers
+    from floorplan_engine.service import project_store as ps
+
+    store = LocalObjectStore(tmp_path / "store")
+    core = sync.ensure_owner(db, "core@example.com")
+    assert core.core and acc.core_studio(db) is core
+    sync.put_price_list(db, {"studio_id": core.id}, CORE_PRICES)
+    firm = _studio(db)
+    assert sync.ensure_owner(db, "owner@example.com") is firm and not firm.core  # one core only
+    sync.put_price_list(db, {"studio_id": firm.id}, STUDIO_PRICES)
+    client = acc.oauth_login(db, "google", "f", "flat@example.com", True, "Flat")
+    personal = acc.set_account_type(db, client, "client")
+    assert personal.kind == "personal"
+    project = sync.push(db, store, _folder(tmp_path), personal, build=False).project
+
+    with ps.workdir(db, store, project) as folder:
+        assert not (folder.parent / "prices.yaml").exists()
+        merged, issues = load_price_layers(folder)
+        assert issues == [] and merged is not None
+        assert merged.items == {"work.chase": 150, "socket_box": 20} and merged.splice == "crimp"
+    assert sync.pull_studio(db, firm, tmp_path / "firm") == ["prices.core.yaml", "prices.yaml"]
+    (tmp_path / "firm" / "kv").mkdir()
+    merged, _ = load_price_layers(tmp_path / "firm" / "kv")
+    assert merged is not None and merged.items == {"work.chase": 321, "socket_box": 20}
+    sync.put_price_list(db, {"studio_id": firm.id}, "items: {}\n")  # back to the core prices
+    sync.pull_studio(db, firm, tmp_path / "firm")
+    merged, _ = load_price_layers(tmp_path / "firm" / "kv")
+    assert merged is not None and merged.items["work.chase"] == 150
+    assert sync.pull_studio(db, core, tmp_path / "firm") == ["prices.yaml"]
+    assert not (tmp_path / "firm" / "prices.core.yaml").exists()  # a stale base is removed
+
+
+def test_access_core_command(pg: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`access core` shows the core studio; with --owner it makes that owner's firm the core one;
+    "Мой ремонт" is refused."""
+    monkeypatch.setenv("DATABASE_URL", conftest.test_database_url())
+    from floorplan_engine.service.db.session import make_sessions
+
+    with make_sessions(pg)() as db:
+        _studio(db)
+        flat = acc.oauth_login(db, "google", "f", "flat@example.com", True, "Flat")
+        acc.set_account_type(db, flat, "client")
+        db.commit()
+    runner = CliRunner()
+    shown = runner.invoke(app, ["access", "core"])
+    assert shown.exit_code == 0 and "Главной студии нет" in shown.output
+    made = runner.invoke(app, ["access", "core", "--owner", "owner@example.com"])
+    assert made.exit_code == 0 and "Главная студия — «Искра»" in made.output
+    refused = runner.invoke(app, ["access", "core", "--owner", "flat@example.com"])
+    assert refused.exit_code == 1 and "только студия" in refused.output
+    assert "«Искра»" in runner.invoke(app, ["access", "core"]).output

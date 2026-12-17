@@ -305,7 +305,36 @@ def test_fetch_unpacks_into_the_mirror(tmp_path: Path, monkeypatch: pytest.Monke
     server.fetch(["projects/a/sources/f/plan (1).pdf"], tmp_path)
     assert (tmp_path / "projects/a/sources/f/plan (1).pdf").read_bytes() == b"pdf"
     listing = base64.b64encode(b"projects/a/sources/f/plan (1).pdf\n").decode("ascii")
-    assert listing in scripts[0] and 'tar -C "$SHTROBA_OBJECTS"' in scripts[0]
+    assert listing in scripts[0] and 'from="$SHTROBA_OBJECTS"' in scripts[0]
+
+
+def _sh(script: str, objects: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    """Run a container script in a real shell; floorplan-engine only prints its arguments."""
+    tool = tmp_path / "bin" / "floorplan-engine"
+    tool.parent.mkdir(exist_ok=True)
+    tool.write_text('#!/bin/sh\necho "7 called $1 $2"\n', encoding="utf-8")
+    tool.chmod(0o755)
+    env = {"PATH": f"{tool.parent}:/usr/bin:/bin", "SHTROBA_OBJECTS": objects}
+    return subprocess.run(
+        ["sh", "-c", f"set -eu\n{script}"], capture_output=True, text=True, env=env
+    )
+
+
+def test_storage_scripts_know_the_bucket(tmp_path: Path) -> None:
+    """A bucket is read through the CLI, a volume — without it: backup also runs against a server
+    that does not have `objects` yet."""
+    listed = _sh(server.LIST_OBJECTS, "s3://b", tmp_path)
+    assert listed.returncode == 0 and "7 called objects list" in listed.stdout
+    (tmp_path / "volume").mkdir()
+    volume = _sh(server.LIST_OBJECTS, str(tmp_path / "volume"), tmp_path)
+    assert "called" not in volume.stdout
+    checked = _sh(server.CHECK, "s3://b", tmp_path)
+    assert "хранилище: s3://b, файлов: " in checked.stdout and "диск" not in checked.stdout
+
+
+def test_start_does_not_make_a_folder_for_a_bucket() -> None:
+    start = (ROOT / "deploy" / "start.sh").read_text(encoding="utf-8")
+    assert start.index("s3://*)") < start.index('mkdir -p "$SHTROBA_OBJECTS"')
 
 
 def test_backup_dumps_then_fetches_only_new_files(
@@ -439,3 +468,26 @@ def test_main_studio_prices(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(server, "studio_prices", lambda **kw: seen.update(kw))
     assert server.main(["studio-prices", "--yes"]) == 0
     assert seen == {"yes": True}
+
+
+def test_studio_prices_bring_the_core_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Decision 2026-12-05: the core studio's list comes too (projects/prices.core.yaml), one ssh;
+    a core file the server no longer gives is removed — a stale layer would skew folder builds."""
+    path = _studio(tmp_path, monkeypatch, "items: {}\n")
+    core = path.parent / "prices.core.yaml"
+    calls: list[str] = []
+
+    def remote(script: str, capture: bool = False) -> str:
+        calls.append(script)
+        own, base = (base64.b64encode(t.encode()).decode("ascii") for t in served)
+        nxt = server.FILE_NEXT
+        return f"{server.FILE_START}\n{own}\n{nxt}\n{base}\n{nxt}\n{server.FILE_END}\n"
+
+    monkeypatch.setattr(server, "remote", remote)
+    served = ("items: {}\n", "items:\n  work.chase: 150\n")
+    server.studio_prices(yes=True)
+    assert core.read_text(encoding="utf-8") == "items:\n  work.chase: 150\n"
+    assert len(calls) == 1 and "prices.core.yaml" in calls[0]
+    served = ("items: {}\n", "")
+    server.studio_prices(yes=True)
+    assert not core.exists() and path.read_text(encoding="utf-8") == "items: {}\n"

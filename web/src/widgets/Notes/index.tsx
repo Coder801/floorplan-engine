@@ -58,6 +58,9 @@ export function Notes({ project: p, list, error, onReload, place, titleOf, onSho
   // Closed and resolved ones show only when asked (the pins as well); the open card stays
   const shown = noteOrder(filterNotes(list.notes, filter, place).filter((n) => closed || noteLive(n) || n.id === open));
   const waiting = list.waiting_for_you;
+  // "Waiting for you" tells rows apart: only when the live ones shown hold both kinds (as in Threads)
+  const live = shown.filter(noteLive);
+  const marked = live.some((n) => n.waiting_for_you) && live.some((n) => !n.waiting_for_you);
   const toggle = (id: string) => view.set({ noteOpen: open === id ? null : id });
 
   return (
@@ -81,7 +84,7 @@ export function Notes({ project: p, list, error, onReload, place, titleOf, onSho
       </div>
       {!shown.length && <Text tone="muted" className={css.empty}>{t(list.notes.length ? "notes.emptyFilter" : "notes.empty")}</Text>}
       {shown.map((n) => (
-        <Row key={n.id} note={n} title={titleOf(n.anchor.key)} gone={gone(n)} open={open === n.id} onToggle={() => toggle(n.id)}>
+        <Row key={n.id} note={n} title={titleOf(n.anchor.key)} gone={gone(n)} marked={marked} open={open === n.id} onToggle={() => toggle(n.id)}>
           <ThreadCard projectKey={p.id} summary={n} can={p.can} api={api}
                       extra={(
                         <div className={css.extra}>
@@ -97,8 +100,8 @@ export function Notes({ project: p, list, error, onReload, place, titleOf, onSho
   );
 }
 
-function Row({ note: n, title, gone, open, onToggle, children }: {
-  note: Note; title: string; gone: boolean; open: boolean; onToggle: () => void; children: React.ReactNode;
+function Row({ note: n, title, gone, marked, open, onToggle, children }: {
+  note: Note; title: string; gone: boolean; marked: boolean; open: boolean; onToggle: () => void; children: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const last = lastWords(n);
@@ -110,7 +113,7 @@ function Row({ note: n, title, gone, open, onToggle, children }: {
           <span className={css.what}>{title}</span>
           <span className={css.marks}>
             {n.state !== "open" && <span className={cx(css.word, css[n.state])}>{t(`notes.state.${n.state}`)}</span>}
-            {n.waiting_for_you && <Tag tone="accent">{t("notes.waitingYou")}</Tag>}
+            {n.waiting_for_you && marked && <Tag tone="accent">{t("notes.waitingYou")}</Tag>}
           </span>
           <span className={css.where}>
             {[label("stage", n.anchor.sheet), t(`notes.audience.${n.audience}`), gone && t("notes.gone")].filter(Boolean).join(" · ")}

@@ -10,11 +10,15 @@ line or box id. scripts/check_rules.py runs it on the projects.
 - hole: a ceiling route past a door or opening lower than the ceiling has the Hole of that
   passage; a route across a drillable wall has a "wall:…" Hole near the crossing;
 - box: a box square touches no foreign line of its plane, as drawn (box_spots.passing_lines);
+- wet: no box inside a wet room that has a door (or a passage) into a dry room (decision
+  2026-12-11, wet_rooms.wet_exits): its boxes stand outside by that door; a box left inside
+  because the wall by the door is taken shows here too, to be looked at;
 - apart: internet and TV keep APART from power lines of their plane and cross them at right
   angles; only at right angles (path "right": on the shortest path the build does not keep them
   apart, wiring_routes.apart), not within PANEL_FREE of the panel or the low-voltage cabinet
   (decision 2026-11-18; CALM_MM with the grid cell) and not within END_FREE_MM of the line's own
-  ends (the approach to a point among power drops);
+  ends (the approach to a point among power drops); up to APART_TOL of a line beside power in
+  all is allowed (decision 2026-12-15);
 - chase: a drop to a wall point is vertical, from the route plane (ceiling or floor) to the
   point height, with the rise of the line exactly that plus the turn beside an opening, and
   does not cross an opening of its wall (detours.py), nor does the turn.
@@ -38,7 +42,13 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.box_spots import passing_lines
 from floorplan_engine.electrical.chases import pass_wall, passages
-from floorplan_engine.electrical.detours import opening_heights
+from floorplan_engine.electrical.detours import (
+    drop_heights,
+    light_hit,
+    opening_heights,
+    turn_mm,
+    wall_lights,
+)
 from floorplan_engine.electrical.route_bands import (
     WALL_DRILL_MAX,
     crossings,
@@ -47,16 +57,19 @@ from floorplan_engine.electrical.route_bands import (
 )
 from floorplan_engine.electrical.route_grid import APART, STEP
 from floorplan_engine.electrical.route_search import PANEL_FREE, WALL_HOLE_SHARE
+from floorplan_engine.electrical.wet_rooms import wet_exits
 from floorplan_engine.electrical.wiring_context import rise_from
 from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Contour, RoomGeometry, Vec, room_geometries
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
 
-Rule = Literal["wall", "hole", "box", "apart", "chase"]
-RULES: tuple[Rule, ...] = ("wall", "hole", "box", "apart", "chase")
+Rule = Literal["wall", "hole", "box", "wet", "apart", "chase"]
+RULES: tuple[Rule, ...] = ("wall", "hole", "box", "wet", "apart", "chase")
 
 WALL_TOL = 1.0  # mm of a route outside the passable area that still counts as touching a wall
-APART_TOL = 1.0  # mm of a low-voltage line beside power that still counts as touching
+# mm of a low-voltage line beside power, in all, that is not a violation (decision 2026-12-15): the
+# search takes a short stretch beside power rather than a long detour (route_grid.APART_COST)
+APART_TOL = 150.0
 ANGLE_TOL = 1.0  # degrees from 90° at a low-voltage / power crossing
 # The search keeps apart by grid cells (route_search.apart_cells): a cell whose centre is within
 # PANEL_FREE of the panel is calm, so the calm zone reaches half a cell diagonal farther
@@ -83,6 +96,7 @@ def wiring_violations(
         *wall_violations(geoms, wiring),
         *hole_violations(geoms, wiring),
         *box_violations(wiring),
+        *wet_violations(geoms, wiring),
         *apart_violations(wiring, elec.shortest_path),
         *chase_violations(geoms, elec.points, wiring),
     ]
@@ -193,6 +207,28 @@ def box_violations(wiring: Wiring) -> list[Violation]:
     ]
 
 
+def wet_violations(geoms: Sequence[RoomGeometry], wiring: Wiring) -> list[Violation]:
+    """Boxes inside a wet room that has a door into a dry room (wet_rooms.wet_exits)."""
+    by_id = {g.room.id: g for g in geoms}
+    out: list[Violation] = []
+    for b in wiring.boxes:
+        g = by_id.get(b.room)
+        if g is None or not g.room.wet:
+            continue
+        exits = wet_exits(by_id, b.room)
+        if exits:
+            out.append(
+                Violation(
+                    "wet",
+                    b.id,
+                    f"коробка {b.label} ({b.group}) стоит в мокром помещении {b.room}, а у него "
+                    f"есть дверь в {exits[0].room} (стена {exits[0].wall}): коробка — снаружи у "
+                    "двери",
+                )
+            )
+    return out
+
+
 def _comms(r: Run) -> bool:
     return r.circuit == "low" and not r.led
 
@@ -299,22 +335,24 @@ def chase_violations(
     geoms: Sequence[RoomGeometry], points: Sequence[ElectricalPoint], wiring: Wiring
 ) -> list[Violation]:
     """Drops to wall points: from the route plane to the point height (the rise of the line is
-    exactly that plus the turn beside an opening), vertical and clear of the openings of the
-    wall, the turn too."""
+    exactly that plus the turn beside an opening or the 45° entry into a wall light), vertical
+    and clear of the openings of the wall, the turn too, and of the wall lights other than its
+    own point and those on one vertical with it in a chain (decision 2026-12-14, detours.py)."""
     rooms = {g.room.id: g for g in geoms}
     by_id = {p.id: p for p in points}
+    paired = {frozenset((r.source, r.target)) for r in wiring.runs if r.jump_mm > 0}
     ceiling = wiring.ceiling_height
     out: list[Violation] = []
     for r in wiring.runs:
-        for end, rise, at in (
-            (r.target, r.rise_end_mm, r.end_drop),
-            (r.source, r.rise_start_mm, r.start_drop),
+        for end, rise, at, slant in (
+            (r.target, r.rise_end_mm, r.end_drop, r.end_slant),
+            (r.source, r.rise_start_mm, r.start_drop, r.start_slant),
         ):
             p = by_id.get(end)
             if rise <= 0 or p is None or p.wall is None or p.offset is None or p.height is None:
                 continue
             x = wiring.entry(p.id, p.offset) if at is None else at
-            turn = 0.0 if at is None else abs(at - p.offset)
+            turn = 0.0 if at is None else turn_mm(at, p.offset, slant)
             need = rise_from(p.height, ceiling, r.route) + turn
             if abs(rise - need) > HEIGHT_TOL:
                 out.append(
@@ -329,7 +367,7 @@ def chase_violations(
             g = rooms.get(p.room)
             if g is None:
                 continue
-            hit = _opening_hit(g, p, x, ceiling, r.route, at is not None)
+            hit = _opening_hit(g, p, x, ceiling, r.route, at is not None and not slant)
             if hit is not None:
                 out.append(
                     Violation(
@@ -339,6 +377,17 @@ def chase_violations(
                         f"проходит через проём {hit}",
                     )
                 )
+            lo, hi = drop_heights(p, ceiling, r.route)
+            for q in wall_lights(p, points):
+                if light_hit(x, lo, hi, q) and frozenset((p.id, q.id)) not in paired:
+                    out.append(
+                        Violation(
+                            "chase",
+                            r.id,
+                            f"линия {r.id}: спуск к {p.id} по стене {p.room}.{p.wall} на "
+                            f"{x:.0f} мм проходит за бра {q.id}",
+                        )
+                    )
     return out
 
 

@@ -5,7 +5,7 @@
 // Sheets with a plan share one drawing (sheet/drawing.ts): switching the tab calls setPage
 // without a new canvas, giving the other sheet's layers and hints at the same zoom and pan.
 
-import { FIT_SHRINK, FOCUS_MS, TIP_GAP, VIEW_PAD } from "@/shared/consts";
+import { FIT_SHRINK, FOCUS_MS, STACK_HOLD_MS, TIP_GAP, VIEW_PAD } from "@/shared/consts";
 import { anchorKey, roundMm, toModel } from "@/shared/notes";
 import { inRings, PageIndex } from "@/shared/page";
 import { notePicking, view } from "@/shared/store";
@@ -16,6 +16,7 @@ import { shiftOf, type Drawing } from "./drawing";
 import { inBox } from "./paint";
 import { pinAt } from "./notes";
 import { Pinch } from "./pinch";
+import { inPlace, isSymbol, nearestMember } from "./stacks";
 import { onView, SheetCanvas } from "./canvas";
 
 const TIP_WIDTH = 320;  // pinned hint (max-width in CSS): room on the right when they overlap
@@ -70,6 +71,7 @@ export class SheetView extends SheetCanvas {
   destroy() {
     for (const f of this.cleanup) f();
     cancelAnimationFrame(this.frame); cancelAnimationFrame(this.fadeFrame); cancelAnimationFrame(this.openFrame);
+    clearTimeout(this.releaseAt);
   }
 
   private layout() {
@@ -276,8 +278,8 @@ export class SheetView extends SheetCanvas {
     const { x, y, mx, my } = this.toSheet(ev);
     const pin = pinAt(this.pins, mx, my, this.scale);
     if (pin) { view.set({ noteOpen: pin }); return; }
-    if (!notePicking()) { this.select(this.objectAt(ev)); return; }
-    const key = this.noteTarget(ev);
+    if (!notePicking()) { this.select(this.memberNear(ev, this.objectAt(ev))); return; }
+    const key = this.memberNear(ev, this.noteTarget(ev));
     const model = this.drawing.base.model;
     if (!key || !model || !this.page.stage) { view.set({ noteDraft: null }); return; }
     view.set({ noteDraft: { key, sheet: this.page.stage, at: { plan: roundMm(toModel(model, [mx, my])) }, x, y } });
@@ -295,13 +297,14 @@ export class SheetView extends SheetCanvas {
     let best: { o: string; area: number } | null = null;
     for (const it of this.items) {
       const key = anchorKey(it.o);
-      if (key !== it.o || !this.shown(it.l) || !this.inView(it) || !inBox(it.box, mx, my, tol)) continue;
-      if (this.stackOf.has(key) && (this.opens.get(this.stackOf.get(key)!.key) ?? 0) < 0.5) continue;
+      const [dx, dy] = this.offsetOf(key);  // a symbol of an open place: where it stands now
+      if (key !== it.o || !this.shown(it.l) || !this.inView(it) || !inBox(it.box, mx - dx, my - dy, tol)) continue;
+      if (this.hiddenIn(key)) continue;
       const area = (it.box[2] - it.box[0] + tol) * (it.box[3] - it.box[1] + tol);
       if (best && area >= best.area) continue;
       ctx.lineWidth = 2 * tol;
-      const px = x * this.dpr, py = y * this.dpr;
-      const hit = area < 25 || (it.k === "f"
+      const px = x * this.dpr - dx * k, py = y * this.dpr - dy * k;
+      const hit = area < 25 || isSymbol(it) || (it.k === "f"
         ? ctx.isPointInPath(it.path, px, py) || ctx.isPointInStroke(it.path, px, py)
         : ctx.isPointInStroke(it.path, px, py));
       if (hit) best = { o: key, area };
@@ -328,13 +331,16 @@ export class SheetView extends SheetCanvas {
     const off = this.filtered();
     for (const it of this.items) {
       if (it.o && off.has(it.o)) continue;
-      if (it.o && this.stackOf.has(it.o) && (this.opens.get(this.stackOf.get(it.o)!.key) ?? 0) < 0.5) continue;
-      if (!this.shown(it.l) || !this.inView(it) || !this.index.interactive(it.o) || !inBox(it.box, mx, my, tol)) continue;
+      if (this.hiddenIn(it.o)) continue;
+      const [dx, dy] = this.offsetOf(it.o);  // a symbol of an open place: where it stands now
+      if (!this.shown(it.l) || !this.inView(it) || !this.index.interactive(it.o) || !inBox(it.box, mx - dx, my - dy, tol)) continue;
       const area = (it.box[2] - it.box[0] + tol) * (it.box[3] - it.box[1] + tol);
       if (best && area >= best.area) continue;
       ctx.lineWidth = 2 * tol;
-      const px = x * this.dpr, py = y * this.dpr;
-      const hit = area < 25 || (it.k === "f"
+      const px = x * this.dpr - dx * k, py = y * this.dpr - dy * k;
+      // A point symbol is hit anywhere in its box: the circle of a switch is hollow, and its middle
+      // was a hole where the pointer found nothing
+      const hit = area < 25 || isSymbol(it) || (it.k === "f"
         ? ctx.isPointInPath(it.path, px, py) || ctx.isPointInStroke(it.path, px, py)
         : ctx.isPointInStroke(it.path, px, py));
       if (hit) best = { o: it.o!, area };
@@ -353,7 +359,9 @@ export class SheetView extends SheetCanvas {
       const { mx, my } = this.toSheet(ev);
       const pin = pinAt(this.pins, mx, my, this.scale);
       this.canvas.style.cursor = pin ? "pointer" : "crosshair";
-      const o = pin ? null : this.noteTarget(ev);
+      // As out of the mode: the pointer holds an open place, its gaps lead to its symbols
+      const o = pin ? null : this.memberNear(ev, this.noteTarget(ev));
+      this.hold(o, ev);
       if (o !== view.get().hover || view.get().tip) view.set({ hover: o, tip: null });
       return;
     }
@@ -362,9 +370,9 @@ export class SheetView extends SheetCanvas {
       const { mx, my } = this.toSheet(ev);
       const pin = pinAt(this.pins, mx, my, this.scale);
       this.canvas.style.cursor = pin ? "pointer" : "";
-      if (pin) { this.setHover(null); return; }
+      if (pin) { this.hold(null, ev); this.setHover(null); return; }
     }
-    const o = this.objectAt(ev);
+    const o = this.memberNear(ev, this.objectAt(ev));
     this.hold(o, ev);
     this.setHover(o);
     if (!o || view.get().pinned) return;  // a pinned hint stays in place
@@ -372,14 +380,34 @@ export class SheetView extends SheetCanvas {
     view.set({ tip: { key: o, x, y } });
   }
 
-  // The pointer keeps a place open (its label: sockets and switches together) while it is on
-  // its symbols or in the gaps between them
+  // What the pointer points at in the area of an open place (stacks.inPlace): a symbol of the
+  // place under it, or else the nearest of them — not a cable, a wall or nothing in a gap between
+  // them or on the way from their places on the sheet, so the hover goes from one symbol to the
+  // next without going out. Elsewhere: hit, what is under the pointer
+  private memberNear(ev: MouseEvent, hit: string | null): string | null {
+    const { mx, my } = this.toSheet(ev);
+    const st = this.stacks.find((s) => (this.opens.get(s.key) ?? 0) >= 0.5 && inPlace(s, mx, my, 4 / this.scale));
+    if (!st || (hit && st.members.includes(hit))) return hit;
+    const o = nearestMember(st, mx, my);
+    return !this.filtered().has(o) && this.shown(this.layerOf.get(o) ?? "") ? o : hit;
+  }
+
+  // The pointer keeps a place open (all its symbols together) while it is on its symbols or
+  // label, or anywhere in its area, closed or laid out apart (stacks.inPlace); out of it the
+  // place closes after STACK_HOLD_MS, so a pointer slipping off an edge does not snap it shut
+  private releaseAt = 0;
+
   private hold(o: string | null, ev: MouseEvent | null) {
     let held: string | null = null;
-    if (o) held = this.stacks.find((s) => s.label === o || s.anchor === o || s.rest.includes(o))?.label ?? null;
+    if (o) held = this.stacks.find((s) => s.members.includes(o) || s.labels.includes(o))?.key ?? null;
     if (!held && this.held && ev) {
       const { mx, my } = this.toSheet(ev);
-      if (this.stacks.some((s) => s.label === this.held && inBox(s.box, mx, my, 4 / this.scale))) held = this.held;
+      if (this.stacks.some((s) => s.key === this.held && inPlace(s, mx, my, 4 / this.scale))) held = this.held;
+    }
+    if (held || !this.held) { clearTimeout(this.releaseAt); this.releaseAt = 0; }
+    if (!held && this.held) {
+      if (!this.releaseAt) this.releaseAt = window.setTimeout(() => { this.releaseAt = 0; this.held = null; this.draw(); }, STACK_HOLD_MS);
+      return;
     }
     if (held !== this.held) { this.held = held; this.draw(); }
   }

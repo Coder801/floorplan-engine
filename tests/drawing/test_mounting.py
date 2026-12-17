@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from dataclasses import replace
 
 from floorplan_engine.drawing.mounting import (
     bend_label,
@@ -103,3 +104,44 @@ def test_rounded_cuts_a_radius_the_pieces_cannot_hold() -> None:
     out = rounded(path, {1: 500.0, 2: 500.0})
     assert all(0 <= p.y <= 100 + 1e-9 for p in out)
     assert rounded(path, {}) == path
+
+
+def test_a_stack_turns_with_one_radius() -> None:
+    """Decision 2026-12-14: up to three flat cables lie on one pad one on another, so a stack
+    turns as one cable — one radius; the fourth is the next stack beside, one width farther out.
+    The label of one stack is its radius, of two stacks the inner and the outer one."""
+    corner = [Vec(0, 0), Vec(2000, 0), Vec(2000, 2000)]
+    three = tuple(replace(_line(f"s{k}", corner, "3x1.5"), stack=True) for k in range(3))
+    wiring = Wiring(2700.0, False, (), three)
+    paths, _ = lay_out(wiring)
+    assert len({tuple(p) for p in paths}) == 1  # one lane: drawn as one line
+    turns = lane_turns(wiring, paths, "none")
+    (bend,) = turns.bends
+    assert bend.radii == (70.0,) and bend_label(bend) == "R70"
+    assert set(turns.fillets.values()) == {70.0}
+    four = (*three, replace(_line("s3", corner, "3x2.5"), stack=True))
+    wiring = Wiring(2700.0, False, (), four)
+    paths, _ = lay_out(wiring)
+    (bend,) = bundle_bends(wiring, paths, "none")
+    # s0…s2 a stack, s3 beside it (inner here); the stack goes out by half of each width (13 for
+    # 3×2.5, 11.5 for 3×1.5), not by three widths
+    assert bend.runs[0] == "s3" and set(bend.runs[1:]) == {"s0", "s1", "s2"}
+    assert bend.radii == (70.0, 70.0 + (13.0 + 11.5) / 2) and bend_label(bend) == "R70–82"
+
+
+def test_a_shared_conduit_turns_as_one_line() -> None:
+    """Decision 2026-12-15: three cables in a Ø32 are one lane with the radius of the conduit; a
+    heavy line goes beside it in its own, by the conduit diameters."""
+    corner = [Vec(0, 0), Vec(2000, 0), Vec(2000, 2000)]
+    three = tuple(_line(f"s{k}", corner) for k in range(3))
+    wiring = Wiring(2700.0, False, (), three, conduit="ceiling")
+    paths, _ = lay_out(wiring)
+    assert len({tuple(p) for p in paths}) == 1
+    (bend,) = lane_turns(wiring, paths, "ceiling").bends
+    assert bend.radii == (130.0,) and bend_label(bend) == "R130"
+    heavy = replace(_line("h", corner), heavy=True)
+    wiring = Wiring(2700.0, False, (), (*three, heavy), conduit="ceiling")
+    paths, _ = lay_out(wiring)
+    (bend,) = bundle_bends(wiring, paths, "ceiling")
+    assert len(bend.runs) == 4 and len(bend.radii) == 2  # conduits Ø32 and Ø20
+    assert bend.runs[0] == "h" and bend.radii == (90.0, 130.0)  # 90 + 26 is less than its own 130

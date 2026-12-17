@@ -27,21 +27,9 @@ describe("ZoomRail", () => {
     expect(screen.getByRole("button", { name: "Увеличить" })).toBeDisabled();
   });
 
-  it("the slider says the step and moves by the keyboard", async () => {
-    const user = userEvent.setup();
-    const onStep = vi.fn();
-    render(<ZoomRail zoom={zoom(1)} onStep={onStep} onFit={() => {}} fitLabel="Весь лист" />);
-    const slider = screen.getByRole("slider");
-    expect(slider).toHaveAttribute("aria-valuenow", "1");
-    expect(slider).toHaveAttribute("aria-valuetext", "150%");
-    slider.focus();
-    await user.keyboard("{ArrowUp}");
-    expect(onStep).toHaveBeenLastCalledWith(2);
-    await user.keyboard("{ArrowLeft}");
-    expect(onStep).toHaveBeenLastCalledWith(0);
-    await user.keyboard("{End}");
-    expect(onStep).toHaveBeenLastCalledWith(LAST_STEP);
-    await user.keyboard("{Home}");
-    expect(onStep).toHaveBeenLastCalledWith(0);
+  it("has no scale of steps: only the buttons", () => {
+    render(<ZoomRail zoom={zoom(1)} onStep={() => {}} onFit={() => {}} fitLabel="Весь лист" />);
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(3);
   });
 });

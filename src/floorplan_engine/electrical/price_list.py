@@ -23,6 +23,9 @@ from floorplan_engine.model.money import cents, line_total
 from floorplan_engine.model.schema import StrictModel
 
 PRICES_FILE = "prices.yaml"  # the project price list lives in the project folder, next to room.yaml
+# The core studio's list next to a studio's prices.yaml: the bottom price layer of every other
+# studio (decision 2026-12-05, pipeline/prices.price_files); written by the service, not by hand
+CORE_PRICES_FILE = "prices.core.yaml"
 
 
 class Price(StrictModel):
@@ -170,7 +173,8 @@ def cents_items(items: dict[str, Any]) -> dict[str, Any]:
     return {k: one(v) for k, v in items.items()}
 
 
-ITEMS_LINE = re.compile(r"^items:\s*(#.*)?$")
+# The items header: `items:` or an empty `items: {}`, a comment may follow
+ITEMS_LINE = re.compile(r"^items:\s*(?P<empty>\{\s*\}\s*)?(?P<comment>#.*)?$")
 
 
 def _money(value: float) -> str:
@@ -183,7 +187,9 @@ def _money(value: float) -> str:
 def edit_price_items(text: str, items: dict[str, float | None]) -> str:
     """Prices in the prices.yaml text, line by line, keeping comments: `key: 30  # …` → the new
     number, `key: { price: 30, name: … }` — only price; None removes the key's line; a missing
-    key — a new line at the end of the items section. No items section — it is appended."""
+    key — a new line at the end of the items section. No items section — it is appended. A
+    section left without prices becomes `items: {}` (a bare `items:` is null, not a map), one that
+    gets them back — `items:` again."""
     lines = text.splitlines()
     head = next((i for i, line in enumerate(lines) if ITEMS_LINE.match(line)), None)
     if head is None:
@@ -217,6 +223,15 @@ def edit_price_items(text: str, items: dict[str, float | None]) -> str:
             comment = re.search(r"\s+#.*$", rest)
             rest = _money(value) + (comment.group() if comment else "")
         lines[at] = f"{indent}{key}: {rest}"
+    left = any(
+        lines[i].strip() and not lines[i].lstrip().startswith("#") and i not in drop
+        for i in range(head + 1, end)
+    )
+    header = ITEMS_LINE.match(lines[head])
+    assert header is not None
+    if bool(header["empty"]) == bool(left or added):  # the header no longer says what follows
+        tail = f"  {header['comment']}" if header["comment"] else ""
+        lines[head] = ("items:" if left or added else "items: {}") + tail
     out = [line for i, line in enumerate(lines[: last + 1]) if i not in drop]
     out += added
     out += [line for i, line in enumerate(lines[last + 1 :], start=last + 1) if i not in drop]

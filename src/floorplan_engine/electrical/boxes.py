@@ -3,15 +3,18 @@ routing.CLEARANCE from walls (place_ceiling_box); for floor routes, on a wall (s
 at least BOX_CLEARANCE from corners, place_box). Branch reach along the route
 (branch_reach), box size by number of lines (box_size), splitting points into zones
 (split_points, split_weighted), moving a box after an edit in the viewer (moved_anchor). A box
-keeps off the that do not go into it (decision 2026-11-17): the placing functions take `avoid`, the
-lanes of the other lines, and skip spots whose square (box_square) touches them."""
+keeps off the lines that do not go into it (decision 2026-11-17): the placing functions take
+`avoid`, the lanes of the other lines, and skip spots whose square (box_square) touches them. A
+box of a wet room stands outside by its door: on the ceiling of the dry room (decision 2026-12-14,
+place_ceiling_door_box), for a floor route on the wall with the door (decision 2026-12-11,
+place_door_box)."""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
 
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
 
@@ -78,12 +81,23 @@ def anchor_end(a: Anchor) -> End:
 def _box_candidates(g: RoomGeometry, depth: float) -> list[Anchor]:
     out: list[Anchor] = []
     for seg in g.contour.segments:
-        spans = [(o.offset, o.offset + o.width) for o in g.room.openings if o.wall == seg.id]
-        offset = BOX_CLEARANCE
-        while offset <= seg.length - BOX_CLEARANCE:
-            if all(not (a - BOX_CLEARANCE < offset < b + BOX_CLEARANCE) for a, b in spans):
-                out.append(Anchor(seg.point_at(offset), seg.inward, seg.direction, depth))
-            offset += BOX_STEP
+        out += _wall_spots(g, seg, (), depth)
+    return out
+
+
+def _wall_spots(
+    g: RoomGeometry, seg: WallSegment, keep_off: Sequence[tuple[float, float]], depth: float
+) -> list[Anchor]:
+    """Box spots on a wall every BOX_STEP, at least BOX_CLEARANCE from its corners, its openings
+    and the spans keep_off (mm from the wall start)."""
+    spans = [(o.offset, o.offset + o.width) for o in g.room.openings if o.wall == seg.id]
+    spans += keep_off
+    out: list[Anchor] = []
+    offset = BOX_CLEARANCE
+    while offset <= seg.length - BOX_CLEARANCE:
+        if all(not (a - BOX_CLEARANCE < offset < b + BOX_CLEARANCE) for a, b in spans):
+            out.append(Anchor(seg.point_at(offset), seg.inward, seg.direction, depth))
+        offset += BOX_STEP
     return out
 
 
@@ -118,6 +132,78 @@ def place_box(
         if best is None or cost < best[0] - 1e-6:
             best = (cost, cand)
     return None if best is None else best[1]
+
+
+def place_door_box(
+    g: RoomGeometry,
+    seg: WallSegment,
+    door: tuple[float, float],
+    reach: float,
+    taken: Sequence[Vec],
+    avoid: BaseGeometry | None = None,
+) -> tuple[int, float, Anchor] | None:
+    """Box beside the door span on wall seg (mm from the wall start), at most reach from the
+    door edge along the walls, at least BOX_CLEARANCE from the door, the other openings and the
+    corners and BOX_SPACING from the boxes taken, not on avoid. The wall with the door first
+    (rank 0), the walls next to it at its corners only if it has no spot (rank 1); on them the
+    spot nearest to the door along the walls (a tie: the wall before the door wall, then nearer
+    to the wall start). Returns the rank, the distance from the door edge and the spot."""
+    segs = g.contour.segments
+    n = len(segs)
+    prev, nxt = segs[(seg.index - 1) % n], segs[(seg.index + 1) % n]
+    walls: list[
+        tuple[int, int, WallSegment, Callable[[float], float], tuple[tuple[float, float], ...]]
+    ]
+    walls = [(0, 0, seg, lambda x: max(door[0] - x, x - door[1]), (door,))]
+    if prev.id != seg.id:  # round the corner at the start of the door wall
+        walls.append((1, 0, prev, lambda x: door[0] + prev.length - x, ()))
+    if nxt.id not in (seg.id, prev.id):  # round the corner at its end
+        walls.append((1, 1, nxt, lambda x: seg.length - door[1] + x, ()))
+    best: tuple[tuple[int, float, int, float], Anchor] | None = None
+    for rank, side, wall, gap_of, keep_off in walls:
+        if best is not None and best[0][0] < rank:
+            break  # the door wall has a spot
+        for cand in _wall_spots(g, wall, keep_off, sheet(BOX_SIZE_MM)):
+            offset = (cand.pos - wall.start).dot(wall.direction)
+            gap = gap_of(offset)
+            if gap > reach or any(_manhattan(cand.node, t) < BOX_SPACING for t in taken):
+                continue
+            if not _clear(cand, avoid):
+                continue
+            key = (rank, gap, side, offset)
+            if best is None or key < best[0]:
+                best = (key, cand)
+    return None if best is None else (best[0][0], best[0][1], best[1])
+
+
+def place_ceiling_door_box(
+    g: RoomGeometry,
+    door: tuple[Vec, Vec],
+    reach: float,
+    targets: Sequence[Vec],
+    taken: Sequence[Vec],
+    avoid: BaseGeometry | None = None,
+) -> tuple[float, Anchor] | None:
+    """Ceiling box of a wet room in the dry room by its door (decision 2026-12-14): a spot on the
+    ceiling of g (at least CLEARANCE from its walls) at most reach from the door span (its ends on
+    the wall of g), BOX_SPACING from the boxes taken, not on avoid; the one nearest to the door,
+    of equal ones the shortest way to the points (targets, Manhattan), then by x and y. Returns
+    the distance from the door and the spot."""
+    a, b = door
+    span = LineString([a.as_tuple(), b.as_tuple()])
+    depth = sheet(BOX_SIZE_MM)
+    best: tuple[tuple[float, float, float, float], Anchor] | None = None
+    for p in Grid.of(room_area(g)).free_points():
+        gap = span.distance(Point(p.x, p.y))
+        if gap > reach or any(_manhattan(p, t) < BOX_SPACING for t in taken):
+            continue
+        cand = Anchor(p, None, None, depth)
+        if not _clear(cand, avoid):
+            continue
+        key = (round(gap, 3), round(sum(_manhattan(p, t) for t in targets), 3), p.x, p.y)
+        if best is None or key < best[0]:
+            best = (key, cand)
+    return None if best is None else (best[0][0], best[1])
 
 
 def box_size(lines: int) -> str:

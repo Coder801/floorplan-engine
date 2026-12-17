@@ -8,14 +8,16 @@
 // checked and its card is closed, the list asks again every POLL_MS; a thread that left checking
 // (resolved — a new model version and a build) makes the page read the project again (onSettled).
 // GET /threads answering 404 — no threads on this server: onUnavailable, the panel goes back to
-// answers.yaml.
+// answers.yaml. General threads (kind general: a message to the studio without a question, GET
+// ?kind=general) are rows too, named «Сообщение от <author>», on the tab of the author's side; their
+// card is the note's (accept — the AI edits, applied, close).
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/cx";
-import { label } from "@/shared/i18n";
+import i18n, { label } from "@/shared/i18n";
 import type { QuestionsMemory } from "@/shared/questions";
-import { audienceOf, firstTab, isLive, lastWords, POLL_MS, tabCounts, threadOrder } from "@/shared/threadList";
+import { audienceOf, firstTab, isLive, lastWords, mergeGeneral, POLL_MS, tabCounts, threadOrder } from "@/shared/threadList";
 import { ThreadError, threadsApi, type Thread, type ThreadList, type ThreadsApi } from "@/shared/threads";
 import type { Audience, Project } from "@/shared/types";
 import { Button } from "@/ui/Button";
@@ -35,12 +37,13 @@ interface Props {
   onUnavailable: () => void;
   onSettled: () => void;
   api?: ThreadsApi;
+  ids?: boolean;                                       // question ids (q1…) for the studio: the engineering interface only
 }
 
 const SEVERITY: Record<string, string | undefined> = { critical: css.critical, major: css.major, minor: css.minor };
 const draftKey = (id: string) => `thread:${id}`;
 
-export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory, onUnavailable, onSettled, api = threadsApi }: Props) {
+export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory, onUnavailable, onSettled, api = threadsApi, ids = true }: Props) {
   const { t } = useTranslation();
   const studio = p.can?.review === true;
   const [found, setFound] = useState<ThreadList | null>(null);
@@ -57,7 +60,10 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
 
   const load = useCallback(async () => {
     try {
-      const list = await api.list(p.id);
+      // The messages to the studio without a question (kind general) join the list; an older
+      // server without them answers 422 — the list is the questions alone
+      const [questions, general] = await Promise.all([api.list(p.id), api.list(p.id, "general").catch(() => null)]);
+      const list = mergeGeneral(questions, general);
       const now = new Set(list.threads.filter((x) => x.state === "checking").map((x) => x.id));
       const ended = [...checking.current].some((id) => !now.has(id));
       checking.current = now;
@@ -96,6 +102,8 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
   const shown = threadOrder(studio ? threads.filter((x) => audienceOf(x) === shownTab) : threads);
   const waiting = found.waiting_for_you;
   const live = shown.filter((x) => isLive(x.state));
+  // "Waiting for you" tells rows apart: only when the list holds both kinds
+  const marked = live.some((x) => x.waiting_for_you) && live.some((x) => !x.waiting_for_you);
   const done = shown.filter((x) => !isLive(x.state));
 
   const open = (id: string) => {
@@ -106,7 +114,7 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
 
   const row = (x: Thread) => {
     return (
-      <Row key={x.id} thread={x} studio={studio} open={openId === x.id} onToggle={() => setOpenId(openId === x.id ? null : x.id)}>
+      <Row key={x.id} thread={x} ids={studio && ids} marked={marked} open={openId === x.id} onToggle={() => setOpenId(openId === x.id ? null : x.id)}>
         <ThreadCard projectKey={p.id} summary={x} can={p.can} extra={x.question ? extraFor(x.question.id) : null} api={api}
                     draft={drafts[draftKey(x.id)] ?? ""} onDraft={(text) => onDraft(draftKey(x.id), text)}
                     onChanged={() => void load()} onOpen={open} />
@@ -158,7 +166,15 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
   );
 }
 
-function Row({ thread: x, studio, open, onToggle, children }: { thread: Thread; studio: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
+interface RowProps { thread: Thread; ids: boolean; marked: boolean; open: boolean; onToggle: () => void; children: ReactNode }
+
+// A general thread has no question: it is named by its author
+function generalTitle(x: Thread): string {
+  const who = x.messages.find((m) => m.author === "user")?.author_label;
+  return who ? i18n.t("threads.generalFrom", { who }) : i18n.t("threads.general");
+}
+
+function Row({ thread: x, ids, marked, open, onToggle, children }: RowProps) {
   const { t } = useTranslation();
   const q = x.question;
   const mine = x.waiting_for_you;
@@ -171,18 +187,18 @@ function Row({ thread: x, studio, open, onToggle, children }: { thread: Thread; 
           <span className={q?.severity ? `sev-${q.severity}` : undefined}>
             {[q?.severity && label("severity", q.severity), q?.stage && label("stage", q.stage)].filter(Boolean).join(" · ")}
             {x.chain > 1 && ` · ${t("threads.chain", { n: x.chain })}`}
-            {studio && q && <span className={cx(css.id, "mono muted")}>{` · ${q.id}`}</span>}
+            {ids && q && <span className={cx(css.id, "mono muted")}>{` · ${q.id}`}</span>}
           </span>
           <span className={css.marks}>
             {x.state !== "open" && <span className={cx(css.word, css[x.state])}>{t(`threads.state.${x.state}`)}</span>}
-            {mine && <Tag tone="accent">{t("threads.waitingYou")}</Tag>}
+            {mine && marked && <Tag tone="accent">{t("threads.waitingYou")}</Tag>}
             {!mine && turn && x.state === "open" && (
               <span className={cx(css.word, "muted")}>{t(turn === "studio" ? "threads.waitingStudio" : "threads.waitingAddressee")}</span>
             )}
           </span>
         </span>
         <span className={css.chevron} aria-hidden="true">{open ? "▴" : "▾"}</span>
-        <span className={cx(css.text, !open && css.clamp)}>{q?.text ?? ""}</span>
+        <span className={cx(css.text, !open && css.clamp)}>{q?.text ?? (x.kind === "general" ? generalTitle(x) : "")}</span>
         {!open && last && <span className={cx(css.summary, css.clamp, "muted")}>{last.text}</span>}
       </button>
       {open && children}

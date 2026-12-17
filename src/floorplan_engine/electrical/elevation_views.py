@@ -57,7 +57,8 @@ class BoxView:
 @dataclass(frozen=True)
 class ChaseView:
     """Chase: vertical at x, from y0 to y1 (y0 < y1), mm; wide means more than two cables. With
-    x1 it is horizontal at height y0 (= y1) from x to x1: the turn past an opening."""
+    x1 it goes from (x, y0) to (x1, y1): horizontal (y0 = y1), the turn past an opening, or at
+    45°, the entry into a wall light (decision 2026-12-14)."""
 
     x: float
     y0: float
@@ -71,7 +72,8 @@ class ChaseView:
 @dataclass(frozen=True)
 class FixingView:
     """Fixing on a cable drop along the wall (mounting.py): spot x, height y, mm; count is how
-    many clips or pads stand there in one line (one per cable of the drop, decision 2026-11-12)."""
+    many clips or pads stand there in one line (one per cable of the drop, decision 2026-11-12;
+    in conduit one per conduit)."""
 
     x: float
     y: float
@@ -82,9 +84,11 @@ class FixingView:
 class CableView:
     """A cable along the wall (decision 2026-11-12): line `run` of `group` at x, from height y0
     to y1, mm — from the route plane (ceiling or floor) down or up to its point, panel or box.
-    With x1 it is horizontal at height y0 (= y1) from x to x1: the turn past an opening, and
-    radius is its bend radius on the cable axis, mm (turn_radii; None for a cable without sizes:
-    low voltage, LED)."""
+    With x1 it goes from (x, y0) to (x1, y1): horizontal (y0 = y1), the turn past an opening,
+    and radius is its bend radius on the cable axis, mm (turn_radii; None for a cable without
+    sizes: low voltage, LED); or at 45°, the entry into a wall light (no radius).
+    lane: the first line of the conduit it shares there (conduit_lanes), empty when alone: the
+    cables of one conduit are drawn as one line (decision 2026-12-15)."""
 
     run: str
     group: str
@@ -93,6 +97,12 @@ class CableView:
     y1: float
     x1: float | None = None
     radius: float | None = None
+    lane: str = ""
+
+    @property
+    def line(self) -> str:
+        """What it is drawn as: its conduit, or itself."""
+        return self.lane or self.run
 
 
 @dataclass(frozen=True)

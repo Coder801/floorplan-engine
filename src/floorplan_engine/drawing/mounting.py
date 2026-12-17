@@ -4,6 +4,9 @@ lines the radii of the inner and the outer line are signed, "R70–95" (bundle_r
 line is the reference, each next one a cable width farther out); a single line, its radius,
 "R70". On the ceiling view and on the wiring sheet a turn is drawn round with that radius
 (lane_turns, rounded; decision 2026-11-17): the routes are square, the cable is not bent at 90°.
+A stack of flat cables on one pad (decision 2026-12-14) and the cables of a shared conduit
+(decision 2026-12-15) are one lane (bundles.plane_lanes), so they turn as one: one radius, the
+width of the stack or of the conduit (_lanes, electrical/mounting.lane_size).
 """
 
 from __future__ import annotations
@@ -24,9 +27,11 @@ from floorplan_engine.electrical.mounting import (
     fixing_counts,
     fixing_rows,
     fixing_spans,
+    lane_size,
     surface_titles,
     text,
 )
+from floorplan_engine.electrical.mounting_conduits import plan_in_conduit
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Conduit
@@ -59,8 +64,9 @@ def _direction(v: Vec) -> tuple[float, float]:
 
 @dataclass(frozen=True)
 class Bend:
-    """A bundle turn: the corner in the model, the inside direction, its lines inner first with
-    their radii, mm."""
+    """A bundle turn: the corner in the model, the inside direction, its lines inner first and
+    the radius of each lane, inner first, mm (a stack or a shared conduit is one lane with one
+    radius)."""
 
     at: Vec
     inside: Vec
@@ -122,8 +128,9 @@ def bundle_bends(
     conduit: Conduit,
     norms: MountingNorms = PRACTICE,
 ) -> list[Bend]:
-    """Turns of the plan routes taken by two or more lines with known sizes; the inner one is
-    the one drawn nearest the inside of the corner (paths: lanes, wiring.lay_out)."""
+    """Turns of the plan routes taken by two or more lanes (cables, stacks, conduits) with known
+    sizes; the inner one is the one drawn nearest the inside of the corner (paths: lanes,
+    wiring.lay_out)."""
     return [b for b in lane_turns(wiring, paths, conduit, norms).bends if len(b.radii) > 1]
 
 
@@ -155,9 +162,9 @@ def lane_turns(
         sized = _sized(wiring, paths, corner, inside, members, conduit, norms)
         if not sized:
             continue
-        sizes = [t[2] for t in sized]
-        radii = bundle_radii(sizes)
-        if len(sized) > 1 or _real_turn(wiring, sized[0][3], sized[0][4], radii[0]):
+        taken = _lanes(sized, paths)
+        radii = bundle_radii([_turn_size(wiring, lane, conduit, norms) for lane in taken])
+        if len(taken) > 1 or _real_turn(wiring, sized[0][3], sized[0][4], radii[0]):
             bends.append(Bend(corner, inside, tuple(t[1] for t in sized), tuple(radii)))
         # The reference line: its lane turns at its radius around the centre on the bisector;
         # the other lanes of the turn are drawn around the same centre
@@ -172,6 +179,39 @@ def lane_turns(
             if r > _DIR_TOL:
                 fillets[(k, i)] = r
     return Turns(bends, fillets)
+
+
+_LANE_TOL = 1e-6  # model mm: the cables of one lane are drawn over each other
+
+
+def _lanes(
+    sized: Sequence[tuple[float, str, BendSize, int, int]], paths: Sequence[Sequence[Vec]]
+) -> list[list[tuple[float, str, BendSize, int, int]]]:
+    """The sized lines of a turn by lane, inner first: the lines drawn through one corner — a
+    stack or a shared conduit (bundles.plane_lanes) — are one lane."""
+    out: list[list[tuple[float, str, BendSize, int, int]]] = []
+    for t in sized:
+        at = paths[t[3]][t[4]]
+        lane = next(
+            (ln for ln in out if (paths[ln[0][3]][ln[0][4]] - at).length() <= _LANE_TOL), None
+        )
+        if lane is None:
+            out.append([t])
+        else:
+            lane.append(t)
+    return out
+
+
+def _turn_size(
+    wiring: Wiring,
+    lane: Sequence[tuple[float, str, BendSize, int, int]],
+    conduit: Conduit,
+    norms: MountingNorms,
+) -> BendSize:
+    """How a lane turns: its cables as one (electrical/mounting.lane_size)."""
+    runs = [wiring.runs[t[3]] for t in lane]
+    in_conduit = plan_in_conduit(runs[0].route, conduit)
+    return lane_size([r.mark for r in runs], in_conduit, norms) or lane[0][2]
 
 
 def _real_turn(wiring: Wiring, k: int, i: int, radius: float) -> bool:

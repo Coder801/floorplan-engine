@@ -1,3 +1,55 @@
+## v0.32.0 (2026-12-16)
+
+### Feat
+
+- **storage**: keep project files in a Cloudflare R2 bucket
+
+### Fix
+
+- **viewer**: use default button size for the revision menu
+
+## v0.31.0 (2026-12-15)
+
+### Feat
+
+- **viewer**: draw cables of one conduit as one line in the viewer
+- **viewer**: client assistant chat and general threads in the studio
+- **service,db**: link a question to a point or wall and add general threads
+- **electrical,drawing**: draw a shared conduit as one line
+- **electrical,drawing**: stack up to three flat cables on one pad
+
+### Fix
+
+- **electrical**: take a short stretch beside power instead of a detour
+- **db**: run migration 0017 with the current ORM
+
+## v0.30.0 (2026-12-14)
+
+### Feat
+
+- **viewer**: draw the 45° sconce entry on the elevation canvas
+- **electrical,drawing,viewer**: bend sconce drops at 45° and feed sconces from their switch
+- **electrical**: warn about one frame written with two offsets
+- **viewer**: paint cables, boxes and point symbols in the theme ink
+- **drawing**: draw cable lines in one graphite ink, told by weight
+- **electrical**: put wet-room boxes on the dry room ceiling by the door
+- **electrical**: run cables of a ceiling box to one wall as one line
+- **electrical**: put wet-room boxes outside by the door, add wet check
+- **viewer**: open any place of several symbols on hover
+- **electrical**: lay parallel cables of one circuit side by side
+- **viewer**: declutter the viewer screens
+- **viewer**: add the Storybook showcase and landing screenshots
+- **viewer**: show the core studio price as the base in the price list
+- **deploy**: studio-prices also pulls the core studio's price list
+- **service**: core studio price list is the base of every studio
+- **drawing**: keep point labels off cable lines
+
+### Fix
+
+- **electrical**: do not guess lights named in a plain switch's controls
+- **electrical**: split junction boxes by room zones
+- **drawing**: thicker wall hatch lines at a sparser step
+
 ## v0.29.3 (2026-12-05)
 
 ### Feat

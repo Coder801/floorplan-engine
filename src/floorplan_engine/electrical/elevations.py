@@ -189,6 +189,7 @@ def _cable_item(c: CableView, links: _Links) -> dict[str, Any]:
         "y1": _r(c.y1),
         **({"x1": _r(c.x1)} if c.x1 is not None else {}),
         **({"r": _r(c.radius)} if c.radius is not None else {}),
+        **({"lane": f"wire:{c.lane}"} if c.lane else {}),
         "color": links.color(c.group),
     }
 

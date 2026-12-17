@@ -1,4 +1,4 @@
-// The «Notes» toggle on the options row of a sheet or an elevation (docs/notes-mode.md, «Просмотр»)
+// The «+ Note» toggle (an action, not the header «Notes» drawer) on the options row of a sheet or an elevation (docs/notes-mode.md, «Просмотр»)
 // and its key C: in the mode a click on a point or a wall opens the composer panel (the canvases,
 // engine/sheet and engine/elevation; store.noteMode). Esc first closes the composer (the panel
 // takes it itself, widgets/NoteComposer), then leaves the mode. Typing in a field does not count.
@@ -29,9 +29,9 @@ export function NoteMode({ compact = false }: { compact?: boolean }) {
   }, []);
   return (
     <ButtonGroup>
-      <GroupButton pressed={on} title={t("notes.modeTitle")} aria-keyshortcuts="C" aria-label={compact ? t("notes.mode") : undefined}
+      <GroupButton pressed={on} title={t("notes.modeTitle")} aria-keyshortcuts="C" aria-label={compact ? t("notes.addLabel") : undefined}
                    onClick={() => setNoteMode(!on)}>
-        {compact ? <Icon name="note" /> : t("notes.mode")}
+        {compact ? <Icon name="note" /> : t("notes.add")}
       </GroupButton>
     </ButtonGroup>
   );

@@ -7,9 +7,10 @@ from typing import Any
 
 from floorplan_engine.electrical.colors import (
     FAMILIES,
+    LED_FAMILY,
     LOW_VOLTAGE,
-    family_colors,
     group_colors,
+    line_families,
     rgb,
 )
 from floorplan_engine.electrical.loads import Kind
@@ -62,33 +63,30 @@ def test_family_colours_distinct() -> None:
     assert len(every) == len(set(every))
 
 
-def test_family_colors_only_present_families_and_used_shades() -> None:
+def test_line_families_only_present_kinds_in_family_order() -> None:
     elec = Electrical.model_validate(
         {
             "points": [
-                _pt("l1", "light", "QF1"),
                 _pt("s1", "socket", "QF2"),
+                _pt("l1", "light", "QF1"),
                 _pt("s2", "socket", "QF3"),
             ]
         }
     )
-    sockets = FAMILIES[Kind.SOCKETS]
-    assert family_colors(elec) == {
-        Kind.LIGHT: (rgb(FAMILIES[Kind.LIGHT][0]),),
-        Kind.SOCKETS: (rgb(sockets[0]), rgb(sockets[1])),
-    }
+    assert line_families(elec) == (Kind.LIGHT, Kind.SOCKETS)
+    # a low-voltage point without a group has a line of its own: its kind is in the legend
+    data = {"id": "d1", "room": "r", "type": "data", "wall": "w3", "offset": 900, "height": 300}
+    with_data = Electrical.model_validate({"points": [*elec.model_dump()["points"], data]})
+    assert line_families(with_data) == (Kind.LIGHT, Kind.SOCKETS, LOW_VOLTAGE)
 
 
 def test_led_lines_from_the_panel_get_a_family_of_their_own() -> None:
-    """12 V lines from the LED supplies in the panel: one colour, a legend row of their own."""
-    from floorplan_engine.electrical.colors import LED_FAMILY, LED_LINE, rgb
-
+    """12 V lines from the LED supplies in the panel: a line kind and a legend row of their own."""
     points = [
         {"id": "o1", "room": "r", "wall": "w1", "offset": 500, "height": 1400,
          "type": "led_output", "group": "QF1"},
     ]  # fmt: skip
     room = Electrical.model_validate({"points": points})
     board = Electrical.model_validate({"points": points, "led_supply": "board"})
-    assert LED_FAMILY not in family_colors(room)
-    assert family_colors(board)[LED_FAMILY] == (rgb(LED_LINE),)
-    assert LED_LINE not in {c for shades in FAMILIES.values() for c in shades}
+    assert LED_FAMILY not in line_families(room)
+    assert line_families(board)[-1] == LED_FAMILY

@@ -13,7 +13,7 @@ from shapely.geometry import Point
 from shapely.geometry import box as shapely_box
 
 from floorplan_engine.drawing.ids import object_id
-from floorplan_engine.drawing.layers import BOX_TEXT_MM, W_BOX, W_TEXT, new_document
+from floorplan_engine.drawing.layers import BOX_TEXT_MM, W_BOX, W_TEXT, WIRE_INK, new_document
 from floorplan_engine.drawing.wiring import (
     cable_layer,
     draw_wiring,
@@ -22,7 +22,12 @@ from floorplan_engine.drawing.wiring import (
 )
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
 from floorplan_engine.electrical.bundles import bundles, lanes, offset_path, segments
-from floorplan_engine.electrical.chases import wall_chases, wall_thickness, with_conduit
+from floorplan_engine.electrical.chases import (
+    shared_rises,
+    wall_chases,
+    wall_thickness,
+    with_conduit,
+)
 from floorplan_engine.electrical.estimate import build_estimate
 from floorplan_engine.electrical.frames import POST_PITCH_MM
 from floorplan_engine.electrical.panel_parts import LineClass
@@ -237,7 +242,11 @@ def test_wiring_sheet_box_is_its_square_and_name_only() -> None:
         (back,) = [e for e in own if e.dxftype() == "HATCH"]
         assert back.dxf.true_color == 0xFFFFFF
         (label,) = [e for e in own if e.dxftype() == "TEXT"]
-        assert label.dxf.layer == W_BOX.name  # red, as the square
+        assert label.dxf.layer == W_BOX.name
+        # Graphite (2026-12-10): the outline and the label in the wiring ink, not red
+        (outline,) = [e for e in own if e.dxftype() == "LWPOLYLINE"]
+        assert outline.dxf.true_color == label.dxf.true_color == WIRE_INK
+        assert outline.dxf.lineweight == 35
         assert label.dxf.height == pytest.approx(sheet(BOX_TEXT_MM))
         square = box_square(b.anchor, sheet(BOX_SIZE_MM))
         assert square.contains(Point(label.dxf.align_point.x, label.dxf.align_point.y))
@@ -480,6 +489,10 @@ def test_boxes_in_wet_rooms_marked() -> None:
     data["rooms"][0]["wet"] = True
     w = wiring_of(Plan.model_validate(data), base_elec())
     assert w.boxes and all(b.wet for b in w.boxes)
+    # No door into a dry room: inside (decision 2026-12-11), with a warning for each box
+    notes = dict(w.box_notes)
+    assert set(notes) == {b.id for b in w.boxes}
+    assert all("двери в сухое помещение у него нет" in t and "люк" in t for t in notes.values())
 
 
 def test_lanes_keep_clear_of_walls() -> None:
@@ -692,11 +705,30 @@ def test_loop_shared_conduit_keeps_the_chain_chase_narrow() -> None:
 
 def test_shared_pair_counts_only_in_conduit() -> None:
     pair = Chase("point", "r", "w1", 500.0, 1200.0, 2, ("s1",))
-    assert with_conduit([pair], "none", "shared")[0].pairs == 0  # bare cable: no conduit to share
-    assert with_conduit([pair], "walls", "shared")[0].pairs == 1
+    assert with_conduit([pair], "none", {"s1": 1})[0].pairs == 0  # bare cable: no conduit to share
+    assert with_conduit([pair], "walls", {"s1": 1})[0].pairs == 1
     assert with_conduit([pair], "walls")[0].pairs == 0
     board = Chase("board", "r", "w1", 500.0, 1200.0, 2)
-    assert with_conduit([board], "walls", "shared")[0].pairs == 0  # panel lines are not a chain
+    assert with_conduit([board], "walls", {"s1": 1})[0].pairs == 0  # panel lines are not a chain
+    jump = Chase("point", "r", "w1", 500.0, 600.0, 1, ("s1", "s2"), span=(300.0, 900.0))
+    assert with_conduit([jump], "walls")[0].conduits == 1  # one line between two points
+
+
+def test_chain_drop_conduit_takes_three_and_no_heavy_line() -> None:
+    """Decision 2026-12-15: the cable in and up to two cables out share a conduit, the third goes
+    out in its own; a heavy line shares with none."""
+    way = (Vec(0, 0), Vec(1000, 0))
+    came = Run("in", "QF1", "3x1.5", False, "board", "s1", way, 1000.0, 0.0, 900.0, 0.0)
+    out = [
+        replace(came, id=f"o{k}", source="s1", target=f"t{k}", rise_start_mm=900.0)
+        for k in range(3)
+    ]
+    point = {"id": "s1", "type": "socket", "room": "r", "wall": "w1", "offset": 500, "height": 300}
+    points = [ElectricalPoint.model_validate(point)]
+    assert shared_rises([came, *out], points, "walls", "shared") == {"o0", "o1"}
+    assert shared_rises([came, *out], points, "walls", "separate") == frozenset()
+    heavy = [replace(r, heavy=True) for r in (came, *out)]
+    assert shared_rises(heavy, points, "walls", "shared") == frozenset()
 
 
 def test_a_full_chase_does_not_split_a_chain_pair() -> None:
@@ -805,3 +837,14 @@ def test_split_weighted_by_lines() -> None:
     assert sorted(sorted(z) for z in zones) == [[0, 1], [2, 3]]
     assert split_weighted(pts, [1, 1, 1, 1], 7) == [[0, 1, 2, 3]]
     assert split_weighted(pts[:1], [9], 7) == [[0]]  # too heavy: the caller splits it
+
+
+def test_bare_flat_power_cables_may_stack() -> None:
+    """Decision 2026-12-14: lights and sockets on a bare ceiling may lie in a stack (Run.stack),
+    internet does not; in conduit on the ceiling nothing stacks."""
+    plan = make_plan(RECT, [DOOR])
+    w = wiring_of(plan, base_elec())
+    assert {r.circuit for r in w.runs if r.stack} == {"power"}
+    assert any(r.stack for r in w.runs) and not any(r.stack for r in w.runs if r.target == "d1")
+    piped = wiring_of(plan, base_elec().model_copy(update={"conduit": "ceiling"}))
+    assert not any(r.stack for r in piped.runs)
