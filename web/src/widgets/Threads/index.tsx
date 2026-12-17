@@ -10,15 +10,17 @@
 // GET /threads answering 404 — no threads on this server: onUnavailable, the panel goes back to
 // answers.yaml. General threads (kind general: a message to the studio without a question, GET
 // ?kind=general) are rows too, named «Сообщение от <author>», on the tab of the author's side; their
-// card is the note's (accept — the AI edits, applied, close).
+// card is the note's (accept — the AI edits, applied, close). For the studio the strip also says what
+// the chat assistant has spent this month out of its limit, or that it does not answer now.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/cx";
 import i18n, { label } from "@/shared/i18n";
 import type { QuestionsMemory } from "@/shared/questions";
 import { audienceOf, firstTab, isLive, isMoving, lastWords, mergeGeneral, POLL_MS, tabCounts, threadOrder } from "@/shared/threadList";
-import { ThreadError, threadsApi, type Thread, type ThreadList, type ThreadsApi } from "@/shared/threads";
+import { ThreadError, threadsApi, type AssistantSpend, type Thread, type ThreadList, type ThreadsApi } from "@/shared/threads";
 import type { Audience, Project } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { Tabs } from "@/ui/Tabs";
@@ -149,6 +151,7 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
             ? <span><b>{waiting}</b> {t(studio ? "threads.waitingDecision" : "threads.waitingMine")}</span>
             : <span>{t("threads.waitingNone")}</span>}
         </div>
+        {studio && found.assistant && <div className={css.readOnly}>{spendLine(found.assistant, t, i18n.language)}</div>}
         {!p.can?.answer && !studio && <div className={css.readOnly}>{t("threads.readOnly")}</div>}
         {notice}
         {error && <Text size="small" tone="critical" role="alert">{error}</Text>}
@@ -164,6 +167,14 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
       ) : list}
     </>
   );
+}
+
+// «Ассистент за месяц: 0,25 $ из 1,00 $», or why it does not answer the client now
+function spendLine(a: AssistantSpend, t: TFunction, locale: string): string {
+  if (!a.on) return t("threads.assistantOff");
+  const sum = (value: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" }).format(value);
+  const spent = t("threads.assistantSpent", { spent: sum(a.month_usd), limit: sum(a.limit_usd ?? a.default_usd) });
+  return a.over ? `${spent}. ${t(a.over === "studio" ? "threads.assistantOverStudio" : "threads.assistantOver")}` : spent;
 }
 
 interface RowProps { thread: Thread; ids: boolean; marked: boolean; open: boolean; onToggle: () => void; children: ReactNode }

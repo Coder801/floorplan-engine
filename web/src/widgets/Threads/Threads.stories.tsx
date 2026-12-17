@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import type { QuestionsMemory } from "@/shared/questions";
 import type { Project } from "@/shared/types";
 import { Threads } from ".";
-import { fakeThreadsApi, THREADS } from "./mock";
+import { fakeThreadsApi, listOf, THREADS } from "./mock";
 
 const base: Project = {
   id: "kv42", name: "kv42", title: "Квартира на Садовой", built: 1, stale: false, stages: [], open_questions: 3, preview: false,
@@ -38,6 +38,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Studio: Story = {};
+// The studio's line about the chat assistant: here the limit of the project is used up
+export const AssistantLimit: Story = {
+  args: {
+    api: {
+      ...fakeThreadsApi(),
+      list: async (_key, kind) => kind === "general"
+        ? { threads: [], waiting_for_you: 0, assistant: { on: true, limit_usd: null, default_usd: 1, month_usd: 1.02, over: "project" as const } }
+        : listOf(THREADS),
+    },
+  },
+};
 export const Client: Story = {
   args: {
     project: { ...base, can: { choose_variant: true, answer: true, review: false } },

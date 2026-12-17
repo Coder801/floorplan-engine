@@ -104,6 +104,8 @@ export const uk: Messages = {
     readOnly: "Лише перегляд.", options: "Варіанти відповіді", you: "ви",
     general: "Повідомлення студії", generalFrom: "Повідомлення від {{who}}",
     assistant: "Асистент", thinking: "Асистент відповідає замовнику — прийняти можна після відповіді.",
+    assistantOff: "Асистента вимкнено: замовнику відповідаєте ви", assistantSpent: "Асистент за місяць: {{spent}} з {{limit}}",
+    assistantOver: "Ліміт проєкту вичерпано: замовнику відповідаєте ви", assistantOverStudio: "Ліміт студії вичерпано: замовнику відповідаєте ви",
     // A change request of the chat assistant (widgets/RequestCard)
     request: {
       title: "Заявка замовника", what: "Що", where: "Де", height: "{{n}} мм від підлоги", target: "точка {{id}}",

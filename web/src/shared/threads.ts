@@ -123,6 +123,13 @@ export interface ThreadDetail extends Thread {
 export interface ThreadList {
   threads: Thread[];      // oldest first
   waiting_for_you: number;
+  assistant?: AssistantSpend;  // ?kind=general for the studio, while the chat assistant is on at the server
+}
+
+// The chat assistant of the project for the studio (the client sees none of it): its spend this
+// month in dollars, limit_usd — set by the admin (null — default_usd), over — whose limit of the month is used up
+export interface AssistantSpend {
+  on: boolean; limit_usd: number | null; default_usd: number; month_usd: number; over: "studio" | "project" | null;
 }
 
 // A refusal of the server: 403 — no right, 404 — no such thread (or no threads here), 409 — the

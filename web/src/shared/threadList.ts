@@ -97,5 +97,8 @@ export function acceptedIn(t: Thread | undefined): ThreadMessage | null {
 // the second answer: an older server ignores ?kind and repeats the questions)
 export function mergeGeneral(questions: ThreadList, general: ThreadList | null): ThreadList {
   const own = (general?.threads ?? []).filter((t) => t.kind === "general" && !questions.threads.some((q) => q.id === t.id));
-  return { threads: [...questions.threads, ...own], waiting_for_you: questions.waiting_for_you + own.filter((t) => t.waiting_for_you).length };
+  return {
+    threads: [...questions.threads, ...own], waiting_for_you: questions.waiting_for_you + own.filter((t) => t.waiting_for_you).length,
+    assistant: general?.assistant,
+  };
 }

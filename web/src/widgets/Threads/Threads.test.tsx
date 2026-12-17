@@ -59,6 +59,27 @@ describe("Threads", () => {
     expect(await screen.findByRole("textbox", { name: "Сообщение" })).toBeInTheDocument();
   });
 
+  it("the studio sees the assistant's spend, its used up limit and the switch; the client sees none", async () => {
+    const spend = { on: true, limit_usd: null, default_usd: 1, month_usd: 0.25, over: null };
+    const general = (assistant: object) => ({ [`GET ${T}`]: listOf(THREADS), [`GET ${T}?kind=general`]: { threads: [], waiting_for_you: 0, assistant } });
+    stubApi(general(spend));
+    const first = setup(STUDIO);
+    expect(await screen.findByText(/Ассистент за месяц: 0,25\s\$ из 1,00\s\$$/)).toBeInTheDocument();
+    first.unmount();
+    stubApi(general({ ...spend, over: "studio" }));
+    const second = setup(STUDIO);
+    expect(await screen.findByText(/Лимит студии исчерпан: заказчику отвечаете вы/)).toBeInTheDocument();
+    second.unmount();
+    stubApi(general({ ...spend, on: false }));
+    const third = setup(STUDIO);
+    expect(await screen.findByText("Ассистент выключен: заказчику отвечаете вы")).toBeInTheDocument();
+    third.unmount();
+    stubApi(general(spend));
+    setup(CLIENT);
+    await screen.findByText(/ждут вашего ответа/);
+    expect(screen.queryByText(/Ассистент/)).toBeNull();
+  });
+
   it("question ids only in the engineering interface", async () => {
     stubApi({ [`GET ${T}`]: listOf(THREADS) });
     const { unmount } = setup(STUDIO);
