@@ -17,6 +17,8 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { layerShown } from "@/engine/sheet/drawing";
+import { objectVisible } from "@/engine/sheet/views";
+import { boxLines } from "@/engine/three/boxes";
 import { HEAT_LAYER, heatingFeed } from "@/engine/three/heating";
 import { LINK_LAYER, type LightLink3D } from "@/engine/three/lightLinks";
 import { wallEdges } from "@/engine/three/wallEdges";
@@ -32,7 +34,7 @@ import type { PipeKind, Scene, SceneHeating, ScenePipe, SceneWire, XY } from "@/
 import {
   clampStep, Glide, PinchSteps, stepBelow, WheelSteps, ZOOM_STEPS, zoomLabel, type Zoom,
 } from "@/shared/zoom";
-import { flat, pointGeometry, puck } from "./solids";
+import { flat, pointSolid, puck } from "./solids";
 
 const HOME_DIRECTION = new THREE.Vector3(-1, -1, 1.15);  // isometry: from the south-west, above
 const HOME_TOLERANCE = 0.005;  // the controls settle with inertia: the view is home within this share
@@ -66,6 +68,7 @@ const fallbackLayer = (key: string, w?: SceneWire) =>
     : key.startsWith("board:") ? "E-BOARD" : key.startsWith("riser:") ? "P-RISER"
       : key.startsWith("fixture:") ? "P-FIXT" : null);
 const PIPE_LAYER: Record<PipeKind, string> = { cold: "P-COLD", hot: "P-HOT", sewer: "P-SEWER" };
+const PLASTIC_GLOW = "#383838";  // white plates stay light on the walls away from the light
 const HEAT_TINT_ALPHA = 0.35;  // the heated area over the floor: a warm tint, the floor shows through
 const HEAT_TINT_Z = 2;         // mm above the scene floor (the cable is in the screed at 10)
 
@@ -219,15 +222,18 @@ function World({ scene, index, own, layerOf, links, apiRef, onZoom, onHome }: Pr
     frame: z.area.flatMap((rings) => rings.map((r) => [...r, r[0]].map(([x, y]) => [x, y, HEAT_TINT_Z + 1] as [number, number, number]))),
   })), [scene]);
   const feed = useMemo(() => heatingFeed(scene), [scene]);
+  const lines = useMemo(() => boxLines(scene), [scene]);
   // Points, boxes, panel: on a wall or on the ceiling (shapes — solids.ts)
   const solids = useMemo(() => {
     const out: { key: string; pos: [number, number, number]; color: string; geo: THREE.BufferGeometry;
-                 edges: THREE.EdgesGeometry; group?: string | null; room?: string }[] = [];
+                 edges: THREE.EdgesGeometry; group?: string | null; room?: string; painted: boolean }[] = [];
     const add = (key: string, pos: [number, number, number], color: string, geo: THREE.BufferGeometry,
-                 group?: string | null, room?: string) =>
-      out.push({ key, pos, color, geo, edges: new THREE.EdgesGeometry(geo), group, room });
+                 group?: string | null, room?: string, painted = false) =>
+      // A painted mechanism has round parts: only its sharp edges are outlined
+      out.push({ key, pos, color, geo, edges: new THREE.EdgesGeometry(geo, painted ? 30 : 1), group, room, painted });
     for (const [id, p] of Object.entries(scene.points)) {
-      add(`point:${id}`, p.pos, p.color, pointGeometry(p.type, p.inward), p.group, p.room);
+      const { geo, painted } = pointSolid(p);
+      add(`point:${id}`, p.pos, p.color, geo, p.group, p.room, painted);
     }
     for (const [id, b] of Object.entries(scene.boxes)) {
       add(`box:${id}`, b.pos, "#9a948a", b.inward ? flat(b.inward, 100, 60, 100) : new THREE.BoxGeometry(100, 100, 60),
@@ -305,11 +311,13 @@ function World({ scene, index, own, layerOf, links, apiRef, onZoom, onHome }: Pr
     : s.neighbors && s.neighbors.has(key) ? NEIGHBOR_ALPHA : DIM_ALPHA);
   const handlers = (key: string) => objectEvents(key, index, focus);
   // An object is visible if its layer is visible on this tab; an unknown layer is always visible.
+  // A box also needs one of its lines: the lighting view has no socket boxes, and the other way round.
   // A floor heating controller and its line from the panel are visible with the cold lead too
   const shown = (l: string) => layerShown(own ?? new Set([l]), s.hidden, s.extra, l);
   const visible = (key: string, w?: SceneWire, fallback?: string) => {
     const l = layerOf.get(key) ?? fallback ?? fallbackLayer(key, w);
-    return !l || shown(l) || (feed.has(key) && shown(HEAT_LAYER.lead));
+    const withLines = !key.startsWith("box:") || objectVisible(key, shown, layerOf, lines);
+    return !l || (shown(l) && withLines) || (feed.has(key) && shown(HEAT_LAYER.lead));
   };
 
   return (
@@ -354,7 +362,7 @@ function World({ scene, index, own, layerOf, links, apiRef, onZoom, onHome }: Pr
         ))}
         {solids.filter((o) => (o.key === "board:board" || shown3d(s.filter3d, o.group, o.room)) && visible(o.key)).map((o, i) => (
           <Solid key={`${o.key}#${i}`} k={o.key} pos={o.pos} color={o.color} lit={lit(o.key)} alpha={alpha(o.key)}
-                 handlers={handlers(o.key)} edgeMat={edgeMat} geometry={o.geo} edges={o.edges} />
+                 handlers={handlers(o.key)} edgeMat={edgeMat} geometry={o.geo} edges={o.edges} painted={o.painted} />
         ))}
       </group>
     </>
@@ -487,13 +495,14 @@ function HeatingZone({ z, tint, frame, shown, lit, alpha, handlers }: {
   );
 }
 
-function Solid({ k, pos, color, lit, alpha, handlers, geometry, edges, edgeMat }: {
+function Solid({ k, pos, color, lit, alpha, handlers, geometry, edges, edgeMat, painted }: {
   k: string; pos: [number, number, number]; color: string; lit: boolean; alpha: number;
   handlers: Handlers; geometry: THREE.BufferGeometry; edges: THREE.EdgesGeometry; edgeMat: THREE.Material;
+  painted: boolean;  // the colours are in the geometry
 }) {
   return (
     <mesh position={pos} geometry={geometry} userData={{ key: k }} {...handlers}>
-      <meshLambertMaterial color={color} transparent opacity={alpha} emissive={lit ? palette.hl : "#000000"} />
+      <meshLambertMaterial color={painted ? "#ffffff" : color} vertexColors={painted} transparent opacity={alpha} emissive={lit ? palette.hl : painted ? PLASTIC_GLOW : "#000000"} />
       <lineSegments geometry={edges} material={edgeMat} />
     </mesh>
   );

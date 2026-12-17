@@ -10,14 +10,21 @@ import pytest
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from floorplan_engine.electrical.frames import BOX_HALF_MM
+from floorplan_engine.electrical.frames import BOX_HALF_MM, POST_PITCH_MM
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.epd.scene3d import FLOOR_Z_MM, PITCH_MM, build_scene
 from floorplan_engine.model.geometry import DOOR_TOP_MM, WINDOW_SILL_MM, Vec
 from floorplan_engine.model.schema import Electrical
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan
-from tests.electrical.conftest import DOOR, RECT, base_elec, two_rooms_with_door, vertical_pair
+from tests.electrical.conftest import (
+    DOOR,
+    RECT,
+    base_elec,
+    two_rooms_with_door,
+    vertical_pair,
+    wall_point,
+)
 
 WINDOW = {"wall": "w3", "type": "window", "offset": 1000, "width": 1200}
 
@@ -284,3 +291,27 @@ def test_cables_of_a_shared_conduit_run_as_one_line() -> None:
     )
     assert a == b
     assert abs(heavy - a) == pytest.approx(PITCH_MM)
+
+
+def test_mechanisms_of_one_frame_stand_side_by_side() -> None:
+    plan = make_plan(RECT, [DOOR])
+    _, contours = validate_plan(plan)
+    data = base_elec().model_dump(mode="json", by_alias=True, exclude_none=True)
+    data["points"] += [
+        {**wall_point("k2", "switch", "w3", 1500, 900, "QF1"), "keys": 2},
+        {**wall_point("s9", "socket", "w3", 1500, 900, "QF3"), "count": 2},
+    ]
+    elec = Electrical.model_validate(data)
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
+    points = build_scene(plan, contours, elec, wiring)["points"]
+    posts = points["k2"]["posts"] + points["s9"]["posts"]
+    assert len(points["s9"]["posts"]) == 2
+    for a, b in itertools.pairwise(posts):
+        assert sum(abs(a[i] - b[i]) for i in range(3)) == pytest.approx(POST_PITCH_MM, abs=0.2)
+    middle = [(posts[0][i] + posts[-1][i]) / 2 for i in range(3)]
+    assert middle == pytest.approx(points["k2"]["pos"], abs=0.2)  # the frame is centred on it
+    assert points["k2"]["keys"] == 2
+    assert "keys" not in points["s9"]
+    assert points["s1"]["posts"] == [points["s1"]["pos"]]
+    assert "posts" not in points["l1"]  # a ceiling light has no frame
