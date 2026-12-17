@@ -45,7 +45,15 @@ export interface ProjectBrief {
 export interface Summary {
   studios: number; personal: number; users: number; projects: number; sessions: number;
   clients?: number;  // people on the client side (ClientRow); an old server sends none
+  // The chat assistant's spend over the platform, $; an old server sends none
+  assistant_today_usd?: number; assistant_month_usd?: number;
 }
+
+// The chat assistant's spend per month (service/db/assistant_limits.py): limit_usd — the sum set
+// here, null — the default one
+export interface AssistantSpend { limit_usd: number | null; default_usd: number; month_usd: number }
+// Of a project: on — answers the client by itself; over — whose limit of the month is used up
+export interface ProjectAssistant extends AssistantSpend { on: boolean; over: "studio" | "project" | null }
 
 // A client (GET /api/admin/clients): a person on the client side and how they come to a project.
 // personal — leads their own project in "Мой ремонт", studio — a client of a studio project,
@@ -83,6 +91,7 @@ export interface StudioDetail extends StudioBrief {
   // (organization, stage, signatures — stamp data for the sheets; null — none); an old server sends neither
   prices?: { text: string | null; updated: string | null };
   profile?: StudioProfile | null;
+  assistant?: AssistantSpend;  // an old server sends none
 }
 export interface StudioProfile { organization?: unknown; stage?: unknown; signatures?: unknown }
 
@@ -112,6 +121,7 @@ export interface ProjectDetail extends ProjectBrief {
   codes: CodeRow[];
   invites: InviteRow[];
   support: SupportRow[];
+  assistant?: ProjectAssistant;  // an old server sends none
 }
 
 export interface EventRow {

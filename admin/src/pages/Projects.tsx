@@ -7,6 +7,7 @@ import { href } from "@/shared/route";
 import { CODE_ROLES, PROJECT_ROLES, ROLE, SERVICES, word } from "@/shared/text";
 import type { ProjectDetail } from "@/shared/types";
 import { IssueForm, OneTime, PersonPicker } from "@/components/dialogs";
+import { AssistantLimit } from "@/components/assistant";
 import { Button, Confirm, CopyButton } from "@/components/buttons";
 import { Cols, ErrorLine, Section, Status, Term, W, css, cx, useAction, useLoad } from "@/components/ui";
 
@@ -83,6 +84,21 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
           ))}
         </div>
       </Section>
+
+      {p.assistant && (
+        <Section title="Ассистент в чате">
+          <label className={css.check}>
+            <input type="checkbox" checked={p.assistant.on} disabled={action.busy}
+              onChange={(e) => action.run(() => api.setProjectAssistant(id, e.target.checked, p.assistant?.limit_usd ?? null), update)} />
+            Отвечает заказчику сам
+          </label>
+          <AssistantLimit spend={p.assistant} busy={action.busy}
+            onSave={(limit) => action.run(() => api.setProjectAssistant(id, p.assistant?.on ?? true, limit), update)} />
+          {p.assistant.over && (
+            <div className={css.hint}>{p.assistant.over === "studio" ? "Исчерпан лимит студии" : "Лимит проекта исчерпан"}: до конца месяца сообщения заказчика ждут студию.</div>
+          )}
+        </Section>
+      )}
 
       <Section title={`Участники (${p.members.length})`}
         action={<Button icon="plus" variant="primary" aria-haspopup="dialog" onClick={() => setOpen("member")}>Добавить</Button>}>

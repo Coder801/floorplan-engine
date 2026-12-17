@@ -28,6 +28,21 @@ describe("StudioList", () => {
 });
 
 describe("StudioView", () => {
+  it("sets the chat assistant's limit over all projects", async () => {
+    const user = userEvent.setup();
+    const spend = { limit_usd: null, default_usd: 5, month_usd: 0.001 };
+    const sent = stubApi({
+      [DETAIL]: studioDetail({ assistant: spend }),
+      "PUT /api/admin/studios/s1/assistant": studioDetail({ assistant: { ...spend, limit_usd: 12.5 } }),
+    });
+    render(<StudioView id="s1" onChanged={vi.fn()} />);
+    expect(await screen.findByText(/Потрачено за месяц/)).toHaveTextContent("< $0.01 из $5.00");
+    await user.type(screen.getByRole("spinbutton", { name: "Лимит в месяц, $" }), "12.5");
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(sent.at(-1)).toMatchObject({ method: "PUT", body: { limit_usd: 12.5 } });
+    expect(await screen.findByText("$12.50")).toBeInTheDocument();
+  });
+
   it("a firm changes a member's role at once and tells the list", async () => {
     const user = userEvent.setup();
     const onChanged = vi.fn();

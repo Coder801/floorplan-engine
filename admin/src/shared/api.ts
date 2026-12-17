@@ -39,6 +39,8 @@ export const setStudioRole = (id: string, user: string, role: string) =>
   call<StudioDetail>("PATCH", `${A}/studios/${q(id)}/members/${q(user)}`, { role });
 export const removeStudioMember = (id: string, user: string) =>
   call<StudioDetail>("DELETE", `${A}/studios/${q(id)}/members/${q(user)}`);
+export const setStudioAssistant = (id: string, limit_usd: number | null) =>
+  call<StudioDetail>("PUT", `${A}/studios/${q(id)}/assistant`, { limit_usd });
 export const studioInvite = (id: string, role: string, email: string | null, days: number) =>
   call<{ url: string }>("POST", `${A}/studios/${q(id)}/invites`, { role, email, days });
 
@@ -58,6 +60,8 @@ export const removeProjectMember = (id: string, user: string) =>
   call<ProjectDetail>("DELETE", `${A}/projects/${q(id)}/members/${q(user)}`);
 export const setProjectServices = (id: string, services: string[]) =>
   call<ProjectDetail>("PUT", `${A}/projects/${q(id)}/services`, { services });
+export const setProjectAssistant = (id: string, on: boolean, limit_usd: number | null) =>
+  call<ProjectDetail>("PUT", `${A}/projects/${q(id)}/assistant`, { on, limit_usd });
 export const projectInvite = (id: string, role: string, email: string | null, days: number) =>
   call<{ url: string }>("POST", `${A}/projects/${q(id)}/invites`, { role, email, days });
 export const revokeInvite = (invite: string) => call<{ ok: boolean }>("DELETE", `${A}/invites/${q(invite)}`);

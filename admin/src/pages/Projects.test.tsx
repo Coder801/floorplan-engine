@@ -77,6 +77,27 @@ describe("ProjectView", () => {
     expect(screen.getByRole("checkbox", { name: "Сантехника" })).toBeChecked();
   });
 
+  it("the chat assistant: switched off at once, another limit by the button, an empty field is the default", async () => {
+    const user = userEvent.setup();
+    const on = { on: true, limit_usd: 2, default_usd: 1, month_usd: 0.25, over: null };
+    const sent = stubApi({
+      [DETAIL]: projectDetail({ assistant: on }),
+      "PUT /api/admin/projects/p1/assistant": (b: unknown) => projectDetail({ assistant: { ...on, ...(b as object), over: "studio" } }),
+    });
+    render(<ProjectView id="p1" onChanged={vi.fn()} />);
+    const section = (await screen.findByText(/Потрачено за месяц/));
+    expect(section).toHaveTextContent("$0.25 из $2.00");
+    const save = screen.getByRole("button", { name: "Сохранить" });
+    expect(save).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Отвечает заказчику сам" }));
+    expect(sent.at(-1)).toMatchObject({ method: "PUT", body: { on: false, limit_usd: 2 } });
+    expect(await screen.findByText(/Исчерпан лимит студии/)).toBeInTheDocument();
+    await user.clear(screen.getByRole("spinbutton", { name: "Лимит в месяц, $" }));
+    await user.click(save);
+    expect(sent.at(-1)?.body).toEqual({ on: false, limit_usd: null });
+    expect(await screen.findByText(/Потрачено за месяц/)).toHaveTextContent("из $1.00");
+  });
+
   it("shows a load error and nothing else", async () => {
     stubApi({ [DETAIL]: fail(404, "нет такого проекта") });
     render(<ProjectView id="p1" onChanged={vi.fn()} />);

@@ -49,7 +49,8 @@ export const ACTION: Record<string, string> = {
   admin_block: "заблокирован", admin_unblock: "разблокирован", admin_logout: "сеансы завершены",
   admin_member_add: "добавлен участник", admin_member_role: "роль изменена",
   admin_member_remove: "участник убран", admin_invite_revoke: "приглашение отозвано",
-  admin_project_services: "сервисы проекта изменены", member_term: "срок доступа",
+  admin_project_services: "сервисы проекта изменены",
+  admin_project_assistant: "ассистент проекта изменён", admin_studio_assistant: "лимит ассистента студии изменён", member_term: "срок доступа",
 };
 
 // An event in the log: the action word, with the detail its payload carries (the new term)

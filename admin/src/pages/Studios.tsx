@@ -9,6 +9,7 @@ import { PROFILE_PARTS, profileView } from "@/shared/profile";
 import { BUSINESS, KIND, ROLE, STUDIO_ROLES, word } from "@/shared/text";
 import type { StudioDetail, StudioProfile, StudioRow } from "@/shared/types";
 import { IssueForm, OneTime, PersonPicker } from "@/components/dialogs";
+import { AssistantLimit } from "@/components/assistant";
 import { Button, Confirm } from "@/components/buttons";
 import { Cols, ErrorLine, Section, Status, W, css, cx, useAction, useLoad } from "@/components/ui";
 
@@ -108,6 +109,13 @@ export function StudioView({ id, onChanged }: { id: string; onChanged: () => voi
           ))}
         </tbody></table>
       </Section>
+
+      {s.assistant && (
+        <Section title="Ассистент в чате — все проекты">
+          <AssistantLimit spend={s.assistant} busy={action.busy}
+            onSave={(limit) => action.run(() => api.setStudioAssistant(id, limit), update)} />
+        </Section>
+      )}
 
       {s.prices && (
         <Section title="Прайс" action={s.prices.text !== null && s.prices.updated && <span className={css.muted}>изменён {date(s.prices.updated)}</span>}>

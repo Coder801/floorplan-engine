@@ -43,3 +43,6 @@ export const who = (u: Pick<UserBrief, "name" | "email" | "phone"> | null | unde
 /** How to reach them: the e-mail and/or the phone. */
 export const contact = (u: Pick<UserBrief, "email" | "phone">) =>
   [u.email, u.phone].filter(Boolean).join(" · ") || "—";
+
+/** Dollars of the assistant's spend: "$0.25"; a sum under a cent — "< $0.01". */
+export const usd = (value: number) => (value > 0 && value < 0.01 ? "< $0.01" : `$${value.toFixed(2)}`);
