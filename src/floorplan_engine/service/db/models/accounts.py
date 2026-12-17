@@ -14,6 +14,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -49,6 +50,8 @@ class Studio(Base):
     # The core studio (the operator's, decision 2026-12-05): its price list is the base layer of
     # every other studio's and the only one of "Мой ремонт" (access.core_studio, set_core)
     core: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The chat assistant's spend per month, $: None — the default (db/assistant_limits.py)
+    assistant_usd: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False))
     created_at: Mapped[datetime] = _created()
     profile: Mapped[StudioProfile | None] = relationship(back_populates="studio")
     projects: Mapped[list[Project]] = relationship(back_populates="studio")

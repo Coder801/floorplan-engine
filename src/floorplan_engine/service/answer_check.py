@@ -389,7 +389,7 @@ class AnswerChecks:
                 "Ответ не перенесён: модель не прошла проверку",
                 self.make_backend,
             )
-            outcome = self._ask(db, project, folder, task)
+            outcome = self._ask(db, project, folder, task, thread)
         db.expire_all()  # the sessions keep objects on commit: read what others wrote meanwhile
         thread = db.get(QuestionThread, thread.id) or thread
         if thread.state != "checking":
@@ -445,7 +445,7 @@ class AnswerChecks:
                 "Правка не внесена: модель не прошла проверку",
                 self.make_note_backend,
             )
-            outcome = self._ask(db, project, folder, task)
+            outcome = self._ask(db, project, folder, task, thread)
         db.expire_all()
         thread = db.get(QuestionThread, thread.id) or thread
         if thread.state != "checking":
@@ -488,7 +488,9 @@ class AnswerChecks:
             return
         self._stale[thread.id] = runs  # still checking: the next pass runs it on the new model
 
-    def _ask(self, db: Session, project: Project, folder: Path, task: _Task) -> _Outcome:
+    def _ask(
+        self, db: Session, project: Project, folder: Path, task: _Task, thread: QuestionThread
+    ) -> _Outcome:
         """The model's verdict that passed the core (with the folder's model files), or the
         failure. Usage of every call is committed at once."""
         backend = task.make_backend()
@@ -498,7 +500,7 @@ class AnswerChecks:
         }
         try:
             reply = backend.start(folder, task.prompt)
-            self._usage(db, project, backend, reply)
+            self._usage(db, project, thread, backend, reply)
             for attempt in range(RETRIES + 1):
                 verdict = task.parse(reply.envelope)
                 if not verdict.satisfied:
@@ -511,14 +513,16 @@ class AnswerChecks:
                     shown = "\n".join(f"- {p}" for p in problems[:10])
                     return _Outcome(failure=f"{task.not_applied}\n{shown}")
                 reply = backend.follow_up(folder, ca.retry_prompt(problems))
-                self._usage(db, project, backend, reply)
+                self._usage(db, project, thread, backend, reply)
         except Exception as exc:
             log.warning("%s, %s: %s", task.what.lower(), task.label, exc)
             return _Outcome(failure=f"{task.what} не удалась: {exc}")
         return _Outcome(failure=f"{task.what} не удалась")  # pragma: no cover
 
     @staticmethod
-    def _usage(db: Session, project: Project, backend: Backend, reply: Reply) -> None:
+    def _usage(
+        db: Session, project: Project, thread: QuestionThread, backend: Backend, reply: Reply
+    ) -> None:
         u = reply.usage.priced()
         repo.record_usage(
             db,
@@ -529,5 +533,7 @@ class AnswerChecks:
             u.model,
             u.input_tokens,
             u.output_tokens,
+            kind="check",
+            thread=thread,
         )
         db.commit()

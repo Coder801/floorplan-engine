@@ -29,7 +29,7 @@ from typing import Any
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from floorplan_engine.service.db import threads
 from floorplan_engine.service.db.models import Project
@@ -157,7 +157,9 @@ def _backfill(session: Session) -> int:
     projects: dict[uuid.UUID, Project | None] = {}
     for qid, project_id, created in rows:
         if project_id not in projects:
-            projects[project_id] = session.get(Project, project_id)
+            # Only what the role asks for: the model has columns of later migrations
+            needed = load_only(Project.id, Project.studio_id, raiseload=True)
+            projects[project_id] = session.get(Project, project_id, options=[needed])
         project = projects[project_id]
         answers = conn.execute(
             sa.select(_ANSWER).where(_ANSWER.c.question_id == qid).order_by(_ANSWER.c.number)

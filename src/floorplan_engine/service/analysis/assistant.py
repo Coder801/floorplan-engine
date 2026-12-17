@@ -23,6 +23,7 @@ import yaml
 from floorplan_engine.model.schema.electrical import PointType
 from floorplan_engine.service.analysis.check_answer import Said, who
 from floorplan_engine.service.analysis.llm_backends import (
+    PRICES,
     AnalyzerError,
     ApiBackend,
     Backend,
@@ -39,6 +40,7 @@ GROUP = "group"
 ELEMENTS = (*(t.value for t in PointType), GROUP)
 # What needs an existing element: without a target the location must say which one
 ON_EXISTING = ("remove", "move", "change", "separate_circuit", "connect")
+DEFAULT_EFFORT = "low"  # thinking counts in max_tokens and in the price; the task is simple
 MAX_MESSAGES = 20  # the thread's last messages the model sees (docs/assistant-chat.md, limits)
 MAX_TEXT = 2000  # characters of one message
 MAX_QUANTITY = 20
@@ -445,8 +447,12 @@ def ask(make: Callable[[], Backend], inp: AssistantInput, workdir: Path) -> Outc
     """Ask the model; problems against the project are sent back once. A failed call, a broken
     envelope or a second bad request is not an error for the chat: the message goes to the
     studio without a request (docs/assistant-chat.md, decision 5)."""
-    backend = make()
     outcome = Outcome(request=None)
+    try:
+        backend = make()
+    except Exception as exc:
+        outcome.problem = f"ИИ недоступен: {exc}"
+        return outcome
     prompt = assistant_prompt(inp)
     for attempt in range(2):
         try:
@@ -455,7 +461,9 @@ def ask(make: Callable[[], Backend], inp: AssistantInput, workdir: Path) -> Outc
                 if attempt == 0
                 else backend.follow_up(workdir, prompt)
             )
-        except AnalyzerError as exc:
+        except Exception as exc:  # the SDK's errors too: the chat never waits for a broken call
+            if isinstance(exc, AnalyzerError) and exc.usage is not None:
+                outcome.usage.append(exc.usage)
             outcome.problem = f"ИИ недоступен: {exc}"
             return outcome
         outcome.usage.append(reply.usage)
@@ -473,10 +481,16 @@ def ask(make: Callable[[], Backend], inp: AssistantInput, workdir: Path) -> Outc
 
 
 def make_assistant_backend(
-    kind: str, model: str = DEFAULT_MODEL, effort: str = ""
+    kind: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT
 ) -> Callable[[], Backend]:
     """A new backend per run: claude-code — subscription (development), api — key. No sources,
-    its own rules and schema, a small answer."""
+    its own rules and schema, a small answer. By a key only a model with a known price: the spend
+    limits count dollars (db/assistant_limits.py)."""
+    if kind == "api" and model not in PRICES:
+        raise ValueError(
+            f"нет цены модели {model} в PRICES: лимиты расхода не работают; "
+            f"есть {', '.join(PRICES)}"
+        )
     if kind == "claude-code":
         return lambda: ClaudeCodeBackend(
             model=model,

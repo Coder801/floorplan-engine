@@ -6,6 +6,9 @@ answer as an `analyzer` message — with the change request in meta.request, or 
 is just the next message — its answer supersedes the request. The studio still accepts the thread
 (notes.write_general → accept): the edit by the AI (agent 2) sees the confirmed request.
 
+Before a call the spend limits are checked (db/assistant_limits.py): over a limit the message waits
+for the studio as without the assistant, and the assistant says so once.
+
 Nothing here changes the model. One run per thread at a time on this server (TaskQueue keyed by
 the thread); messages left `pending` by a stop are queued again on start (recover). A message that
 came during a run stays pending and is answered by the next run.
@@ -27,6 +30,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from floorplan_engine.service.analysis import assistant as asst
 from floorplan_engine.service.analysis.check_answer import Said
 from floorplan_engine.service.analysis.llm_backends import Backend
+from floorplan_engine.service.db import assistant_limits as al
 from floorplan_engine.service.db import notes as nt
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db import threads as th
@@ -45,7 +49,9 @@ CONFIRM = "confirm"  # meta.assistant of the client's «Да, верно»
 CONFIRMED_TEXT = "Да, верно."
 LISTENS_TO = "client"  # the side whose general threads the assistant reads
 WORKERS = 1
-BACKEND = "assistant"  # usage.backend of the assistant's calls
+LIMIT = "limit"  # the meta key of «передал студии» because of a limit: which one (al.Limit)
+# A limit of the day says so; one of the month — only that the message is with the studio
+OVER_TODAY = "На сегодня у меня всё — передал студии, ответят здесь."
 
 
 def listens(thread: QuestionThread) -> bool:
@@ -133,6 +139,17 @@ def confirm(
     return th.add_message(session, thread, writer, CONFIRMED_TEXT, {META: CONFIRM})
 
 
+def answered(messages: list[ThreadMessage], upto: datetime) -> None:
+    """The client's messages up to `upto` are dealt with; what they say replaces a request the
+    client has not confirmed."""
+    for m in messages:
+        if is_pending(m) and m.created_at <= upto:
+            m.meta = {**_meta(m), META: DONE}
+        request = request_of(m)
+        if request is not None and request.get("status") == "proposed":
+            _set_request(m, status="superseded")
+
+
 class AssistantReplies:
     """The assistant's queue. make_backend gives a new conversation per run
     (assistant.make_assistant_backend; a fake one in tests); workers=0 runs inside submit."""
@@ -142,8 +159,10 @@ class AssistantReplies:
         sessions: sessionmaker[Session],
         make_backend: Callable[[], Backend],
         workers: int = WORKERS,
+        daily_usd: float = al.PLATFORM_DAY_USD,
     ) -> None:
         self.sessions = sessions
+        self.daily_usd = daily_usd  # the whole server's spend per day
         self.make_backend = make_backend
         self._queue = TaskQueue(self._task, workers)
 
@@ -191,6 +210,13 @@ class AssistantReplies:
             pending = [m for m in messages if is_pending(m)]
             if not pending:
                 return False
+            project = db.get_one(Project, thread.project_id)
+            limit = al.reached(db, project, thread, self.daily_usd)
+            if limit is not None:
+                log.info("ассистент, тред %s: лимит %s", thread_id, limit)
+                self._over(db, thread, messages, limit)
+                db.commit()
+                return True
             version = repo.latest_model(db, thread.project_id)
             files = (
                 {
@@ -214,14 +240,42 @@ class AssistantReplies:
             upto: datetime = pending[-1].created_at
             last_id = pending[-1].id
         # The model thinks outside the transaction
+        used = ""
+
+        def make() -> Backend:
+            nonlocal used
+            backend = self.make_backend()
+            used = backend.name
+            return backend
+
         with tempfile.TemporaryDirectory(prefix="assistant-") as tmp:
-            outcome = asst.ask(self.make_backend, inp, Path(tmp))
+            outcome = asst.ask(make, inp, Path(tmp))
         if outcome.problem:
             log.info("ассистент, тред %s: %s", thread_id, outcome.problem)
-        more = self._write(thread_id, outcome, upto, last_id, inp.brief)
+        more = self._write(thread_id, outcome, upto, last_id, inp.brief, used)
         if more:
             self.submit(thread_id)
         return True
+
+    @staticmethod
+    def _over(
+        db: Session, thread: QuestionThread, messages: list[ThreadMessage], limit: al.Limit
+    ) -> None:
+        """Over a limit: the messages wait for the studio as without the assistant. It says so
+        once, not under every message; switched off for the project it is silent."""
+        pending = [m for m in messages if is_pending(m)]
+        answered(messages, pending[-1].created_at)
+        said = next((m for m in reversed(messages) if m.author == "analyzer"), None)
+        daily = limit in al.DAILY  # a limit of the day is said again on another day
+        if limit == "off" or (
+            said is not None
+            and _meta(said).get(LIMIT) == limit
+            and (not daily or said.created_at >= al.day_start())
+        ):
+            return
+        text = OVER_TODAY if daily else asst.FORWARDED
+        meta = {REPLY_TO: str(pending[-1].id), META: FORWARDED, LIMIT: limit}
+        th.add_message(db, thread, th.ANALYZER, text, meta)
 
     def _write(
         self,
@@ -230,6 +284,7 @@ class AssistantReplies:
         upto: datetime,
         last_id: uuid.UUID,
         brief: asst.ProjectBrief,
+        backend: str,
     ) -> bool:
         """The answer into the thread; True — a newer message came during the run."""
         with self.sessions() as db:
@@ -237,14 +292,7 @@ class AssistantReplies:
             if thread is None:
                 return False
             messages = th.messages(db, thread)
-            for m in messages:
-                if is_pending(m) and m.created_at <= upto:
-                    m.meta = {**_meta(m), META: DONE}
-            # A new answer replaces a request the client has not confirmed
-            for m in messages:
-                request = request_of(m)
-                if request is not None and request.get("status") == "proposed":
-                    _set_request(m, status="superseded")
+            answered(messages, upto)
             meta: dict[str, Any] = {REPLY_TO: str(last_id)}
             if outcome.request is not None:
                 meta[REQUEST] = outcome.request.to_meta(brief)
@@ -258,11 +306,14 @@ class AssistantReplies:
                     db,
                     thread.project_id,
                     project.round if project is not None else 0,
-                    BACKEND,
-                    u.cost_usd or 0.0,
+                    backend,
+                    u.ceiling(),
                     u.model,
                     u.input_tokens,
                     u.output_tokens,
+                    kind=al.KIND,
+                    thread=thread,
+                    by_author=True,
                 )
             more = any(is_pending(m) and m.created_at > upto for m in messages)
             db.commit()

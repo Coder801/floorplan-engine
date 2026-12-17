@@ -14,6 +14,7 @@ from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import COOKIE, Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
 from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import StudioProfile
 from floorplan_engine.service.db.session import make_sessions
 
@@ -242,3 +243,43 @@ def test_studio_detail_shows_prices_and_profile(auth: Auth, tmp_path: Path) -> N
     }
     assert empty["profile"] is None and empty["core"] is False
     assert detail["core"] is True and detail["prices"]["base"] is None
+
+
+def test_assistant_limits_from_admin(auth: Auth, tmp_path: Path) -> None:
+    """The chat assistant (db/assistant_limits.py): the admin switches it off for a project and
+    sets the sum per month of a project and of a studio; null — the default; the spend is shown."""
+    owner = _login(auth, "owner")
+    with auth.db() as db:
+        o = acc.session_user(db, owner)
+        assert o is not None
+        firm = acc.register_firm(db, o, "Искра", "electric")
+        project = acc.create_project_for(db, o, "Кв 1", "kv1")
+        repo.record_usage(db, project.id, 1, "api", 0.125, kind="assistant")
+        repo.record_usage(db, project.id, 1, "api", 3, kind="check")
+        pid, sid = str(project.id), str(firm.id)
+    boss = _client(auth, tmp_path, _login(auth, "boss"))
+    of_project, of_studio = f"/api/admin/projects/{pid}", f"/api/admin/studios/{sid}"
+    assert boss.get(of_project).json()["assistant"] == {
+        "on": True, "limit_usd": None, "default_usd": 1.0, "month_usd": 0.125, "over": None
+    }  # fmt: skip
+    assert boss.get(of_studio).json()["assistant"] == {
+        "limit_usd": None, "default_usd": 5.0, "month_usd": 0.125
+    }  # fmt: skip
+    summary = boss.get("/api/admin/summary").json()
+    assert summary["assistant_today_usd"] == summary["assistant_month_usd"] == 0.125
+
+    r = boss.put(f"{of_project}/assistant", json={"on": False, "limit_usd": 2.5})
+    assert r.status_code == 200
+    assert r.json()["assistant"]["on"] is False and r.json()["assistant"]["limit_usd"] == 2.5
+    r = boss.put(f"{of_studio}/assistant", json={"limit_usd": 0})
+    assert r.json()["assistant"]["limit_usd"] == 0
+    r = boss.put(f"{of_studio}/assistant", json={"limit_usd": None})
+    assert r.json()["assistant"]["limit_usd"] is None
+    for bad in ({"on": True, "limit_usd": -1}, {"on": True}, {"limit_usd": 1}):
+        assert boss.put(f"{of_project}/assistant", json=bad).status_code == 422
+    user = _client(auth, tmp_path, owner)
+    assert user.put(f"{of_studio}/assistant", json={"limit_usd": 9}).status_code == 403
+
+    actions = [e["action"] for e in boss.get("/api/admin/events").json()]
+    assert actions.count("admin_project_assistant") == 1
+    assert actions.count("admin_studio_assistant") == 2

@@ -8,12 +8,14 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -45,6 +47,10 @@ class Project(Base):
     # Enabled services (decision 2026-11-23, db/services.py): keys of services.SERVICES;
     # None — all of them (projects made before the column lose nothing)
     services: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    # The chat assistant (db/assistant_limits.py): answers the client by itself; its spend per
+    # month, $ (None — the default)
+    assistant_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    assistant_usd: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     studio: Mapped[Studio] = relationship(back_populates="projects")

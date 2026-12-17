@@ -22,6 +22,7 @@ from floorplan_engine.service.analysis.llm_backends import AnalyzerError
 from floorplan_engine.service.answer_check import gather_note
 from floorplan_engine.service.api.auth import Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
+from floorplan_engine.service.db import assistant_limits as al
 from floorplan_engine.service.db import threads as th
 from floorplan_engine.service.db.models import QuestionThread, ThreadMessage, Usage
 from floorplan_engine.service.db.session import make_sessions
@@ -115,8 +116,11 @@ def test_a_client_message_gets_a_request(world: World) -> None:
     assert "- r — К" in prompt and "s1: socket (QF2)" in prompt
     assert "Хочу ещё две розетки у окна" in prompt
     with world.auth.db() as db:
-        usage = db.scalars(select(Usage).where(Usage.backend == ac.BACKEND)).all()
+        usage = db.scalars(select(Usage).where(Usage.kind == al.KIND)).all()
         assert len(usage) == 1 and str(usage[0].project_id) == world.pid
+        assert str(usage[0].thread_id) == tid and usage[0].backend == "fake"
+        thread_row = db.get_one(QuestionThread, uuid.UUID(tid))
+        assert usage[0].user_id == thread_row.author_user_id is not None
 
 
 def test_the_client_confirms(world: World) -> None:

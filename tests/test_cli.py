@@ -3,12 +3,16 @@ from __future__ import annotations
 import importlib
 import os
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 import floorplan_engine
+from floorplan_engine import cli
 from floorplan_engine.cli import app
 from floorplan_engine.drawing.symbols import SYMBOLS
 
@@ -138,3 +142,40 @@ def test_trace_writes_the_svg_and_refuses_an_empty_filter(tmp_path: Path) -> Non
     assert (project / "out" / "debug" / "trace-wire_1.svg").is_file()
     result = runner.invoke(app, ["trace", str(project), "--group", "нет"])
     assert result.exit_code == 1 and "Нет линий" in result.output
+
+
+@pytest.mark.parametrize(
+    ("env", "daily"),
+    [({}, 20.0), ({"SHTROBA_ASSISTANT_DAILY_USD": "2.5"}, 2.5)],
+)
+def test_assistant_from_the_environment(
+    env: dict[str, str], daily: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    auth: Any = SimpleNamespace(sessions=None)
+    for name in ("SHTROBA_ASSISTANT", "SHTROBA_ASSISTANT_MODEL", "SHTROBA_ASSISTANT_DAILY_USD"):
+        monkeypatch.delenv(name, raising=False)
+    assert cli._assistant(auth) is None
+    monkeypatch.setenv("SHTROBA_ASSISTANT", "api")
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    replies = cli._assistant(auth)
+    assert replies is not None and replies.daily_usd == daily
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("SHTROBA_ASSISTANT_DAILY_USD", "много"),
+        ("SHTROBA_ASSISTANT_DAILY_USD", "-1"),
+        ("SHTROBA_ASSISTANT_DAILY_USD", "nan"),
+        ("SHTROBA_ASSISTANT_MODEL", "claude-unpriced"),
+    ],
+)
+def test_assistant_does_not_start_without_a_working_limit(
+    name: str, value: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("SHTROBA_ASSISTANT", "api")
+    monkeypatch.setenv(name, value)
+    with pytest.raises(typer.Exit):
+        cli._assistant(SimpleNamespace(sessions=None))  # type: ignore[arg-type]
+    assert value in capsys.readouterr().err

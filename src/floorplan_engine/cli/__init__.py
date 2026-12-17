@@ -160,25 +160,39 @@ def _viewer_app(root: Path) -> FastAPI:
 ASSISTANT_ENV = "SHTROBA_ASSISTANT"  # the chat assistant: claude-code | api; unset — off
 
 
+def _dollars(name: str, default: float) -> float:
+    """A sum in dollars from the environment; unset — the default."""
+    raw = os.environ.get(name, "").strip()
+    try:
+        value = float(raw) if raw else default
+    except ValueError:
+        value = -1.0
+    if not 0 <= value < float("inf"):
+        raise ValueError(f"{name}: нужна сумма в долларах, а не {raw}")
+    return value
+
+
 def _assistant(auth: Auth) -> AssistantReplies | None:
     """The chat assistant's queue (docs/ai-agents.md, agent 1) by SHTROBA_ASSISTANT (claude-code |
-    api; the model — SHTROBA_ASSISTANT_MODEL, Haiku by default); unset — off: the client's
-    messages wait for the studio as before."""
+    api; the model — SHTROBA_ASSISTANT_MODEL, Haiku by default; the spend of the whole server per
+    day — SHTROBA_ASSISTANT_DAILY_USD); unset — off: the client's messages wait for the studio."""
     kind = os.environ.get(ASSISTANT_ENV, "").strip().lower()
     if not kind:
         typer.echo(f"Ассистент в чате выключен: нет {ASSISTANT_ENV}", err=True)
         return None
     from floorplan_engine.service.analysis.assistant import DEFAULT_MODEL, make_assistant_backend
     from floorplan_engine.service.assistant_chat import AssistantReplies
+    from floorplan_engine.service.db.assistant_limits import PLATFORM_DAY_USD
 
     model = os.environ.get(f"{ASSISTANT_ENV}_MODEL") or DEFAULT_MODEL
     try:
         backend = make_assistant_backend(kind, model)
+        daily = _dollars(f"{ASSISTANT_ENV}_DAILY_USD", PLATFORM_DAY_USD)
     except ValueError as exc:
         typer.secho(f"{ASSISTANT_ENV}: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from exc
-    typer.echo(f"Ассистент в чате: {kind}, {model}", err=True)
-    return AssistantReplies(auth.sessions, backend)
+    typer.echo(f"Ассистент в чате: {kind}, {model}, не больше ${daily:g} в сутки", err=True)
+    return AssistantReplies(auth.sessions, backend, daily_usd=daily)
 
 
 def dev_viewer() -> FastAPI:

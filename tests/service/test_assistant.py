@@ -284,6 +284,31 @@ def test_ask_backend_down(brief: a.ProjectBrief, tmp_path: Path) -> None:
     assert outcome.usage == []
 
 
+def test_ask_survives_any_error(brief: a.ProjectBrief, tmp_path: Path) -> None:
+    """Not only AnalyzerError: the SDK raises its own errors, a backend may fail to start."""
+    outcome, _ = _run(brief, [ConnectionError("сети нет")], tmp_path)
+    assert outcome.request is None and "сети нет" in outcome.problem
+
+    def broken() -> FakeBackend:
+        raise RuntimeError("нет пакета")
+
+    inp = a.AssistantInput(brief, [SAID])
+    assert "нет пакета" in a.ask(broken, inp, tmp_path).problem
+
+
+def test_ask_counts_a_paid_refusal(brief: a.ProjectBrief, tmp_path: Path) -> None:
+    spent = Usage(model="claude-haiku-5-5", input_tokens=1000)
+    outcome, _ = _run(brief, [AnalyzerError("отказ", spent)], tmp_path)
+    assert outcome.usage == [spent]
+
+
+def test_a_key_needs_a_priced_model() -> None:
+    """Limits count dollars: a model without a price would be free for them."""
+    with pytest.raises(ValueError, match="нет цены модели claude-new"):
+        a.make_assistant_backend("api", model="claude-new")
+    a.make_assistant_backend("claude-code", model="claude-new")  # the subscription has no price
+
+
 def test_ask_broken_envelope(brief: a.ProjectBrief, tmp_path: Path) -> None:
     outcome, _ = _run(brief, [{"kind": "rewrite"}], tmp_path)
     assert outcome.request is None and "не разобран" in outcome.problem
@@ -296,7 +321,7 @@ def test_backends_take_own_prompt_and_schema() -> None:
         assert backend.system == a.PROMPT  # type: ignore[attr-defined]
         assert backend.schema == a.SCHEMA  # type: ignore[attr-defined]
         assert backend.sources is False  # type: ignore[attr-defined]
-        assert backend.effort == ""  # type: ignore[attr-defined]
+        assert backend.effort == "low"  # type: ignore[attr-defined]
     with pytest.raises(ValueError, match=r"claude-code \| api"):
         a.make_assistant_backend("local")
 

@@ -19,6 +19,7 @@ from floorplan_engine.service.db.models import (
     FactsPage,
     ModelVersion,
     Project,
+    QuestionThread,
     Source,
     Studio,
     Usage,
@@ -178,8 +179,19 @@ def record_usage(
     model: str = "",
     input_tokens: int = 0,
     output_tokens: int = 0,
+    *,
+    kind: str,
+    thread: QuestionThread | None = None,
+    by_author: bool = False,
 ) -> Usage:
+    """A row per LLM call. kind — analyze | check | assistant; thread — the thread it was for;
+    by_author — the call answered the author of the (general) thread: their spend."""
+    author = thread if by_author else None
     usage = Usage(
+        kind=kind,
+        thread_id=thread.id if thread is not None else None,
+        user_id=author.author_user_id if author is not None else None,
+        access_code_id=author.author_code_id if author is not None else None,
         project_id=project_id,
         round=round_no,
         backend=backend,

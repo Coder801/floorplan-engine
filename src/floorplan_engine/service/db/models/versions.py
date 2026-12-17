@@ -354,15 +354,32 @@ class PriceList(Base):
 
 
 class Usage(Base):
-    """LLM usage: what is currently written to the project's usage.jsonl; the basis for billing."""
+    """LLM usage, a row per call: the basis for billing and for the spend limits of the chat
+    assistant (db/assistant_limits.py). kind — what the call was for: analyze | check |
+    assistant; thread, person or access code — whose message it answered."""
 
     __tablename__ = "usage"
+    __table_args__ = (
+        Index("ix_usage_kind_created", "kind", "created_at"),
+        Index("ix_usage_project_created", "project_id", "created_at"),
+    )
     id: Mapped[uuid.UUID] = _id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("project.id", ondelete="CASCADE"))
     round: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(20))  # analyze | check | assistant
+    thread_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("question_thread.id", ondelete="SET NULL")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    access_code_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("access_code.id", ondelete="SET NULL")
+    )
     backend: Mapped[str] = mapped_column(String(20))  # claude-code | api
     model: Mapped[str] = mapped_column(String(60), default="")
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
-    cost_usd: Mapped[float] = mapped_column(Numeric(10, 4, asdecimal=False), default=0)
+    # Six digits: a call of a small model costs less than a hundredth of a cent
+    cost_usd: Mapped[float] = mapped_column(Numeric(12, 6, asdecimal=False), default=0)
     created_at: Mapped[datetime] = _created()

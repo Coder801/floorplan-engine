@@ -104,8 +104,8 @@ def test_model_version_keeps_text_and_parsed_copy(session: Session) -> None:
 
 def test_usage_sums_per_project(session: Session) -> None:
     project = repo.create_project(session, repo.create_studio(session, "С").id, "Кв")
-    repo.record_usage(session, project.id, 1, "api", 1.25, input_tokens=1000)
-    repo.record_usage(session, project.id, 2, "api", 0.5)
+    repo.record_usage(session, project.id, 1, "api", 1.25, input_tokens=1000, kind="check")
+    repo.record_usage(session, project.id, 2, "api", 0.5, kind="check")
     assert repo.project_cost(session, project.id) == pytest.approx(1.75)
 
 

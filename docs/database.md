@@ -75,6 +75,7 @@ erDiagram
     string name "студия или бригада монтажника"
     string kind "новое: studio | personal (хозяин квартиры)"
     bool core "главная студия: её прайс — основа остальных (0026)"
+    numeric assistant_usd "лимит ассистента в месяц, $; null — обычный (0029)"
     timestamp created_at
   }
   MEMBERSHIP {
@@ -142,6 +143,8 @@ erDiagram
     text message
     int round
     jsonb services "включённые сервисы; null — все (0018)"
+    bool assistant_on "ассистент отвечает заказчику сам (0029)"
+    numeric assistant_usd "лимит ассистента в месяц, $; null — обычный (0029)"
     timestamp created_at
     timestamp updated_at
   }
@@ -224,11 +227,16 @@ erDiagram
     uuid id PK
     uuid project_id FK
     int round
+    string kind "analyze | check | assistant (0029)"
+    uuid thread_id FK "тред, ради которого вызов (0029)"
+    uuid user_id FK "кому отвечал ассистент (0029)"
+    uuid access_code_id FK "или код доступа (0029)"
     string backend
     string model
     int input_tokens
     int output_tokens
     numeric cost_usd
+    timestamp created_at
   }
   AUDIT_EVENT {
     uuid id PK "новое"
@@ -639,7 +647,7 @@ erDiagram
 остаётся как записан, смета округляет то, что читает (`PriceList`). Миграция `0023` переводит
 колонку (`round(price::numeric, 2)`) и округляет цены в `items` и `board_kit` на месте; откат —
 обратно в `double precision`, округлённые цены JSON остаются. `usage.cost_usd` — расход LLM в
-долларах, не деньги смет: `numeric(10, 4)`, как был.
+долларах, не деньги смет: `numeric(12, 6)` (миграция `0029`; вызов Haiku стоит сотые доли цента).
 
 Суммы не хранятся: сумма строки — `(fact_qty ?? plan_qty) × price` до копейки, задачи — сумма
 округлённых строк, работы и материалы отдельно (`db/work.py`, `totals`); поэтому перенос строк и объединение задач
@@ -835,7 +843,7 @@ erDiagram
 | `service/db/email_codes.py` | Код на почту: выдать (`issue_code`, частота), проверить (`check_code`, срок, попытки) |
 | `service/db/access_codes.py` | Код доступа к проекту: выдать (`issue_code`), вход (`use_code`), проверка на каждом запросе (`active_code`), список и отзыв (`list_codes`, `revoke_code`) |
 | `service/db/telegram_login.py`, `service/api/telegram.py` | Вход через Telegram: билеты (`issue_ticket`, `bind_chat`, `confirm_phone`, `claim_ticket`, номер — `normalize_phone`); бот — клиент Bot API, разбор обновлений (`handle_update`), вебхук или опрос |
-| `service/db/admin/`, `service/api/admin.py` | Админка платформы: виды (`views.py`: студии с прайсом и профилем, пользователи, клиенты, проекты, журнал) и изменения (`changes.py`: участники, роли, приглашения, коды, поддержка, блокировка, сервисы проекта) по правилам `access`; API `/api/admin/*` — только действующий суперпользователь (иначе 403), нарушение правила — 409 с причиной |
+| `service/db/admin/`, `service/api/admin.py` | Админка платформы: виды (`views.py`: студии с прайсом и профилем, пользователи, клиенты, проекты, журнал) и изменения (`changes.py`: участники, роли, приглашения, коды, поддержка, блокировка, сервисы проекта) по правилам `access`, выключатель и лимиты ассистента; API `/api/admin/*` — только действующий суперпользователь (иначе 403), нарушение правила — 409 с причиной |
 | `service/db/studio_access.py`, `service/api/studio_access.py` | «Команда и доступ» студии (решение 2026-11-28): кто управляет (`manager`: владелец или дизайнер фирмы), сотрудники и их роли, приглашения в студию и в проект со сроком, сроки участников (`set_term`), коды, отзыв; вид экрана (`view`); API `/api/studio/*` — только свои студия и проекты (чужой id — 404), нарушение правила — 409, срок не из 7/30/90 — 422 |
 | `service/api/mail.py` | Письмо с кодом на языке страницы: SMTP или лог (локально) |
 | `service/db/services.py` | Сервисы проекта (решение 2026-11-23): каталог `SERVICES` (`electrical`, `plumbing`, `demolition`), `normalize` — включённые в порядке каталога (`None` — все), `unknown` — ключи не из каталога; задачи плана работ по ним отбирает `work.service_tasks` |
@@ -894,6 +902,18 @@ erDiagram
 выключенных; план работ берёт из черновика только задачи включённых сервисов (решение
 2026-11-25, `work.service_tasks`: домен задачи — ключ сервиса), сборка по-прежнему считает всё; просмотр папок базы не знает и отдаёт весь каталог. API — `docs/service-api.md`,
 «Сервисы проекта».
+
+**Лимиты ассистента** (решение 2026-12-15, миграция `0029`; `docs/assistant-chat.md`): ассистент в
+чате платит за каждый вызов, поэтому до вызова `service/db/assistant_limits.py` складывает
+`usage.cost_usd` строк `kind = assistant` — за сутки по серверу, за месяц по студии и проекту — и
+считает ответы человеку за сутки (сообщения `analyzer` с `meta.reply_to`, без `meta.limit`).
+Отдельных счётчиков нет: сумма всегда сходится с `usage`, индексы — `ix_usage_kind_created`,
+`ix_usage_project_created`. Правка ИИ после «Принять» (`kind = check`) в лимит не входит. Строки до
+`0029` получили `check`: других вызовов тогда в базу не писали. `project.assistant_on` и
+`assistant_usd` у проекта и студии меняет только админ, в журнал. Номер `0028` занят в ветке
+согласования проекта: кто вливается вторым, ставит другую миграцию себе в `down_revision`.
+Миграция `0022` читает у проекта только `id` и `studio_id`, поэтому новые колонки `project` её
+больше не ломают.
 
 **Папки студий** (решение 2026-11-03): у каждой студии свои файлы — проекты, прайс
 `prices.yaml` и профиль `studio.yaml` — в своей папке корня просмотра (`access.studio_folder`,

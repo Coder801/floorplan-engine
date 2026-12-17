@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
+from floorplan_engine.service.db import assistant_limits as al
 from floorplan_engine.service.db.access import aware, now, studio_folder, user_space
 from floorplan_engine.service.db.access_codes import format_code
 from floorplan_engine.service.db.models import (
@@ -117,7 +118,7 @@ def project_brief(project: Project) -> dict[str, Any]:
     }
 
 
-def summary(session: Session) -> dict[str, int]:
+def summary(session: Session) -> dict[str, int | float]:
     """Counts for the admin start page."""
 
     def count(model: type[Any], *where: Any) -> int:
@@ -131,6 +132,9 @@ def summary(session: Session) -> dict[str, int]:
         "projects": count(Project),
         "sessions": count(UserSession, UserSession.expires_at > now()),
         "feedback_new": count(Feedback, Feedback.status == "new"),  # db/feedback.py
+        # The chat assistant's spend over the platform, $ (db/assistant_limits.py)
+        "assistant_today_usd": al.spent(session, al.day_start()),
+        "assistant_month_usd": al.spent(session, al.month_start()),
     }
 
 
@@ -173,6 +177,7 @@ def studio_detail(session: Session, studio: Studio) -> dict[str, Any]:
         "invites": [_invite(session, i) for i in invites],
         "prices": _studio_prices(session, studio),
         "profile": _studio_profile(session, studio),
+        "assistant": al.studio_view(session, studio),
     }
 
 
@@ -354,6 +359,7 @@ def project_detail(session: Session, project: Project) -> dict[str, Any]:
     ).all()
     return {
         **project_brief(project),
+        "assistant": al.project_view(session, project),
         "members": [
             {
                 "user": user_brief(u),

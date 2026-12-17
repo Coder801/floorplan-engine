@@ -196,6 +196,39 @@ def set_services(session: Session, admin: AppUser, project: Project, services: l
     )
 
 
+def set_project_assistant(
+    session: Session, admin: AppUser, project: Project, on: bool, limit_usd: float | None
+) -> None:
+    """The chat assistant of a project: answers by itself or not, and its spend per month
+    (None — the default, db/assistant_limits.py)."""
+    was = {"on": project.assistant_on, "limit_usd": project.assistant_usd}
+    project.assistant_on = on
+    project.assistant_usd = limit_usd
+    session.flush()
+    audit(
+        session,
+        "admin_project_assistant",
+        user=admin,
+        project=project,
+        payload={"on": on, "limit_usd": limit_usd, "was": was},
+    )
+
+
+def set_studio_assistant(
+    session: Session, admin: AppUser, studio: Studio, limit_usd: float | None
+) -> None:
+    """The chat assistant's spend per month over all projects of a studio (None — the default)."""
+    was = studio.assistant_usd
+    studio.assistant_usd = limit_usd
+    session.flush()
+    audit(
+        session,
+        "admin_studio_assistant",
+        user=admin,
+        payload={"studio": str(studio.id), "limit_usd": limit_usd, "was": was},
+    )
+
+
 def revoke_invite(session: Session, admin: AppUser, invite: Invite) -> None:
     if invite.accepted_at is not None:
         raise AccessError("приглашение уже принято — уберите человека из участников")

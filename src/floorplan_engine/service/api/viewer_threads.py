@@ -54,6 +54,7 @@ from floorplan_engine.service.api.viewer_common import (
     side_of,
 )
 from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.db import assistant_limits as al
 from floorplan_engine.service.db import notes as nt
 from floorplan_engine.service.db import questions as qs
 from floorplan_engine.service.db import repositories as repo
@@ -327,7 +328,12 @@ def install_thread_routes(
         commit, or None — the assistant is off or does not listen here."""
         if assistant is None or caller.side != ac.LISTENS_TO or not ac.listens(thread):
             return None
-        newest = th.messages(db, thread)[-1]
+        messages = th.messages(db, thread)
+        newest = messages[-1]
+        if not db.get_one(Project, thread.project_id).assistant_on:
+            # Switched off by the admin: the studio answers by itself, and an old «Верно?» is over
+            ac.answered(messages, newest.created_at)
+            return None
         ac.mark_pending(newest)
         db.flush()
         return thread.id
@@ -389,7 +395,10 @@ def install_thread_routes(
                     out.append(
                         thread_json(db, t, question, wording, caller, LAST_MESSAGES, elements)
                     )
-            return {"threads": out, "waiting_for_you": sum(t["waiting_for_you"] for t in out)}
+            body = {"threads": out, "waiting_for_you": sum(t["waiting_for_you"] for t in out)}
+            if assistant is not None and caller.side == "studio" and kind == nt.GENERAL:
+                body["assistant"] = al.project_view(db, project)
+            return body
 
     @app.post("/api/projects/{key}/threads", status_code=201)
     def general(

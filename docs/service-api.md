@@ -233,6 +233,19 @@ roof; допустимы: electrical, plumbing, demolition», проект не 
 `422`, неизвестный проект — `404`. В журнал — `admin_project_services` с
 `payload: {"services": [...]}` (уже нормализованный список).
 
+### Админка: ассистент в чате
+
+Решение 2026-12-15 (`docs/assistant-chat.md`, «Лимиты расхода»; `service/db/assistant_limits.py`).
+Только действующий суперпользователь. Суммы — в долларах API за календарный месяц (UTC).
+
+| Метод | Путь | Что |
+| --- | --- | --- |
+| GET | `/api/admin/projects/{id}` | `assistant: {"on": true, "limit_usd": null, "default_usd": 1.0, "month_usd": 0.25, "over": null}`: отвечает ли сам, лимит от админа (`null` — обычный, `default_usd`), расход за месяц, чей лимит месяца исчерпан (`studio` \| `project`) |
+| PUT | `/api/admin/projects/{id}/assistant` | тело `{"on": true, "limit_usd": 2.5}` (`limit_usd`: 0…10000 или `null`); ответ — проект. В журнал — `admin_project_assistant` |
+| GET | `/api/admin/studios/{id}` | `assistant: {"limit_usd", "default_usd", "month_usd"}` — по всем проектам студии |
+| PUT | `/api/admin/studios/{id}/assistant` | тело `{"limit_usd": 12}` или `null`; ответ — студия. В журнал — `admin_studio_assistant` |
+| GET | `/api/admin/summary` | `assistant_today_usd`, `assistant_month_usd` — по всей платформе |
+
 ## Просмотр: вопросы и треды (`/api/projects/{key}/threads`)
 
 Решение 2026-11-28, `docs/question-threads.md` (шаг 3). API просмотра в режиме базы
@@ -366,6 +379,11 @@ roof; допустимы: electrical, plumbing, demolition», проект не 
   не смог — текст «Передал студии, ответят здесь.» и `meta.assistant = forwarded`. Новое сообщение
   заказчика заменяет неподтверждённую заявку (`superseded`). Пока ассистент отвечает, студия не
   принимает тред — `409`. Подтверждённую заявку видит правка ИИ после «Принять».
+- **Лимиты ассистента** (`docs/assistant-chat.md`): исчерпан лимит — модель не вызывается, ответ —
+  «передал студии» с `meta.limit` (`person` \| `project` \| `studio` \| `platform`), один раз, а не
+  под каждым сообщением. Ассистент выключен для проекта — сообщение ждёт студию без ответа.
+  Студии `GET /threads?kind=general` отдаёт и `assistant` — расход проекта, как в
+  `GET /api/admin/projects/{id}`; заказчику и монтажнику — нет.
 
 Пример — `POST /api/projects/kv/threads` с `{"text": "Добавьте розетку у кровати"}` от заказчика:
 

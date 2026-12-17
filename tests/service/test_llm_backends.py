@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from floorplan_engine.service.analysis.llm_backends import (
     AnalyzerError,
     ApiBackend,
     ClaudeCodeBackend,
+    Usage,
 )
 
 ENVELOPE: dict[str, Any] = {"files": [], "resolved": [], "summary": "готово"}
@@ -94,3 +96,91 @@ def test_claude_code_error_is_reported(tmp_path: Path, monkeypatch: pytest.Monke
     monkeypatch.setattr("subprocess.run", fake_run)
     with pytest.raises(AnalyzerError, match="Not logged in"):
         ClaudeCodeBackend().start(_project(tmp_path), "x")
+
+
+@pytest.mark.parametrize(
+    ("usage", "cost"),
+    [
+        (Usage("claude-haiku-5-5", input_tokens=3000, output_tokens=400), 0.0005),
+        (Usage("claude-haiku-5-5-20261001", input_tokens=3000, output_tokens=400), 0.0005),
+        # Over 100K tokens of prompt, cached ones included, the whole call costs more
+        (Usage("claude-haiku-5-5", input_tokens=1000, cache_read_tokens=100_000), 0.0055),
+        (Usage("claude-sonnet-5-5", cache_read_tokens=1_000_000), 0.10),
+    ],
+)
+def test_prices(usage: Usage, cost: float) -> None:
+    assert usage.priced().cost_usd == pytest.approx(cost)
+    assert usage.ceiling() == pytest.approx(cost)
+
+
+def test_a_model_without_a_price_is_not_free() -> None:
+    usage = Usage("someone", input_tokens=1_000_000)
+    assert usage.priced().cost_usd is None
+    assert usage.ceiling() == pytest.approx(4.0)  # as the dearest known one
+    assert usage.model == "someone" and Usage("x", cost_usd=0.3).ceiling() == 0.3
+
+
+class _Messages:
+    """client.beta.messages: gives one answer and remembers the request."""
+
+    def __init__(self, stop: str, text: str | None) -> None:
+        self.stop, self.text = stop, text
+        self.request: dict[str, Any] = {}
+
+    def stream(self, **request: Any) -> _Messages:
+        self.request = request
+        return self
+
+    def __enter__(self) -> _Messages:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def get_final_message(self) -> SimpleNamespace:
+        content = [] if self.text is None else [SimpleNamespace(type="text", text=self.text)]
+        usage = SimpleNamespace(
+            input_tokens=1000,
+            output_tokens=100,
+            cache_read_input_tokens=None,
+            cache_creation_input_tokens=None,
+        )
+        return SimpleNamespace(
+            stop_reason=self.stop, content=content, usage=usage, model="claude-haiku-5-5"
+        )
+
+
+def _api(
+    monkeypatch: pytest.MonkeyPatch, messages: _Messages, model: str = "claude-haiku-5-5"
+) -> ApiBackend:
+    client = SimpleNamespace(beta=SimpleNamespace(messages=messages))
+    monkeypatch.setattr("anthropic.Anthropic", lambda *a, **k: client)
+    return ApiBackend(model=model, sources=False)
+
+
+@pytest.mark.parametrize(
+    ("stop", "text", "message"),
+    [
+        ("refusal", None, "отказалась"),
+        ("max_tokens", "{", "не уместился"),
+        ("end_turn", None, "нет текста"),
+        ("end_turn", "{", "не JSON"),
+    ],
+)
+def test_a_useless_answer_is_still_paid(
+    stop: str, text: str | None, message: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(AnalyzerError, match=message) as error:
+        _api(monkeypatch, _Messages(stop, text)).start(tmp_path, "?")
+    assert error.value.usage is not None
+    assert error.value.usage.cost_usd == pytest.approx(0.00015)
+
+
+def test_fallbacks_only_where_the_model_has_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    haiku, opus = _Messages("end_turn", "{}"), _Messages("end_turn", "{}")
+    _api(monkeypatch, haiku).start(tmp_path, "?")
+    _api(monkeypatch, opus, "claude-opus-5-5").start(tmp_path, "?")
+    assert "fallbacks" not in haiku.request and "betas" not in haiku.request
+    assert opus.request["fallbacks"] == "default"

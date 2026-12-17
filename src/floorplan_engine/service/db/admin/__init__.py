@@ -20,7 +20,9 @@ from floorplan_engine.service.db.admin.changes import (
     remove_studio_member,
     revoke_invite,
     set_active,
+    set_project_assistant,
     set_services,
+    set_studio_assistant,
     set_studio_role,
 )
 from floorplan_engine.service.db.admin.views import (
@@ -55,7 +57,9 @@ __all__ = [
     "remove_studio_member",
     "revoke_invite",
     "set_active",
+    "set_project_assistant",
     "set_services",
+    "set_studio_assistant",
     "set_studio_role",
     "studio_brief",
     "studio_detail",

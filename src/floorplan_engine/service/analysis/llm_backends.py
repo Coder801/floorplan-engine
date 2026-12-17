@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
@@ -40,8 +40,15 @@ PROMPT = (Path(__file__).parent / "analyzer_prompt.md").read_text(encoding="utf-
 # $ per 1M tokens: input, output, cache read, cache write (5 min, ×1.25 of input)
 PRICES: dict[str, tuple[float, float, float, float]] = {
     "claude-opus-5-5": (4.0, 20.0, 0.20, 5.0),
-    "claude-sonnet-5-5": (2.0, 10.0, 0.20, 2.5),
+    "claude-sonnet-5-5": (2.0, 10.0, 0.10, 2.5),
+    "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
 }
+# A prompt over LONG_PROMPT tokens (cached ones count too) costs more on these models
+LONG_PROMPT = 100_000
+LONG_PRICES: dict[str, tuple[float, float, float, float]] = {
+    "claude-haiku-5-5": (0.50, 2.50, 0.05, 0.625),
+}
+NO_FALLBACKS = ("claude-haiku-5-5",)  # no server-side fallback after a refusal
 
 ENVELOPE_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -71,7 +78,12 @@ MAX_REQUEST_BYTES = 30 * 1024 * 1024  # API request limit is 32 MB, base64 infla
 
 
 class AnalyzerError(RuntimeError):
-    pass
+    """The model gave no usable answer; usage — what the call cost all the same (a refusal, an
+    answer cut by max_tokens), None — nothing is known to be spent."""
+
+    def __init__(self, message: str, usage: Usage | None = None) -> None:
+        super().__init__(message)
+        self.usage = usage
 
 
 @dataclass
@@ -84,9 +96,21 @@ class Usage:
     cost_usd: float | None = None  # None means the model's price is not in PRICES
     seconds: float = 0.0
 
+    def ceiling(self) -> float:
+        """The cost for a spend limit, $: a model without a price is counted by the dearest one,
+        not as free."""
+        if self.priced().cost_usd is not None:
+            return float(self.cost_usd or 0.0)
+        dearest = max(PRICES, key=lambda m: PRICES[m][1])
+        return float(replace(self, model=dearest).priced().cost_usd or 0.0)
+
     def priced(self) -> Usage:
-        if self.cost_usd is None and self.model in PRICES:
-            p_in, p_out, p_read, p_write = PRICES[self.model]
+        # The API may answer with a dated id of the same model
+        name = next((m for m in PRICES if self.model.startswith(m)), None)
+        if self.cost_usd is None and name is not None:
+            prompt = self.input_tokens + self.cache_read_tokens + self.cache_write_tokens
+            long = prompt > LONG_PROMPT and name in LONG_PRICES
+            p_in, p_out, p_read, p_write = (LONG_PRICES if long else PRICES)[name]
             self.cost_usd = (
                 self.input_tokens * p_in
                 + self.output_tokens * p_out
@@ -290,25 +314,23 @@ class ApiBackend:
         output_config: dict[str, Any] = {"format": {"type": "json_schema", "schema": self.schema}}
         if self.effort:  # not every model takes effort: an empty one is not sent
             output_config["effort"] = self.effort
+        fallback: dict[str, Any] = (
+            {}
+            if self.model in NO_FALLBACKS
+            else {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+        )
         started = time.monotonic()
         with client.beta.messages.stream(
             model=self.model,
             max_tokens=self.max_tokens,
             # A classifier refusal is retried on the recommended model, not treated as an empty
-            # answer
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            # answer (where the model has one)
+            **fallback,
             system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
             output_config=cast("BetaOutputConfigParam", output_config),
             messages=self._messages,  # type: ignore[arg-type]
         ) as stream:
             message = stream.get_final_message()
-        if message.stop_reason == "refusal":
-            raise AnalyzerError("модель отказалась обрабатывать источники")
-        if message.stop_reason == "max_tokens":
-            raise AnalyzerError(f"ответ не уместился в max_tokens={self.max_tokens}")
-        text = next(b.text for b in message.content if b.type == "text")
-        self._messages.append({"role": "assistant", "content": message.content})
         u = message.usage
         usage = Usage(
             model=message.model,
@@ -318,7 +340,18 @@ class ApiBackend:
             cache_write_tokens=u.cache_creation_input_tokens or 0,
             seconds=time.monotonic() - started,
         ).priced()
-        envelope: dict[str, Any] = json.loads(text)
+        if message.stop_reason == "refusal":
+            raise AnalyzerError("модель отказалась обрабатывать источники", usage)
+        if message.stop_reason == "max_tokens":
+            raise AnalyzerError(f"ответ не уместился в max_tokens={self.max_tokens}", usage)
+        text = next((b.text for b in message.content if b.type == "text"), None)
+        if text is None:
+            raise AnalyzerError("в ответе модели нет текста", usage)
+        self._messages.append({"role": "assistant", "content": message.content})
+        try:
+            envelope: dict[str, Any] = json.loads(text)
+        except ValueError as exc:
+            raise AnalyzerError(f"ответ модели — не JSON: {exc}", usage) from exc
         return Reply(envelope, usage)
 
     def start(self, project: Path, prompt: str) -> Reply:

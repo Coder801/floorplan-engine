@@ -59,6 +59,14 @@ class ServicesIn(BaseModel):
     services: list[str]
 
 
+class LimitIn(BaseModel):
+    limit_usd: float | None = Field(ge=0, le=10_000)  # per month; null — the default
+
+
+class ProjectAssistantIn(LimitIn):
+    on: bool
+
+
 class ActiveIn(BaseModel):
     active: bool
 
@@ -75,7 +83,7 @@ def _view_routes(r: APIRouter, call: _Call) -> None:
     # --- views ---------------------------------------------------------------------------
 
     @r.get("/summary")
-    def summary(request: Request) -> dict[str, int]:
+    def summary(request: Request) -> dict[str, int | float]:
         return call(request, lambda db, _: adm.summary(db))
 
     @r.get("/studios")
@@ -179,6 +187,15 @@ def _studio_routes(r: APIRouter, call: _Call, invite_url: Callable[[str], str]) 
 
         return call(request, run)
 
+    @r.put("/studios/{studio_id}/assistant")
+    def set_studio_assistant(request: Request, studio_id: str, body: LimitIn) -> dict[str, Any]:
+        def run(db: Session, admin: AppUser) -> dict[str, Any]:
+            studio = adm.get(db, Studio, studio_id)
+            adm.set_studio_assistant(db, admin, studio, body.limit_usd)
+            return adm.studio_detail(db, studio)
+
+        return call(request, run)
+
     @r.post("/studios/{studio_id}/invites")
     def studio_invite(request: Request, studio_id: str, body: InviteIn) -> dict[str, str]:
         def run(db: Session, admin: AppUser) -> dict[str, str]:
@@ -219,6 +236,17 @@ def _project_routes(r: APIRouter, call: _Call, invite_url: Callable[[str], str])
         def run(db: Session, admin: AppUser) -> dict[str, Any]:
             project = adm.get(db, Project, project_id)
             adm.set_services(db, admin, project, body.services)
+            return adm.project_detail(db, project)
+
+        return call(request, run)
+
+    @r.put("/projects/{project_id}/assistant")
+    def set_assistant(
+        request: Request, project_id: str, body: ProjectAssistantIn
+    ) -> dict[str, Any]:
+        def run(db: Session, admin: AppUser) -> dict[str, Any]:
+            project = adm.get(db, Project, project_id)
+            adm.set_project_assistant(db, admin, project, body.on, body.limit_usd)
             return adm.project_detail(db, project)
 
         return call(request, run)
