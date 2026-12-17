@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from floorplan_engine import cli
 from floorplan_engine.electrical.estimate import quantities as estimate_quantities
 from floorplan_engine.electrical.estimate.items import LINES, LISTED_SECTIONS
 from floorplan_engine.electrical.price_list import PriceList
@@ -25,6 +27,15 @@ def studio_prices(price: float = 10.0, **items: float) -> Prices:
     prices: dict[str, float] = dict.fromkeys(keys, price)
     prices |= {k.replace("__", "."): v for k, v in items.items()}
     return Prices(PriceList(items=dict(prices)))
+
+
+@pytest.fixture(autouse=True)
+def no_local_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The service commands load .env of the working folder on every run, which would bring back
+    a variable the test has just removed (SMTP_HOST) and hand it the developer's mail server and
+    bot token. Tests never read that file; load_env with any other path works as usual."""
+    real = cli.load_env
+    monkeypatch.setattr(cli, "load_env", lambda path: None if path == Path(".env") else real(path))
 
 
 @pytest.fixture
