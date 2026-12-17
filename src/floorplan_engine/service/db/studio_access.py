@@ -22,7 +22,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from floorplan_engine.service.db import access as acc
-from floorplan_engine.service.db import access_codes
+from floorplan_engine.service.db import access_codes, plans
 from floorplan_engine.service.db import admin as adm
 from floorplan_engine.service.db.models import (
     AccessCode,
@@ -126,7 +126,9 @@ def invite(session: Session, studio: Studio, invite_id: str) -> Invite:
 def invite_staff(
     session: Session, me: AppUser, studio: Studio, role: str, email: str | None
 ) -> str:
-    """An invite into the studio as designer or installer; returns the token."""
+    """An invite into the studio as designer or installer; returns the token. Closed on the free
+    plan (plans.PlanRequired → 403)."""
+    plans.check_invite(me, studio)
     if role not in STAFF_ROLES:
         raise acc.AccessError("в студию приглашают дизайнера или монтажника")
     return acc.create_invite(session, me, role, studio=studio, email=_email(email))
@@ -167,7 +169,9 @@ def invite_to_project(
     email: str | None,
     access_days: int | None,
 ) -> str:
-    """An invite into a project as client or installer, with the member's access term."""
+    """An invite into a project as client or installer, with the member's access term. Closed on
+    the free plan (plans.PlanRequired → 403)."""
+    plans.check_invite(me, project.studio)
     return acc.create_invite(
         session, me, role, project=project, email=_email(email), access_days=access_days
     )
@@ -264,7 +268,8 @@ def view(session: Session, studio: Studio, me: AppUser, role: str) -> dict[str, 
     )
     return {
         "studio": {"id": str(studio.id), "name": studio.name},
-        "me": {"id": str(me.id), "role": role},
+        # can_invite: staff and project invites are open (closed on the free plan, plans.py)
+        "me": {"id": str(me.id), "role": role, "can_invite": plans.can_invite(me, studio)},
         "members": [
             {"user": _person(u), "role": m.role, "since": _time(m.created_at)}
             for m, u in staff_rows

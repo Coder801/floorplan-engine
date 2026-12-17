@@ -8,7 +8,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from floorplan_engine.service.db.access.accounts import client_projects, user_space
+from floorplan_engine.service.db.access.accounts import (
+    client_projects,
+    drop_empty_personal,
+    user_space,
+)
 from floorplan_engine.service.db.access.audit import audit
 from floorplan_engine.service.db.access.core import (
     ACCESS_DAYS,
@@ -113,8 +117,15 @@ def find_invite(session: Session, token: str) -> Invite:
 def accept_invite(session: Session, user: AppUser, token: str) -> Invite:
     """Accept an invite: the link is the key, the e-mail is not checked (the studio sees who
     accepted). An invitee without an account type gets one by role: a client gets client, the
-    rest get pro."""
+    rest get pro. An empty «Мой ремонт» made on first login (drop_empty_personal) gives way: the
+    invite decides the type. All or nothing (a savepoint): a refused invite keeps the space."""
+    with session.begin_nested():
+        return _accept(session, user, token)
+
+
+def _accept(session: Session, user: AppUser, token: str) -> Invite:
     invite = find_invite(session, token)
+    dropped = drop_empty_personal(session, user)
     kind = user.account_type or ("client" if invite.role == "client" else "pro")
     if invite.role == "client" and kind != "client":
         raise AccessError("приглашение для хозяина квартиры, а вход — студии")
@@ -150,7 +161,10 @@ def accept_invite(session: Session, user: AppUser, token: str) -> Invite:
     invite.accepted_at = now()
     session.flush()
     project = session.get(Project, invite.project_id) if invite.project_id else None
-    audit(session, "invite_accept", user=user, project=project, payload={"role": invite.role})
+    payload: dict[str, Any] = {"role": invite.role}
+    if dropped:
+        payload["dropped_personal"] = True
+    audit(session, "invite_accept", user=user, project=project, payload=payload)
     return invite
 
 

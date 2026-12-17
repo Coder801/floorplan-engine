@@ -72,10 +72,11 @@ class Firm:
             o, r = acc.session_user(db, self.owner), acc.session_user(db, rival)
             assert o is not None and r is not None
             firm = acc.register_firm(db, o, "Искра", "electric")
+            firm.plan = "pro"  # invites are closed on free (plans.check_invite)
             self.studio = str(firm.id)
             self.p1 = str(acc.create_project_for(db, o, "Кв 1", "kv1").id)
             self.p2 = str(acc.create_project_for(db, o, "Кв 2", "kv2").id)
-            acc.register_firm(db, r, "Другая", "design")
+            acc.register_firm(db, r, "Другая", "design").plan = "pro"
             self.rival_project = str(acc.create_project_for(db, r, "Чужая", "alien").id)
             designer = acc.create_invite(db, o, "designer", studio=firm)
             installer = acc.create_invite(db, o, "installer", studio=firm)
@@ -109,7 +110,7 @@ def test_only_owner_and_designer_get_in(auth: Auth, firm: Firm) -> None:
     assert owner.status_code == 200
     body = owner.json()
     assert body["studio"] == {"id": firm.studio, "name": "Искра"}
-    assert body["me"] == {"id": _id(auth, firm.owner), "role": "owner"}
+    assert body["me"] == {"id": _id(auth, firm.owner), "role": "owner", "can_invite": True}
     assert [m["role"] for m in body["members"]] == ["owner", "designer", "installer"]
     assert set(body["members"][0]["user"]) == {"id", "name", "email", "phone"}
     assert [p["slug"] for p in body["projects"]] == ["kv1", "kv2"]  # only this studio's

@@ -652,6 +652,82 @@ erDiagram
 таблицы, поэтому общая для всех процессов). Отметки и заметки админки — в журнал
 (`feedback_update`, автор — админ).
 
+### Тариф и очередь «Моего ремонта» (решение 2026-12-05, миграция `0026`)
+
+Бесплатная версия и запуск «Моего ремонта» — `docs/free-plan.md` и
+`docs/my-renovation-launch.md`. В базе:
+
+| Колонка | Значения | Что значит |
+| --- | --- | --- |
+| `studio.plan` | `free` (по умолчанию) \| `pro` | тариф пространства — у фирмы и у «Моего ремонта» одинаково; все прежние студии — `free`, `pro` ставит админ руками (`PUT /api/admin/studios/{id}/plan`, журнал `admin_studio_plan`: было → стало). Правила — `service/db/plans.py` |
+| `project.intake_status` | `NULL` \| `queued` \| `in_progress` \| `ready` \| `needs_input` | очередь оператора для проекта, загруженного в «Моём ремонте» (`service/db/intake_queue.py`). `NULL` — проект не в очереди: все студийные и все прежние проекты, ведут себя как раньше |
+| `project.intake_reason` | текст \| `NULL` | чего не хватает (`needs_input`) — уходит человеку в письме |
+| `project.intake_since` | время | когда проект вошёл в текущий статус: «сколько ждёт» в очереди админки |
+| `app_user.lang` | `ru` \| `uk` \| `en` \| `NULL` | язык писем и сообщений бота о проекте; берётся при загрузке (поле формы `lang`, иначе `Accept-Language`); `NULL` — русский |
+
+**Почему `NULL`, а не отдельное значение для «не в очереди».** Статус есть только у проектов,
+которые прошли загрузку; у остальных его нет вовсе. `NULL` не требует заполнять миграцией
+старые строки, его нельзя спутать с шагом очереди, и проверка «ждёт ли проект» —
+`intake_status IN (queued, in_progress, needs_input)` — не задевает студии. Допустимые значения
+закреплены `CHECK` (`project_intake_status`, `studio_plan`); очередь читается по частичному
+индексу `ix_project_intake_queue`.
+
+Переходы (каждый — строка журнала с `from`, `to` и `reason`):
+
+```
+POST /api/projects ──► queued ──project pull──► in_progress ──project publish──► ready
+                         ▲                         │
+                         │                         └──publish --needs-input──► needs_input
+                         └──── POST …/sources (догрузка файлов) ◄──────────────────┘
+```
+
+| Действие журнала | Кто | Когда |
+| --- | --- | --- |
+| `upload_consent` | человек | загрузка: версия текста согласия (`consent_version`) и время |
+| `project_create` (`{upload: true}`) | человек | загрузка |
+| `intake_pull` | оператор (CLI) | `project pull` проекта в `queued` |
+| `intake_publish` | оператор (CLI) | `project publish [--needs-input]` |
+| `admin_intake` | админ | `PUT /api/admin/projects/{id}/intake` |
+| `intake_files` | человек | догрузка файлов в `needs_input` → `queued` |
+
+- `ready` — только если у последней версии модели есть сборка `built`; иначе отказ с причиной
+  (`нет модели`, `не собрана успешно`). `needs_input` — только с причиной.
+- `project push` статус не меняет: проект показывает только явный `publish` (CLI или админка).
+- Пока статус не `ready`, человек видит карточку проекта (название, статус, свои исходники), а
+  листы, модель, треды, `out/` — `409 intake_pending` (`Auth.check`). Суперпользователь и
+  поддержка видят всё — чтобы проверить разбор.
+- Один проект на «Мой ремонт» — как раньше (`client_projects`): вторая загрузка — `409`.
+- Колонки `intake_*` и `app_user.lang` в модели SQLAlchemy — `deferred`: миграция `0022`
+  читает проекты и пользователей через модель на схеме, где этих колонок ещё нет. `studio.plan`
+  — только серверное значение по умолчанию, без `RETURNING` на вставке (по той же причине).
+
+**Часть 2 (2026-12-05, без миграции).** Права и регистрация — код, схема та же:
+
+- **Регистрация — только «Мой ремонт»** (`SHTROBA_SIGNUP=personal`, по умолчанию; `any` —
+  выбор, как раньше): человек без типа и без пространства при первом входе сразу получает
+  `account_type = client` и `studio.kind = personal` с `plan = free` (`Auth.signs_up_personal`).
+  Фирму (`POST /api/auth/firm`) не зарегистрировать — `403`. Суперпользователь и
+  `SHTROBA_OWNER` не трогаются. Приглашение, принятое после такого входа, убирает ещё пустой «Мой
+  ремонт» (`access.drop_empty_personal`) и даёт тип по роли — всё или ничего (точка сохранения).
+- **Права по пространству** (`access.withheld`, `access.allowed`): в проекте «Моего ремонта»
+  право `review` (принять ответ, закрыть тред, перерисовать, зафиксировать редакцию) — только
+  суперпользователя-оператора (решение 7); на `free` право `invite` — только суперпользователя,
+  приглашения студии — `403 plan_required` (`plans.check_invite`, решение 8). Проверка запроса
+  (`Auth.check`) и `can` карточки читают одно и то же правило.
+- **Удаление** (`service/erasure.py`). Исходники проекта (админка): файлы
+  `projects/<id>/sources/` и строки `source` (`facts_page` — каскадом), журнал
+  `admin_sources_delete` (`{files}`); версии модели и сборки остаются. Своя учётка
+  (`DELETE /api/auth/me`, подтверждение — своя почта или телефон): `app_user` — каскадом
+  `user_session`, `oauth_account`, `membership`, `project_member`; «Мой ремонт» с проектами —
+  `project_store.delete_project` (строки каскадом, файлы `projects/<id>/`); коды `email_code`
+  по почте и `login_ticket` по телефону или id Telegram (ключа к пользователю у них нет).
+  Остаются без связи (`ON DELETE SET NULL`): `audit_event.user_id` и `project_id`, авторы
+  сообщений, ответов, версий в чужих проектах и отзывы; подпись автора рядом (`author_label`) —
+  «учётка удалена». В журнал — `account_delete` (`{user_id, space, projects, files}`, без почты и
+  телефона). Владелец фирмы с сотрудниками или проектами — `409`. Что ни один внешний ключ на
+  `app_user`, `studio`, `project`, `source` не мешает удалению (только `CASCADE` или `SET
+  NULL`), проверяет тест `tests/service/test_erasure.py` по самой базе после миграций.
+
 ### Доступ (решения пользователя 2026-10-28, схема — черновик)
 
 | Кто | Как задан | Видит | Может |
@@ -758,7 +834,9 @@ erDiagram
 - **Два типа учётки** (`account_type`, выбор при первом входе, не меняется): `client` —
   хозяин квартиры, личное пространство (`studio.kind = personal`) на один проект, может
   загрузить свой план сам и позвать монтажника; `pro` — студия или монтажник, своя студия,
-  проектов сколько угодно. Приглашённый без типа получает его по роли приглашения.
+  проектов сколько угодно. Приглашённый без типа получает его по роли приглашения. На запуске
+  «Моего ремонта» (`SHTROBA_SIGNUP=personal`, решение 2026-12-05) выбора нет: первый вход — сразу
+  `client` (раздел «Тариф и очередь «Моего ремонта»», часть 2).
 - **Сессия** — `user_session`: случайный токен в cookie `shtroba_session` (HttpOnly,
   SameSite=Lax, Secure на https, 30 дней), в базе только sha256. Выход — удаление сессии.
 - **Приглашение** (`invite`) — одноразовая ссылка на 7 дней `…/?invite=<токен>`; ключ —
@@ -810,6 +888,9 @@ erDiagram
 | `service/api/mail.py` | Письмо с кодом на языке страницы: SMTP или лог (локально) |
 | `service/db/services.py` | Сервисы проекта (решение 2026-11-23): каталог `SERVICES` (`electrical`, `plumbing`, `demolition`), `normalize` — включённые в порядке каталога (`None` — все), `unknown` — ключи не из каталога; задачи плана работ по ним отбирает `work.service_tasks` |
 | `service/db/feedback.py`, `service/api/feedback.py` | Отзывы о сервисе: создание (`create`: вид, текст, контекст `clean_context`, фото, частота `check_rate`), список для админки с фильтрами и счётчиками (`listing`), отметка и заметка (`update`, в журнал); маршруты `POST /api/feedback` и `/api/admin/feedback…`, только в режиме базы; письмо о новом отзыве на `FEEDBACK_NOTIFY_EMAIL` |
+| `service/db/plans.py` | Тариф пространства (решение 2026-12-05): `PLANS`, `plan_of`, `is_free`, `can_export` (не `free` или суперпользователь), `can_invite` и `check_invite` (на `free` приглашений нет — `PlanRequired` → `403 plan_required`), `set_plan` — админка, в журнал `admin_studio_plan` |
+| `service/erasure.py` | Удаление личных данных: исходники проекта (`delete_sources`, админка) и своя учётка (`delete_account`, `confirmed`) — с файлами в хранилище, журнал `admin_sources_delete`, `account_delete` |
+| `service/db/intake_queue.py`, `service/api/uploads.py`, `service/api/notify.py` | «Мой ремонт» (решение 2026-12-05): загрузка с согласием (`create_upload`, `check_file`, `store_files` — потоком), статусы очереди (`set_status`, `mark_pulled`, `publish`, `check_ready`), очередь админки (`queue`); маршруты `POST /api/projects`, `POST …/sources`; оповещения оператору и человеку (`Notifier`, best effort) |
 | `service/api/auth.py`, `auth_config.py`, `login.py` | Веб: настройки из окружения (`auth_config.AuthConfig.from_env`, подбор кода — `CodeLimiter`), маршруты `/api/auth/*` и `/api/invites/*` (`login.py`: Google через Authlib, код на почту `/api/auth/email/start`, `/verify`, Telegram, код доступа `/api/auth/code`), сессия, cookie и проверка доступа к `/api/projects/{имя}/…` (`auth.Auth`: нет входа — 401, чужой проект — 404, нет права — 403) |
 | `web/src/pages/Gate`, `widgets/TelegramLogin`, `widgets/EmailLogin`, `widgets/CodeLogin`, `shared/auth.ts` | Экран входа (Telegram, Google, код на почту, код доступа к проекту), выбор «кто вы», принятие приглашения, «Выйти» |
 

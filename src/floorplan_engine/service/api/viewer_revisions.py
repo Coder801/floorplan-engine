@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from floorplan_engine.pipeline import ARTIFACT_FILE, PROJECT_FILE
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.api.auth import Auth
-from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.api.viewer_common import permitted
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db import revisions as rv
 from floorplan_engine.service.db.models import AppUser, Build, Project, Revision
@@ -109,7 +109,7 @@ def install_revision_routes(
                 "latest_version": number,
                 # The latest model version is a revision already: there is nothing new to fix
                 "fixed": latest is not None and rv.of_version(db, latest.id) is not None,
-                "can_fix": acc.can(getattr(request.state, "role", None), "review"),
+                "can_fix": permitted(request, "review"),
             }
 
     @app.post("/api/projects/{key}/revisions", status_code=201)

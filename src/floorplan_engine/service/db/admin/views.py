@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from floorplan_engine.service.db.access import aware, now, studio_folder, user_space
 from floorplan_engine.service.db.access_codes import format_code
+from floorplan_engine.service.db.intake_queue import card as intake_card
 from floorplan_engine.service.db.models import (
     AccessCode,
     AppUser,
@@ -23,11 +24,13 @@ from floorplan_engine.service.db.models import (
     PriceList,
     Project,
     ProjectMember,
+    Source,
     Studio,
     StudioProfile,
     SupportGrant,
     UserSession,
 )
+from floorplan_engine.service.db.plans import plan_of
 from floorplan_engine.service.db.services import normalize
 
 EVENTS_LIMIT = 200
@@ -98,6 +101,7 @@ def studio_brief(studio: Studio) -> dict[str, Any]:
         "city": studio.city,
         "phone": studio.phone,
         "folder": studio_folder(studio),
+        "plan": plan_of(studio),  # db/plans.py
         "created": _time(studio.created_at),
     }
 
@@ -111,6 +115,7 @@ def project_brief(project: Project) -> dict[str, Any]:
         "state": project.state,
         # Enabled services in catalog order (db/services.py): None in the row — all
         "services": normalize(project.services),
+        **intake_card(project),  # «Мой ремонт» queue (db/intake_queue.py); None — not in it
         "created": _time(project.created_at),
     }
 
@@ -344,8 +349,15 @@ def project_detail(session: Session, project: Project) -> dict[str, Any]:
         .where(SupportGrant.project_id == project.id)
         .order_by(SupportGrant.created_at.desc())
     ).all()
+    sources = session.scalars(
+        select(Source).where(Source.project_id == project.id).order_by(Source.created_at)
+    )
     return {
         **project_brief(project),
+        # Source files (DELETE …/sources removes them, service/erasure.py)
+        "sources": [
+            {"name": s.file_name, "kind": s.kind, "created": _time(s.created_at)} for s in sources
+        ],
         "members": [
             {
                 "user": user_brief(u),

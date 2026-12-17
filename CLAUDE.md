@@ -32,6 +32,7 @@ uv run floorplan-engine access invite projects/<имя> --role client  # ссы�
 uv run floorplan-engine access code projects/<имя> --label "Иван" [--role client_code]  # код доступа без учётки: просмотр или заказчик — настраивает проект (codes, revoke-code)
 uv run floorplan-engine project push projects/<имя> [--owner <email>]   # папку — в базу: новая версия модели, исходники, сборка (правда — база)
 uv run floorplan-engine project pull <имя> [--to projects] [--force]    # из базы — в папку: модель, исходники, out/ последней сборки
+uv run floorplan-engine project publish <имя> [--needs-input "причина"]  # «Мой ремонт»: проект — заказчику (ready) или «нужны данные»; письмо заказчику
 uv run floorplan-engine project build [<имя>…] [--owner <email> | --all]  # пересобрать из базы текущим кодом: модель не меняется, без имён — все проекты студии или базы
 uv run floorplan-engine project import projects --owner <email>         # перенести папку проектов в базу; прайс и профиль студии — только в базе (studio pull — рабочая копия в папку)
 cd web && npm install && npm run dev                    # только страница просмотра (API — view)

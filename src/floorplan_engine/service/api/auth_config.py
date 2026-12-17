@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import time
 from dataclasses import dataclass
+from typing import Literal
 
 from fastapi import Request
 
@@ -14,6 +15,11 @@ from floorplan_engine.service.db import telegram_login as tg
 
 COOKIE = "shtroba_session"
 WEBHOOK_PATH = "/api/auth/telegram/webhook"
+# Who registers (SHTROBA_SIGNUP, decision 1 of docs/my-renovation-launch.md): personal — only
+# «Мой ремонт», a new account becomes a client with a personal space on first login and firm
+# registration is closed; any — the person chooses «Мой ремонт» or a firm, as before
+Signup = Literal["personal", "any"]
+SIGNUPS: tuple[Signup, ...] = ("personal", "any")
 # Access code guessing: at most CODE_TRIES wrong codes per address in CODE_WINDOW seconds
 CODE_TRIES = 20
 CODE_WINDOW = 600
@@ -34,6 +40,13 @@ class AuthConfig:
     dev_login: bool = False  # "Log in for development" as the first superuser
     owner: str | None = None  # SHTROBA_OWNER: whose project folders have no database row
     feedback_to: str | None = None  # FEEDBACK_NOTIFY_EMAIL: notice of new product feedback
+    # The operator of «Мой ремонт» (api/notify.py): Telegram chats (OPERATOR_TELEGRAM_CHAT_ID,
+    # comma-separated) and an e-mail (OPERATOR_NOTIFY_EMAIL) for new uploads and answers
+    operator_chats: tuple[int, ...] = ()
+    operator_email: str | None = None
+    # The environment's default is personal (from_env); a config made in code (tests, tools)
+    # keeps the old choice unless it says otherwise
+    signup: Signup = "any"
 
     @property
     def google(self) -> bool:
@@ -77,6 +90,9 @@ class AuthConfig:
             raise ConfigError(
                 "SHTROBA_DEV_LOGIN — нужен SHTROBA_SUPERUSERS: вход под первым адресом"
             )
+        signup = env.get("SHTROBA_SIGNUP", "").strip().lower() or "personal"
+        if signup not in SIGNUPS:
+            raise ConfigError(f"SHTROBA_SIGNUP: {signup!r} — personal или any")
         return cls(
             secret=secret,
             public_url=public,
@@ -87,7 +103,26 @@ class AuthConfig:
             dev_login=dev,
             owner=identity(env["SHTROBA_OWNER"]) if env.get("SHTROBA_OWNER", "").strip() else None,
             feedback_to=env.get("FEEDBACK_NOTIFY_EMAIL", "").strip() or None,
+            operator_chats=operator_chats(env),
+            operator_email=env.get("OPERATOR_NOTIFY_EMAIL", "").strip() or None,
+            signup="any" if signup == "any" else "personal",
         )
+
+
+def operator_chats(env: dict[str, str]) -> tuple[int, ...]:
+    """OPERATOR_TELEGRAM_CHAT_ID: chat ids, comma-separated (a group id is negative); a value that
+    is not a number stops the start instead of silently losing the notices."""
+    chats = []
+    for raw in env.get("OPERATOR_TELEGRAM_CHAT_ID", "").split(","):
+        if not raw.strip():
+            continue
+        try:
+            chats.append(int(raw.strip()))
+        except ValueError as exc:
+            raise ConfigError(
+                f"OPERATOR_TELEGRAM_CHAT_ID: {raw.strip()!r} — не номер чата"
+            ) from exc
+    return tuple(chats)
 
 
 class CodeLimiter:

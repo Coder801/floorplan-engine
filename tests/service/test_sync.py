@@ -432,3 +432,58 @@ def test_project_revision_fixes_the_latest_version(
     assert "v2 «Правки»: версия 2" in listed.output
     missing = runner.invoke(app, ["project", "revision", "nope"])
     assert missing.exit_code == 1 and "Проекта nope" in missing.output
+
+
+def test_intake_pull_push_publish_commands(
+    pg: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A «Мой ремонт» upload (db/intake_queue.py): pull brings only its sources and starts the
+    parse (in_progress), push adds the model without showing it, publish shows it (ready) — or
+    asks for data (needs_input)."""
+    import io
+
+    from floorplan_engine.service.db import intake_queue as iq
+    from floorplan_engine.service.db.session import make_sessions
+
+    monkeypatch.setenv("DATABASE_URL", conftest.test_database_url())
+    monkeypatch.setenv("SHTROBA_OBJECTS", str(tmp_path / "store"))
+    for name in ("SMTP_HOST", "TELEGRAM_BOT_TOKEN", "OPERATOR_TELEGRAM_CHAT_ID"):
+        monkeypatch.delenv(name, raising=False)
+    store = LocalObjectStore(tmp_path / "store")
+    with make_sessions(pg)() as db:
+        user = acc.oauth_login(db, "google", "ann", "ann@example.com", True, "Ann")
+        acc.set_account_type(db, user, "client")
+        project = iq.create_upload(db, user, "Кв", "", "ru")
+        pdf = iq.check_file("plan.pdf", io.BytesIO(b"%PDF-1.7 x"))
+        iq.store_files(db, store, project, [pdf])
+        slug = project.slug
+        assert slug is not None
+        db.commit()
+    runner = CliRunner()
+    to = tmp_path / "projects"
+    early = runner.invoke(app, ["project", "publish", slug])
+    assert early.exit_code == 1 and "нет модели" in early.output
+    pulled = runner.invoke(app, ["project", "pull", slug, "--to", str(to)])
+    assert pulled.exit_code == 0, pulled.output
+    assert "только исходники" in pulled.output and "queued → in_progress" in pulled.output
+    folder = to / slug
+    assert (folder / "source" / "plan.pdf").is_file() and sync.read_marker(folder) is not None
+    again = runner.invoke(app, ["project", "pull", slug, "--to", str(to)])
+    assert again.exit_code == 0, again.output  # no local edits yet: pulling again is fine
+    for f in _project(tmp_path).iterdir():
+        shutil.copy(f, folder / f.name)
+    pushed = runner.invoke(app, ["project", "push", str(folder)])
+    assert pushed.exit_code == 0 and "версия 1" in pushed.output, pushed.output
+    with make_sessions(pg)() as db:
+        row = acc.project_by_slug(db, slug)
+        assert row is not None and row.intake_status == "in_progress"  # push shows nothing
+    blank = runner.invoke(app, ["project", "publish", slug, "--needs-input", " "])
+    assert blank.exit_code == 1
+    asked = runner.invoke(app, ["project", "publish", slug, "--needs-input", "Нужен PDF"])
+    assert asked.exit_code == 0 and f"{slug}: needs_input" in asked.output, asked.output
+    published = runner.invoke(app, ["project", "publish", slug])
+    assert published.exit_code == 0 and f"{slug}: ready" in published.output
+    assert "Заказчику: некуда отправить" in published.output  # no SMTP, no bot here
+    with make_sessions(pg)() as db:
+        row = acc.project_by_slug(db, slug)
+        assert row is not None and row.intake_status == "ready"

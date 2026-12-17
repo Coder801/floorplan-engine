@@ -150,7 +150,7 @@ classDiagram
 
 ```mermaid
 flowchart TB
-    pages["pages/ — экраны: Viewer, Welcome, Gate, Studio"]
+    pages["pages/ — экраны: Viewer, Welcome, Intake, Gate, Studio, Legal"]
     widgets["widgets/ — блоки экрана: листы, карточки, окна, вход"]
     ui["ui/ — атомы без знания о проекте, у каждого сторис"]
     engine["engine/ — холсты вне React: sheet, panel, elevation, three"]

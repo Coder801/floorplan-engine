@@ -47,6 +47,7 @@ from floorplan_engine.service.db.access.core import (
     CodeRole,
     Principal,
     Role,
+    allowed,
     aware,
     can,
     member_alive,
@@ -58,6 +59,7 @@ from floorplan_engine.service.db.access.core import (
     token_hash,
     visible_projects,
     visible_slugs,
+    withheld,
 )
 from floorplan_engine.service.db.access.folders import (
     ROOT_FOLDER,
@@ -103,6 +105,7 @@ __all__ = [
     "Role",
     "accept_invite",
     "adopt_folders",
+    "allowed",
     "audit",
     "aware",
     "can",
@@ -138,4 +141,5 @@ __all__ = [
     "user_space",
     "visible_projects",
     "visible_slugs",
+    "withheld",
 ]

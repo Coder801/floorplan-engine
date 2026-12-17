@@ -166,6 +166,28 @@ def can(role: str | None, action: Action) -> bool:
     return role is not None and role in CAN[action]
 
 
+def withheld(role: str | None, project: Project | None) -> frozenset[Action]:
+    """Rights the role has by CAN but not in this project's workspace (decisions 2026-12-05,
+    docs/my-renovation-launch.md, 7 and 8): in «Мой ремонт» (`studio.kind = personal`) the
+    operator accepts answers and closes threads, so `review` — the superuser's only; a workspace
+    on the free plan invites nobody, so `invite` — the superuser's only. The plan is read as
+    plans.plan_of does (anything but pro is free). A superuser, a folder without a row: nothing."""
+    if role == "superuser" or project is None:
+        return frozenset()
+    studio = project.studio
+    out: set[Action] = set()
+    if studio.kind == "personal":
+        out.add("review")
+    if studio.plan != "pro":
+        out.add("invite")
+    return frozenset(out)
+
+
+def allowed(role: str | None, action: Action, project: Project | None) -> bool:
+    """`can` in a project: the role's right, unless the project's workspace withholds it."""
+    return can(role, action) and action not in withheld(role, project)
+
+
 # --- Project role ----------------------------------------------------------------------
 
 

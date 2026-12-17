@@ -89,7 +89,7 @@ def project_pull(
 ) -> None:
     """Из базы — в папку <to>/<имя>: последняя версия модели, прайс проекта, недостающие
     исходники и out/ последней сборки. Правки в папке, которых нет в базе, не затираются без
-    --force."""
+    --force. Проект «Моего ремонта» из очереди: только исходники, статус — «разбирается»."""
     from floorplan_engine.service import sync
     from floorplan_engine.service.objects import store_from_env
 
@@ -98,9 +98,48 @@ def project_pull(
         if target is None:
             fail(f"Проекта {slug} в базе нет")
         slug = target.slug or str(target.id)
+        before = target.intake_status
         with exit_on(sync.SyncError):
             version = sync.pull(db, store_from_env(), target, to / slug, force=force)
-    typer.echo(f"{to / slug}: версия {version}")
+        db.commit()
+        status = target.intake_status
+    what = f"версия {version}" if version else "только исходники, модели ещё нет"
+    moved = f", статус: {before} → {status}" if status != before else ""
+    typer.echo(f"{to / slug}: {what}{moved}")
+
+
+@project_app.command("publish")
+def project_publish(
+    slug: Annotated[str, typer.Argument(help="Имя проекта или его id")],
+    needs_input: Annotated[
+        str | None,
+        typer.Option(
+            "--needs-input", help="Разобрать не из чего: причина для заказчика (статус needs_input)"
+        ),
+    ] = None,
+    owner: OwnerOpt = None,
+) -> None:
+    """Проект «Моего ремонта» — заказчику: статус ready и письмо «Проект готов» (нужна успешная
+    сборка последней версии модели: project push). С --needs-input — статус needs_input и
+    письмо с причиной; заказчик догружает файлы, и проект снова в очереди."""
+    from floorplan_engine.service.api import notify
+    from floorplan_engine.service.db import intake_queue as iq
+
+    if needs_input is not None and not needs_input.strip():
+        fail("--needs-input: напишите причину")
+    with database() as db:
+        target = find_project(db, slug, _owner_studio(db, owner))
+        if target is None:
+            fail(f"Проекта {slug} в базе нет")
+        with exit_on(iq.IntakeError):
+            status = iq.publish(db, target, needs_input)
+        notifier = notify.from_env()
+        told = notify.status_notice(db, notifier, target)
+        name = target.slug or str(target.id)
+        db.commit()
+    typer.echo(f"{name}: {status}")
+    sent = notifier.user(*told) if told is not None else notify.Sent()
+    typer.echo(f"Заказчику: {sent.describe()}")
 
 
 @project_app.command("build")

@@ -7,7 +7,7 @@ import re
 from collections.abc import Collection
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from floorplan_engine.service.db.access.audit import audit
@@ -184,6 +184,24 @@ def client_projects(session: Session, user: AppUser) -> int:
         select(func.count()).where(ProjectMember.user_id == user.id, ProjectMember.role == "client")
     )
     return int(personal or 0) + int(invited or 0)
+
+
+def drop_empty_personal(session: Session, user: AppUser) -> bool:
+    """A client's «Мой ремонт» with no project goes away and the account type is unset: the
+    person was made a client on first login (SHTROBA_SIGNUP=personal, api/auth.py) and then
+    accepts an invite, which gives the type by its role. A space with a project stays. True if
+    dropped."""
+    if user.account_type != "client":
+        return False
+    studio = own_studio(session, user)
+    if studio is None or studio.kind != "personal":
+        return False
+    if session.scalar(select(Project.id).where(Project.studio_id == studio.id).limit(1)):
+        return False
+    session.execute(delete(Studio).where(Studio.id == studio.id))  # membership: cascade
+    user.account_type = None
+    session.flush()
+    return True
 
 
 def create_session(session: Session, user: AppUser, user_agent: str = "") -> str:

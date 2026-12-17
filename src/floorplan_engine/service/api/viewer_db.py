@@ -55,6 +55,7 @@ from floorplan_engine.service.api.viewer_common import (
     check_manifest,
     client_side,
     installer_side,
+    permitted,
     question_counts,
     refused_answer,
     request_side,
@@ -65,7 +66,8 @@ from floorplan_engine.service.api.viewer_common import (
 from floorplan_engine.service.api.viewer_revisions import shown_build
 from floorplan_engine.service.api.work import install_work_routes
 from floorplan_engine.service.db import access as acc
-from floorplan_engine.service.db import notes
+from floorplan_engine.service.db import intake_queue as iq
+from floorplan_engine.service.db import notes, plans
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import Build, ModelVersion, PriceList, Project, Source
 from floorplan_engine.service.db.services import normalize
@@ -97,9 +99,37 @@ def _stale(built_on: ModelVersion, latest: ModelVersion, report: dict[str, Any])
     return report.get("answers_digest") != build_digest(new.get(ANSWERS_FILE))
 
 
-def summary(session: Session, project: Project, side: Side = "studio") -> dict[str, Any]:
+def revealed(project: Project, role: str | None) -> bool:
+    """The caller sees the project's build and model: it is not waiting in the «Мой ремонт» queue
+    (db/intake_queue.py), or the caller is the operator (superuser) or support."""
+    return not iq.pending(project) or role in ("superuser", "support")
+
+
+def _hidden_card(session: Session, project: Project) -> dict[str, Any]:
+    """The card of a project waiting in the queue: its name, status and plan, nothing built."""
+    return {
+        "id": str(project.id),
+        "name": project.slug or str(project.id),
+        "title": project.name,
+        "built": None,
+        "stale": False,
+        "stages": [],
+        "services": normalize(project.services),
+        **question_counts([]),
+        "preview": False,
+        **iq.card(project),
+        "plan": plans.plan_of(project.studio),
+    }
+
+
+def summary(
+    session: Session, project: Project, side: Side = "studio", reveal: bool = True
+) -> dict[str, Any]:
     """The project card: as the folder viewer's _summary, from the latest build and version;
-    side — the counts of the caller's side (only its questions)."""
+    side — the counts of the caller's side (only its questions). reveal False (a «Мой ремонт»
+    project still in the queue, revealed()) — only the name and the intake status."""
+    if not reveal:
+        return _hidden_card(session, project)
     build = ps.latest_build(session, project)
     latest = repo.latest_model(session, project.id)
     built_on = _version_of(session, build)
@@ -117,6 +147,36 @@ def summary(session: Session, project: Project, side: Side = "studio") -> dict[s
         "services": normalize(project.services),
         **question_counts(questions),
         "preview": build is not None and ps.build_file(session, build, PREVIEW_FILE) is not None,
+        # «Мой ремонт» queue (db/intake_queue.py): None — not in the flow; and the studio plan
+        **iq.card(project),
+        "plan": plans.plan_of(project.studio),
+    }
+
+
+def waiting_card(session: Session, project: Project) -> dict[str, Any]:
+    """GET /api/projects/{key} of a project waiting in the queue: the card, the person's own
+    files, nothing built and no rights to change anything yet."""
+    return {
+        **_hidden_card(session, project),
+        "report": None,
+        "answers": {},
+        "artifact": False,
+        "dxf": None,
+        "files": [],
+        "sources": sorted(
+            session.scalars(select(Source.file_name).where(Source.project_id == project.id))
+        ),
+        "parsed": [],
+        "model": [],
+        "work": False,
+        "notes_applied": 0,
+        "can": {
+            "choose_variant": False,
+            "answer": False,
+            "note": False,
+            "review": False,
+            "invite": False,
+        },
     }
 
 
@@ -152,13 +212,19 @@ def _read_routes(
             if who is None:
                 return []
             rows = db.scalars(acc.visible_projects(db, who).order_by(Project.slug)).all()
-            return [summary(db, p, request_side(request)) for p in rows]
+            side = request_side(request)
+            return [
+                summary(db, p, side, not iq.pending(p) or revealed(p, acc.project_role(db, who, p)))
+                for p in rows
+            ]
 
     @app.get("/api/projects/{key}")
     def project(key: str, request: Request) -> dict[str, Any]:
         with auth.db() as db:
             p = project_of(db, request, key)
             side = request_side(request)
+            if not revealed(p, getattr(request.state, "role", None)):
+                return waiting_card(db, p)
             build = ps.latest_build(db, p)
             version = repo.latest_model(db, p.id)
             data = version.data if version is not None else {}
@@ -202,6 +268,8 @@ def _read_routes(
                     "answer": allowed(request, "answer"),
                     "note": allowed(request, "note"),
                     "review": allowed(request, "review"),
+                    # Invite a client or an installer: not on the free plan (acc.withheld)
+                    "invite": allowed(request, "invite"),
                 },
             }
 
@@ -463,7 +531,7 @@ def install_db_routes(app: FastAPI, auth: Auth, store: ObjectStore, market_root:
     project_of = project_finder(auth)
 
     def allowed(request: Request, action: acc.Action) -> bool:
-        return acc.can(getattr(request.state, "role", None), action)
+        return permitted(request, action)
 
     _read_routes(app, auth, store, project_of, allowed)
     _edit_routes(app, auth, store, project_of, allowed)
