@@ -1,6 +1,6 @@
 """assistant limits
 
-Revision ID: 0029
+Revision ID: 0030
 Revises: 0027
 Create Date: 2026-12-17
 
@@ -12,10 +12,11 @@ Spend limits of the chat assistant (docs/assistant-chat.md, docs/database.md, «
   already there are AI checks of accepted answers, the only calls written so far.
 - usage.cost_usd keeps six digits: a call of a small model costs less than 0.0001 $.
 - studio.assistant_usd, project.assistant_usd — another limit per month set by the admin;
-  project.assistant_on — the assistant answers the client by itself.
+  project.assistant_on — the assistant answers the client by itself; off until the admin
+  switches it on for the project (decision 2026-12-17).
 
-0028 is taken by the branch of the project approval: whichever is merged second gets the other as
-its down_revision.
+0028 and 0029 are taken in develop (studio plan intake, guest upload): when this branch is merged
+there, down_revision becomes "0029".
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0029"
+revision: str = "0030"
 down_revision: str | None = "0027"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -54,7 +55,7 @@ def upgrade() -> None:
     op.add_column("project", sa.Column("assistant_usd", sa.Numeric(10, 2), nullable=True))
     op.add_column(
         "project",
-        sa.Column("assistant_on", sa.Boolean(), nullable=False, server_default=sa.text("true")),
+        sa.Column("assistant_on", sa.Boolean(), nullable=False, server_default=sa.text("false")),
     )
 
 

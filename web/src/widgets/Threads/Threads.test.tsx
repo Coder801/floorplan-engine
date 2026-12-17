@@ -59,7 +59,7 @@ describe("Threads", () => {
     expect(await screen.findByRole("textbox", { name: "Сообщение" })).toBeInTheDocument();
   });
 
-  it("the studio sees the assistant's spend, its used up limit and the switch; the client sees none", async () => {
+  it("the studio sees the assistant's spend and its used up limit, nothing while it is off; the client sees none", async () => {
     const spend = { on: true, limit_usd: null, default_usd: 1, month_usd: 0.25, over: null };
     const general = (assistant: object) => ({ [`GET ${T}`]: listOf(THREADS), [`GET ${T}?kind=general`]: { threads: [], waiting_for_you: 0, assistant } });
     stubApi(general(spend));
@@ -72,7 +72,8 @@ describe("Threads", () => {
     second.unmount();
     stubApi(general({ ...spend, on: false }));
     const third = setup(STUDIO);
-    expect(await screen.findByText("Ассистент выключен: заказчику отвечаете вы")).toBeInTheDocument();
+    await screen.findByRole("tablist", { name: "Кому вопрос" });
+    expect(screen.queryByText(/Ассистент/)).toBeNull();
     third.unmount();
     stubApi(general(spend));
     setup(CLIENT);

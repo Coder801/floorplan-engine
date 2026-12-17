@@ -75,7 +75,7 @@ erDiagram
     string name "студия или бригада монтажника"
     string kind "новое: studio | personal (хозяин квартиры)"
     bool core "главная студия: её прайс — основа остальных (0026)"
-    numeric assistant_usd "лимит ассистента в месяц, $; null — обычный (0029)"
+    numeric assistant_usd "лимит ассистента в месяц, $; null — обычный (0030)"
     timestamp created_at
   }
   MEMBERSHIP {
@@ -143,8 +143,8 @@ erDiagram
     text message
     int round
     jsonb services "включённые сервисы; null — все (0018)"
-    bool assistant_on "ассистент отвечает заказчику сам (0029)"
-    numeric assistant_usd "лимит ассистента в месяц, $; null — обычный (0029)"
+    bool assistant_on "ассистент отвечает заказчику сам; по умолчанию нет (0030)"
+    numeric assistant_usd "лимит ассистента в месяц, $; null — обычный (0030)"
     timestamp created_at
     timestamp updated_at
   }
@@ -227,10 +227,10 @@ erDiagram
     uuid id PK
     uuid project_id FK
     int round
-    string kind "analyze | check | assistant (0029)"
-    uuid thread_id FK "тред, ради которого вызов (0029)"
-    uuid user_id FK "кому отвечал ассистент (0029)"
-    uuid access_code_id FK "или код доступа (0029)"
+    string kind "analyze | check | assistant (0030)"
+    uuid thread_id FK "тред, ради которого вызов (0030)"
+    uuid user_id FK "кому отвечал ассистент (0030)"
+    uuid access_code_id FK "или код доступа (0030)"
     string backend
     string model
     int input_tokens
@@ -647,7 +647,7 @@ erDiagram
 остаётся как записан, смета округляет то, что читает (`PriceList`). Миграция `0023` переводит
 колонку (`round(price::numeric, 2)`) и округляет цены в `items` и `board_kit` на месте; откат —
 обратно в `double precision`, округлённые цены JSON остаются. `usage.cost_usd` — расход LLM в
-долларах, не деньги смет: `numeric(12, 6)` (миграция `0029`; вызов Haiku стоит сотые доли цента).
+долларах, не деньги смет: `numeric(12, 6)` (миграция `0030`; вызов Haiku стоит сотые доли цента).
 
 Суммы не хранятся: сумма строки — `(fact_qty ?? plan_qty) × price` до копейки, задачи — сумма
 округлённых строк, работы и материалы отдельно (`db/work.py`, `totals`); поэтому перенос строк и объединение задач
@@ -903,15 +903,17 @@ erDiagram
 2026-11-25, `work.service_tasks`: домен задачи — ключ сервиса), сборка по-прежнему считает всё; просмотр папок базы не знает и отдаёт весь каталог. API — `docs/service-api.md`,
 «Сервисы проекта».
 
-**Лимиты ассистента** (решение 2026-12-15, миграция `0029`; `docs/assistant-chat.md`): ассистент в
+**Лимиты ассистента** (решение 2026-12-15, миграция `0030`; `docs/assistant-chat.md`): ассистент в
 чате платит за каждый вызов, поэтому до вызова `service/db/assistant_limits.py` складывает
 `usage.cost_usd` строк `kind = assistant` — за сутки по серверу, за месяц по студии и проекту — и
 считает ответы человеку за сутки (сообщения `analyzer` с `meta.reply_to`, без `meta.limit`).
 Отдельных счётчиков нет: сумма всегда сходится с `usage`, индексы — `ix_usage_kind_created`,
 `ix_usage_project_created`. Правка ИИ после «Принять» (`kind = check`) в лимит не входит. Строки до
-`0029` получили `check`: других вызовов тогда в базу не писали. `project.assistant_on` и
-`assistant_usd` у проекта и студии меняет только админ, в журнал. Номер `0028` занят в ветке
-согласования проекта: кто вливается вторым, ставит другую миграцию себе в `down_revision`.
+`0030` получили `check`: других вызовов тогда в базу не писали. `project.assistant_on` и
+`assistant_usd` у проекта и студии меняет только админ, в журнал. Ассистент
+по умолчанию выключен (`assistant_on = false`, решение 2026-12-17), и у старых, и у новых проектов:
+его включает админ по одному. `0028` и `0029` заняты в `develop`: при вливании ветки у `0030`
+`down_revision` становится `0029`.
 Миграция `0022` читает у проекта только `id` и `studio_id`, поэтому новые колонки `project` её
 больше не ломают.
 

@@ -25,7 +25,7 @@ from floorplan_engine.service.api.auth import Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
 from floorplan_engine.service.db import assistant_limits as al
 from floorplan_engine.service.db import threads as th
-from floorplan_engine.service.db.models import QuestionThread, ThreadMessage, Usage
+from floorplan_engine.service.db.models import Project, QuestionThread, ThreadMessage, Usage
 from floorplan_engine.service.db.session import make_sessions
 from tests.service.test_assistant import FakeBackend
 from tests.service.test_viewer_threads import SECRET, Setup
@@ -75,6 +75,8 @@ class World(Setup):
             assistant=self.assistant,
         )
         self.client = TestClient(app)
+        with auth.db() as db:  # off by default: the admin switches it on
+            db.get_one(Project, uuid.UUID(self.pid)).assistant_on = True
 
     def say(self, who: str, text: str) -> dict[str, Any]:
         sent = self.act(who).post(self.url(), json={"text": text})

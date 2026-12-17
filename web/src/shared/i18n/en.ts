@@ -104,7 +104,7 @@ export const en: Messages = {
     readOnly: "View only.", options: "Answer options", you: "you",
     general: "Message to the studio", generalFrom: "Message from {{who}}",
     assistant: "Assistant", thinking: "The assistant is answering the client — you can accept after that.",
-    assistantOff: "The assistant is off: you answer the client", assistantSpent: "Assistant this month: {{spent}} of {{limit}}",
+    assistantSpent: "Assistant this month: {{spent}} of {{limit}}",
     assistantOver: "The project limit is used up: you answer the client", assistantOverStudio: "The studio limit is used up: you answer the client",
     // A change request of the chat assistant (widgets/RequestCard)
     request: {

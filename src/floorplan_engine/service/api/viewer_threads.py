@@ -331,7 +331,7 @@ def install_thread_routes(
         messages = th.messages(db, thread)
         newest = messages[-1]
         if not db.get_one(Project, thread.project_id).assistant_on:
-            # Switched off by the admin: the studio answers by itself, and an old «Верно?» is over
+            # Not switched on by the admin: the studio answers, and an old «Верно?» is over
             ac.answered(messages, newest.created_at)
             return None
         ac.mark_pending(newest)
