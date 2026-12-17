@@ -29,8 +29,8 @@ interface Props {
 }
 
 // The anchor element on screen now, or null if it is missing or hidden (display: none has no box)
-function anchorEl(step: TourStep, width: number): HTMLElement | null {
-  const el = document.querySelector<HTMLElement>(`[data-tour="${anchorOf(step, width).key}"]`);
+function anchorEl(step: TourStep, width: number, chat?: boolean): HTMLElement | null {
+  const el = document.querySelector<HTMLElement>(`[data-tour="${anchorOf(step, width, chat).key}"]`);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   return r.width > 0 || r.height > 0 ? el : null;
@@ -58,10 +58,10 @@ export function Tour({ facts, onClose }: Props) {
   // The step: the first one from `at` that is allowed and has its anchor on screen
   useLayoutEffect(() => {
     const width = window.innerWidth;
-    const p = placeAt(at.from, at.shown, (s) => stepAllowed(s, factsRef.current) && !!anchorEl(s, width));
+    const p = placeAt(at.from, at.shown, (s) => stepAllowed(s, factsRef.current) && !!anchorEl(s, width, factsRef.current.chat));
     if (!p) { close.current(); return; }
     // A narrow screen: the card covers the bottom, so the anchor goes to the middle first
-    if (isNarrow(width)) anchorEl(p.step, width)?.scrollIntoView({ block: "center", behavior: REDUCED_MOTION ? "auto" : "smooth" });
+    if (isNarrow(width)) anchorEl(p.step, width, factsRef.current.chat)?.scrollIntoView({ block: "center", behavior: REDUCED_MOTION ? "auto" : "smooth" });
     setPlace(p);
   }, [at]);
 
@@ -69,7 +69,7 @@ export function Tour({ facts, onClose }: Props) {
   const measure = useCallback(() => {
     setSize({ width: window.innerWidth, height: window.innerHeight });
     if (!place) return;
-    const el = anchorEl(place.step, window.innerWidth);
+    const el = anchorEl(place.step, window.innerWidth, factsRef.current.chat);
     setCut(el ? cutout(boxOf(el.getBoundingClientRect())) : null);
   }, [place]);
   useLayoutEffect(() => {
@@ -104,19 +104,23 @@ export function Tour({ facts, onClose }: Props) {
   if (!place) return null;
   const last = place.n === place.total;
   const goOn = () => (last ? onClose() : setAt({ from: place.index + 1, shown: place.n }));
-  const inMenu = place.step === "questions" && anchorOf("questions", size.width).inMenu;
-  const body = t(`tour.steps.${place.step}.body`);
+  const inMenu = place.step === "questions" && anchorOf("questions", size.width, facts.chat).inMenu;
+  const chat = place.step === "questions" && !!facts.chat;
+  const words = chat ? "chat" : place.step;
+  const body = t(`tour.steps.${words}.body`);
   const spot = !narrow && cut ? cardSpot(place.step, cut, { width: CARD_W, height: cardH }, size) : null;
+  // A phone's chat button floats at the bottom, where the card stands: the card goes to the top
+  const atTop = chat && !!cut && cut.top > size.height / 2;
   const id = "tour-title";
   return createPortal(
     // The veil takes every click and does nothing with it
     <div className={css.tour}>
       <div className={css.veil} style={cut ? { clipPath: hole(cut) } : undefined} aria-hidden="true" />
       {cut && <div className={css.cut} style={{ left: cut.left, top: cut.top, width: cut.width, height: cut.height }} aria-hidden="true" />}
-      <div ref={card} className={cx(css.card, narrow && css.bottom)} role="dialog" aria-modal="true" aria-labelledby={id}
+      <div ref={card} className={cx(css.card, narrow && css.bottom, narrow && atTop && css.top)} role="dialog" aria-modal="true" aria-labelledby={id}
            style={spot ? { left: spot.left, top: spot.top } : undefined}>
         <Text size="small" tone="muted" mono>{t("tour.stepOf", { n: place.n, total: place.total })}</Text>
-        <Heading level={2} size="heading" id={id}>{t(`tour.steps.${place.step}.title`)}</Heading>
+        <Heading level={2} size="heading" id={id}>{t(`tour.steps.${words}.title`)}</Heading>
         <Text>{inMenu ? `${t("tour.steps.questions.inMenu")} ${body}` : body}</Text>
         {place.step === "sheets" && <Text size="small" tone="muted">{t(coarse() ? "tour.touch" : "tour.mouse")}</Text>}
         <div className={css.buttons}>

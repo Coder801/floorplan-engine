@@ -7,7 +7,7 @@
 .stage {
   --stage-pt: var(--space-6);
   position: absolute; inset: 0; @include scroll-box; display: grid; align-content: start; gap: var(--space-6);
-  padding: var(--stage-pt) var(--space-4) var(--space-10); background: var(--bg);
+  padding: var(--stage-pt) var(--space-4) calc(var(--space-10) + var(--float-room, 0px)); background: var(--bg);
 }
 // --pad-y, --pad-x repeat the card padding (pad-lg): the sticky head spans the card edge to edge
 // --stick: where the head sticks. A sticky element stops at the scroll container's padding, so the

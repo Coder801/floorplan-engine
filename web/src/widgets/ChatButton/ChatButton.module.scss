@@ -1,0 +1,13 @@
+// The chat button: the accent fill, the count as the red mark of the header tabs. Floating — over
+// the drawing, above the scale bar; under the side panel's drawer and the curtain (z-index 6, 7)
+
+@use "@/shared/styles/mixins" as *;
+
+.chat { flex: none; }
+.count {
+  min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: 0;
+  background: var(--badge); color: #ffffff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
+}
+.floating { position: absolute; right: 12px; bottom: 56px; z-index: 5; box-shadow: var(--shadow-pop); }
+// Over "Overview": above its total, which stays at the bottom and does not scroll
+.raised { bottom: 184px; }

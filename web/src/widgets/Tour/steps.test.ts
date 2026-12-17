@@ -32,6 +32,11 @@ describe("tour anchors", () => {
     expect(anchorOf("questions", 560)).toEqual({ key: "questions-menu", inMenu: true });
   });
 
+  it("the client's chat button is on screen at any width, with or without questions", () => {
+    expect(anchorOf("questions", 400, true)).toEqual({ key: "questions", inMenu: false });
+    expect(stepAllowed("questions", facts({ chat: true, openQuestions: 0 }))).toBe(true);
+  });
+
   it("setup is in the side panel on a wide screen, in the overview header on a narrow one", () => {
     expect(anchorOf("setup", 1280).key).toBe("setup");
     expect(anchorOf("setup", 900).key).toBe("setup-page");

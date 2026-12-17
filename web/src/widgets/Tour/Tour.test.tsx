@@ -77,6 +77,15 @@ describe("Tour", () => {
     expect(screen.getByRole("dialog", { name: "Ответьте на вопросы" })).toHaveTextContent(/^.*Вопросы — в меню «⋯»\. Студии нужны/);
   });
 
+  it("the client's chat: its own words, no «⋯» on a phone", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("innerWidth", 400);
+    render(<><Screen /><Tour facts={facts({ chat: true })} onClose={() => {}} /></>);
+    await user.click(screen.getByRole("button", { name: "Дальше" }));
+    await user.click(screen.getByRole("button", { name: "Дальше" }));
+    expect(screen.getByRole("dialog", { name: "Пишите в чат" })).not.toHaveTextContent("⋯");
+  });
+
   it("«Пропустить» and Esc close it on any step", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

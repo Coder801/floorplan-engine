@@ -198,6 +198,8 @@ def _read_routes(
                 "notes_applied": sum(
                     1 for n in notes.applied(db, p.id) if side in ("studio", n.audience)
                 ),
+                # Whose screen it is: the client has the chat button (widgets/ChatButton)
+                "side": side,
                 "can": {
                     "choose_variant": allowed(request, "choose_variant"),
                     "answer": allowed(request, "answer"),

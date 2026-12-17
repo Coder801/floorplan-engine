@@ -396,8 +396,11 @@ def install_thread_routes(
                         thread_json(db, t, question, wording, caller, LAST_MESSAGES, elements)
                     )
             body = {"threads": out, "waiting_for_you": sum(t["waiting_for_you"] for t in out)}
-            if assistant is not None and caller.side == "studio" and kind == nt.GENERAL:
+            if kind == nt.GENERAL and caller.side == "studio" and assistant is not None:
                 body["assistant"] = al.project_view(db, project)
+            if kind == nt.GENERAL and caller.side == ac.LISTENS_TO:
+                # Who answers in the chat, for its heading; the spend is the studio's
+                body["assistant"] = {"on": assistant is not None and project.assistant_on}
             return body
 
     @app.post("/api/projects/{key}/threads", status_code=201)

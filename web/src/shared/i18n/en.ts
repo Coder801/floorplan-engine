@@ -146,8 +146,10 @@ export const en: Messages = {
   // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
   // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
   feed: {
+    withAssistant: "AI assistant · the studio decides", withStudio: "Chat with the studio", own: "Write my own message", backToQuestion: "Back to the question",
     assistant: "Assistant", you: "You", typing: "The assistant is typing…", progress: "{{n}} of {{total}}",
     say: {
+      invite: "Write what to change in the project: add a socket, move a switch. I will note it and pass it to the studio.",
       greet: "The studio has {{questions}} about your project, it takes {{time}}. Shall we start?",
       later: "All right, the questions will wait. Press “Start” when it suits you.",
       ask: "{{text}}", askAgain: "You answered: “{{quote}}” — that was not enough. {{text}}",
@@ -184,6 +186,7 @@ export const en: Messages = {
     model: "Model",
   },
   app: {
+    chat: "Chat", chatWaiting: "Chat: {{n}} waiting for your answer",
     stages: { alpha: "alpha" },  // product stage next to the name and in settings (shared/version.ts STAGE)
     stale: "YAML changed after the build — sheets are outdated: uv run floorplan-engine build projects/{{name}}",
     notBuilt: "Project not built: uv run floorplan-engine build projects/{{name}}",
@@ -229,6 +232,10 @@ export const en: Messages = {
         title: "Answer the questions",
         body: "The studio needs a few details from you; the number on the button is how many questions are waiting. Your answer is a hint for the studio: it will correct the drawing itself.",
         inMenu: "The questions are in the “⋯” menu.",
+      },
+      chat: {
+        title: "Write in the chat",
+        body: "The studio’s questions and your wishes are here: write what to add or move. The number on the button is how many questions are waiting for your answer.",
       },
       setup: {
         title: "Set up the project",

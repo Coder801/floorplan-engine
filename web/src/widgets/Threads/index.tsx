@@ -151,7 +151,7 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
             ? <span><b>{waiting}</b> {t(studio ? "threads.waitingDecision" : "threads.waitingMine")}</span>
             : <span>{t("threads.waitingNone")}</span>}
         </div>
-        {studio && found.assistant?.on && <div className={css.readOnly}>{spendLine(found.assistant, t, i18n.language)}</div>}
+        {studio && found.assistant?.on && "month_usd" in found.assistant && <div className={css.readOnly}>{spendLine(found.assistant, t, i18n.language)}</div>}
         {!p.can?.answer && !studio && <div className={css.readOnly}>{t("threads.readOnly")}</div>}
         {notice}
         {error && <Text size="small" tone="critical" role="alert">{error}</Text>}

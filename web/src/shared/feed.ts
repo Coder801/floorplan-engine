@@ -82,7 +82,7 @@ export const optionText = (v: string, labels: Record<string, string>) => labels[
 // An assistant line: the template (feed.say.<key>) and its parameters; text — a line written by
 // someone else (a later LLM step), shown instead of the template
 export interface Say { key: SayKey; params?: Record<string, string | number>; text?: string }
-export type SayKey = "greet" | "later" | "ask" | "askAgain" | "ack" | "relay" | "relayNote" | "relayGeneral" | "done" | "none";
+export type SayKey = "greet" | "later" | "ask" | "askAgain" | "ack" | "relay" | "relayNote" | "relayGeneral" | "done" | "none" | "invite";
 
 // What became of the client's answer, a grey line under its bubble (i18n feed.status.*), as a
 // messenger's "delivered": only on the latest answer of a thread, none while the thread waits for

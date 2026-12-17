@@ -68,6 +68,8 @@ export interface Project extends ProjectSummary {
   // review: take a client answer into account or send it back (the studio)
   // note: put pins on sheets and write in notes (docs/notes-mode.md; the database viewer only)
   can?: { choose_variant: boolean; answer?: boolean; review?: boolean; note?: boolean };
+  // Whose screen it is (the database viewer only): the client has the chat button (widgets/ChatButton)
+  side?: "client" | "installer" | "studio";
   // Notes whose edit is in the model and waits for the redraw, of the caller's side (database only)
   notes_applied?: number;
   report: Report | null;

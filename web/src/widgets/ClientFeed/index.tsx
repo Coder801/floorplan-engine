@@ -62,6 +62,7 @@ interface Props {
   onShowQuestion: (to: { stage: string; key: string }) => void;
   onShowNote?: (note: Note) => void;
   onNotesChanged?: () => void;                          // a reply to a note: the page reads its notes again
+  onWaiting?: (n: number) => void;                      // how many threads wait for the client: the chat button's count
   drafts: Record<string, string>;                       // the input under "thread:<id>" or "general"
   onDraft: (key: string, text: string) => void;
   memory: React.MutableRefObject<QuestionsMemory>;      // the dialog session outlives the panel
@@ -110,7 +111,7 @@ function runsOf(lines: Line[]): Run[] {
 }
 
 export function ClientFeed({
-  project: p, notes, titleOf, stages, present, onShowQuestion, onShowNote, onNotesChanged, drafts, onDraft, memory, onUnavailable,
+  project: p, notes, titleOf, stages, present, onShowQuestion, onShowNote, onNotesChanged, onWaiting, drafts, onDraft, memory, onUnavailable,
   onSettled, api = threadsApi, typingMs = TYPING_MS,
 }: Props) {
   const { t } = useTranslation();
@@ -125,7 +126,9 @@ export function ClientFeed({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const dock = useRef<HTMLDivElement | null>(null);
-  const [fixing, setFixing] = useState(false);                 // «Исправить»: the input corrects the assistant's request
+  // The input writes to the studio while a question is being asked: «Исправить» corrects the
+  // assistant's request, «Написать своё» is the client's own message
+  const [aside, setAside] = useState<"fix" | "own" | null>(null);
   const answers = p.can?.answer === true;
 
   const items = list ? feedItems(list.threads, notes) : [];
@@ -136,8 +139,10 @@ export function ClientFeed({
   // The newest line in view
   const count = d.lines.length;
   useEffect(() => { if (!older) end.current?.scrollIntoView?.({ block: "end" }); }, [count, typing, currentId, older, d.thinking]);
-  // «Исправить»: straight to the input
-  useEffect(() => { if (fixing) dock.current?.querySelector("textarea")?.focus(); }, [fixing]);
+  // «Исправить», «Написать своё»: straight to the input
+  useEffect(() => { if (aside) dock.current?.querySelector("textarea")?.focus(); }, [aside]);
+  const waitingFor = list?.waiting_for_you;
+  useEffect(() => { if (waitingFor !== undefined) onWaiting?.(waitingFor); }, [waitingFor, onWaiting]);
   // The question being asked shows its element on the sheet (a wide screen: on a phone the panel covers it)
   useEffect(() => {
     const link = d.current && linkOf(d.current, stages, present);
@@ -178,7 +183,7 @@ export function ClientFeed({
     try {
       const sent = await out();
       if (clear) onDraft(clear, "");
-      if (!x) setFixing(false);
+      if (!x) setAside(null);
       setFull(({ [sent.id]: _, ...rest }) => rest);
       if (x?.note) onNotesChanged?.();
       const id = sent.id;
@@ -202,7 +207,7 @@ export function ClientFeed({
     if (text.trim()) void write(() => api.general(p.id, text.trim()), GENERAL, null);
   };
   const confirm = (thread: string, message: string) => {
-    setFixing(false);
+    setAside(null);
     // A refusal (a newer message, another tab): the chat is read again, its buttons with it
     void write(() => api.confirm(p.id, thread, message).catch((e: unknown) => { void reload(); throw e; }), "", null);
   };
@@ -215,13 +220,21 @@ export function ClientFeed({
     }
   };
 
+  const canWrite = p.can?.note === true;
   const cut = typing ? d.lines.findIndex((l) => l.id === typing) : -1;
   const shown = (cut >= 0 ? d.lines.slice(0, cut + 1) : d.lines).slice(older ? 0 : d.from)
-    .filter((l) => answers || (l.id !== "greet" && l.id !== "later"));
+    .filter((l) => answers || (l.id !== "greet" && l.id !== "later"))
+    // The first words of the chat for one who may write: what to write here
+    .flatMap((l): Line[] => {
+      if (!canWrite || l.kind !== "assistant") return [l];
+      if (l.say.key === "none") return [{ ...l, say: { key: "invite" } }];
+      return l.id === "greet" ? [{ id: "invite", kind: "assistant", say: { key: "invite" } }, l] : [l];
+    });
   // Correcting a request: the question being asked waits, the input writes to the studio
   const proposed = d.lines.some((l) => l.kind === "assistant" && l.confirm);
-  const correcting = fixing && proposed && p.can?.note === true;
-  const current = correcting ? null : d.current;
+  const correcting = aside === "fix" && proposed && canWrite;
+  const own = aside === "own" && d.current !== null && canWrite;
+  const current = correcting || own ? null : d.current;
   const writable = answers && current !== null && rightsOf(current.thread, p.can).write;
   const waiting = typing !== null;
   const q = current?.thread.question ?? null;
@@ -234,12 +247,13 @@ export function ClientFeed({
       reply(current, n !== null ? valueText(n, unit) : draft, draftKey);
     } else general(draft);
   };
-  const input = (current && writable) || (!current && p.can?.note === true);
+  const input = (current && writable) || (!current && canWrite);
   const itemOf = (id?: string) => items.find((x) => x.thread.id === id);
 
   // Pill chips above the input: what the client may answer with one tap
   const chips: { key: string; label: string; primary?: boolean; on: () => void }[] = [];
-  if (correcting) chips.push({ key: "cancelFix", label: t("feed.cancelFix"), on: () => setFixing(false) });
+  if (correcting) chips.push({ key: "cancelFix", label: t("feed.cancelFix"), on: () => setAside(null) });
+  else if (own) chips.push({ key: "backToQuestion", label: t("feed.backToQuestion"), on: () => setAside(null) });
   else if (answers && !waiting && (d.stage === "greet" || d.stage === "later")) {
     chips.push({ key: "start", label: t("feed.start"), primary: true, on: () => go({ ...session, started: "yes" }, () => "start") });
     if (d.stage === "greet") chips.push({ key: "later", label: t("feed.postpone"), on: () => go({ ...session, started: "later" }, () => "greet") });
@@ -255,12 +269,15 @@ export function ClientFeed({
       chips.push({ key: "askLater", label: t("feed.askLater"), on: () => go(
         { ...session, later: [...(session.later ?? []).filter((k) => k !== current.thread.id), current.thread.id] }, cutBeforeNext) });
     }
+    if (canWrite) chips.push({ key: "own", label: t("feed.own"), on: () => setAside("own") });
   }
 
+  // The client reads who is in the chat; the installer's feed keeps the plain name
+  const title = p.side !== "client" ? t("feed.assistant") : t(list.assistant?.on ? "feed.withAssistant" : "feed.withStudio");
   return (
     <div className={css.chat}>
       <div className={css.head}>
-        <span className={css.title}>{t("feed.assistant")}</span>
+        <span className={css.title}>{title}</span>
         {d.progress && <span className={cx(css.progress, "mono")}>{t("feed.progress", d.progress)}</span>}
         {!answers && <span className={css.progress}>{t("threads.readOnly")}</span>}
       </div>
@@ -281,8 +298,8 @@ export function ClientFeed({
               {r.lines.map((l, i) => (
                 <Bubble key={l.id} line={l} last={i === r.lines.length - 1} item={itemOf("thread" in l ? l.thread : undefined)}
                         stages={stages} present={present} titleOf={titleOf} onShow={show}
-                        busy={busy} onConfirm={p.can?.note === true && !correcting ? confirm : undefined}
-                        onFix={() => setFixing(true)} />
+                        busy={busy} onConfirm={canWrite && !correcting ? confirm : undefined}
+                        onFix={() => setAside("fix")} />
               ))}
             </Group>
           );

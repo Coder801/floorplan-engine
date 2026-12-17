@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -290,5 +290,52 @@ describe("ClientFeed", () => {
     setup({ api: { ...clientThreadsApi([]), list: async () => { throw new Error("500: Internal Server Error"); } } });
     expect(await screen.findByRole("alert")).toHaveTextContent("500: Internal Server Error");
     expect(screen.getByRole("button", { name: "Повторить" })).toBeInTheDocument();
+  });
+
+  const INVITE = /^Напишите, что изменить в проекте/;
+  it("invites to write: instead of «вопросов нет», and before the greeting; not a view-only person", async () => {
+    const empty = { api: clientThreadsApi([], { delay: 0 }), notes: [] };
+    const first = setup(empty);
+    expect(await screen.findByText(INVITE)).toBeInTheDocument();
+    expect(screen.queryByText(/Вопросов от студии пока нет/)).toBeNull();
+    first.unmount();
+    const second = setup(empty, project({ ...CLIENT, can: { choose_variant: false, answer: false, review: false, note: false } }));
+    expect(await screen.findByText(/Вопросов от студии пока нет/)).toBeInTheDocument();
+    expect(screen.queryByText(INVITE)).toBeNull();
+    second.unmount();
+    setup();
+    const invite = await screen.findByText(INVITE);
+    expect(invite.compareDocumentPosition(screen.getByText(GREET)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("the heading says who is in the chat; the count goes to the button", async () => {
+    const onWaiting = vi.fn();
+    const base = clientThreadsApi(CLIENT_THREADS, { delay: 0 });
+    const api: ThreadsApi = { ...base, list: async (key, kind) => ({ ...(await base.list(key, kind)), assistant: { on: true } }) };
+    const on = setup({ api, onWaiting }, project({ ...CLIENT, side: "client" }));
+    expect(await screen.findByText("ИИ-ассистент · решения принимает студия")).toBeInTheDocument();
+    await waitFor(() => expect(onWaiting).toHaveBeenLastCalledWith(2));  // told by an effect after the draw
+    on.unmount();
+    setup({}, project({ ...CLIENT, side: "client" }));
+    expect(await screen.findByText("Чат со студией")).toBeInTheDocument();
+  });
+
+  it("«Написать своё» writes to the studio while a question is asked, then back to the question", async () => {
+    const user = userEvent.setup();
+    const api = clientThreadsApi(CLIENT_THREADS, { delay: 0 });
+    const general = vi.spyOn(api, "general");
+    const send = vi.spyOn(api, "send");
+    setup({ api });
+    await user.click(await screen.findByRole("button", { name: "Начать" }));
+    await user.click(screen.getByRole("button", { name: "Написать своё" }));
+    await user.click(screen.getByRole("button", { name: "Вернуться к вопросу" }));
+    expect(screen.getByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Написать своё" }));
+    const input = screen.getByRole("textbox", { name: "Сообщение студии" });
+    expect(input).toHaveFocus();
+    await user.type(input, "Добавьте розетку на балконе{Enter}");
+    expect(general).toHaveBeenCalledWith("p1", "Добавьте розетку на балконе");
+    expect(send).not.toHaveBeenCalled();
+    expect(await screen.findByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
   });
 });

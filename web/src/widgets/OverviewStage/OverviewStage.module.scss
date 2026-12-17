@@ -4,7 +4,8 @@
 @use "@/shared/styles/mixins" as *;
 
 .stage { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--bg); }
-.body { @include scroll-box; padding: var(--space-6) var(--space-4); }
+// --float-room: the phone's floating chat button (pages/Viewer) must not cover the last lines
+.body { @include scroll-box; padding: var(--space-6) var(--space-4) calc(var(--space-6) + var(--float-room, 0px)); }
 // The total sits at the bottom of the area and does not scroll
 .dock { border-top: 1px solid var(--line); background: var(--paper); padding: var(--space-3) var(--space-4); }
 .page { display: grid; gap: var(--space-4); max-width: 960px; margin: 0 auto; }

@@ -40,6 +40,7 @@ import { NoteComposer } from "@/widgets/NoteComposer";
 import { Notes } from "@/widgets/Notes";
 import { RedrawBanner } from "@/widgets/RedrawBanner";
 import { Changelog } from "@/widgets/Changelog";
+import { ChatButton } from "@/widgets/ChatButton";
 import { Feedback } from "@/widgets/Feedback";
 import { OverviewSummary } from "@/widgets/OverviewStage";
 import { RebuildModal } from "@/widgets/RebuildModal";
@@ -68,6 +69,7 @@ import { studioHash, useRoute } from "./useRoute";
 import { useTheme } from "./useTheme";
 import { tabOpeners } from "./openers";
 import { feedbackOf, tabTitle } from "./titles";
+import { useChat } from "./useChat";
 import { useDrawer } from "./useDrawer";
 import { useTour } from "./useTour";
 import { useViewerNotes } from "./useViewerNotes";
@@ -205,6 +207,9 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   });
   // An older revision has no questions: answers and threads write into the current state
   const drawerTabs = modeDrawerTabs(mode, notesOn).filter((k) => !readOnly || k !== "questions");
+  // The client's questions are behind the chat button, not a tab
+  const { chat, waiting, setWaiting, phone } = useChat(project, readOnly);
+  const headerTabs = drawerTabs.filter((k) => !chat || k !== "questions");
   // The simple mode: brief wiring
   useEffect(() => { view.set({ cables: mode === "engineering" }); }, [mode]);
   useEffect(() => {  // a header panel the mode hides closes
@@ -276,6 +281,9 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                              mode={mode} onMode={(m) => { rememberMode(m); setMode(m); }} onStudio={openStudio} onFeedback={openFeedback}
                              onChanges={RELEASES.length ? () => setChanges(true) : undefined} />;
 
+  const chatButton = <ChatButton waiting={waiting} open={drawer === "questions" && !closing} floating={phone} raised={info && !source}
+                                 onToggle={() => toggleDrawer("questions")} />;
+
   return (
     <div className={css.app}>
       <AlphaNotice onFeedback={openFeedback} onClose={() => setNotice(false)} />
@@ -286,7 +294,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
       {choosing && <RebuildModal />}
       {tour && (
         <Tour onClose={closeTour}
-              facts={{ sheets: navSections.length > 0, canAnswer: project?.can?.answer === true, openQuestions: openQs,
+              facts={{ sheets: navSections.length > 0, canAnswer: project?.can?.answer === true, openQuestions: openQs, chat,
                        canChoose: project?.can?.choose_variant === true, setupTotal: setup?.total ?? 0 }} />
       )}
       {wizard && project && (
@@ -345,13 +353,16 @@ export function Viewer({ account = null }: { account?: Account | null }) {
           )}
           <span key={tabBar.cut} className={css.underline} style={tabBar.style} aria-hidden="true" />
         </nav>
-        <IconButton variant="framed" className={css.more} label={t("app.more")} aria-expanded={more} data-tour="questions-menu"
-                    onClick={() => setMore(!more)}>⋯</IconButton>
+        {headerTabs.length > 0 && (
+          <IconButton variant="framed" className={css.more} label={t("app.more")} aria-expanded={more} data-tour="questions-menu"
+                      onClick={() => setMore(!more)}>⋯</IconButton>
+        )}
         {/* On a phone: the "⋯" menu; choosing an action closes it */}
         <div className={cx(css.actions, more && css.open)} onClick={() => setMore(false)}>
-          {project && (
+          {chat && !phone && chatButton}
+          {project && headerTabs.length > 0 && (
             <SegmentedControl label={t("app.project")} value={drawer && !closing ? drawer : null} onChange={toggleDrawer}
-              options={drawerTabs.map((k) => {
+              options={headerTabs.map((k) => {
                 const n = k === "questions" ? openQs : k === "notes" ? notes.list?.waiting_for_you ?? 0 : 0;
                 return {
                   value: k,
@@ -406,8 +417,9 @@ export function Viewer({ account = null }: { account?: Account | null }) {
         {/* Not built, YAML changed: a terminal command for the engineer, not for the simple mode */}
         {warn && mode === "engineering" && <div className={css.banner}>{warn}</div>}
       </div>
-      <main id="stage" className={css.stage}>
+      <main id="stage" className={cx(css.stage, chat && phone && css.floats)}>
         {main}
+        {chat && phone && chatButton}
         {download && !downloadInStage && <div className={ui.options}><div className={ui.optionsRow}>{download}</div></div>}
         {curtain.phase !== "idle" && (
           <div className={css.curtain} data-phase={curtain.phase} role="status" aria-live="polite">
@@ -474,6 +486,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                            drafts={noteDrafts} onDraft={(k, v) => setNoteDrafts((d) => ({ ...d, [k]: v }))} />
                   ) : undefined}
                   feed={notesOn ? { notes: notes.list?.notes, titleOf, present, onShowNote: revealNote, onNotesChanged: () => void notes.reload() } : undefined}
+                  chat={chat ? { onWaiting: setWaiting } : undefined}
                   closing={closing} onClose={closeDrawer} onClosed={drawerClosed} />
         )}
       </SidePanel>

@@ -146,8 +146,10 @@ export const ru = {
   // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
   // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
   feed: {
+    withAssistant: "ИИ-ассистент · решения принимает студия", withStudio: "Чат со студией", own: "Написать своё", backToQuestion: "Вернуться к вопросу",
     assistant: "Ассистент", you: "Вы", typing: "Ассистент печатает…", progress: "{{n}} из {{total}}",
     say: {
+      invite: "Напишите, что изменить в проекте: добавить розетку, перенести выключатель. Я запишу и передам студии.",
       greet: "По вашему проекту у студии {{questions}}, это {{time}}. Начнём?",
       later: "Хорошо, вопросы подождут. Нажмите «Начать», когда будет удобно.",
       ask: "{{text}}", askAgain: "Вы ответили: «{{quote}}» — этого не хватило. {{text}}",
@@ -184,6 +186,7 @@ export const ru = {
     model: "Модель",
   },
   app: {
+    chat: "Чат", chatWaiting: "Чат: ждут ответа {{n}}",
     stages: { alpha: "альфа" },  // product stage next to the name and in settings (shared/version.ts STAGE)
     stale: "YAML правили после сборки — листы устарели: uv run floorplan-engine build projects/{{name}}",
     notBuilt: "Проект не собран: uv run floorplan-engine build projects/{{name}}",
@@ -230,6 +233,10 @@ export const ru = {
         title: "Ответьте на вопросы",
         body: "Студии нужны ваши уточнения, число на кнопке — сколько вопросов ждут ответа. Ваш ответ — подсказка студии: чертёж поправит она.",
         inMenu: "Вопросы — в меню «⋯».",
+      },
+      chat: {
+        title: "Пишите в чат",
+        body: "Здесь вопросы студии и ваши пожелания: напишите, что добавить или перенести. Число на кнопке — сколько вопросов ждут вашего ответа.",
       },
       setup: {
         title: "Настройте проект",

@@ -124,6 +124,8 @@
     &:global(.drag) { cursor: grabbing; }
   }
 }
+// The client's chat button floats over the bottom right: what scrolls keeps room under it
+.floats { --float-room: 56px; }
 
 // Sheet preloader: a veil over the previous drawing and the mark with a running frame in the
 // middle (ui/MarkLoader). It appears with a delay so a fast sheet (from cache) does not flicker

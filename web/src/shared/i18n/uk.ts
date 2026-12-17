@@ -146,8 +146,10 @@ export const uk: Messages = {
   // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
   // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
   feed: {
+    withAssistant: "ШІ-асистент · рішення ухвалює студія", withStudio: "Чат зі студією", own: "Написати своє", backToQuestion: "Повернутися до питання",
     assistant: "Асистент", you: "Ви", typing: "Асистент друкує…", progress: "{{n}} з {{total}}",
     say: {
+      invite: "Напишіть, що змінити в проєкті: додати розетку, перенести вимикач. Я запишу й передам студії.",
       greet: "За вашим проєктом у студії {{questions}}, це {{time}}. Почнемо?",
       later: "Добре, питання зачекають. Натисніть «Почати», коли буде зручно.",
       ask: "{{text}}", askAgain: "Ви відповіли: «{{quote}}» — цього не вистачило. {{text}}",
@@ -184,6 +186,7 @@ export const uk: Messages = {
     model: "Модель",
   },
   app: {
+    chat: "Чат", chatWaiting: "Чат: чекають відповіді {{n}}",
     stages: { alpha: "альфа" },  // product stage next to the name and in settings (shared/version.ts STAGE)
     stale: "YAML правили після збирання — аркуші застаріли: uv run floorplan-engine build projects/{{name}}",
     notBuilt: "Проєкт не зібрано: uv run floorplan-engine build projects/{{name}}",
@@ -229,6 +232,10 @@ export const uk: Messages = {
         title: "Дайте відповіді на питання",
         body: "Студії потрібні ваші уточнення, число на кнопці — скільки питань чекають на відповідь. Ваша відповідь — підказка студії: креслення виправить вона.",
         inMenu: "Питання — у меню «⋯».",
+      },
+      chat: {
+        title: "Пишіть у чат",
+        body: "Тут питання студії та ваші побажання: напишіть, що додати чи перенести. Число на кнопці — скільки питань чекають на вашу відповідь.",
       },
       setup: {
         title: "Налаштуйте проєкт",

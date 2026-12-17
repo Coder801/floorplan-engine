@@ -14,13 +14,14 @@ export interface TourFacts {
   sheets: boolean;         // the project has sheet tabs
   canAnswer: boolean;      // can.answer
   openQuestions: number;   // unresolved questions the client sees (the API sends only theirs)
+  chat?: boolean;          // the questions are behind the chat button (widgets/ChatButton)
   canChoose: boolean;      // can.choose_variant
   setupTotal: number;      // decisions in the setup wizard (setup.total)
 }
 
 export function stepAllowed(step: TourStep, f: TourFacts): boolean {
   if (step === "sheets") return f.sheets;
-  if (step === "questions") return f.canAnswer && f.openQuestions > 0;
+  if (step === "questions") return !!f.chat || (f.canAnswer && f.openQuestions > 0);
   if (step === "setup") return f.canChoose && f.setupTotal > 0;
   return true;
 }
@@ -30,9 +31,10 @@ export interface Anchor { key: string; inMenu: boolean }
 
 export const isNarrow = (width: number) => width <= NARROW_PX;  // as @media (max-width: $narrow)
 
-export function anchorOf(step: TourStep, width: number): Anchor {
-  // A phone keeps the header actions in the "⋯" menu: the tour shows "⋯" and does not open it
-  if (step === "questions" && width <= PHONE_PX) return { key: "questions-menu", inMenu: true };
+export function anchorOf(step: TourStep, width: number, chat = false): Anchor {
+  // A phone keeps the header actions in the "⋯" menu: the tour shows "⋯" and does not open it;
+  // the client's chat button is on screen at any width
+  if (step === "questions" && !chat && width <= PHONE_PX) return { key: "questions-menu", inMenu: true };
   // A wide screen has "Set up the project" in the side panel, a narrow one in the overview header
   if (step === "setup" && isNarrow(width)) return { key: "setup-page", inMenu: false };
   return { key: step, inMenu: false };

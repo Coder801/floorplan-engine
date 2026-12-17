@@ -6,6 +6,7 @@ import { fail, stubApi } from "@/shared/testApi";
 import { note, overview, page, pricePage, project, question, revision, revisionList, summary, variants } from "@/shared/testData";
 import type { ManifestPage, Page, SideTable } from "@/shared/types";
 import { FORMAT_VERSION } from "@/shared/version";
+import { CLIENT_THREADS } from "@/widgets/ClientFeed/mock";
 import { Viewer, unresolved } from "./index";
 
 // The drawing areas draw in canvas and WebGL (engine/): jsdom has neither, so the page is tested
@@ -254,6 +255,65 @@ describe("Viewer", () => {
   it("counts the unresolved questions", () => {
     expect(unresolved(null)).toBe(0);
     expect(unresolved(project({ report: { questions: [question(), question({ id: "q2", state: "answered" }), question({ id: "q3", state: "text" })], issues: [] } }))).toBe(2);
+  });
+});
+
+// The client's chat button (widgets/ChatButton) in place of the questions tab
+describe("Viewer: the client's chat", () => {
+  const can = { choose_variant: true, answer: true, review: false, note: true };
+  const threads = (over: Record<string, unknown> = {}) => ({
+    [`GET ${P}/threads`]: { threads: CLIENT_THREADS, waiting_for_you: 2 },
+    [`GET ${P}/threads?kind=general`]: { threads: [], waiting_for_you: 0, assistant: { on: true } },
+    [`GET ${P}/threads?kind=note`]: { threads: [], waiting_for_you: 0 }, ...over,
+  });
+  beforeEach(() => localStorage.setItem("tour:client", "seen"));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("in the header with the count; opens and closes the chat with its input", async () => {
+    const user = userEvent.setup();
+    serve({ [`GET ${P}`]: project({ side: "client", work: true, can }), ...threads() });
+    location.hash = "#p1";
+    render(<Viewer />);
+    const button = await screen.findByRole("button", { name: "Чат: ждут ответа 2" });
+    expect(screen.getByRole("main")).not.toContainElement(button);
+    expect(screen.queryByRole("radio", { name: /Вопросы/ })).toBeNull();
+    await user.click(button);
+    const chat = screen.getByRole("dialog", { name: "Чат" });
+    expect(await within(chat).findByText("ИИ-ассистент · решения принимает студия")).toBeInTheDocument();
+    expect(within(chat).getByRole("textbox", { name: "Сообщение студии" })).toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("on a phone it floats over the drawing, not in the header", async () => {
+    vi.stubGlobal("innerWidth", 400);
+    serve({ [`GET ${P}`]: project({ side: "client", work: true, can }), ...threads() });
+    location.hash = "#p1";
+    render(<Viewer />);
+    const button = await screen.findByRole("button", { name: /^Чат/ });
+    expect(screen.getByRole("main")).toContainElement(button);
+  });
+
+  it("the installer keeps the questions tab", async () => {
+    serve({ [`GET ${P}`]: project({ side: "installer", work: true, can, report: { questions: [question()], issues: [] } }), ...threads() });
+    location.hash = "#p1";
+    render(<Viewer />);
+    expect(await screen.findByRole("radio", { name: "Вопросы: открытых 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Чат/ })).toBeNull();
+  });
+
+  it("an older revision has no chat", async () => {
+    serve({
+      [`GET ${P}`]: project({ side: "client", work: true, can }), ...threads(),
+      [`GET ${P}/revisions`]: revisionList({ revisions: [revision(), revision({ number: 2, name: "v2", current: true })], fixed: true }),
+      [`GET ${P}/sheets?revision=1`]: manifest(),
+      [`GET ${P}/sheets/0?revision=1`]: page({ name: "План v1" }),
+    });
+    window.history.replaceState(null, "", "/?revision=1#p1");
+    render(<Viewer />);
+    await screen.findByText("Вы смотрите редакцию v1 — только просмотр.");
+    expect(screen.queryByRole("button", { name: /^Чат/ })).toBeNull();
   });
 });
 

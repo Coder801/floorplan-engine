@@ -147,5 +147,10 @@ def test_the_studio_sees_the_spend_the_client_does_not(world: World) -> None:
     }
     _set(world, studio_usd=0.2)
     assert world.act("a").get(url).json()["assistant"]["over"] == "studio"
-    assert "assistant" not in world.act("client").get(url).json()
+    # The client — only whether the assistant answers: the heading of the chat
+    assert world.act("client").get(url).json()["assistant"] == {"on": True}
+    assert "assistant" not in world.act("client").get(world.url("?kind=note")).json()
+    assert "assistant" not in world.act("installer").get(url).json()
+    _set(world, assistant_on=False)
+    assert world.act("client").get(url).json()["assistant"] == {"on": False}
     assert "assistant" not in world.act("a").get(world.url()).json()  # question threads

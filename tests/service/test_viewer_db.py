@@ -99,7 +99,7 @@ def test_project_sheets_and_files_from_storage(
         "note": True,
         "review": True,
     }
-    assert p["notes_applied"] == 0
+    assert p["notes_applied"] == 0 and p["side"] == "studio"
     assert client.get("/api/projects/kv").json()["id"] == pid  # an old link by name
     manifest = client.get(f"/api/projects/{pid}/sheets").json()
     first = manifest["pages"][0]["index"]
@@ -113,7 +113,9 @@ def test_project_sheets_and_files_from_storage(
     assert client.get("/api/projects").json() == []
     assert client.get(f"/api/projects/{pid}").status_code == 404
     client.cookies.set(COOKIE, tokens["client"])  # the client sets the flat up, does not review
-    assert client.get(f"/api/projects/{pid}").json()["can"] == {
+    p = client.get(f"/api/projects/{pid}").json()
+    assert p["side"] == "client"  # the chat button instead of the questions tab
+    assert p["can"] == {
         "choose_variant": True,
         "answer": True,
         "note": True,

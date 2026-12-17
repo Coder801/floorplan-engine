@@ -48,6 +48,7 @@ interface Props {
   present?: (key: string) => boolean;   // a question's element is on the drawing of the page
   onShowNote?: (note: Note) => void;
   onNotesChanged?: () => void;
+  onWaiting?: (n: number) => void;      // the client's chat: how many threads wait for them
 }
 
 type Failure = AnswerRefused | string;
@@ -75,7 +76,7 @@ interface CardProps {
   onReview: (outcome: ReviewOutcome, comment?: string) => void;
 }
 
-export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled, engineering = true, notes, noteTitle, present, onShowNote, onNotesChanged }: Props) {
+export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled, engineering = true, notes, noteTitle, present, onShowNote, onNotesChanged, onWaiting }: Props) {
   const { t } = useTranslation();
   const qs = p.report?.questions ?? [];
   const can = p.can?.answer === true;
@@ -208,7 +209,7 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
   if (threaded && !reviewer) {
     return (
       <ClientFeed project={p} notes={notes} titleOf={noteTitle} present={present} stages={stages} onShowQuestion={onShow} onShowNote={onShowNote}
-                  onNotesChanged={onNotesChanged} memory={memory} drafts={drafts}
+                  onNotesChanged={onNotesChanged} onWaiting={onWaiting} memory={memory} drafts={drafts}
                   onDraft={(key, text) => setDrafts((all) => ({ ...all, [key]: text }))}
                   onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} />
     );

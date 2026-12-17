@@ -40,12 +40,13 @@ interface Props {
   notes?: React.ReactNode;      // the notes tab: the list of the page (widgets/Notes)
   // The client's feed of the questions tab (widgets/ClientFeed): the notes of the page in it
   feed?: { notes?: Note[]; titleOf?: (key: string) => string; present?: (key: string) => boolean; onShowNote?: (note: Note) => void; onNotesChanged?: () => void };
+  chat?: { onWaiting: (n: number) => void };  // the client's: the questions tab is «Чат» (widgets/ChatButton)
   closing: boolean;             // asked to close: the panel slides out to the right
   onClose: () => void;          // close: start sliding out
   onClosed: () => void;         // slid out: remove
 }
 
-export function Drawer({ tab, project, shownSource, onSource, busy, onAnswer, onReview, stages, onShow, memory, onSettled, engineering = true, notes, feed, closing, onClose, onClosed }: Props) {
+export function Drawer({ tab, project, shownSource, onSource, busy, onAnswer, onReview, stages, onShow, memory, onSettled, engineering = true, notes, feed, chat, closing, onClose, onClosed }: Props) {
   const { t } = useTranslation();
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") onClose(); };
@@ -56,14 +57,15 @@ export function Drawer({ tab, project, shownSource, onSource, busy, onAnswer, on
   useEffect(() => { if (closing && REDUCED_MOTION) onClosed(); }, [closing, onClosed]);
   let body: React.ReactNode;
   if (tab === "questions") body = <Questions project={project} busy={busy} onAnswer={onAnswer} onReview={onReview} stages={stages} onShow={onShow} memory={memory} onSettled={onSettled} engineering={engineering}
-                                                   notes={feed?.notes} noteTitle={feed?.titleOf} present={feed?.present} onShowNote={feed?.onShowNote} onNotesChanged={feed?.onNotesChanged} />;
+                                                   notes={feed?.notes} noteTitle={feed?.titleOf} present={feed?.present} onShowNote={feed?.onShowNote} onNotesChanged={feed?.onNotesChanged} onWaiting={chat?.onWaiting} />;
   else if (tab === "notes") body = notes ?? null;
   else if (tab === "sources") body = <Sources project={project} shown={shownSource} onSource={onSource} />;
   else body = <ProjectInfo project={project} />;
+  const title = t(chat && tab === "questions" ? "app.chat" : `drawer.${tab}`);
   return (
-    <section className={cx(css.drawer, closing && css.out)} role="dialog" aria-label={t(`drawer.${tab}`)}
+    <section className={cx(css.drawer, closing && css.out)} role="dialog" aria-label={title}
              onAnimationEnd={(ev) => { if (closing && ev.target === ev.currentTarget) onClosed(); }}>
-      <PanelHeader title={t(`drawer.${tab}`)}
+      <PanelHeader title={title}
                    start={<IconButton label={t("common.close")} title={t("common.closeEsc")} onClick={onClose}>→</IconButton>} />
       <div className={ui.panelBody}>{body}</div>
     </section>
