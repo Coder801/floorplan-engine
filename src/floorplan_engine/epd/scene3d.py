@@ -42,7 +42,7 @@ from floorplan_engine.electrical.bundles import lanes as lane_offsets
 from floorplan_engine.electrical.bundles import offset_path
 from floorplan_engine.electrical.colors import group_colors
 from floorplan_engine.electrical.detours import slant_foot
-from floorplan_engine.electrical.frames import BOX_HALF_MM
+from floorplan_engine.electrical.frames import BOX_HALF_MM, MECHANISMS, frames, post_offsets
 from floorplan_engine.electrical.mounting_conduits import wiring_lanes
 from floorplan_engine.electrical.routing import fit_path
 from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, Wiring
@@ -366,6 +366,22 @@ def _wires(
     return out
 
 
+def _posts(
+    points: Sequence[ElectricalPoint], anchors: Mapping[str, Anchor]
+) -> dict[str, list[list[float]]]:
+    """Centres of the posts of every wall mechanism in its frame (frames.post_offsets): points
+    at one spot stand side by side, as on the elevation, not one inside another."""
+    out: dict[str, list[list[float]]] = {}
+    for frame in frames([p for p in points if p.type in MECHANISMS]):
+        for p, at in post_offsets(frame):
+            a = anchors[p.id]
+            if a.wall_dir is None or p.offset is None:
+                continue
+            spot = _face(a) + a.wall_dir * (at - p.offset)
+            out.setdefault(p.id, []).append(_xyz(spot, float(p.height or 0.0)))
+    return out
+
+
 def build_scene(
     plan: Plan, contours: dict[str, Contour], elec: Electrical, wiring: Wiring
 ) -> dict[str, Any]:
@@ -385,7 +401,8 @@ def build_scene(
     def inward(a: Anchor) -> list[float] | None:
         return None if a.inward is None else [round(a.inward.x, 6), round(a.inward.y, 6)]
 
-    points = {}
+    posts = _posts(elec.points, anchors)
+    points: dict[str, dict[str, Any]] = {}
     for p in elec.points:
         a = anchors[p.id]
         z = ceiling if p.ceiling is not None else float(p.height or 0.0)
@@ -397,6 +414,10 @@ def build_scene(
             "group": p.group,
             "color": colors.get(p.group or "", NO_COLOR),
         }
+        if p.id in posts:
+            points[p.id]["posts"] = posts[p.id]
+        if p.keys > 1:
+            points[p.id]["keys"] = p.keys
     boxes = {
         b.id: {
             "pos": _xyz(_face(b.anchor), _box_z(b, ceiling)),

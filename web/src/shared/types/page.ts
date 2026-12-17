@@ -194,6 +194,17 @@ export interface SceneWire {
   pts: XYZ[];
 }
 
+export interface ScenePoint {
+  pos: XYZ;
+  inward: XY | null;
+  type: string;
+  room?: string;
+  group: string | null;
+  color: string;
+  posts?: XYZ[];  // mechanism on a wall: centres of its posts in the frame; none: built before it appeared
+  keys?: number;  // a switch with two keys
+}
+
 export interface Scene {
   ceiling: number;
   assumed: { ceiling: boolean; openings: string[] };
@@ -201,7 +212,7 @@ export interface Scene {
   slab?: XY[][];  // outer rings of the floor slab; none: built before it appeared
   walls: { key: string; polys: XY[][][]; z: [number, number]; normals: XY[] }[];
   wires: Record<string, SceneWire>;
-  points: Record<string, { pos: XYZ; inward: XY | null; type: string; room?: string; group: string | null; color: string }>;
+  points: Record<string, ScenePoint>;
   boxes: Record<string, { pos: XYZ; inward: XY | null; label: string; room?: string; group: string }>;
   board?: { pos: XYZ; inward: XY | null };
   // Plumbing (epd/plumbing.plumbing_scene): pipes by height, supplies on the wall, risers

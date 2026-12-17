@@ -47,7 +47,7 @@ export function lightLinks(page: Page | undefined, scene: Scene): LightLink3D[] 
     if (it.o.startsWith("switch_link:")) {
       const sw = scene.points[it.o.slice(12)];
       if (sw) {
-        const [x, y, h] = sw.pos;
+        const [x, y, h] = sw.posts?.[0] ?? sw.pos;  // its own place in the frame
         // The path starts at the switch symbol, which stands off the wall: join its nearer end
         const last = lines[lines.length - 1];
         const near = [lines[0][0], last[last.length - 1]]
