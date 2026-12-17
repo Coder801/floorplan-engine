@@ -14,11 +14,12 @@ describe("StudioList", () => {
     stubApi({
       "GET /api/admin/studios": [
         studioRow({ city: "Киев" }),
-        studioRow({ id: "s2", name: "Ремонт Ольги", kind: "personal", members: 1, projects: 2 }),
+        studioRow({ id: "s2", name: "Ремонт Ольги", kind: "personal", members: 1, projects: 2, plan: "free" }),
       ],
     });
     render(<StudioList id={null} version={0} />);
     expect(await screen.findByRole("link", { name: /Ампер/ })).toHaveTextContent("2 уч. · 1 пр. · Киев");
+    expect(screen.getByRole("link", { name: /Ремонт Ольги/ })).toHaveTextContent("1 уч. · 2 пр. · бесплатный");
     await user.selectOptions(screen.getByRole("combobox"), "Мой ремонт");
     expect(screen.queryByRole("link", { name: /Ампер/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Ремонт Ольги/ })).toHaveAttribute("href", "#/studios/s2");
@@ -28,6 +29,21 @@ describe("StudioList", () => {
 });
 
 describe("StudioView", () => {
+  it("shows the plan and switches it at once; the list hears of it", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    const sent = stubApi({
+      [DETAIL]: studioDetail({ plan: "free" }),
+      "PUT /api/admin/studios/s1/plan": studioDetail({ plan: "pro" }),
+    });
+    render(<StudioView id="s1" onChanged={onChanged} />);
+    expect(await screen.findByRole("button", { name: "бесплатный" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "платный" }));
+    expect(sent.at(-1)).toEqual({ method: "PUT", path: "/api/admin/studios/s1/plan", body: { plan: "pro" } });
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+
   it("a firm changes a member's role at once and tells the list", async () => {
     const user = userEvent.setup();
     const onChanged = vi.fn();

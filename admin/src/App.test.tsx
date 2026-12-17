@@ -2,13 +2,14 @@ import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { App } from "./App";
 import { fail, stubApi } from "@/shared/testApi";
-import { feedbackPage, studioDetail, studioRow } from "@/shared/testData";
+import { feedbackPage, intakeRow, studioDetail, studioRow } from "@/shared/testData";
 
 const owner = { id: "u1", name: "Владелец", email: null, phone: null, superuser: true };
 const COMMON = {
   "GET /api/admin/feedback?status=new&offset=0&limit=1": feedbackPage([], { counts: { new: 2, seen: 0, done: 0 } }),
   "GET /api/admin/summary": { studios: 1, personal: 0, users: 1, projects: 0, sessions: 1 },
   "GET /api/admin/events?limit=15": [],
+  "GET /api/admin/intake": [intakeRow(), intakeRow({ id: "p2", intake_status: "needs_input" })],
 };
 
 describe("App", () => {
@@ -47,6 +48,8 @@ describe("App", () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Сводка" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Отзывы2" })).toHaveAttribute("href", "#/feedback");
+    // The queue counts what waits for us: needs_input waits for the person
+    expect(await screen.findByRole("link", { name: "Очередь1" })).toHaveAttribute("href", "#/intake");
     expect(screen.getByText("Владелец")).toBeInTheDocument();
 
     await act(async () => {

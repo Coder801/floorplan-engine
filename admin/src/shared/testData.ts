@@ -1,7 +1,7 @@
 // Synthetic answers of the admin API for component tests: each factory gives a full record,
 // a test overrides only the fields it is about.
 import type {
-  ClientRow, EventRow, FeedbackItem, FeedbackPage, InviteRow, ProjectDetail, ProjectMember, ProjectRow, StudioDetail, StudioRow, UserBrief, UserDetail, UserRow,
+  ClientRow, EventRow, FeedbackItem, FeedbackPage, IntakeRow, InviteRow, ProjectDetail, ProjectMember, ProjectRow, StudioDetail, StudioRow, UserBrief, UserDetail, UserRow,
 } from "./types";
 
 export const person = (over: Partial<UserBrief> = {}): UserBrief => ({
@@ -60,4 +60,12 @@ export const feedbackItem = (over: Partial<FeedbackItem> = {}): FeedbackItem => 
 
 export const feedbackPage = (items: FeedbackItem[], over: Partial<FeedbackPage> = {}): FeedbackPage => ({
   items, total: items.length, counts: { new: items.length, seen: 0, done: 0 }, ...over,
+});
+
+export const intakeRow = (over: Partial<IntakeRow> = {}): IntakeRow => ({
+  id: "p1", name: "Квартира", slug: "mr-1a2b3c4d", intake_status: "queued", intake_reason: null,
+  intake_since: "2026-12-05T08:00:00Z", created: "2026-12-05T08:00:00Z",
+  owner: { id: "u2", email: "ira@example.com", phone: null, lang: "ru" },
+  files: [{ name: "plan.pdf", kind: "pdf" }, { name: "kitchen.jpg", kind: "image" }], file_count: 2,
+  waiting_seconds: 3 * 3600 + 20 * 60, late: false, pull: "uv run floorplan-engine project pull mr-1a2b3c4d", ...over,
 });

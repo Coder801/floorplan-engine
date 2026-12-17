@@ -1,16 +1,18 @@
 // Studios: list with a kind filter; detail with members (role changes at once), projects and
 // invites. Only a firm has employees: "Мой ремонт" and "без владельца" say why there is no button.
-// The price list (YAML) and the profile (stamp data) of the studio are shown read only.
+// The price list (YAML) and the profile (stamp data) of the studio are shown read only. The plan
+// (docs/free-plan.md: free — the mark on sheets, no DXF, Excel and invites; pro — all) is shown in
+// the list and switched in the card at once (PUT …/plan, the journal: admin_studio_plan).
 import { Fragment, useMemo, useState } from "react";
 import * as api from "@/shared/api";
 import { contact, date, who } from "@/shared/format";
 import { href } from "@/shared/route";
 import { PROFILE_PARTS, profileView } from "@/shared/profile";
-import { BUSINESS, KIND, ROLE, STUDIO_ROLES, word } from "@/shared/text";
-import type { StudioDetail, StudioProfile, StudioRow } from "@/shared/types";
+import { BUSINESS, KIND, PLAN, PLANS, ROLE, STUDIO_ROLES, word } from "@/shared/text";
+import type { Plan, StudioDetail, StudioProfile, StudioRow } from "@/shared/types";
 import { IssueForm, OneTime, PersonPicker } from "@/components/dialogs";
 import { Button, Confirm } from "@/components/buttons";
-import { Cols, ErrorLine, Section, Status, W, css, cx, useAction, useLoad } from "@/components/ui";
+import { Cols, ErrorLine, Section, Segmented, Status, W, css, cx, useAction, useLoad } from "@/components/ui";
 
 export function StudioList({ id, version }: { id: string | null; version: number }) {
   const list = useLoad(api.studios, [version]);
@@ -34,7 +36,7 @@ export function StudioList({ id, version }: { id: string | null; version: number
         {rows.map((s: StudioRow) => (
           <a key={s.id} href={href("studios", s.id)} className={cx(css.row, s.id === id && css.on)}>
             <div className={css.rowTop}><span>{s.name}</span><span className={css.muted}>{word(KIND, s.kind)}</span></div>
-            <div className={css.rowSub}>{s.members} уч. · {s.projects} пр.{s.city ? ` · ${s.city}` : ""}</div>
+            <div className={css.rowSub}>{s.members} уч. · {s.projects} пр.{s.plan ? ` · ${word(PLAN, s.plan)}` : ""}{s.city ? ` · ${s.city}` : ""}</div>
           </a>
         ))}
       </div>
@@ -65,6 +67,13 @@ export function StudioView({ id, onChanged }: { id: string; onChanged: () => voi
         <span>папка <span className={css.mono}>{s.folder === "" ? "корень" : s.folder}</span></span>
         <span>с {date(s.created, false)}</span>
       </div>
+      {s.plan && (
+        <div className={css.meta}>
+          <span>Тариф</span>
+          <Segmented options={PLANS} value={s.plan} label={(p) => word(PLAN, p)}
+                     onChange={(p) => { if (p !== s.plan && !action.busy) void action.run(() => api.setStudioPlan(id, p as Plan), update); }} />
+        </div>
+      )}
 
       <Section title={`Участники (${s.members.length})`}
         action={firm && <span className={css.actions}>

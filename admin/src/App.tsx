@@ -1,5 +1,5 @@
-// Admin layout (variant B, decision 2026-11-03): sections | list | detail. The summary, the clients,
-// the feedback and the log take the list and detail columns together. Only an active platform
+// Admin layout (variant B, decision 2026-11-03): sections | list | detail. The summary, the queue,
+// the clients, the feedback and the log take the list and detail columns together. Only an active platform
 // owner gets in: the API answers 403 to others, and the page says so before asking for anything.
 import { useCallback, useState } from "react";
 import * as api from "@/shared/api";
@@ -10,6 +10,7 @@ import { css, cx, useLoad } from "@/components/ui";
 import { Clients } from "@/pages/Clients";
 import { Events } from "@/pages/Events";
 import { Feedback } from "@/pages/Feedback";
+import { Intake, waitingCount } from "@/pages/Intake";
 import { ProjectList, ProjectView } from "@/pages/Projects";
 import { StudioList, StudioView } from "@/pages/Studios";
 import { Summary } from "@/pages/Summary";
@@ -41,10 +42,13 @@ function Admin({ me, name }: { me: string; name: string }) {
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const wide = route.section === "summary" || route.section === "events" || route.section === "feedback"
-    || route.section === "clients";
+    || route.section === "clients" || route.section === "intake";
   // New feedback is counted next to its section
   const fresh = useLoad(() => api.feedback({ status: "new", limit: 1 }), [version]);
   const unread = fresh.data?.counts.new ?? 0;
+  // "Мой ремонт" projects waiting for the operator, counted from the queue itself (the summary has no such field)
+  const queue = useLoad(api.intake, [version]);
+  const waiting = queue.data ? waitingCount(queue.data) : 0;
   return (
     <div className={cx(css.shell, wide && css.wide, route.id && css.hasDetail)}>
       <nav className={css.nav}>
@@ -52,6 +56,7 @@ function Admin({ me, name }: { me: string; name: string }) {
         {SECTIONS.map((s) => (
           <a key={s} href={href(s)} className={cx(css.navItem, route.section === s && css.on)}>
             {SECTION[s]}{s === "feedback" && unread > 0 && <span className={css.badge}>{unread}</span>}
+            {s === "intake" && waiting > 0 && <span className={css.badge}>{waiting}</span>}
           </a>
         ))}
         <div className={css.navFoot}><span>{name}</span><a className={css.link} href="/">Просмотр ↗</a></div>
@@ -68,6 +73,7 @@ function Admin({ me, name }: { me: string; name: string }) {
         {route.section === "events" && <Events params={route.params} />}
         {route.section === "feedback" && <Feedback onChanged={changed} />}
         {route.section === "clients" && <Clients />}
+        {route.section === "intake" && <Intake version={version} onChanged={changed} />}
         {!wide && !route.id && <div className={css.empty}>Выберите запись в списке</div>}
         {route.section === "studios" && route.id && <StudioView key={route.id} id={route.id} onChanged={changed} />}
         {route.section === "users" && route.id && <UserView key={route.id} id={route.id} me={me} onChanged={changed} />}

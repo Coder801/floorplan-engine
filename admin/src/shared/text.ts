@@ -3,7 +3,7 @@
 import type { Section } from "./route";
 
 export const SECTION: Record<Section, string> = {
-  summary: "Сводка", studios: "Студии", users: "Люди", clients: "Клиенты", projects: "Проекты", feedback: "Отзывы", events: "Журнал",
+  summary: "Сводка", intake: "Очередь", studios: "Студии", users: "Люди", clients: "Клиенты", projects: "Проекты", feedback: "Отзывы", events: "Журнал",
 };
 
 export const ROLE: Record<string, string> = {
@@ -50,10 +50,28 @@ export const ACTION: Record<string, string> = {
   admin_member_add: "добавлен участник", admin_member_role: "роль изменена",
   admin_member_remove: "участник убран", admin_invite_revoke: "приглашение отозвано",
   admin_project_services: "сервисы проекта изменены", member_term: "срок доступа",
+  upload_consent: "согласие при загрузке", intake_files: "догрузка файлов", intake_pull: "оператор взял проект",
+  intake_publish: "статус разбора (CLI)", intake_status: "статус разбора", admin_intake: "статус разбора",
+  admin_studio_plan: "тариф изменён", admin_sources_delete: "исходники удалены",
+};
+
+// Plan of a space (docs/free-plan.md)
+export const PLAN: Record<string, string> = { free: "бесплатный", pro: "платный" };
+export const PLANS = ["free", "pro"];
+
+// Status of a "Мой ремонт" project in the queue (docs/my-renovation-launch.md)
+export const INTAKE: Record<string, string> = {
+  queued: "в очереди", in_progress: "разбирается", needs_input: "нужны данные", ready: "готов",
 };
 
 // An event in the log: the action word, with the detail its payload carries (the new term)
 export function eventLabel(action: string, payload: Record<string, unknown>): string {
+  if (action === "admin_studio_plan" && typeof payload.to === "string") {
+    return `Тариф: ${word(PLAN, typeof payload.from === "string" ? payload.from : null)} → ${word(PLAN, payload.to)}`;
+  }
+  if ((action === "admin_intake" || action === "intake_status" || action === "intake_publish") && typeof payload.to === "string") {
+    return `Разбор: ${word(INTAKE, payload.to)}`;
+  }
   if (action === "member_term") {
     const days = payload.access_days;
     return `Срок доступа: ${typeof days === "number" ? `${days} дн.` : "бессрочно"}`;

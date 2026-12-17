@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { agentOf, applyChange, authorOf, contextOf, nextStatus } from "./feedback";
-import { accessDays, ago, contact, date, term, who } from "./format";
+import { accessDays, ago, contact, date, term, waited, who } from "./format";
+import { eventLabel } from "./text";
 import { popPlace, tipPlace } from "./place";
 import { profileView } from "./profile";
 import { href, parse } from "./route";
@@ -46,6 +47,19 @@ describe("format", () => {
     expect(term("вчера", now)).toEqual({ text: "—", expired: false });
     expect(accessDays(90)).toBe("доступ 90 дн.");
     expect(accessDays(null)).toBe("бессрочно");
+  });
+  it("says how long a project waits in the queue", () => {
+    expect(waited(30)).toBe("0 мин");
+    expect(waited(12 * 60)).toBe("12 мин");
+    expect(waited(3 * 3600)).toBe("3 ч");
+    expect(waited(3 * 3600 + 20 * 60)).toBe("3 ч 20 мин");
+    expect(waited(2 * 86400)).toBe("2 дн");
+    expect(waited(2 * 86400 + 4 * 3600 + 59)).toBe("2 дн 4 ч");
+  });
+  it("names the plan and intake events with their change", () => {
+    expect(eventLabel("admin_studio_plan", { from: "free", to: "pro" })).toBe("Тариф: бесплатный → платный");
+    expect(eventLabel("admin_intake", { from: "queued", to: "ready" })).toBe("Разбор: готов");
+    expect(eventLabel("admin_sources_delete", {})).toBe("исходники удалены");
   });
   it("names a person by what is known", () => {
     expect(who({ name: "", email: null, phone: "+380" })).toBe("+380");
