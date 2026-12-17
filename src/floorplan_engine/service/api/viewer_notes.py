@@ -193,7 +193,7 @@ def install_note_routes(
             raise HTTPException(422, str(exc)) from exc
         with auth.db() as db:
             project = project_of(db, request, key)
-            caller = Caller(db, auth, request)
+            caller = Caller(db, auth, request, project)
             drawn = elements.latest(db, project)
             if drawn is None:
                 raise HTTPException(

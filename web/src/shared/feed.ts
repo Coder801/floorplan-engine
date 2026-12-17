@@ -271,12 +271,14 @@ export function dialog(items: FeedItem[], session: DialogSession = {}, full: Rec
 }
 
 // An assistant line as words: its own text (a later LLM step), else the template
-export function sayText(say: Say): string {
+// personal — "Мой ремонт": the specialist instead of the studio (the _personal strings)
+export function sayText(say: Say, personal = false): string {
+  const context = personal ? "personal" : undefined;
   if (say.text) return say.text;
   if (say.key === "greet") {
     const count = Number(say.params?.count ?? 0);
     const time = i18n.t(count <= 2 ? "feed.timeShort" : count <= 6 ? "feed.timeFew" : "feed.timeLong");
-    return i18n.t("feed.say.greet", { questions: i18n.t("feed.questions", { count }), time });
+    return i18n.t("feed.say.greet", { context, questions: i18n.t("feed.questions", { count }), time });
   }
-  return i18n.t(`feed.say.${say.key}`, say.params ?? {});
+  return i18n.t(`feed.say.${say.key}`, { ...say.params, context });
 }

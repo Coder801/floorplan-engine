@@ -272,8 +272,9 @@ export function ClientFeed({
     if (canWrite) chips.push({ key: "own", label: t("feed.own"), on: () => setAside("own") });
   }
 
+  const context = p.personal ? "personal" : undefined;
   // The client reads who is in the chat; the installer's feed keeps the plain name
-  const title = p.side !== "client" ? t("feed.assistant") : t(list.assistant?.on ? "feed.withAssistant" : "feed.withStudio");
+  const title = p.side !== "client" ? t("feed.assistant") : t(list.assistant?.on ? "feed.withAssistant" : "feed.withStudio", { context });
   return (
     <div className={css.chat}>
       <div className={css.head}>
@@ -297,7 +298,7 @@ export function ClientFeed({
             <Group key={r.id} side={r.kind}>
               {r.lines.map((l, i) => (
                 <Bubble key={l.id} line={l} last={i === r.lines.length - 1} item={itemOf("thread" in l ? l.thread : undefined)}
-                        stages={stages} present={present} titleOf={titleOf} onShow={show}
+                        stages={stages} present={present} titleOf={titleOf} onShow={show} personal={p.personal === true}
                         busy={busy} onConfirm={canWrite && !correcting ? confirm : undefined}
                         onFix={() => setAside("fix")} />
               ))}
@@ -332,7 +333,7 @@ export function ClientFeed({
                   {unit && <span className={css.unit} aria-hidden="true">{unit}</span>}
                 </div>
               ) : (
-                <Grow label={t(correcting ? "feed.fixMessage" : current && writable ? "feed.message" : "feed.generalMessage")} value={draft} disabled={waiting}
+                <Grow label={t(correcting ? "feed.fixMessage" : current && writable ? "feed.message" : "feed.generalMessage", { context })} value={draft} disabled={waiting}
                       onChange={(v) => onDraft(draftKey, v)} onEnter={send} />
               )}
               <IconButton type="submit" variant="framed" size="lg" label={t("feed.send")} className={css.send}
@@ -389,12 +390,13 @@ interface BubbleProps {
   busy: boolean;
   onConfirm?: (thread: string, message: string) => void;  // none — the person may not confirm, or is correcting
   onFix: () => void;
+  personal: boolean;              // "Мой ремонт": the specialist instead of the studio
 }
 
 // A bubble: the assistant's words (a question with its assumption), the client's (a note with its
 // pin); the link to the drawing inside, the status of the latest answer and the time under it, the
 // buttons of a request that waits for the client
-function Bubble({ line: l, last, item, stages, present, titleOf, onShow, busy, onConfirm, onFix }: BubbleProps) {
+function Bubble({ line: l, last, item, stages, present, titleOf, onShow, busy, onConfirm, onFix, personal }: BubbleProps) {
   const { t } = useTranslation();
   if (l.kind === "earlier") return null;
   const linked = item && ((l.kind === "assistant" && l.ask) || (l.kind === "client" && l.note)) ? linkOf(item, stages, present) : null;
@@ -408,7 +410,7 @@ function Bubble({ line: l, last, item, stages, present, titleOf, onShow, busy, o
     <>
       {l.kind === "assistant" ? (
         <div className={css.bubble} {...hover}>
-          <span>{sayText(l.say)}</span>
+          <span>{sayText(l.say, personal)}</span>
           {l.now !== undefined && l.now !== null && (
             <span className={css.sub}>{t("feed.now", { value: valueText(l.now, unitOf(q?.unit ?? null)) })}</span>
           )}
@@ -428,7 +430,7 @@ function Bubble({ line: l, last, item, stages, present, titleOf, onShow, busy, o
       )}
       {(at || (l.kind === "client" && l.status)) && (
         <span className={css.meta}>
-          {[l.kind === "client" && l.status ? t(`feed.status.${l.status}`) : "", at].filter(Boolean).join(" · ")}
+          {[l.kind === "client" && l.status ? t(`feed.status.${l.status}`, { context: personal ? "personal" : undefined }) : "", at].filter(Boolean).join(" · ")}
         </span>
       )}
       {l.kind === "assistant" && l.confirm && l.thread && onConfirm && (

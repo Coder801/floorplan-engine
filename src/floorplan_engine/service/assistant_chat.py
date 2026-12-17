@@ -52,6 +52,7 @@ WORKERS = 1
 LIMIT = "limit"  # the meta key of «передал студии» because of a limit: which one (al.Limit)
 # A limit of the day says so; one of the month — only that the message is with the studio
 OVER_TODAY = "На сегодня у меня всё — передал студии, ответят здесь."
+OVER_TODAY_PERSONAL = "На сегодня у меня всё — передал специалисту, ответят здесь."
 
 
 def listens(thread: QuestionThread) -> bool:
@@ -148,6 +149,11 @@ def answered(messages: list[ThreadMessage], upto: datetime) -> None:
             _set_request(m, status="superseded")
 
 
+def _personal(project: Project) -> bool:
+    """A «Мой ремонт» project: no studio, the operator («специалист») decides."""
+    return project.studio.kind == "personal"
+
+
 class AssistantReplies:
     """The assistant's queue. make_backend gives a new conversation per run
     (assistant.make_assistant_backend; a fake one in tests); workers=0 runs inside submit."""
@@ -212,7 +218,7 @@ class AssistantReplies:
             limit = al.reached(db, project, thread, self.daily_usd)
             if limit is not None:
                 log.info("ассистент, тред %s: лимит %s", thread_id, limit)
-                self._over(db, thread, messages, limit)
+                self._over(db, thread, messages, limit, _personal(project))
                 db.commit()
                 return True
             version = repo.latest_model(db, thread.project_id)
@@ -234,6 +240,7 @@ class AssistantReplies:
                     if _meta(m).get(META) != CONFIRM
                 ],
                 pending=proposed if proposed and proposed.get("status") == "proposed" else None,
+                personal=_personal(project),
             )
             upto: datetime = pending[-1].created_at
             last_id = pending[-1].id
@@ -257,7 +264,11 @@ class AssistantReplies:
 
     @staticmethod
     def _over(
-        db: Session, thread: QuestionThread, messages: list[ThreadMessage], limit: al.Limit
+        db: Session,
+        thread: QuestionThread,
+        messages: list[ThreadMessage],
+        limit: al.Limit,
+        personal: bool,
     ) -> None:
         """Over a limit: the messages wait for the studio as without the assistant. It says so
         once, not under every message; switched off for the project it is silent."""
@@ -271,7 +282,8 @@ class AssistantReplies:
             and (not daily or said.created_at >= al.day_start())
         ):
             return
-        text = OVER_TODAY if daily else asst.FORWARDED
+        over_today = OVER_TODAY_PERSONAL if personal else OVER_TODAY
+        text = over_today if daily else asst.forwarded(personal)
         meta = {REPLY_TO: str(pending[-1].id), META: FORWARDED, LIMIT: limit}
         th.add_message(db, thread, th.ANALYZER, text, meta)
 

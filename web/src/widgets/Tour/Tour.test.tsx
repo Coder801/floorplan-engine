@@ -86,6 +86,14 @@ describe("Tour", () => {
     expect(screen.getByRole("dialog", { name: "Пишите в чат" })).not.toHaveTextContent("⋯");
   });
 
+  it("the chat of «Мой ремонт» names the specialist", async () => {
+    const user = userEvent.setup();
+    render(<><Screen /><Tour facts={facts({ chat: true, personal: true })} onClose={() => {}} /></>);
+    await user.click(screen.getByRole("button", { name: "Дальше" }));
+    await user.click(screen.getByRole("button", { name: "Дальше" }));
+    expect(screen.getByRole("dialog", { name: "Пишите в чат" })).toHaveTextContent("вопросы специалиста");
+  });
+
   it("«Пропустить» and Esc close it on any step", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

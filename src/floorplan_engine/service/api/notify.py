@@ -1,8 +1,8 @@
 """Notices of «Мой ремонт» (decision 2026-12-05, docs/my-renovation-launch.md, steps 3–5).
 
-- The operator: a new project, files added, a person's message in a question thread — a message
-  of the login bot (api/telegram.py) to OPERATOR_TELEGRAM_CHAT_ID (comma-separated) and an e-mail
-  to OPERATOR_NOTIFY_EMAIL (as FEEDBACK_NOTIFY_EMAIL of api/feedback.py), in Russian.
+- The operator: a new project, files added, a person's message in a question thread or the chat — a
+  message of the login bot (api/telegram.py) to OPERATOR_TELEGRAM_CHAT_ID (comma-separated) and
+  an e-mail to OPERATOR_NOTIFY_EMAIL (as FEEDBACK_NOTIFY_EMAIL of api/feedback.py), in Russian.
 - The person: «Проект принят» on upload, «Проект готов» on publish, «Нужны данные» with the
   reason — by e-mail if they have one, otherwise by the bot to their Telegram chat (known after a
   Telegram login), in their language (app_user.lang: ru, uk, en).
@@ -250,11 +250,14 @@ class Notifier:
             f"Админка: {self.admin_url(project)}",
         )
 
-    def thread_message(self, project: Project, question: str, who: str, text: str) -> Notice:
+    def thread_message(self, project: Project, question: str | None, who: str, text: str) -> Notice:
+        """question — its id; None — a message of the chat, not an answer."""
         short = text if len(text) <= 300 else text[:300] + "…"
+        what = "сообщение в чате" if question is None else "ответ на вопрос"
+        told = what if question is None else f"{what} {question}"
         return Notice(
-            f"Shtroba: ответ на вопрос — {project.name}",
-            f"«{project.name}»: ответ на вопрос {question} от {who} — принять в просмотре.\n\n"
+            f"Shtroba: {what} — {project.name}",
+            f"«{project.name}»: {told} от {who} — принять в просмотре.\n\n"
             f"{short}\n\nАдминка: {self.admin_url(project)}",
         )
 

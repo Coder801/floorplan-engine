@@ -49,9 +49,9 @@ from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.api.viewer_common import (
     Side,
     answer_note,
+    chat_side,
     request_side,
     sees,
-    side_of,
 )
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import assistant_limits as al
@@ -106,7 +106,10 @@ def addressee(question: Question | None, thread: QuestionThread | None = None) -
 
 
 def waiting_for(
-    thread: QuestionThread, question: Question | None, messages: list[ThreadMessage]
+    thread: QuestionThread,
+    question: Question | None,
+    messages: list[ThreadMessage],
+    project: Project | None = None,
 ) -> Side | None:
     """Who acts next in an open thread (not a state, a reading of its messages; decision
     2026-11-28): none yet or the last from the studio — the addressee; the last from the
@@ -114,28 +117,36 @@ def waiting_for(
     «Понял так… Верно?» or question — the addressee (ac.asks). The quote opening a
     follow-up thread waits for the addressee. A message whose author's role is not known (an
     answer from a file) counts as the addressee's. A studio question always waits for the
-    studio; a thread under the check or over — for nobody."""
+    studio; a thread under the check or over — for nobody. project — to tell the owner of
+    «Мой ремонт», who writes as the client."""
     if thread.state != "open":
         return None
     to = addressee(question, thread)
-    if to == "studio" or not messages:
+    return to if to == "studio" else _turn(to, messages, project)
+
+
+def _turn(to: Side, messages: list[ThreadMessage], project: Project | None) -> Side:
+    if not messages:
         return to
     last = messages[-1]
     if last.author == "system" and "quote" in last.meta:
         return to
     if last.author != "user":
         return to if ac.asks(last) else "studio"
-    by = side_of(last.role) if last.role else to
+    by = chat_side(last.role, project) if last.role else to
     return to if by == "studio" else "studio"
 
 
 class Caller:
     """Who calls: their side, their user id or code label (to mark their own messages)."""
 
-    def __init__(self, db: Session, auth: Auth, request: Request) -> None:
+    def __init__(self, db: Session, auth: Auth, request: Request, project: Project) -> None:
         who = auth.principal(db, request)
-        self.side = request_side(request)
+        self.side = request_side(request)  # what they see
         self.role = str(getattr(request.state, "role", None) or "")
+        # Whom they talk as: the owner of «Мой ремонт» sees all and writes as the client
+        self.chat = chat_side(self.role or None, project)
+        self.project = project
         self.user_id = who.user.id if who is not None and who.user is not None else None
         self.label = answer_note(who).by or ""
         self.code_id = who.code_id if who is not None and who.by_code else None
@@ -165,6 +176,23 @@ class Caller:
         if question is None:
             return self.side == "studio"
         return sees(self.side, question.audience, question.stage)
+
+    def awaited(
+        self,
+        thread: QuestionThread,
+        question: Question | None,
+        messages: list[ThreadMessage],
+        waits: Side | None,
+    ) -> bool:
+        """The thread waits for the caller. The owner of «Мой ремонт» is also asked the studio's
+        questions (there is no studio to know), until they have answered; not the code-built ones
+        (the panel, the heating): those are set in the wizard."""
+        asked = (question is None or question.source != "code") and (
+            addressee(question, thread) == "studio"
+        )
+        if waits == "studio" and self.side != self.chat and asked:
+            return _turn("client", messages, self.project) == "client"
+        return waits is not None and waits == self.chat
 
     def may_write(self, thread: QuestionThread) -> bool:
         """The right to write in the thread: `note` in a note or a general thread, `answer` in a
@@ -236,7 +264,7 @@ def thread_json(
     the elements of the latest build (a note's anchor.present; None — no build with sheets)."""
     messages = th.messages(db, thread)
     shown = messages[-last:] if last is not None else messages
-    waits = waiting_for(thread, question, messages)
+    waits = waiting_for(thread, question, messages, caller.project)
     result = (
         db.get(ModelVersion, thread.result_version_id)
         if thread.result_version_id is not None
@@ -282,7 +310,7 @@ def thread_json(
         "messages_count": len(messages),
         "messages": [message_json(m, caller, thread.accepted_message_id) for m in shown],
         "waiting_for": waits,
-        "waiting_for_you": waits is not None and waits == caller.side,
+        "waiting_for_you": caller.awaited(thread, question, messages, waits),
         # The chat assistant is answering a message of the thread («печатает…»)
         "assistant": {"thinking": ac.thinking(messages)} if ac.listens(thread) else None,
     }
@@ -326,7 +354,7 @@ def install_thread_routes(
     def heard(db: Session, thread: QuestionThread, caller: Caller) -> uuid.UUID | None:
         """Mark the caller's newest message for the assistant: the thread's id to queue after the
         commit, or None — the assistant is off or does not listen here."""
-        if assistant is None or caller.side != ac.LISTENS_TO or not ac.listens(thread):
+        if assistant is None or caller.chat != ac.LISTENS_TO or not ac.listens(thread):
             return None
         messages = th.messages(db, thread)
         newest = messages[-1]
@@ -337,6 +365,26 @@ def install_thread_routes(
         ac.mark_pending(newest)
         db.flush()
         return thread.id
+
+    def tell_operator(
+        project: Project,
+        thread: QuestionThread,
+        question: Question | None,
+        caller: Caller,
+        text: str,
+        background: BackgroundTasks,
+    ) -> None:
+        """The person of a «Мой ремонт» project wrote in a question or the chat: a notice to the
+        operator, who accepts it (api/notify.py)."""
+        if (
+            project.studio.kind != "personal"
+            or nt.is_note(thread)
+            or caller.role in ("superuser", "support")
+        ):
+            return
+        qid = question.qid if question is not None else None
+        notice = auth.notifier.thread_message(project, qid, caller.label, text)
+        background.add_task(auth.notifier.operator, notice)
 
     def drawn(db: Session, thread: QuestionThread) -> nt.Drawn | None:
         if drawn_of is None or not nt.is_note(thread):
@@ -373,7 +421,7 @@ def install_thread_routes(
             raise HTTPException(422, f"kind: {' | '.join(KINDS)}, а не {kind}")
         with auth.db() as db:
             project = project_of(db, request, key)
-            caller = Caller(db, auth, request)
+            caller = Caller(db, auth, request, project)
             current = {c.row.id: c for c in qs.current(db, project.id).values()}
             order = (
                 (QuestionThread.number,)
@@ -396,9 +444,9 @@ def install_thread_routes(
                         thread_json(db, t, question, wording, caller, LAST_MESSAGES, elements)
                     )
             body = {"threads": out, "waiting_for_you": sum(t["waiting_for_you"] for t in out)}
-            if kind == nt.GENERAL and caller.side == "studio" and assistant is not None:
+            if kind == nt.GENERAL and caller.chat == "studio" and assistant is not None:
                 body["assistant"] = al.project_view(db, project)
-            if kind == nt.GENERAL and caller.side == ac.LISTENS_TO:
+            if kind == nt.GENERAL and caller.chat == ac.LISTENS_TO:
                 # Who answers in the chat, for its heading; the spend is the studio's
                 body["assistant"] = {"on": assistant is not None and project.assistant_on}
             return body
@@ -417,7 +465,7 @@ def install_thread_routes(
         text = body_text(data.get("text"), "text", required=True)
         with auth.db() as db:
             project = project_of(db, request, key)
-            caller = Caller(db, auth, request)
+            caller = Caller(db, auth, request, project)
             if not acc.can(caller.role or None, "note"):
                 raise HTTPException(403, "нет прав писать студии")
             version = repo.latest_model(db, project.id)
@@ -429,6 +477,7 @@ def install_thread_routes(
                 raise HTTPException(409, str(exc)) from exc
             if not created:
                 response.status_code = 200
+            tell_operator(project, t, None, caller, text, background)
             queued = heard(db, t, caller)
             body = one(db, t, None, caller)
         if queued is not None and assistant is not None:
@@ -441,7 +490,7 @@ def install_thread_routes(
         threads of the same question, as far as the caller sees them."""
         with auth.db() as db:
             project = project_of(db, request, key)
-            caller = Caller(db, auth, request)
+            caller = Caller(db, auth, request, project)
             t, question = thread_of(db, project, caller, thread_id)
             previous = []
             for p in th.chain(db, t)[1:]:
@@ -461,11 +510,12 @@ def install_thread_routes(
         """{text} — a message of the caller (right `answer`; in a note — `note`), only to an open
         thread: a thread on check or over (resolved, superseded, closed; a note applied) is
         read-only (decision 2026-11-28). The person of a «Мой ремонт» project writing in a
-        question thread — a notice to the operator, who accepts the answer (api/notify.py)."""
+        question thread or the chat — a notice to the operator, who accepts it
+        (api/notify.py)."""
         text = body_text(data.get("text"), "text", required=True)
         with auth.db() as db:
             project = project_of(db, request, key)
-            caller = Caller(db, auth, request)
+            caller = Caller(db, auth, request, project)
             t, question = thread_of(db, project, caller, thread_id, lock=True)
             if not caller.may_write(t):
                 raise HTTPException(403, "нет прав писать в этот тред")
@@ -473,15 +523,7 @@ def install_thread_routes(
                 raise HTTPException(409, f"тред {READ_ONLY[t.state]}: писать в него нельзя")
             th.add_message(db, t, caller.writer(), text)
             queued = heard(db, t, caller)
-            if (
-                project.studio.kind == "personal"
-                and not nt.is_note(t)
-                and caller.role not in ("superuser", "support")
-            ):
-                notifier = auth.notifier
-                qid = question.qid if question is not None else str(t.id)
-                notice = notifier.thread_message(project, qid, caller.label, text)
-                background.add_task(notifier.operator, notice)
+            tell_operator(project, t, question, caller, text, background)
             body = one(db, t, question, caller)
         if queued is not None and assistant is not None:
             background.add_task(assistant.submit, queued)  # after the commit
@@ -499,9 +541,9 @@ def install_thread_routes(
             raise HTTPException(422, "message_id: нужен id сообщения")
         with auth.db() as db:
             project = project_of(db, request, key)
-            caller = Caller(db, auth, request)
+            caller = Caller(db, auth, request, project)
             t, question = thread_of(db, project, caller, thread_id, lock=True)
-            if not ac.listens(t) or caller.side != ac.LISTENS_TO or not caller.may_write(t):
+            if not ac.listens(t) or caller.chat != ac.LISTENS_TO or not caller.may_write(t):
                 raise HTTPException(403, "подтверждает заявку заказчик в своём треде")
             try:
                 ac.confirm(db, t, mid, caller.writer())
@@ -526,7 +568,7 @@ def install_thread_routes(
             raise HTTPException(422, "message_id: нужен id сообщения")
         with auth.db() as db:
             project = project_of(db, request, key)
-            caller = Caller(db, auth, request)
+            caller = Caller(db, auth, request, project)
             t, question = thread_of(db, project, caller, thread_id, lock=True)
             m = db.get(ThreadMessage, mid)
             if m is None:
@@ -554,7 +596,7 @@ def install_thread_routes(
         comment = body_text((data or {}).get("comment"), "comment", required=False)
         with auth.db() as db:
             project = project_of(db, request, key)
-            caller = Caller(db, auth, request)
+            caller = Caller(db, auth, request, project)
             t, question = thread_of(db, project, caller, thread_id, lock=True)
             try:
                 th.close(db, t, caller.writer(), comment)

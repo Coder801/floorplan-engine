@@ -17,6 +17,7 @@ from floorplan_engine.epd.artifact import FORMAT_VERSION, MANIFEST
 from floorplan_engine.model.intake import AnswerNote, Stage
 from floorplan_engine.pipeline import AnswerSaved
 from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.db.models import Project
 from floorplan_engine.validation.answers_file import with_pending_text
 
 
@@ -82,6 +83,12 @@ def side_of(role: str | None) -> Side:
 
 def request_side(request: Request) -> Side:
     return side_of(getattr(request.state, "role", None))
+
+
+def chat_side(role: str | None, project: Project | None) -> Side:
+    """Whose side a person is on in the chat, the threads and the notes: as side_of, but the owner
+    of a «Мой ремонт» project is the client (acc.personal_owner)."""
+    return "client" if acc.personal_owner(role, project) else side_of(role)
 
 
 def client_side(request: Request) -> bool:

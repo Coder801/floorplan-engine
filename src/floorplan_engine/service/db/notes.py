@@ -71,9 +71,10 @@ class Anchor:
     at: dict[str, Any]  # {plan: [x, y]} | {wall: "<room>.<wall>", x, y}
 
 
-def side_of(role: str | None) -> str:
-    """The side of a note's author by their project role: client, installer or studio."""
-    if role in acc.CLIENT_SIDE:
+def side_of(role: str | None, project: Project) -> str:
+    """The side of a note's author by their project role: client, installer or studio; the owner
+    of a «Мой ремонт» project — the client."""
+    if role in acc.CLIENT_SIDE or acc.personal_owner(role, project):
         return "client"
     if role in acc.INSTALLER_SIDE:
         return "installer"
@@ -288,7 +289,7 @@ def create(
         project_id=project.id,
         kind=KIND,
         number=next_number(session, project.id),
-        audience=side_of(writer.role),
+        audience=side_of(writer.role, project),
         anchor_key=anchor.key,
         anchor_sheet=anchor.sheet,
         anchor_at=anchor.at,
@@ -339,13 +340,15 @@ def write_general(
     thread = live_general(session, project.id, writer)
     if thread is not None:
         if thread.state != "open":
-            raise th.ThreadError("ваше сообщение студии на проверке: дождитесь её")
+            raise th.ThreadError("ваше сообщение на проверке: дождитесь её конца")
+        # A thread of the owner of «Мой ремонт» begun before they were the client in the chat
+        thread.audience = side_of(writer.role, project)
         th.add_message(session, thread, writer, text)
         return thread, False
     thread = QuestionThread(
         project_id=project.id,
         kind=GENERAL,
-        audience=side_of(writer.role),
+        audience=side_of(writer.role, project),
         author_user_id=writer.user_id,
         author_code_id=writer.code_id if writer.user_id is None else None,
         model_version_id=version_id,

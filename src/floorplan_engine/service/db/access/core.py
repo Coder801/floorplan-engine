@@ -166,6 +166,15 @@ def can(role: str | None, action: Action) -> bool:
     return role is not None and role in CAN[action]
 
 
+def personal_owner(role: str | None, project: Project | None) -> bool:
+    """The person of a «Мой ремонт» project: they own its space, but there is no studio in it, so
+    in the chat, the threads and the notes they are the client and the operator is the studio
+    (decision 2026-12-17). What they see and may do is still the owner's."""
+    return role in ("owner", "designer") and (
+        project is not None and project.studio.kind == "personal"
+    )
+
+
 def withheld(role: str | None, project: Project | None) -> frozenset[Action]:
     """Rights the role has by CAN but not in this project's workspace (decisions 2026-12-05,
     docs/my-renovation-launch.md, 7 and 8): in «Мой ремонт» (`studio.kind = personal`) the

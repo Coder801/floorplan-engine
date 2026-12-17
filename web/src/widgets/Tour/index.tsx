@@ -107,7 +107,7 @@ export function Tour({ facts, onClose }: Props) {
   const inMenu = place.step === "questions" && anchorOf("questions", size.width, facts.chat).inMenu;
   const chat = place.step === "questions" && !!facts.chat;
   const words = chat ? "chat" : place.step;
-  const body = t(`tour.steps.${words}.body`);
+  const body = t(`tour.steps.${words}.body`, { context: facts.personal ? "personal" : undefined });
   const spot = !narrow && cut ? cardSpot(place.step, cut, { width: CARD_W, height: cardH }, size) : null;
   // A phone's chat button floats at the bottom, where the card stands: the card goes to the top
   const atTop = chat && !!cut && cut.top > size.height / 2;

@@ -338,4 +338,14 @@ describe("ClientFeed", () => {
     expect(send).not.toHaveBeenCalled();
     expect(await screen.findByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
   });
+
+  it("«Мой ремонт»: the specialist everywhere, never the studio", async () => {
+    const { container } = setup({}, project({ ...CLIENT, side: "client", personal: true }));
+    expect(await screen.findByText("Чат со специалистом")).toBeInTheDocument();
+    expect(screen.getByText(/у специалиста 2 вопроса/)).toBeInTheDocument();
+    expect(screen.getByText(/^передано специалисту/)).toBeInTheDocument();
+    expect(screen.getByText(/передам специалисту/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Сообщение специалисту" })).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/студи/i);
+  });
 });

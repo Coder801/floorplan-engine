@@ -146,9 +146,18 @@ export const uk: Messages = {
   // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
   // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
   feed: {
+    // _personal — "Мой ремонт": the specialist instead of the studio (i18next context)
+    withAssistant_personal: "ШІ-асистент · рішення ухвалює фахівець", withStudio_personal: "Чат із фахівцем", generalMessage_personal: "Повідомлення фахівцю",
     withAssistant: "ШІ-асистент · рішення ухвалює студія", withStudio: "Чат зі студією", own: "Написати своє", backToQuestion: "Повернутися до питання",
     assistant: "Асистент", you: "Ви", typing: "Асистент друкує…", progress: "{{n}} з {{total}}",
     say: {
+      invite_personal: "Напишіть, що змінити в проєкті: додати розетку, перенести вимикач. Я запишу й передам фахівцю.",
+      greet_personal: "За вашим проєктом у фахівця {{questions}}, це {{time}}. Почнемо?",
+      relay_personal: "Фахівець уточнює: «{{text}}»",
+      relayNote_personal: "Фахівець уточнює щодо нотатки №{{n}}: «{{text}}»",
+      relayGeneral_personal: "Фахівець відповів: «{{text}}»",
+      done_personal: "На всі питання є відповіді. Напишу, коли фахівець відповість.",
+      none_personal: "Питань від фахівця поки немає. Напишу, коли вони з'являться.",
       invite: "Напишіть, що змінити в проєкті: додати розетку, перенести вимикач. Я запишу й передам студії.",
       greet: "За вашим проєктом у студії {{questions}}, це {{time}}. Почнемо?",
       later: "Добре, питання зачекають. Натисніть «Почати», коли буде зручно.",
@@ -163,6 +172,7 @@ export const uk: Messages = {
     timeShort: "менше хвилини", timeFew: "пара хвилин", timeLong: "хвилин п'ять",
     start: "Почати", startSay: "Почнемо", postpone: "Пізніше", askLater: "Запитаю пізніше",
     status: {
+      sent_personal: "передано фахівцю", checking_personal: "фахівець перевіряє", closed_personal: "закрито фахівцем",
       sent: "передано студії", checking: "студія перевіряє", applied: "з'явиться після перемальовування",
       resolved: "враховано в кресленні", superseded: "треба уточнити", closed: "закрито студією",
     },
@@ -236,6 +246,7 @@ export const uk: Messages = {
       chat: {
         title: "Пишіть у чат",
         body: "Тут питання студії та ваші побажання: напишіть, що додати чи перенести. Число на кнопці — скільки питань чекають на вашу відповідь.",
+        body_personal: "Тут питання фахівця та ваші побажання: напишіть, що додати чи перенести. Число на кнопці — скільки питань чекають на вашу відповідь.",
       },
       setup: {
         title: "Налаштуйте проєкт",

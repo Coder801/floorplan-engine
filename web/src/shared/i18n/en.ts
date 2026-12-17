@@ -146,9 +146,18 @@ export const en: Messages = {
   // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
   // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
   feed: {
+    // _personal — "Мой ремонт": the specialist instead of the studio (i18next context)
+    withAssistant_personal: "AI assistant · the specialist decides", withStudio_personal: "Chat with the specialist", generalMessage_personal: "Message to the specialist",
     withAssistant: "AI assistant · the studio decides", withStudio: "Chat with the studio", own: "Write my own message", backToQuestion: "Back to the question",
     assistant: "Assistant", you: "You", typing: "The assistant is typing…", progress: "{{n}} of {{total}}",
     say: {
+      invite_personal: "Write what to change in the project: add a socket, move a switch. I will note it and pass it to the specialist.",
+      greet_personal: "The specialist has {{questions}} about your project, it takes {{time}}. Shall we start?",
+      relay_personal: "The specialist asks: “{{text}}”",
+      relayNote_personal: "The specialist asks about note #{{n}}: “{{text}}”",
+      relayGeneral_personal: "The specialist replied: “{{text}}”",
+      done_personal: "All questions are answered. I will write when the specialist replies.",
+      none_personal: "No questions from the specialist yet. I will write when there are some.",
       invite: "Write what to change in the project: add a socket, move a switch. I will note it and pass it to the studio.",
       greet: "The studio has {{questions}} about your project, it takes {{time}}. Shall we start?",
       later: "All right, the questions will wait. Press “Start” when it suits you.",
@@ -163,6 +172,7 @@ export const en: Messages = {
     timeShort: "less than a minute", timeFew: "a couple of minutes", timeLong: "about five minutes",
     start: "Start", startSay: "Let's start", postpone: "Later", askLater: "Ask me later",
     status: {
+      sent_personal: "sent to the specialist", checking_personal: "the specialist is checking", closed_personal: "closed by the specialist",
       sent: "sent to the studio", checking: "the studio is checking", applied: "shows after the redraw",
       resolved: "in the drawing", superseded: "needs more detail", closed: "closed by the studio",
     },
@@ -236,6 +246,7 @@ export const en: Messages = {
       chat: {
         title: "Write in the chat",
         body: "The studio’s questions and your wishes are here: write what to add or move. The number on the button is how many questions are waiting for your answer.",
+        body_personal: "The specialist’s questions and your wishes are here: write what to add or move. The number on the button is how many questions are waiting for your answer.",
       },
       setup: {
         title: "Set up the project",

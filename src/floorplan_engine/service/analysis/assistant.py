@@ -47,6 +47,12 @@ MAX_QUANTITY = 20
 MAX_HEIGHT_MM = 3000
 REQUEST_VERSION = 1
 FORWARDED = "Передал студии, ответят здесь."  # the reply when the assistant cannot help
+# «Мой ремонт» has no studio: the operator decides (decision 2026-12-17)
+FORWARDED_PERSONAL = "Передал специалисту, ответят здесь."
+PERSONAL_RULE = (
+    "Это личный проект заказчика: студии нет, решения принимает специалист. В ответе говори "
+    f"«специалист», а не «студия»; вместо «{FORWARDED}» — «{FORWARDED_PERSONAL}»"
+)
 
 _NULLABLE_STR = {"type": ["string", "null"]}
 _NULLABLE_INT = {"type": ["integer", "null"]}
@@ -268,6 +274,11 @@ class AssistantInput:
     brief: ProjectBrief
     messages: list[Said]  # the thread by order, the client's new message last
     pending: dict[str, Any] | None = None  # the last unconfirmed request (meta.request)
+    personal: bool = False  # «Мой ремонт»: a specialist instead of the studio
+
+
+def forwarded(personal: bool) -> str:
+    return FORWARDED_PERSONAL if personal else FORWARDED
 
 
 def _clip(text: str) -> str:
@@ -288,6 +299,8 @@ def assistant_prompt(inp: AssistantInput) -> str:
             "Прежняя заявка (заказчик ещё не подтвердил, возможно уточняет):\n"
             + json.dumps(shown, ensure_ascii=False, indent=1)
         )
+    if inp.personal:
+        parts.append(PERSONAL_RULE)
     return "\n\n".join(parts)
 
 
@@ -437,17 +450,18 @@ class Outcome:
     request: Request | None
     usage: list[Usage] = field(default_factory=list)
     problem: str = ""
+    personal: bool = False
 
     @property
     def reply(self) -> str:
-        return self.request.reply if self.request else FORWARDED
+        return self.request.reply if self.request else forwarded(self.personal)
 
 
 def ask(make: Callable[[], Backend], inp: AssistantInput, workdir: Path) -> Outcome:
     """Ask the model; problems against the project are sent back once. A failed call, a broken
     envelope or a second bad request is not an error for the chat: the message goes to the
     studio without a request (docs/assistant-chat.md, decision 5)."""
-    outcome = Outcome(request=None)
+    outcome = Outcome(request=None, personal=inp.personal)
     try:
         backend = make()
     except Exception as exc:

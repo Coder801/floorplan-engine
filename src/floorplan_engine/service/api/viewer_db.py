@@ -53,6 +53,7 @@ from floorplan_engine.service.api.viewer_common import (
     Side,
     answer_body,
     answer_note,
+    chat_side,
     check_manifest,
     client_side,
     installer_side,
@@ -264,8 +265,10 @@ def _read_routes(
                 "notes_applied": sum(
                     1 for n in notes.applied(db, p.id) if side in ("studio", n.audience)
                 ),
-                # Whose screen it is: the client has the chat button (widgets/ChatButton)
-                "side": side,
+                # Whose screen it is: the client has the chat button (widgets/ChatButton), the owner
+                # of «Мой ремонт» too; personal — no studio there: the words say «специалист»
+                "side": chat_side(getattr(request.state, "role", None), p),
+                "personal": p.studio.kind == "personal",
                 "can": {
                     "choose_variant": allowed(request, "choose_variant"),
                     "answer": allowed(request, "answer"),

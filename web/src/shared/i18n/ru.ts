@@ -146,9 +146,18 @@ export const ru = {
   // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the
   // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
   feed: {
+    // _personal — "Мой ремонт": the specialist instead of the studio (i18next context)
+    withAssistant_personal: "ИИ-ассистент · решения принимает специалист", withStudio_personal: "Чат со специалистом", generalMessage_personal: "Сообщение специалисту",
     withAssistant: "ИИ-ассистент · решения принимает студия", withStudio: "Чат со студией", own: "Написать своё", backToQuestion: "Вернуться к вопросу",
     assistant: "Ассистент", you: "Вы", typing: "Ассистент печатает…", progress: "{{n}} из {{total}}",
     say: {
+      invite_personal: "Напишите, что изменить в проекте: добавить розетку, перенести выключатель. Я запишу и передам специалисту.",
+      greet_personal: "По вашему проекту у специалиста {{questions}}, это {{time}}. Начнём?",
+      relay_personal: "Специалист уточняет: «{{text}}»",
+      relayNote_personal: "Специалист уточняет по заметке №{{n}}: «{{text}}»",
+      relayGeneral_personal: "Специалист ответил: «{{text}}»",
+      done_personal: "Все вопросы отвечены. Напишу, когда специалист ответит.",
+      none_personal: "Вопросов от специалиста пока нет. Напишу, когда они появятся.",
       invite: "Напишите, что изменить в проекте: добавить розетку, перенести выключатель. Я запишу и передам студии.",
       greet: "По вашему проекту у студии {{questions}}, это {{time}}. Начнём?",
       later: "Хорошо, вопросы подождут. Нажмите «Начать», когда будет удобно.",
@@ -163,6 +172,7 @@ export const ru = {
     timeShort: "меньше минуты", timeFew: "пара минут", timeLong: "минут пять",
     start: "Начать", startSay: "Начнём", postpone: "Позже", askLater: "Спрошу позже",
     status: {
+      sent_personal: "передано специалисту", checking_personal: "специалист проверяет", closed_personal: "закрыто специалистом",
       sent: "передано студии", checking: "студия проверяет", applied: "появится после перерисовки",
       resolved: "учтено в чертеже", superseded: "нужно уточнить", closed: "закрыто студией",
     },
@@ -237,6 +247,7 @@ export const ru = {
       chat: {
         title: "Пишите в чат",
         body: "Здесь вопросы студии и ваши пожелания: напишите, что добавить или перенести. Число на кнопке — сколько вопросов ждут вашего ответа.",
+        body_personal: "Здесь вопросы специалиста и ваши пожелания: напишите, что добавить или перенести. Число на кнопке — сколько вопросов ждут вашего ответа.",
       },
       setup: {
         title: "Настройте проект",

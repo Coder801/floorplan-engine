@@ -84,7 +84,10 @@ export interface Project extends ProjectSummary {
   // invite: invite people to the project — false in a free space (403 plan_required)
   can?: { choose_variant: boolean; answer?: boolean; review?: boolean; note?: boolean; invite?: boolean };
   // Whose screen it is (the database viewer only): the client has the chat button (widgets/ChatButton)
+  // the owner of "Мой ремонт" is the client here; personal — such a project: no studio in it, the
+  // chat says "the specialist"
   side?: "client" | "installer" | "studio";
+  personal?: boolean;
   // Notes whose edit is in the model and waits for the redraw, of the caller's side (database only)
   notes_applied?: number;
   report: Report | null;

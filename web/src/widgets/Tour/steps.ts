@@ -15,6 +15,7 @@ export interface TourFacts {
   canAnswer: boolean;      // can.answer
   openQuestions: number;   // unresolved questions the client sees (the API sends only theirs)
   chat?: boolean;          // the questions are behind the chat button (widgets/ChatButton)
+  personal?: boolean;      // "Мой ремонт": the specialist instead of the studio
   canChoose: boolean;      // can.choose_variant
   setupTotal: number;      // decisions in the setup wizard (setup.total)
 }

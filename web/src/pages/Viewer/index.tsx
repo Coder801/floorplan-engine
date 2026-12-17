@@ -320,7 +320,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
       {choosing && <RebuildModal />}
       {tour && (
         <Tour onClose={closeTour}
-              facts={{ sheets: navSections.length > 0, canAnswer: project?.can?.answer === true, openQuestions: openQs, chat,
+              facts={{ sheets: navSections.length > 0, canAnswer: project?.can?.answer === true, openQuestions: openQs, chat, personal: project?.personal,
                        canChoose: project?.can?.choose_variant === true, setupTotal: setup?.total ?? 0 }} />
       )}
       {wizard && project && (

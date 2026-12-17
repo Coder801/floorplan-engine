@@ -22,7 +22,9 @@ from floorplan_engine.service.analysis.check_answer import note_prompt
 from floorplan_engine.service.analysis.llm_backends import AnalyzerError
 from floorplan_engine.service.answer_check import gather_note
 from floorplan_engine.service.api.auth import Auth, AuthConfig
+from floorplan_engine.service.api.notify import Notifier
 from floorplan_engine.service.api.viewer import create_viewer
+from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import assistant_limits as al
 from floorplan_engine.service.db import threads as th
 from floorplan_engine.service.db.models import Project, QuestionThread, ThreadMessage, Usage
@@ -65,6 +67,7 @@ class World(Setup):
     def __init__(self, auth: Auth, tmp_path: Path) -> None:
         super().__init__(auth, tmp_path)
         self.answers: list[Any] = []
+        self.told: list[Any] = []
         self.backend = FakeBackend(self.answers)
         self.assistant = ac.AssistantReplies(auth.sessions, lambda: self.backend, workers=0)
         app = create_viewer(
@@ -277,3 +280,84 @@ def test_confirm_rules() -> None:
     assert ac.request_of(plain) is None
     user = ThreadMessage(author="user", text="x", meta={ac.REQUEST: {"status": "confirmed"}})
     assert ac.request_of(user) is None  # only the assistant's
+
+
+# --- «Мой ремонт»: the owner is the client of the chat (decision 2026-12-17) ---------------
+
+
+@pytest.fixture
+def home(world: World, monkeypatch: pytest.MonkeyPatch) -> World:
+    """The project in a personal space: `a` owns it, `b` is the operator (a superuser); told —
+    the notices to the operator."""
+    with world.auth.db() as db:
+        db.get_one(Project, uuid.UUID(world.pid)).studio.kind = "personal"
+        boss = acc.session_user(db, world.tokens["b"])
+        assert boss is not None
+        boss.is_superuser = True
+    world.told = []
+    monkeypatch.setattr(Notifier, "operator", lambda _, notice: world.told.append(notice))
+    return world
+
+
+def test_the_owner_of_a_personal_project_talks_to_the_assistant(home: World) -> None:
+    card = home.act("a").get(f"/api/projects/{home.pid}").json()
+    assert card["side"] == "client" and card["personal"] is True
+    assert home.act("b").get(f"/api/projects/{home.pid}").json()["side"] == "studio"
+    home.answers.append(ADD)
+    tid = home.say("a", "Две розетки у окна")["id"]
+    thread = home.act("a").get(home.url(f"/{tid}")).json()
+    assert thread["audience"] == "client" and thread["waiting_for_you"]  # «Верно?»
+    assert "специалист" in home.backend.prompts[0]
+    answer = thread["messages"][-1]["id"]
+    confirm = home.url(f"/{tid}/request/confirm")
+    done = home.act("a").post(confirm, json={"message_id": answer})
+    assert done.status_code == 200, done.text
+    assert done.json()["waiting_for"] == "studio" and not done.json()["waiting_for_you"]
+    # The right to accept stays the operator's
+    last = {"message_id": done.json()["messages"][-1]["id"]}
+    assert home.act("a").post(home.url(f"/{tid}/accept"), json=last).status_code == 403
+    assert home.act("b").post(home.url(f"/{tid}/accept"), json=last).status_code == 202
+    # The operator hears of the chat; no question id in the words
+    [notice] = home.told
+    assert "сообщение в чате" in notice.subject and "Две розетки у окна" in notice.text
+
+
+def test_the_owner_of_a_personal_project_sees_no_spend(home: World) -> None:
+    url = home.url("?kind=general")
+    assert home.act("a").get(url).json()["assistant"] == {"on": True}
+    assert "month_usd" in home.act("b").get(url).json()["assistant"]
+
+
+def test_a_forwarded_message_names_the_specialist(home: World) -> None:
+    home.answers.append(RuntimeError("нет связи"))
+    tid = home.say("a", "Две розетки у окна")["id"]
+    assert home.messages(tid)[-1].text == asst.FORWARDED_PERSONAL
+
+
+def test_the_owner_is_asked_until_they_answer(home: World) -> None:
+    """The owner still sees every question, the studio's too; each is asked once."""
+
+    def asked(who: str) -> set[str]:
+        found = home.act(who).get(home.url()).json()["threads"]
+        return {t["question"]["id"] for t in found if t["waiting_for_you"]}
+
+    threads = home.act("a").get(home.url()).json()["threads"]
+    seen = {t["question"]["id"] for t in threads}
+    assert seen >= {"q1", "q2", "q3", "q4", "panel_master"}
+    assert asked("a") == {"q1", "q2", "q4"}  # q3 is the installer's, panel_… the wizard's
+    for t in threads:
+        if t["question"]["id"] in ("q1", "q2"):
+            sent = home.act("a").post(home.url(f"/{t['id']}/messages"), json={"text": "да"})
+            assert sent.status_code == 201, sent.text
+    assert asked("a") == {"q4"}
+    assert {"q1", "q2"} <= asked("b")  # with the operator now
+    back = next(t["id"] for t in threads if t["question"]["id"] == "q1")
+    home.act("b").post(home.url(f"/{back}/messages"), json={"text": "какой?"})
+    assert asked("a") == {"q1", "q4"}
+
+
+def test_a_firm_owner_is_still_the_studio(world: World) -> None:
+    card = world.act("a").get(f"/api/projects/{world.pid}").json()
+    assert card["side"] == "studio" and card["personal"] is False
+    assert world.say("a", "Проверьте щит")["audience"] == "studio"
+    assert world.backend.prompts == []

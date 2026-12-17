@@ -59,6 +59,8 @@ export const Understood: Story = { args: { api: clientThreadsApi([CLIENT_THREADS
 export const Thinking: Story = { args: { api: clientThreadsApi([CLIENT_THREADS[0], thinkingThread()]), notes: [] } };
 export const AllAnswered: Story = { args: { api: clientThreadsApi(CLIENT_THREADS.filter((d) => !d.waiting_for_you)) } };
 export const ReadOnly: Story = { args: { project: { ...base, can: { choose_variant: false, answer: false, review: false } } } };
+// "Мой ремонт": the specialist instead of the studio
+export const Personal: Story = { args: { project: { ...base, side: "client", personal: true } } };
 export const Empty: Story = { args: { api: clientThreadsApi([]), notes: [] } };
 export const ServerError: Story = {
   args: { api: { ...clientThreadsApi(), list: async () => { throw new Error("500: Internal Server Error"); } } },
