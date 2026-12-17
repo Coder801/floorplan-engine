@@ -360,7 +360,7 @@ def _delete_route(auth: Auth, r: APIRouter) -> None:
         """{confirm: own e-mail or phone}: the account, its «Мой ремонт» with the projects and
         their files; a mismatch — 422, a firm with other people or projects — 409. Logs out."""
         if auth.store is None:
-            raise HTTPException(503, "удаление учётки — только с проектами в базе")
+            raise HTTPException(503, "удаление аккаунта — только с проектами в базе")
         with auth.sessions() as db:
             who = auth.principal(db, request)
             if who is None or who.user is None:

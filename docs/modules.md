@@ -801,7 +801,7 @@
 
 Запуск «Моего ремонта», часть 2 (`docs/my-renovation-launch.md`): при `signup: "personal"` в
 `/api/auth/me` вход (`pages/Gate`) не спрашивает тип учётки — сразу просмотр и экран загрузки;
-«Удалить учётку» в шестерёнке — `widgets/DeleteAccount` (`DELETE /api/auth/me` с подтверждением
+«Удалить аккаунт» в шестерёнке — `widgets/DeleteAccount` (`DELETE /api/auth/me` с подтверждением
 почтой или телефоном, `shared/auth.ts` — `deleteAccount`); документы сайта — `pages/Legal` по
 пути `/privacy` и `/terms` (`shared/legal.ts`, выбор в `main.tsx`; «Черновик» наверху), ссылки — у
 галочки согласия, под входом и в шестерёнке; на тарифе `free` нет «Пригласить в проект»

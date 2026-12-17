@@ -35,7 +35,7 @@ describe("DeleteAccount", () => {
     const props = show();
     await user.type(screen.getByRole("textbox"), "ivan@example.com");
     await user.click(screen.getByRole("button", { name: "Удалить навсегда" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Не совпадает с почтой или телефоном учётки.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не совпадает с почтой или телефоном аккаунта.");
     stubApi({ "DELETE /api/auth/me": fail(409, "Сначала передайте фирму: в ней есть сотрудники и проекты") });
     await user.click(screen.getByRole("button", { name: "Удалить навсегда" }));
     expect(await screen.findByText("Сначала передайте фирму: в ней есть сотрудники и проекты")).toBeInTheDocument();

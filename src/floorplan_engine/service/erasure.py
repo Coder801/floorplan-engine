@@ -41,7 +41,7 @@ from floorplan_engine.service.db.models.base import Base
 from floorplan_engine.service.objects import ObjectStore, sources_prefix
 
 # What stays in place of the author's name or address on rows that outlive the account
-DELETED_LABEL = "учётка удалена"
+DELETED_LABEL = "аккаунт удалён"
 FIRM_BUSY = "Удалите студию в админке или напишите нам"
 
 
@@ -141,9 +141,9 @@ def delete_account(session: Session, store: ObjectStore, user: AppUser, confirm:
     e-mail or phone — ErasureError 422; a superuser — 409 (the platform's own accounts go by
     hand); a firm with other people or projects — 409."""
     if not confirmed(user, confirm):
-        raise ErasureError("confirm: введите почту или телефон своей учётки", 422)
+        raise ErasureError("confirm: введите почту или телефон своего аккаунта", 422)
     if user.is_superuser:
-        raise ErasureError("учётку владельца платформы удаляют вручную", 409)
+        raise ErasureError("аккаунт владельца платформы удаляют вручную", 409)
     space = _own_space(session, user)
     projects = (
         session.scalars(select(Project).where(Project.studio_id == space.id)).all()

@@ -29,9 +29,9 @@ describe("Studio", () => {
 
   it("says why there is no profile", () => {
     const { rerender } = render(<Studio account={null} section="profile" onSection={vi.fn()} onBack={vi.fn()} />);
-    expect(screen.getByText("Вход выключен — профиль студии хранится в учётке фирмы.")).toBeInTheDocument();
+    expect(screen.getByText("Вход выключен — профиль студии хранится в аккаунте фирмы.")).toBeInTheDocument();
     rerender(<Studio account={{ ...firm, firm: null }} section="profile" onSection={vi.fn()} onBack={vi.fn()} />);
-    expect(screen.getByText("Профиль фирмы не заполнен: учётка без фирмы.")).toBeInTheDocument();
+    expect(screen.getByText("Профиль фирмы не заполнен: аккаунт без фирмы.")).toBeInTheDocument();
   });
 
   it("hides the price list from those without the right and opens the profile instead", async () => {

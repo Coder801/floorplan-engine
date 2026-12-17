@@ -25,7 +25,7 @@ export function UserList({ id, version }: { id: string | null; version: number }
       <div className={css.listHead}>
         <input placeholder="Имя, почта или телефон" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={account} onChange={(e) => setAccount(e.target.value)}>
-          <option value="">Все учётки</option>
+          <option value="">Все аккаунты</option>
           <option value="pro">студия</option>
           <option value="client">хозяин квартиры</option>
           <option value="none">не выбрана</option>

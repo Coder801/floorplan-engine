@@ -24,7 +24,7 @@ describe("UserList", () => {
     await user.selectOptions(screen.getByRole("combobox"), "не выбрана");
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByRole("link", { name: /Новичок/ })).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole("combobox"), "Все учётки");
+    await user.selectOptions(screen.getByRole("combobox"), "Все аккаунты");
     await user.type(screen.getByPlaceholderText("Имя, почта или телефон"), "ол");
     await vi.waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(1));
     expect(sent.at(-1)?.path).toBe("/api/admin/users?q=%D0%BE%D0%BB");

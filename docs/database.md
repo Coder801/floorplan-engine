@@ -765,7 +765,7 @@ POST /api/projects ──► queued ──project pull──► in_progress ─�
   по почте и `login_ticket` по телефону или id Telegram (ключа к пользователю у них нет).
   Остаются без связи (`ON DELETE SET NULL`): `audit_event.user_id` и `project_id`, авторы
   сообщений, ответов, версий в чужих проектах и отзывы; подпись автора рядом (`author_label`) —
-  «учётка удалена». В журнал — `account_delete` (`{user_id, space, projects, files}`, без почты и
+  «аккаунт удалён». В журнал — `account_delete` (`{user_id, space, projects, files}`, без почты и
   телефона). Владелец фирмы с сотрудниками или проектами — `409`. Что ни один внешний ключ на
   `app_user`, `studio`, `project`, `source` не мешает удалению (только `CASCADE` или `SET
   NULL`), проверяет тест `tests/service/test_erasure.py` по самой базе после миграций.

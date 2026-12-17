@@ -142,12 +142,12 @@ def add_project_member(
         raise AccessError(f"{user.email or user.phone or user.name} — в студии проекта")
     if role == "client":
         if user.account_type == "pro":
-            raise AccessError("клиент — учётка хозяина квартиры, а это студия или монтажник")
+            raise AccessError("клиент — аккаунт хозяина квартиры, а это студия или монтажник")
         if client_projects(session, user) >= 1:
             raise AccessError("у хозяина квартиры уже есть проект")
         user.account_type = "client"
     elif user.account_type == "client":
-        raise AccessError("монтажник — учётка студии, а это хозяин квартиры")
+        raise AccessError("монтажник — аккаунт студии, а это хозяин квартиры")
     else:
         user.account_type = "pro"
     session.add(

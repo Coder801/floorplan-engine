@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { confirmTarget, confirms } from "./confirm";
 
-describe("подтверждение удаления учётки", () => {
+describe("подтверждение удаления аккаунта", () => {
   it("почта, без неё — телефон, без обоих — нечего вводить", () => {
     expect(confirmTarget("a@b.c", "+380")).toEqual({ kind: "email", value: "a@b.c" });
     expect(confirmTarget(null, "+380501234567")).toEqual({ kind: "phone", value: "+380501234567" });

@@ -132,8 +132,8 @@ describe("Settings", () => {
     const sent = stubApi({ "DELETE /api/auth/me": null });
     open({ account: account({ id: "u1", email: "ivan@example.com", deleted }) });
     await user.click(screen.getByRole("button", { name: "Настройки" }));
-    await user.click(screen.getByRole("button", { name: "Удалить учётку" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Удалить учётку" });
+    await user.click(screen.getByRole("button", { name: "Удалить аккаунт" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Удалить аккаунт" });
     const go = within(dialog).getByRole("button", { name: "Удалить навсегда" });
     expect(go).toBeDisabled();
     await user.type(within(dialog).getByRole("textbox"), "ivan@example.com");
@@ -146,6 +146,6 @@ describe("Settings", () => {
     const user = userEvent.setup();
     open({ account: account({ id: null, code: true, deleted: vi.fn() }) });
     await user.click(screen.getByRole("button", { name: "Настройки" }));
-    expect(screen.queryByRole("button", { name: "Удалить учётку" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Удалить аккаунт" })).toBeNull();
   });
 });
