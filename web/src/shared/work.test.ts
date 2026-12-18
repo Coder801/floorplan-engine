@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import i18n from "./i18n";
+import { PRICES } from "./prices";
 import type { WorkCan, WorkPhoto, WorkPlan, WorkPlanState, WorkState, WorkStatus, WorkTask, WorkTotals } from "./types";
 import {
   actsForClient, afterOf, allDone, behalfText, boardColumns, byColumn, byDomain, canDeletePhoto, canDrag, canMoveLines, cardRights,
@@ -103,7 +104,11 @@ describe("кнопки плана", () => {
   it("закрыть — когда всё принято и оплачено", () => {
     const done = plan("approved", { totals: totals({ tasks: 2, accepted: 2, settled: 2 }) });
     expect(planActions(state({ plan: done }))).toEqual(["add", "close"]);
+    PRICES.shown = true;
     expect(allDone(totals({ tasks: 2, accepted: 2, settled: 1 }))).toBe(false);
+    PRICES.shown = false;  // without prices a sum left from before holds nothing back
+    expect(allDone(totals({ tasks: 2, accepted: 2, settled: 1 }))).toBe(true);
+    expect(allDone(totals({ tasks: 2, accepted: 1, settled: 1 }))).toBe(false);
     expect(allDone(totals({ tasks: 0, accepted: 0, settled: 0 }))).toBe(false);
   });
   it("заказчику — «Утвердите план», пока план у него", () => {

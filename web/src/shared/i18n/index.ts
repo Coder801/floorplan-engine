@@ -11,6 +11,8 @@ import { remember, remembered } from "@/shared/palette";
 import { en } from "./en";
 import { ru, type Messages } from "./ru";
 import { uk } from "./uk";
+import { volumes } from "./volumes";
+import { PRICES } from "@/shared/prices";
 import { BRAND, STAGE } from "@/shared/version";
 
 export const LANGUAGES = [
@@ -36,8 +38,22 @@ declare module "i18next" {
   }
 }
 
+// Strings laid over the same shape: a list or a string is replaced whole
+type Tree = { [key: string]: unknown };
+const isTree = (v: unknown): v is Tree => typeof v === "object" && v !== null && !Array.isArray(v);
+function over(base: Tree, part: Tree): Tree {
+  const out = { ...base };
+  for (const [k, v] of Object.entries(part)) out[k] = isTree(v) && isTree(base[k]) ? over(base[k], v) : v;
+  return out;
+}
+// The strings of a language: without prices — with the wording of volumes.ts
+const strings = (code: UiLanguage): Messages => {
+  const full = { ru, uk, en }[code];
+  return PRICES.shown ? full : over(full, volumes[code]) as Messages;
+};
+
 void i18n.use(initReactI18next).init({
-  resources: { ru: { translation: ru }, uk: { translation: uk }, en: { translation: en } },
+  resources: { ru: { translation: strings("ru") }, uk: { translation: strings("uk") }, en: { translation: strings("en") } },
   lng: startLanguage(),
   fallbackLng: "ru",
   interpolation: { escapeValue: false },  // React escapes on its own
@@ -63,6 +79,12 @@ i18n.on("languageChanged", applyDocument);
 export function setLanguage(code: UiLanguage) {
   remember("lang", code);
   void i18n.changeLanguage(code);
+}
+
+// Prices on or off while the page runs, with the wording: tests only (the product sets PRICES)
+export function setPrices(shown: boolean) {
+  PRICES.shown = shown;
+  for (const { code } of LANGUAGES) i18n.addResourceBundle(code, "translation", strings(code), false, true);
 }
 
 // t for a key built at run time (a wizard step and its values): the typed t does not know it

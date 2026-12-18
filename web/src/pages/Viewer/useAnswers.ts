@@ -1,9 +1,9 @@
 // What the viewer writes about the open project: answers to questions, the studio review of an
-// answer, threads settled by the AI check and the setup wizard. A write that rebuilt the project
+// answer, threads settled by the AI check, the setup wizard and its reset. A write that rebuilt the project
 // re-reads the sheets (rebuilt), any other one only the project.
 
 import { useState } from "react";
-import { getProject, reviewAnswer, saveAnswer, saveWizard, type ReviewOutcome, type WizardBody } from "@/shared/api";
+import { getProject, resetSetup, reviewAnswer, saveAnswer, saveWizard, type ReviewOutcome, type WizardBody } from "@/shared/api";
 import type { Answer } from "@/shared/questions";
 import type { Project } from "@/shared/types";
 
@@ -61,5 +61,18 @@ export function useAnswers(current: string | null, { setProject, rebuilt, closeW
     }
   };
 
-  return { answering, choosing, answerQuestion, reviewQuestion, settleThreads, applyWizard };
+  // The setup starts over, one rebuild; false — there was nothing to reset
+  const startOver = async () => {
+    if (!current) return false;
+    setChoosing(true);
+    try {
+      const result = await resetSetup(current);
+      if (result.rebuilt) rebuilt();
+      return result.rebuilt;
+    } finally {
+      setChoosing(false);
+    }
+  };
+
+  return { answering, choosing, answerQuestion, reviewQuestion, settleThreads, applyWizard, startOver };
 }

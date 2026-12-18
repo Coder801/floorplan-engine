@@ -1,0 +1,86 @@
+// The chat beside the sketch, in a frame so that it reads as a chat: the head with the assistant,
+// the talk that scrolls, the input. Bubbles as in ClientFeed: the assistant on the left on a soft
+// fill with its avatar (one per run), the client on the right on the accent fill.
+// Motion here is longer than the tokens (--t, --t-in) on purpose: a message rises with a fade, the
+// reply and the options follow it one after another, the talk scrolls to the question smoothly
+
+@use "@/shared/styles/mixins" as *;
+
+$rise: .36s;   // a message coming in
+$beat: .14s;   // the pause before what follows it
+
+.chat {
+  min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; margin: var(--space-3) calc(var(--space-3) + var(--px-s)) calc(var(--space-3) + var(--px-s)) var(--space-3);
+  border: 1px solid var(--text); background: var(--panel); box-shadow: var(--shadow-pop);
+}
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@mixin rise($delay: 0s) {
+  animation: rise $rise var(--ease) $delay both;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
+.chat > * { width: 100%; max-width: 880px; margin: 0 auto; padding-inline: var(--space-4); }
+
+.head { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
+.who { display: grid; min-width: 0; }
+.progress { @include type(small); color: var(--muted); }
+.avatar {
+  @include pixel-corners(1);
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; background: var(--soft); color: var(--text);
+}
+.big { width: 40px; height: 40px; }
+.rest { margin-left: auto; min-height: 44px; }
+
+// position: the question being asked is scrolled to by its offset inside the log
+.log { position: relative; @include scroll-box; scroll-behavior: smooth; display: flex; flex-direction: column; gap: var(--space-2); padding-block: var(--space-3) var(--space-4); }
+@media (prefers-reduced-motion: reduce) { .log { scroll-behavior: auto; } }
+.now { display: grid; gap: var(--space-2); justify-items: start; }
+
+// A message: the avatar at the foot of the bubble; in a run of the assistant only the first has it
+.row { flex: none; display: flex; align-items: flex-end; gap: var(--space-2); width: 100%; @include rise; }
+.row.still { animation: none; }
+.row.after { animation-delay: $beat * 2; }
+.row:not(.mine) + .row:not(.mine) .avatar, .row:not(.mine) + .now > .row .avatar { visibility: hidden; }
+.bubble {
+  @include pixel-corners(2);
+  display: grid; gap: var(--space-1); width: fit-content; max-width: 85%; padding: var(--space-2) var(--space-3);
+  background: var(--soft); color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap;
+}
+// The assistant is typing (typed.ts): three square dots that light up in turn
+.dots {
+  display: flex; align-items: center; gap: 5px; height: 1lh;
+  i { width: 6px; height: 6px; background: currentcolor; opacity: .25; animation: dot 1s steps(1, end) infinite; }
+  i:nth-child(2) { animation-delay: .18s; }
+  i:nth-child(3) { animation-delay: .36s; }
+}
+@keyframes dot { 0%, 45% { opacity: 1; transform: translateY(-2px); } 46%, 100% { opacity: .25; transform: none; } }
+// The question waits for the answer above it to land; its options come with it
+.now > .row { animation-delay: $beat; }
+.now > .presets, .now > .groups { @include rise; }
+.mine { justify-content: flex-end; }
+// An answer changed or no longer needed: it stays in the talk, crossed out and quiet
+.old .bubble { opacity: .6; }
+.old .value { text-decoration: line-through; }
+.mark { @include type(small); white-space: nowrap; }
+.mine .bubble { grid-auto-flow: column; align-items: center; gap: var(--space-3); background: var(--accent); color: var(--accent-text); }
+.edit.edit { @include type(small); min-height: 44px; margin-block: -12px; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-2); width: 100%; }
+.option {
+  @include focus-ring;
+  display: grid; align-content: start; justify-items: start; gap: var(--space-1); min-height: 44px; padding: var(--space-3);
+  border: 1px solid var(--line); border-radius: 0; background: var(--raise); color: var(--text); text-align: left; white-space: normal;
+  &:hover { border-color: var(--text); }
+  @include rise;
+  @for $i from 2 through 8 { &:nth-child(#{$i}) { animation-delay: ($i - 1) * .06s; } }
+}
+.on { border-color: var(--accent); }
+.presets { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.groups { display: grid; gap: var(--space-3); width: 100%; min-width: 0; }
+
+.dock { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: start; padding-block: var(--space-2) var(--space-3); border-top: 1px solid var(--line); }
+
+@media (max-width: $phone) {
+  .chat > * { padding-inline: var(--space-3); }
+  .options { grid-template-columns: minmax(0, 1fr); }
+}

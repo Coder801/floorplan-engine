@@ -1,0 +1,26 @@
+// The two things a client does here: the sketch on the left over the whole height, the chat in a
+// column on the right, in its own frame. A narrow screen has no room for two columns: the sketch
+// on top, the chat under it. The chat scrolls inside, the page does not
+
+@use "@/shared/styles/mixins" as *;
+
+.sketch {
+  position: fixed; inset: 0; display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(380px, 36vw, 520px);
+  background: var(--bg);
+}
+.head { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--panel); }
+.name { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.title { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.loader { display: grid; place-content: center; background: var(--paper); }
+
+@media (max-width: $narrow) {
+  .sketch { grid-template: auto minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
+}
+// A phone: the questions need more room than the drawing
+@media (max-width: $phone) {
+  .sketch { grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr); }
+  .head { gap: var(--space-2); padding-inline: var(--space-3); }
+  .name { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+}

@@ -16,6 +16,7 @@ import { CEILING_TABS, SHEET_ONLY, SIDE_TABS, type SideTab } from "@/shared/cons
 import { cx } from "@/shared/cx";
 import { label } from "@/shared/i18n";
 import { rowKind, totals } from "@/shared/estimate";
+import { shownEstimate } from "@/shared/prices";
 import { expand, rowPicked, rowSelection } from "@/shared/page";
 import { refreshPalette, sheetColor } from "@/shared/palette";
 import { toggledGroups, useView, view, type WallLayers } from "@/shared/store";
@@ -198,7 +199,8 @@ function TableView({ t, id, rowHover, hoverKeys, shown, onGroup, selected, onRow
 }
 
 // "Estimate" tab: section totals and "Total"; without prices, the item count; calculation notes
-function EstimateTotals({ table }: { table: SideTable }) {
+function EstimateTotals({ table: built }: { table: SideTable }) {
+  const table = shownEstimate(built);
   const { t } = useTranslation();
   const sums = totals(table.rows, table.total);
   const items = table.rows.filter((r) => rowKind(r) === "line").length;

@@ -10,7 +10,8 @@
 // studio ask "how did the client confirm?" first (widgets/WorkConfirm). A drop of the tile on the
 // board opens the card with an intent — the status button it stands for is pressed at once. Every
 // write goes through run and the whole state comes back (shared/api.ts). Titles, lines and
-// criteria are in the project language.
+// criteria are in the project language. While prices are off (shared/prices.ts) the "Lines" tab has
+// quantities only: no price and sum, totals or payments.
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +19,7 @@ import { deleteWorkTask, editWorkTask, setWorkCheck } from "@/shared/api";
 import { cx } from "@/shared/cx";
 import { locale } from "@/shared/i18n";
 import { money } from "@/shared/money";
+import { PRICES } from "@/shared/prices";
 import ui from "@/shared/styles/ui.module.scss";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
@@ -76,7 +78,7 @@ export function WorkCard({ task, state, run, busy, error, onError, me, onClose, 
   const tabs: Tab<CardTab>[] = [
     { value: "work", label: t("work.card.tab.work"), mark: attention,
       ariaLabel: attention ? `${t("work.card.tab.work")} — ${t("work.card.attention")}` : undefined },
-    { value: "lines", label: t("work.card.tab.lines"), count: m(task.total) },
+    { value: "lines", label: t("work.card.tab.lines"), count: PRICES.shown ? m(task.total) : task.lines.length || undefined },
     { value: "feed", label: t("work.card.tab.feed"), count: task.comments.length || undefined },
     ...(settings ? [{ value: "settings" as const, label: t("work.card.tab.settings") }] : []),
   ];
@@ -150,32 +152,36 @@ export function WorkCard({ task, state, run, busy, error, onError, me, onClose, 
               <Lines task={task} state={state} currency={cur} run={run} busy={busy} fact={rights.fact} price={rights.money}
                      move={rights.money && canMoveLines(task, targets) ? targets : []} />
               {rights.money && <LineForm task={task} run={run} busy={busy} />}
-              <dl className={css.totals}>
-                <dt>{t("work.card.work")}</dt><dd>{m(task.work_total)}</dd>
-                <dt>
-                  {t("work.card.materials")}
-                  {!task.materials_included && <span className="muted"> · {t("work.card.notIncluded")}</span>}
-                </dt>
-                <dd className={cx(!task.materials_included && "muted")}>
-                  {m(task.material_total)}
-                </dd>
-                <dt className={css.grand}>{t("work.card.total")}</dt><dd className={css.grand}>{m(task.total)}</dd>
-                {(task.paid > 0 || rights.payments) && (
-                  <>
-                    <dt>{t("work.card.paid")}</dt>
-                    <dd className={cx(task.settled && task.total > 0 && css.ok)}>{m(task.paid)}</dd>
-                  </>
-                )}
-              </dl>
-              {task.unpriced > 0 && <Text size="small" tone="major">{t("work.card.unpricedNote", { n: task.unpriced })}</Text>}
-              {rights.money && (
-                <Checkbox checked={task.materials_included} disabled={busy} label={t("work.card.materialsIncluded")}
-                          onChange={(on) => void run((key) => editWorkTask(key, task.id, { materials_included: on }))} />
-              )}
-              {(task.payments.length > 0 || rights.payments) && (
+              {PRICES.shown && (
                 <>
-                  <Title level={3} size="caps">{t("work.card.payments")}</Title>
-                  <Payments task={task} currency={cur} run={run} busy={busy} add={rights.payments} remove={rights.unpay} />
+                  <dl className={css.totals}>
+                    <dt>{t("work.card.work")}</dt><dd>{m(task.work_total)}</dd>
+                    <dt>
+                      {t("work.card.materials")}
+                      {!task.materials_included && <span className="muted"> · {t("work.card.notIncluded")}</span>}
+                    </dt>
+                    <dd className={cx(!task.materials_included && "muted")}>
+                      {m(task.material_total)}
+                    </dd>
+                    <dt className={css.grand}>{t("work.card.total")}</dt><dd className={css.grand}>{m(task.total)}</dd>
+                    {(task.paid > 0 || rights.payments) && (
+                      <>
+                        <dt>{t("work.card.paid")}</dt>
+                        <dd className={cx(task.settled && task.total > 0 && css.ok)}>{m(task.paid)}</dd>
+                      </>
+                    )}
+                  </dl>
+                  {task.unpriced > 0 && <Text size="small" tone="major">{t("work.card.unpricedNote", { n: task.unpriced })}</Text>}
+                  {rights.money && (
+                    <Checkbox checked={task.materials_included} disabled={busy} label={t("work.card.materialsIncluded")}
+                              onChange={(on) => void run((key) => editWorkTask(key, task.id, { materials_included: on }))} />
+                  )}
+                  {(task.payments.length > 0 || rights.payments) && (
+                    <>
+                      <Title level={3} size="caps">{t("work.card.payments")}</Title>
+                      <Payments task={task} currency={cur} run={run} busy={busy} add={rights.payments} remove={rights.unpay} />
+                    </>
+                  )}
                 </>
               )}
             </>

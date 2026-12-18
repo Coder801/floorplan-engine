@@ -1,6 +1,7 @@
 // Project card: plan preview, stages, build time, on the start screen (Welcome) and in the
 // project menu (ProjectsMenu). The image is the plan preview from the model (out/preview.svg,
-// written by build); without it, a placeholder plan derived from the project name.
+// written by build); while it loads, the loading mark in the same frame; without it (not built, or
+// it failed to load), an empty frame.
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,72 +11,41 @@ import { label, locale } from "@/shared/i18n";
 import { pendingOf } from "@/shared/intake";
 import type { ProjectSummary } from "@/shared/types";
 import { Card } from "@/ui/Card";
+import { MarkLoader } from "@/ui/MarkLoader";
 import { Tag } from "@/ui/Tag";
 import { Text } from "@/ui/Text";
 import css from "./ProjectCard.module.scss";
 
-// Deterministic generator seeded by the name: a project always gets the same picture
-function seeded(name: string) {
-  let h = 2166136261;
-  for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507);
-    h = Math.imul(h ^ (h >>> 13), 3266489909);
-    return ((h ^= h >>> 16) >>> 0) / 4294967296;
-  };
+// The core writes the SVG (thumbnail.py): only paths and lines with classes, colours come from ProjectCard.module.scss.
+// Kept for the session by address (the build time is in it): the project menu mounts its cards
+// on every opening, and a card it has shown once does not ask the server again
+const previews = new Map<string, Promise<string>>();
+function loadPreview(url: string): Promise<string> {
+  let got = previews.get(url);
+  if (!got) {
+    got = getText(url);
+    previews.set(url, got);
+    got.catch(() => previews.delete(url));  // a failed one is asked again next time
+  }
+  return got;
 }
+const ready = new Map<string, string>();  // loaded ones: drawn on the first render, no loading mark
 
-type Rect = [number, number, number, number];
-
-// The flat rectangle, cut into rooms one by one along the long side
-function rooms(name: string): Rect[] {
-  const rnd = seeded(name);
-  const out: Rect[] = [];
-  const split = (r: Rect, depth: number) => {
-    const [x, y, w, h] = r;
-    if (depth === 0 || (w < 50 && h < 50)) { out.push(r); return; }
-    const k = 0.35 + rnd() * 0.3;
-    if (w >= h) {
-      const a = Math.round(w * k);
-      split([x, y, a, h], depth - 1); split([x + a, y, w - a, h], depth - 1 - (rnd() < 0.4 ? 1 : 0));
-    } else {
-      const a = Math.round(h * k);
-      split([x, y, w, a], depth - 1 - (rnd() < 0.4 ? 1 : 0)); split([x, y + a, w, h - a], depth - 1);
-    }
-  };
-  split([10, 10, 180, 100], 3);
-  return out;
-}
-
-function Plan({ name }: { name: string }) {
-  const rs = rooms(name);
-  const rnd = seeded(`${name}/doors`);
-  return (
-    <svg className={css.plan} viewBox="0 0 200 120" aria-hidden="true">
-      {rs.map(([x, y, w, h], i) => <rect key={i} x={x} y={y} width={w} height={h} className={css.room} />)}
-      <rect x={10} y={10} width={180} height={100} className={css.outline} />
-      {/* An opening in each room: a gap in the bottom or right wall */}
-      {rs.map(([x, y, w, h], i) => {
-        const horiz = rnd() < 0.5 && w > 30;
-        return horiz
-          ? <line key={i} x1={x + w * 0.3} y1={y + h} x2={x + w * 0.3 + 12} y2={y + h} className={css.gap} />
-          : <line key={i} x1={x + w} y1={y + h * 0.3} x2={x + w} y2={y + h * 0.3 + 12} className={css.gap} />;
-      })}
-      {rs.slice(0, 3).map(([x, y, w, h], i) => <circle key={i} cx={x + w / 2} cy={y + h / 2} r={2.2} className={css.pt} />)}
-    </svg>
-  );
-}
-
-// The core writes the SVG (thumbnail.py): only paths and lines with classes, colours come from ProjectCard.module.scss
 function Preview({ p }: { p: ProjectSummary }) {
-  const [svg, setSvg] = useState<string | null>(null);
+  const url = p.preview ? `${base(p.id)}/out/preview.svg?t=${p.built ?? 0}` : null;
+  // undefined — still loading, null — none or failed: an empty frame
+  const [svg, setSvg] = useState<string | null | undefined>(() => (url ? ready.get(url) : null));
   useEffect(() => {
-    if (!p.preview) return;
+    if (!url) { setSvg(null); return; }
+    const known = ready.get(url);
+    if (known !== undefined) { setSvg(known); return; }
     let alive = true;
-    getText(`${base(p.id)}/out/preview.svg?t=${p.built ?? 0}`).then((t) => alive && setSvg(t), () => {});
+    setSvg(undefined);
+    loadPreview(url).then((t) => { ready.set(url, t); if (alive) setSvg(t); }, () => alive && setSvg(null));
     return () => { alive = false; };
-  }, [p.id, p.preview, p.built]);
-  if (!svg) return <Plan name={p.name} />;
+  }, [url]);
+  if (svg === undefined) return <div className={cx(css.plan, css.loading)} aria-hidden="true"><MarkLoader size={32} /></div>;
+  if (svg === null) return <div className={css.plan} aria-hidden="true" />;
   return <div className={cx(css.plan, css.real)} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 

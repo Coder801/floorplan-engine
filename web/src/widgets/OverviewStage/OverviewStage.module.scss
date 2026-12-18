@@ -78,6 +78,8 @@
   text-decoration-color: var(--line); text-underline-offset: 3px;
   &:hover:not(:disabled) { color: var(--text); text-decoration-color: currentColor; }
 }
+// Under the steps, quiet: the reset is rare
+.reset { justify-self: start; color: var(--muted); }
 // Kept on the page only where the side panel folds under the drawing
 @media (min-width: $narrow + 1) { .narrowOnly.narrowOnly { display: none; } }
 

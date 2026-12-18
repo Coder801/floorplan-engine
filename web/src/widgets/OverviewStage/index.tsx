@@ -2,7 +2,8 @@
 // object and rooms, what is planned (points by kind, panel), plumbing (fixtures, water, sewer,
 // estimate), the wiring variant and a comparison with its neighbours (one wizard step answered
 // otherwise), source data and questions, and
-// the project total: electrical of the chosen variant + plumbing. Read only: every choice,
+// the project total: electrical of the chosen variant + plumbing. While prices are off
+// (shared/prices.ts) there is no total and the comparison is in metres and devices. Read only: every choice,
 // the ceiling height too, is made in the setup wizard.
 // Everything is computed by code at build time (epd/overview.py, pipeline.variant_block); this only displays it.
 
@@ -11,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/cx";
 import { anyKey, locale } from "@/shared/i18n";
 import { cents, money as moneyText } from "@/shared/money";
+import { PRICES } from "@/shared/prices";
 import type { Overview, Project, Question, Variants, VariantSummary } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -39,6 +41,7 @@ interface Props {
   onEstimate?: () => void;
   onDrawer: (tab: "questions" | "sources") => void;
   onWizard?: () => void;  // the setup wizard; none if there is nothing to ask in the project
+  onReset?: () => void;  // "Reset settings" (widgets/ResetSetup); none: no right to it
   setup?: SetupProgress;  // decisions left in the wizard
 }
 
@@ -61,7 +64,7 @@ function SetupNote({ total, open }: { total: number; open: StepId[] }) {
 
 const kw = (w: number) => (w / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-export function OverviewStage({ overview, variants, project, openQuestions, canChoose, refreshing = false, onEstimate, onDrawer, onWizard, setup }: Props) {
+export function OverviewStage({ overview, variants, project, openQuestions, canChoose, refreshing = false, onEstimate, onDrawer, onWizard, onReset, setup }: Props) {
   const { t, i18n } = useTranslation();
   const { on, tip } = useTooltip();
   const num = (n: number, digits = 2) => n.toLocaleString(i18n.language, { maximumFractionDigits: digits });
@@ -77,7 +80,7 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
     [t("overview.organization"), o.organization],
   ];
   const current = variants ? activeSummary(variants) : undefined;
-  const grand = projectTotal(current, overview.plumbing?.estimate);
+  const grand = PRICES.shown ? projectTotal(current, overview.plumbing?.estimate) : null;
   // Both estimates explain the total: electrical of the chosen variant and plumbing
   const parts = grand && grand.electrical !== undefined && grand.plumbing !== undefined
     ? t("overview.totalParts", { electrical: cash(grand.electrical, grand.currency), plumbing: cash(grand.plumbing, grand.currency) })
@@ -88,14 +91,33 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
     const d = cents(s.total - base.total);
     return d === 0 ? cash(0, "") : `${d > 0 ? "+" : "−"}${cash(Math.abs(d), s.currency)}`;
   };
+  // Without prices: the quantities of a set, under each how much it differs from the chosen one; a
+  // neighbour that changes none of them says nothing here and is left out
+  const QUANTITIES = [(s: VariantSummary) => s.cable_m, (s: VariantSummary) => s.chases_m, (s: VariantSummary) => s.devices];
+  const gap = (of: (s: VariantSummary) => number, s: VariantSummary, base: VariantSummary) => Math.round(of(s)) - Math.round(of(base));
+  const others = !variants || !current ? []
+    : neighbours(variants).filter((n) => PRICES.shown || QUANTITIES.some((of) => gap(of, n.summary, current) !== 0));
+  const quantities = (s: VariantSummary, base: VariantSummary | null) => QUANTITIES.map((of, i) => {
+    const d = base ? gap(of, s, base) : 0;
+    return (
+      <td key={i} className={css.num}>
+        {num(of(s), 0)}
+        {d !== 0 && <div className="muted small">{d > 0 ? "+" : "−"}{num(Math.abs(d), 0)}</div>}
+      </td>
+    );
+  });
   const say = anyKey(t);  // a key built from a step, as in Wizard
   const compareRow = (s: VariantSummary, name: ReactNode, base: VariantSummary | null, key: string) => (
     <tr key={key} className={cx(!base && css.on)}>
       <td tabIndex={0} {...on(t("overview.rowTip", { cable: num(s.cable_m, 0), devices: s.devices, chases: num(s.chases_m, 0) }))}>{name}{s.key === variants?.default && !base && <Tag variant="outline" className={css.tag}>{t("variant.asProject")}</Tag>}</td>
-      <td className={cx(css.num, base && s.total < base.total && css.cheaper)}>{base ? delta(s, base) : ""}</td>
-      <td className={css.num}>{s.material === undefined ? "—" : cash(s.material, s.currency)}</td>
-      <td className={css.num}>{s.work === undefined ? "—" : cash(s.work, s.currency)}</td>
-      <td className={css.num}>{money(s)}</td>
+      {PRICES.shown ? (
+        <>
+          <td className={cx(css.num, base && s.total < base.total && css.cheaper)}>{base ? delta(s, base) : ""}</td>
+          <td className={css.num}>{s.material === undefined ? "—" : cash(s.material, s.currency)}</td>
+          <td className={css.num}>{s.work === undefined ? "—" : cash(s.work, s.currency)}</td>
+          <td className={css.num}>{money(s)}</td>
+        </>
+      ) : quantities(s, base)}
     </tr>
   );
   return (
@@ -115,6 +137,7 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
               {setup && setup.total > 0 && setup.open.length === 0
                 ? <Button onClick={onWizard} data-tour="setup-page">{t("overview.progress.edit")}</Button>
                 : <Button variant="primary" className={css.primary} onClick={onWizard} data-tour="setup-page">{t("wizard.open")}</Button>}
+              {onReset && <Button variant="link" onClick={onReset}>{t("resetSetup.open")}</Button>}
             </div>
           )}
         </header>
@@ -203,7 +226,7 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
                 {t("overview.sewerLine", { risers: pl.sewer.risers, bends: pl.sewer.bends, tees: pl.sewer.tees })}
                 {pl.sewer.errors > 0 && <span className={css.error}> · {t("overview.sewerErrors", { n: pl.sewer.errors })}</span>}
               </p>
-              {pl.estimate && (
+              {PRICES.shown && pl.estimate && (
                 <p className={css.line}>
                   <b>{t("overview.plumbingEstimate")}:</b> {cash(pl.estimate.total, pl.estimate.currency)}
                   {pl.estimate.unpriced > 0 && <span className="muted"> · {t("overview.unpriced", { n: pl.estimate.unpriced })}</span>}
@@ -218,7 +241,7 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
           <Card as="section" className={css.card}>
             <Heading level={2}>{t("overview.variant")}</Heading>
             <VariantInfo variants={variants} canChoose={canChoose} onEdit={onWizard} />
-            {current && neighbours(variants).length > 0 && (
+            {current && others.length > 0 && (
               <>
                 <Heading level={3}>{t("overview.compare")}</Heading>
                 <Text size="small" tone="muted">{t("overview.compareNote")}</Text>
@@ -227,14 +250,24 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
                     <thead>
                       <tr>
                         <th>{t("overview.col.change")}</th>
-                        <th className={css.num}>{t("overview.col.delta")}</th>
-                        <th className={css.num}>{t("overview.col.material")}</th><th className={css.num}>{t("overview.col.work")}</th>
-                        <th className={css.num}>{t("overview.col.total")}</th>
+                        {PRICES.shown ? (
+                          <>
+                            <th className={css.num}>{t("overview.col.delta")}</th>
+                            <th className={css.num}>{t("overview.col.material")}</th><th className={css.num}>{t("overview.col.work")}</th>
+                            <th className={css.num}>{t("overview.col.total")}</th>
+                          </>
+                        ) : (
+                          <>
+                            <th className={css.num}>{t("overview.qtyCol.cable")}</th>
+                            <th className={css.num}>{t("overview.qtyCol.chases")}</th>
+                            <th className={css.num}>{t("overview.qtyCol.devices")}</th>
+                          </>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
                       {compareRow(current, t("overview.yourSet"), null, "current")}
-                      {neighbours(variants).map((n) => compareRow(
+                      {others.map((n) => compareRow(
                         n.summary,
                         <><span className="muted">{say(`wizard.steps.${n.step}.short`)}:</span> {lowerFirst(say(optionKey(n.step, n.value)))}</>,
                         current, `${n.step}-${n.value}`,
@@ -294,10 +327,11 @@ interface SummaryProps {
   setup: SetupProgress | null;
   questions: Question[];
   onWizard?: (step?: StepId) => void;  // none: no right to choose, the list is read only
+  onReset?: () => void;
   refreshing?: boolean;
 }
 
-export function OverviewSummary({ setup, questions, onWizard, refreshing = false }: SummaryProps) {
+export function OverviewSummary({ setup, questions, onWizard, onReset, refreshing = false }: SummaryProps) {
   const { t } = useTranslation();
   const say = anyKey(t);  // a key built from a step, as in Wizard
   const counts = questionCounts(questions);
@@ -338,6 +372,7 @@ export function OverviewSummary({ setup, questions, onWizard, refreshing = false
               )}
             </>
           )}
+          {onReset && <Button variant="link" className={css.reset} onClick={onReset}>{t("resetSetup.open")}</Button>}
         </section>
       )}
       <section className={css.block}>

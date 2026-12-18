@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { buildDrawing } from "@/engine/sheet/drawing";
 import { wallPages, wallSheet } from "@/engine/sheet/walls";
 import { Intake } from "@/pages/Intake";
+import { Sketch } from "@/pages/Sketch";
 import { Studio } from "@/pages/Studio";
 import { Welcome } from "@/pages/Welcome";
 import { isProject } from "@/shared/api";
@@ -46,11 +47,13 @@ import { ChatButton } from "@/widgets/ChatButton";
 import { Feedback } from "@/widgets/Feedback";
 import { OverviewSummary } from "@/widgets/OverviewStage";
 import { RebuildModal } from "@/widgets/RebuildModal";
+import { ResetSetup } from "@/widgets/ResetSetup";
 import { RevisionBanner } from "@/widgets/RevisionBanner";
 import { RevisionMenu } from "@/widgets/RevisionMenu";
 import { activeSummary, breakersOf, parseKey } from "@/widgets/VariantInfo/variants";
 import { ProjectsMenu } from "@/widgets/ProjectsMenu";
 import { type Account, Settings } from "@/widgets/Settings";
+import { askedSteps, reopenTalk } from "@/widgets/SetupChat/talk";
 import { SidePanel } from "@/widgets/SidePanel";
 import { Tour } from "@/widgets/Tour";
 import { WallMap } from "@/widgets/WallMap";
@@ -58,12 +61,14 @@ import { WallGrid } from "@/widgets/WallGrid";
 import { useCurtain } from "@/shared/curtain";
 import { WallPager } from "@/widgets/WallPager";
 import { Wizard } from "@/widgets/Wizard";
-import { setupOf, setupProgress, type StepId } from "@/widgets/Wizard/steps";
+import { clearDraft } from "@/widgets/Wizard/draft";
+import { initialPicks, setupOf, setupProgress, type StepId } from "@/widgets/Wizard/steps";
 import { WorkCard } from "@/widgets/WorkCard";
 import { useWork } from "@/widgets/WorkStage/useWork";
 import { WorkSummary } from "@/widgets/WorkSummary";
 import { useAnswers } from "./useAnswers";
 import { useNavigation } from "./useNavigation";
+import { useSketch } from "./useSketch";
 import { usePageKeys } from "./usePageKeys";
 import { useProjectData } from "./useProjectData";
 import { revisionOf } from "./revision";
@@ -109,6 +114,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const [changes, setChanges] = useState(false);    // "What's new" is open (widgets/Changelog)
   const [mode, setMode] = useState<UiMode>(() => savedMode(account));  // simple or engineering interface (shared/mode.ts)
   const [wizard, setWizard] = useState(false);  // the setup wizard is open
+  const [resetting, setResetting] = useState(false);  // "Reset settings" asks to confirm
   const [wizardStart, setWizardStart] = useState<StepId | undefined>();  // the step it opens on
   const [panelMode, setPanelMode] = useState<PanelMode>("front");  // what the "Panel" page shows
   const questionsMemory = useRef<QuestionsMemory>({ drafts: {} });
@@ -204,7 +210,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
     setRefreshing(true);
     setReloads((n) => n + 1);
   };
-  const { answering, choosing, answerQuestion, reviewQuestion, settleThreads, applyWizard } =
+  const { answering, choosing, answerQuestion, reviewQuestion, settleThreads, applyWizard, startOver } =
     useAnswers(current, { setProject, rebuilt, closeWizard: () => setWizard(false) });
   // An older revision is open (revision.ts): read only — nothing that writes is shown
   const { revision, readOnly, revisionOpen, art, outUrl, pickRevision, fixCurrent, rebuildRevision } =
@@ -217,11 +223,23 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const openWizard = (step?: StepId) => { setWizardStart(step); setWizard(true); };
   // Services of the project: the wizard and the wiring variants are electrical
   const electricalOn = serviceOn(project?.services, "electrical");
-  const setup = useMemo(() => {
+  const choices = useMemo(() => {
     if (!project || !serviceOn(project.services, "electrical")) return null;
-    return setupProgress(setupOf(project, variants, overview?.ceiling.height ?? null, overview?.panel?.reserve ?? null,
-                                 overview?.panel?.master ?? null));
+    return setupOf(project, variants, overview?.ceiling.height ?? null, overview?.panel?.reserve ?? null, overview?.panel?.master ?? null);
   }, [project, variants, overview]);
+  const setup = useMemo(() => (choices ? setupProgress(choices) : null), [choices]);
+  // The first visit of a client, and the setup after a reset: the sketch and the chat instead of the project page
+  const client = !!project?.can && !project.can.review;
+  const { sketch, finish: finishSketch, preview, reopened } = useSketch({
+    current, project, pages, setup: choices, client, hold: readOnly || !!error || !!studio || !!intake, refreshing, noSheets: info,
+  });
+  // The reset drops the variant and the panel answers: both rights, as on the server
+  const canReset = !!setup?.total && !readOnly && !!project?.can?.choose_variant && !!project.can.answer;
+  const openReset = canReset ? () => setResetting(true) : undefined;
+  // The sketch is drawn from the electrical sheet: a remembered place off the plan goes to it
+  const sketchSheet = sketch === "open" && sheet !== null && !drawingSheets.includes(sheet)
+    ? pages.find((pg) => pg.stage === "electrical")?.index : undefined;
+  useEffect(() => { if (sketchSheet !== undefined) setSheet(sketchSheet); }, [sketchSheet, setSheet]);
 
   // Low voltage is seen on the drawing, and its view stays in the menu on the other sheets of the section
   const lowDrawn = sheet !== null && drawingSheets.includes(sheet) && sheetDrawing
@@ -258,8 +276,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   usePageKeys(turn);
 
   const openQs = unresolved(project);
-  const tabBar = useUnderline<HTMLElement>(`${info ? "info" : estimate ? "estimate" : workTab ? "work" : section?.key ?? "-"}|${navSections.length}|${t("overview.tab")}|${!!openEstimate}|${!!project?.work}`);
-  const subBar = useUnderline<HTMLElement>(`${subItems.findIndex((it) => it.current)}|${subItems.map((it) => it.label).join("|")}`);
+  const tabBar = useUnderline<HTMLElement>(`${info ? "info" : estimate ? "estimate" : workTab ? "work" : section?.key ?? "-"}|${navSections.length}|${t("overview.tab")}|${!!openEstimate}|${!!project?.work}|${!!sketch}`);
+  const subBar = useUnderline<HTMLElement>(`${subItems.findIndex((it) => it.current)}|${subItems.map((it) => it.label).join("|")}|${!!sketch}`);
   // Wiring variant as a line in the sheet side panel: "По группам проекта · По потолку · Через коробки"
   const activeVariant = variants && electricalOn ? parseKey(variants.active) : null;
   const variantLabel = activeVariant
@@ -281,15 +299,14 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   // Between drawings: fade to the loading mark and back (shared/curtain.ts)
   const curtain = useCurtain(loading);
 
-  const client = !!project?.can && !project.can.review;
   const { tour, setTour, closeTour } = useTour(client, !notice && !loading && info && curtain.phase === "idle"
-    && !feedback && !changes && !wizard && !choosing && !studio && !menu);
+    && !feedback && !changes && !wizard && !choosing && !studio && !menu && !sketch);
 
   const download = downloadMenu({ project, current, estimate, info, workTab, revision, art, outUrl, page, source, loading, mode, electricalOn });
   const { main, inStage: downloadInStage } = mainStage({
     t, current, error, project, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants,
     electricalOn, openQs, refreshing, choosing, answering, setup, work, shownTask, panelMode, wall, wallPage,
-    elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, openWizard, setPanelMode,
+    elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, openWizard, openReset, setPanelMode,
     answerQuestion, toWall,
     revision, readOnly, revisionOpen, art, outUrl, canNote, onSourceBack: () => setSource(null), onDrawer: openDrawer,
   });
@@ -310,13 +327,50 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const chatButton = <ChatButton waiting={waiting} open={drawer === "questions" && !closing} floating={phone} raised={info && !source}
                                  onToggle={() => toggleDrawer("questions")} />;
 
-  return (
-    <div className={css.app}>
+  const dialogs = (
+    <>
       <AlphaNotice onFeedback={openFeedback} onClose={() => setNotice(false)} />
       {feedback && (
         <Feedback project={feedbackProject} sheet={feedbackSheet} sheetTitle={feedbackSheetTitle} onClose={() => setFeedback(false)} />
       )}
       {changes && <Changelog onClose={() => setChanges(false)} />}
+    </>
+  );
+
+  // The project page is not even rendered under the sketch: no prices, works or routes yet
+  if (sketch && project) {
+    const openProject = () => { finishSketch(); setSource(null); setEstimate(false); setWorkTab(false); setInfo(true); };
+    return (
+      <>
+        {dialogs}
+        {choosing && <RebuildModal title={t("sketch.building")} note={t("sketch.buildingNote")} />}
+        <Sketch preview={preview} project={project} setup={sketch === "open" ? choices : null} settings={settings}
+                page={drawn.find((pg) => pg.stage === "electrical") ?? null} drawing={sheetDrawing}
+                onProjects={list.length > 1 ? () => { location.hash = ""; } : undefined} onAsIs={openProject} onLeave={reopened ? openProject : undefined}
+                onBuild={async (body) => {
+                  // Everything left as it is in the project: nothing to write, nothing to rebuild
+                  if (!preview && (body.variant || body.answers)) await applyWizard(body);
+                  openProject();
+                }} />
+      </>
+    );
+  }
+
+  return (
+    <div className={css.app}>
+      {dialogs}
+      {resetting && project && (
+        <ResetSetup onClose={() => setResetting(false)}
+                    onReset={async () => {
+                      const asks = !!choices && pages.some((pg) => pg.stage === "electrical")
+                        && askedSteps(choices, initialPicks(choices)).length > 0;
+                      const done = await startOver();
+                      if (done) clearDraft(project.id);
+                      // The questions come right after, also when there was nothing to take back
+                      if (asks) reopenTalk(project.id);
+                      return done || asks;
+                    }} />
+      )}
       {choosing && <RebuildModal />}
       {tour && (
         <Tour onClose={closeTour}
@@ -493,7 +547,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                  variant={variantLabel ? { label: variantLabel, onOpen: openInfo } : null}
                  summaryTitle={workTab && !source ? t("work.side") : undefined}
                  summary={workTab && !source ? <WorkSummary state={work.state} /> : info && !source ? <OverviewSummary setup={setup} questions={project?.report?.questions ?? []} refreshing={refreshing || choosing}
-                                                             onWizard={setup?.total && !readOnly ? openWizard : undefined} /> : undefined}>
+                                                             onWizard={setup?.total && !readOnly ? openWizard : undefined} onReset={openReset} /> : undefined}>
         {shownTask && work.state && (
           <WorkCard key={shownTask.id} task={shownTask} state={work.state} run={work.run} busy={work.busy} error={work.error}
                     onError={work.clearError} me={account?.id ?? null} onClose={closeTask} onOpen={openTask}

@@ -16,6 +16,7 @@ import { addWorkTask, setWorkStatus } from "@/shared/api";
 import { cx } from "@/shared/cx";
 import { locale } from "@/shared/i18n";
 import { money } from "@/shared/money";
+import { PRICES } from "@/shared/prices";
 import { remember, remembered } from "@/shared/palette";
 import type { WorkDomain, WorkPhotoRule, WorkState, WorkStatus, WorkTask } from "@/shared/types";
 import {
@@ -190,15 +191,15 @@ function Tile({ task, state, open, domain, dragging, moving, drag, onOpen, onDra
       )}
       <span className={css.meta}>
         <span className={cx(!task.assignee && "muted")}>{task.assignee?.name ?? t("work.nobody")}</span>
-        <span className={css.sum}>{money(task.total, plan.currency, locale())}</span>
+        {PRICES.shown && <span className={css.sum}>{money(task.total, plan.currency, locale())}</span>}
       </span>
-      <span className={css.split}>{splitText(task.work_total, task.material_total, plan.currency, task.materials_included)}</span>
+      {PRICES.shown && <span className={css.split}>{splitText(task.work_total, task.material_total, plan.currency, task.materials_included)}</span>}
       <span className={css.marks}>
         {task.photo === "required" && !task.photos.length && <span className={css.want}>{t("work.photoRequired")}</span>}
         {task.photos.length > 0 && <span>{t("work.photosN", { n: task.photos.length })}</span>}
-        {task.unpriced > 0 && <span className={css.want}>{t("work.unpriced", { n: task.unpriced })}</span>}
-        {task.settled && task.total > 0 && <span className={css.paid}>{t("work.paidMark")}</span>}
-        {!task.settled && task.paid > 0 && <span>{t("work.paidPart", { paid: money(task.paid, plan.currency, locale()) })}</span>}
+        {PRICES.shown && task.unpriced > 0 && <span className={css.want}>{t("work.unpriced", { n: task.unpriced })}</span>}
+        {PRICES.shown && task.settled && task.total > 0 && <span className={css.paid}>{t("work.paidMark")}</span>}
+        {PRICES.shown && !task.settled && task.paid > 0 && <span>{t("work.paidPart", { paid: money(task.paid, plan.currency, locale()) })}</span>}
       </span>
     </Card>
   );

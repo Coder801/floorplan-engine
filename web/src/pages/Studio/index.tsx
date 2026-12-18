@@ -8,10 +8,12 @@
 // and access codes of its projects and the recent invites (widgets/StudioAccess), only with
 // Account.access (owner and designer of a firm; login off — not shown: access lives in the
 // database; a free space — no invites to projects, Account.spacePlan). Plumbing prices come later.
+// While prices are off (shared/prices.ts) the price list section is "Mounting": the joints only.
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/cx";
+import { PRICES } from "@/shared/prices";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Heading } from "@/ui/Heading";
@@ -73,7 +75,7 @@ export function Studio({ account, section: asked, onSection, onBack }: Props) {
               <button key={s} className={cx(s === section && css.on)} aria-current={s === section ? "page" : undefined}
                       onClick={() => s !== section && leave(() => onSection(s))}>{t(`studio.sections.${s}`)}</button>
             ))}
-            <span className={css.soon}>{t("studio.sections.plumbing")} <i>{t("studio.soon")}</i></span>
+            {PRICES.shown && <span className={css.soon}>{t("studio.sections.plumbing")} <i>{t("studio.soon")}</i></span>}
           </nav>
           <main className={css.main}>
             {section === "profile" ? <Profile account={account} />

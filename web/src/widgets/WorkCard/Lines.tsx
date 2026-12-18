@@ -1,5 +1,5 @@
 // Money of the task card (WorkCard): its lines with plan, fact and price, the studio's own line and
-// the payments
+// the payments. While prices are off (shared/prices.ts) a line is name | plan | fact
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,7 @@ import { addWorkLine, addWorkPayment, deleteWorkPayment, editWorkLine, moveWorkL
 import { cx } from "@/shared/cx";
 import { locale } from "@/shared/i18n";
 import { amountText, cents, money, parseAmount, parseMoney, tidyAmount } from "@/shared/money";
+import { PRICES } from "@/shared/prices";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
 import { IconButton } from "@/ui/IconButton";
@@ -33,7 +34,7 @@ export function Lines({ task, state, currency, run, busy, fact, price, move }: {
   const save = (line: WorkLine, edit: { fact_qty?: number | null; price?: number | null }) =>
     run((key) => editWorkLine(key, task.id, line.id, edit));
   const selectable = move.length > 0;
-  const cols = selectable ? 6 : 5;
+  const cols = (PRICES.shown ? 5 : 3) + (selectable ? 1 : 0);
   const toggle = (id: string) => setPicked((prev) => {
     const next = new Set(prev);
     if (!next.delete(id)) next.add(id);
@@ -54,8 +55,8 @@ export function Lines({ task, state, currency, run, busy, fact, price, move }: {
               <th>{t("work.card.col.name")}</th>
               <th className={css.num}>{t("work.card.col.plan")}</th>
               <th className={css.num}>{t("work.card.col.fact")}</th>
-              <th className={css.num}>{t("work.card.col.price")}</th>
-              <th className={css.num}>{t("work.card.col.sum")}</th>
+              {PRICES.shown && <th className={css.num}>{t("work.card.col.price")}</th>}
+              {PRICES.shown && <th className={css.num}>{t("work.card.col.sum")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -65,7 +66,7 @@ export function Lines({ task, state, currency, run, busy, fact, price, move }: {
               return [
                 <tr key={kind} className={css.section}><td colSpan={cols}>{t(`work.card.kind.${kind}`)}</td></tr>,
                 ...rows.map((l) => (
-                  <tr key={l.id} className={cx(l.price === null && css.unpriced, picked.has(l.id) && css.picked)}>
+                  <tr key={l.id} className={cx(PRICES.shown && l.price === null && css.unpriced, picked.has(l.id) && css.picked)}>
                     {selectable && (
                       <td className={css.pick}>
                         <Checkbox checked={picked.has(l.id)} onChange={() => toggle(l.id)}
@@ -80,13 +81,13 @@ export function Lines({ task, state, currency, run, busy, fact, price, move }: {
                                     disabled={busy} onSave={(v) => save(l, { fact_qty: v })} />
                       ) : l.fact_qty === null ? <span className="muted">—</span> : qty(l.fact_qty, loc)}
                     </td>
-                    <td className={css.num}>
+                    {PRICES.shown && <td className={css.num}>
                       {price ? (
                         <NumberCell money value={l.price} placeholder="—" label={t("work.card.priceOf", { name: l.title })}
                                     disabled={busy} onSave={(v) => save(l, { price: v })} />
                       ) : l.price === null ? <span className="muted">{t("work.card.noPrice")}</span> : money(l.price, currency, loc)}
-                    </td>
-                    <td className={css.num}>{l.sum === null ? <span className="muted">—</span> : money(l.sum, currency, loc)}</td>
+                    </td>}
+                    {PRICES.shown && <td className={css.num}>{l.sum === null ? <span className="muted">—</span> : money(l.sum, currency, loc)}</td>}
                   </tr>
                 )),
               ];
@@ -159,8 +160,10 @@ export function LineForm({ task, run, busy }: { task: WorkTask; run: WorkRun; bu
       <TextField label={t("work.card.lineUnit")} value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} />
       <TextField label={t("work.card.col.plan")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
                  aria-invalid={typeof n !== "number"} />
-      <TextField label={t("work.card.col.price")} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
-                 onBlur={() => setPrice(tidyAmount(price, locale()))} aria-invalid={p === undefined} />
+      {PRICES.shown && (
+        <TextField label={t("work.card.col.price")} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
+                   onBlur={() => setPrice(tidyAmount(price, locale()))} aria-invalid={p === undefined} />
+      )}
       <div className={cx(css.row, css.wide)}>
         <Button type="submit" variant="primary" disabled={busy || !valid}>{t("work.card.lineAdd")}</Button>
         <Button onClick={() => setOpen(false)}>{t("work.form.cancel")}</Button>

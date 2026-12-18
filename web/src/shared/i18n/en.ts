@@ -725,6 +725,7 @@ export const en: Messages = {
     variant: "Wiring option", compare: "What if one item changes", compareNote: "The same set with only one setup answer changed. “Difference” is how much the electrical estimate changes.",
     rowTip: "Cable {{cable}} m · panel devices {{devices}} · chases {{chases}} m",
     col: { change: "What changes", total: "Electrical estimate", delta: "Difference", material: "Materials", work: "Work" },
+    qtyCol: { cable: "Cable, m", chases: "Chases, m", devices: "Panel devices" },  // the comparison without prices (shared/prices.ts)
     sources: "Source data", sourcesLine: "Files: {{n}}, parsed: {{parsed}}.",
     questions: "Open questions: {{n}}", openQuestions: "Questions", openSources: "Sources",
     yourSet: "Your set", ceilingRange: "from {{min}} to {{max}} mm",
@@ -790,6 +791,29 @@ export const en: Messages = {
       maxNoLimitNote: "Source power not set: everything except heavy appliances (hob, oven, boiler, floor heating, air conditioners).",
       manualNote: "Tick the groups in the list yourself.",
     },
+  },
+  resetSetup: {
+    open: "Reset settings",
+    title: "Reset the project settings?",
+    goes: "What goes: the cable route, distribution, conduit and other mounting settings, the ceiling height set in the wizard, the panel answers — phases, input, backup, master switch. Cables, the panel and the estimate are calculated anew.",
+    stays: "What stays: the plan, the electrical points, answers about the flat itself, notes and messages.",
+    again: "After the reset a chat opens with questions about the project: we rebuild it from your answers.",
+    submit: "Reset and recalculate",
+    cancel: "Cancel",
+    close: "Close",
+    nothing: "Nothing to reset: the settings are already as in the project.",
+    failed: "Not reset: {{message}}",
+  },
+  sketch: {
+    // _personal — "Мой ремонт": the specialist instead of the studio (i18next context)
+    tag: "Preliminary sketch", preview: "Preview: answers are not saved", projects: "Projects", canvas: "Electrical sketch", chat: "Questions about the project",
+    greet: "This is a preliminary electrical sketch of your project. Answer a few questions and I will build the project: technical details will be typical. If you do not know, just say so: we will take the typical solution.",
+    progress: "{{n}} of {{total}}", rest: "Decide the rest for me", restSay: "Decide the rest for me.", change: "I want to change my answer: {{what}}", changed: "changed", gone: "no longer needed", keep: "Keep it as it was: {{value}}", keepSay: "I will keep it as it was.", edit: "Change", ready: "Done",
+    groups: "Groups selected: {{n}}", input: "An answer or a wish in your own words", number: "Your answer, {{unit}}", send: "Send",
+    noted: "Noted and passed to the studio.", noted_personal: "Noted and passed to the specialist.",
+    done: "Thank you, that is all. I will build the project from your answers: it takes a few minutes.", build: "Build the project",
+    failed: "Not saved — {{message}}", asIs: "Open the project without these answers", leave: "To the project",
+    building: "Building the project…", buildingNote: "From your answers. This takes a few minutes.",
   },
   wizard: {
     unknown: "I don't know", unknownNote: "We will use a typical value, you can change it later.", unknownValue: "We will use the typical value: {{value}}. You can change it later.",

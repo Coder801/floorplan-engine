@@ -7,7 +7,10 @@ import { note, overview, page, pricePage, project, question, revision, revisionL
 import type { ManifestPage, Page, SideTable } from "@/shared/types";
 import { FORMAT_VERSION } from "@/shared/version";
 import { CLIENT_THREADS } from "@/widgets/ClientFeed/mock";
+import { pace } from "@/widgets/SetupChat/typed";
 import { Viewer, unresolved } from "./index";
+
+pace.instant = true;  // the sketch chat does not type here: its questions are there at once
 
 // The drawing areas draw in canvas and WebGL (engine/): jsdom has neither, so the page is tested
 // with stand-ins that only say which page they got. The engines are tested on their own
@@ -15,6 +18,7 @@ vi.mock("@/widgets/SheetStage", () => ({
   LIGHT_MODES: ["wiring", "links"],
   SheetStage: ({ page: pg }: { page: Page }) => <div data-testid="drawing">Чертёж: {pg.name}</div>,
 }));
+vi.mock("@/widgets/SketchPlan", () => ({ SketchPlan: ({ page: pg }: { page: Page }) => <div data-testid="sketch">Эскиз: {pg.name}</div> }));
 vi.mock("@/widgets/PanelStage", () => ({ PanelStage: ({ page: pg }: { page: Page }) => <div data-testid="drawing">Щит: {pg.name}</div> }));
 vi.mock("@/widgets/ElevationStage", () => ({ ElevationStage: () => <div data-testid="drawing">Развёртка</div> }));
 vi.mock("@/widgets/WallMap", () => ({ WallMap: () => null }));
@@ -135,6 +139,24 @@ describe("Viewer", () => {
     await user.click(within(wizard).getByRole("button", { name: "Пересчитать" }));
     expect(sent.find((r) => r.path === `${P}/wizard`)?.body).toMatchObject({ variant: { route: "floor" } });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Настройка проекта" })).toBeNull());
+    await waitFor(() => expect(sent.filter((r) => r.path === `${P}/sheets`).length).toBeGreaterThan(1));
+  });
+
+  it("the settings are reset after a confirmation; the project is read again", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("sketch:p1", "done");
+    const sent = serve({ [`POST ${P}/wizard/reset`]: { built: true, rebuilt: true } });
+    location.hash = "#p1";
+    render(<Viewer />);
+    await waitFor(() => expect(sent.some((r) => r.path === `${P}/sheets/0`)).toBe(true));
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    await user.click(screen.getAllByRole("button", { name: "Сбросить настройки" })[0]);
+    const dialog = screen.getByRole("alertdialog", { name: "Сбросить настройки проекта?" });
+    expect(sent.some((r) => r.method === "POST")).toBe(false);
+    await user.click(within(dialog).getByRole("button", { name: "Сбросить и пересчитать" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(sent.filter((r) => r.path === `${P}/wizard/reset`)).toHaveLength(1);
+    expect(localStorage.getItem("sketch:p1")).toBe("done");  // no electrical sheet to sketch: no chat
     await waitFor(() => expect(sent.filter((r) => r.path === `${P}/sheets`).length).toBeGreaterThan(1));
   });
 
@@ -505,5 +527,111 @@ describe("Viewer: «Мой ремонт» intake", () => {
     render(<Viewer account={{ ...owner, superuser: true }} />);
     await waitFor(() => expect(sent.some((r) => r.path === `${P}/sheets`)).toBe(true));
     expect(screen.queryByRole("heading", { name: "Разбираем ваш проект" })).not.toBeInTheDocument();
+  });
+});
+
+// The first visit of a client (pages/Sketch): the sketch and the chat instead of the project page
+describe("Viewer: the first visit", () => {
+  const can = { choose_variant: true, answer: true, review: false };
+  const phases = question({ id: "panel_phases", stage: "panel", answer: "choice", options: ["1", "3"], assumption: 1, unit: undefined });
+  const electrical: ManifestPage = { index: 2, name: "Электрика", format: "A3", size: [420, 297], file: "02-electrical", stage: "electrical" };
+  const first = (over: Parameters<typeof project>[0] = {}, routes: Record<string, unknown> = {}) => serve({
+    [`GET ${P}`]: project({ can, report: { questions: [phases], issues: [] }, ...over }),
+    [`GET ${P}/sheets`]: manifest({ pages: [...sheets, electrical], variants: undefined }),
+    [`GET ${P}/sheets/0`]: page({ name: "План", model: [1, 0, 0] }),
+    [`GET ${P}/sheets/1`]: page({ name: "Проводка", stage: "wiring", estimate, model: [1, 0, 0] }),
+    [`GET ${P}/sheets/2`]: page({ name: "Электрика", stage: "electrical", model: [1, 0, 0] }),
+    ...routes,
+  });
+  beforeEach(() => { localStorage.setItem("tour:client", "seen"); location.hash = "#p1"; });
+
+  it("a client sees the sketch and the questions, no tabs or estimate; the answers build and open the project", async () => {
+    const user = userEvent.setup();
+    const sent = first({}, { [`POST ${P}/wizard`]: { built: true, rebuilt: true } });
+    render(<Viewer />);
+    expect(await screen.findByText("Эскиз: Электрика")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Листы" })).toBeNull();
+    expect(screen.queryByText(/Смета/)).toBeNull();
+    await user.click(await screen.findByRole("button", { name: /^Три фазы/ }));
+    await user.click(screen.getByRole("button", { name: "Собрать проект" }));
+    expect(await screen.findByRole("navigation", { name: "Листы" })).toBeInTheDocument();
+    expect(sent.find((r) => r.path === `${P}/wizard`)?.body).toEqual({ answers: { panel_phases: 3 } });
+    expect(localStorage.getItem("sketch:p1")).toBe("done");
+  });
+
+  it("a refusal stays in the chat and lets the project open without the answers", async () => {
+    const user = userEvent.setup();
+    first({}, { [`POST ${P}/wizard`]: fail(409, "проект уже собирается") });
+    render(<Viewer />);
+    await user.click(await screen.findByRole("button", { name: /^Одна фаза/ }));
+    await user.click(screen.getByRole("button", { name: "Собрать проект" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/проект уже собирается/);
+    await user.click(screen.getByRole("button", { name: "Открыть проект без этих ответов" }));
+    expect(await screen.findByRole("navigation", { name: "Листы" })).toBeInTheDocument();
+  });
+
+  it("«?sketch» shows it to the studio; nothing is saved, the address is cleaned", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/?sketch#p1");
+    const sent = first({ can: { ...can, review: true } });
+    render(<Viewer />);
+    expect(await screen.findByText("Просмотр: ответы не сохраняются")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Три фазы/ }));
+    await user.click(screen.getByRole("button", { name: "Собрать проект" }));
+    expect(await screen.findByRole("navigation", { name: "Листы" })).toBeInTheDocument();
+    expect(sent.some((r) => r.method === "POST")).toBe(false);
+    expect(window.location.search).toBe("");
+    expect(localStorage.getItem("sketch:p1")).toBeNull();
+  });
+
+  it("after a reset the chat opens for the studio too, survives a reload, and its answers build the project", async () => {
+    const user = userEvent.setup();
+    const studio = { can: { ...can, review: true } };
+    const sent = first({ ...studio, answers: { panel_phases: 1 } }, {
+      [`POST ${P}/wizard/reset`]: () => { first2 = true; return { built: true, rebuilt: true }; },
+      [`POST ${P}/wizard`]: { built: true, rebuilt: true },
+      [`GET ${P}`]: () => project({ ...studio, answers: first2 ? {} : { panel_phases: 1 }, report: { questions: [phases], issues: [] } }),
+    });
+    let first2 = false;  // the answers are gone once the server has reset them
+    const { unmount } = render(<Viewer />);
+    await screen.findAllByRole("button", { name: "Сбросить настройки" });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    await user.click(screen.getAllByRole("button", { name: "Сбросить настройки" })[0]);
+    await user.click(screen.getByRole("button", { name: "Сбросить и пересчитать" }));
+    expect(await screen.findByText("Эскиз: Электрика")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Три фазы/ })).toBeInTheDocument();
+    unmount();
+    render(<Viewer />);
+    await user.click(await screen.findByRole("button", { name: /^Три фазы/ }));
+    await user.click(screen.getByRole("button", { name: "Собрать проект" }));
+    expect(await screen.findByRole("navigation", { name: "Листы" })).toBeInTheDocument();
+    expect(sent.find((r) => r.path === `${P}/wizard`)?.body).toEqual({ answers: { panel_phases: 3 } });
+  });
+
+  it("nothing to reset: the chat opens all the same, and may be left for the project", async () => {
+    const user = userEvent.setup();
+    const sent = first({ can: { ...can, review: true } }, { [`POST ${P}/wizard/reset`]: { built: false, rebuilt: false } });
+    render(<Viewer />);
+    await screen.findAllByRole("button", { name: "Сбросить настройки" });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    await user.click(screen.getAllByRole("button", { name: "Сбросить настройки" })[0]);
+    await user.click(screen.getByRole("button", { name: "Сбросить и пересчитать" }));
+    await user.click(await screen.findByRole("button", { name: "К проекту" }));
+    expect(await screen.findByRole("navigation", { name: "Листы" })).toBeInTheDocument();
+    expect(screen.queryByTestId("sketch")).toBeNull();
+    expect(sent.some((r) => r.path === `${P}/wizard`)).toBe(false);
+  });
+
+  it.each([
+    ["the studio", { can: { ...can, review: true } }, null],
+    ["a view code", { can: { choose_variant: false, answer: false, review: false } }, null],
+    ["a client who answered before", { answers: { panel_phases: 3 } }, null],
+    ["a client who finished the talk here", {}, "done"],
+  ])("%s opens the project page as before", async (_who, over, mark) => {
+    if (mark) localStorage.setItem("sketch:p1", mark);
+    first(over);
+    render(<Viewer />);
+    expect(await screen.findByRole("button", { name: "Общие сведения" })).toBeInTheDocument();
+    expect(screen.queryByTestId("sketch")).toBeNull();
   });
 });

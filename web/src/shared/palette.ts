@@ -86,6 +86,9 @@ export function remembered(key: string): string | null {
 export function remember(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* not remembered */ }
 }
+export function forget(key: string) {
+  try { localStorage.removeItem(key); } catch { /* nothing to forget */ }
+}
 
 export function savedTheme(): Theme {
   const t = remembered("theme");

@@ -154,6 +154,12 @@ export async function saveWizard(name: string, body: WizardBody): Promise<Answer
   return answerResult(r);
 }
 
+// The setup back to the project as drawn: no chosen variant, panel answers or manual routes;
+// rebuilt false — there was nothing to reset
+export async function resetSetup(name: string): Promise<AnswerResult> {
+  return answerResult(await fetch(`${base(name)}/wizard/reset`, { method: "POST" }));
+}
+
 async function answerResult(r: Response): Promise<AnswerResult> {
   if (r.status === 422) {
     const found = (await r.json()).detail as string | { issues: RefusedIssue[]; blocked_by: { id: string; text: string }[] };

@@ -4,6 +4,7 @@
 
 import i18n, { locale } from "./i18n";
 import { money } from "./money";
+import { PRICES } from "./prices";
 import type {
   WorkCan, WorkChannel, WorkComment, WorkDomain, WorkOnBehalf, WorkPhoto, WorkPlan, WorkState, WorkStatus, WorkTask, WorkTotals,
 } from "./types";
@@ -39,8 +40,9 @@ export function byColumn(tasks: WorkTask[]): Record<WorkStatus, WorkTask[]> {
   return out;
 }
 
-// Everything accepted and paid: the studio may close the plan
-export const allDone = (t: WorkTotals) => t.tasks > 0 && t.accepted === t.tasks && t.settled === t.tasks;
+// Everything accepted and paid: the studio may close the plan (while prices are off — accepted)
+export const allDone = (t: WorkTotals) =>
+  t.tasks > 0 && t.accepted === t.tasks && (!PRICES.shown || t.settled === t.tasks);
 
 // Plan buttons by its state and the rights (POST /work/plan, /work/plan/{action}, /work/tasks)
 export type PlanAction = "create" | "propose" | "discard" | "approve" | "add" | "close";

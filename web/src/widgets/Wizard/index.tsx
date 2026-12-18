@@ -16,6 +16,7 @@ import { cx } from "@/shared/cx";
 import { anyKey, locale } from "@/shared/i18n";
 import { money as moneyText } from "@/shared/money";
 import { FADE_MS } from "@/shared/popover";
+import { PRICES } from "@/shared/prices";
 import { plainNumber } from "@/shared/questions";
 import type { OverviewMaster, OverviewReserve, Project, Scene, Variants, VariantSummary } from "@/shared/types";
 import { Button } from "@/ui/Button";
@@ -219,7 +220,7 @@ export function Wizard({ project, variants, ceiling, scene = null, reserve, mast
                             onClick={() => pick(step.id, value)}>
                         <WizardArt name={value === UNKNOWN ? UNKNOWN : `${step.id}-${value}`} />
                         <b>{optionName(step, value)}</b>
-                        {s && <span className={css.price}>{money(s)}</span>}
+                        {s && PRICES.shown && <span className={css.price}>{money(s)}</span>}
                         <Text as="span" size="small" tone="muted">{optionNote(step, value)}</Text>
                         {s && <Text as="span" size="small" tone="muted">{t("wizard.routeFacts", { cable: Math.round(s.cable_m), chases: Math.round(s.chases_m) })}</Text>}
                         {inModel(step, value) && <Tag variant="outline" tone="inherit" className={css.current}>{t("wizard.current")}</Tag>}
@@ -280,7 +281,7 @@ export function Wizard({ project, variants, ceiling, scene = null, reserve, mast
                   </div>
                 </div>
               )}
-              {VARIANT_STEPS.has(step.id) && !priced && <Text size="small" tone="muted">{t("wizard.noPrices")}</Text>}
+              {PRICES.shown && VARIANT_STEPS.has(step.id) && !priced && <Text size="small" tone="muted">{t("wizard.noPrices")}</Text>}
               {step.id === "plaster" && kept && <p className={css.fact}>{t(`wizard.chasesKept.${kept}`)}</p>}
               {step.question && WITH_FACTS.has(step.id) && (
                 <p className={css.fact}><b>{t("wizard.inProject")}</b> {step.question.text}</p>
@@ -304,7 +305,8 @@ export function Wizard({ project, variants, ceiling, scene = null, reserve, mast
               </dl>
               {estimate ? (
                 <Text size="small">
-                  {t("wizard.done.total", { total: money(estimate) })}
+                  {PRICES.shown ? t("wizard.done.total", { total: money(estimate) })
+                    : t("wizard.routeFacts", { cable: Math.round(estimate.cable_m), chases: Math.round(estimate.chases_m) })}
                   <span className="muted"> · {t("wizard.done.totalNote")}</span>
                 </Text>
               ) : variants && changed && <Text size="small" tone="muted">{t("wizard.done.totalLater")}</Text>}

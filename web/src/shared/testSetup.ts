@@ -18,11 +18,14 @@ window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 // …nor scrolling an element into view (the side panel scrolls to the row of the hovered object)
 Element.prototype.scrollIntoView ??= () => {};
 
-const { setLanguage } = await import("@/shared/i18n");
+const { setLanguage, setPrices } = await import("@/shared/i18n");
 setLanguage("ru");
+// The tests check the interface with prices; a test of the one without them calls setPrices(false)
+setPrices(true);
 
 afterEach(() => {
   cleanup();
+  setPrices(true);
   vi.unstubAllGlobals();
   vi.useRealTimers();
   localStorage.clear();

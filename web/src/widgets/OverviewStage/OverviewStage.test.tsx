@@ -112,6 +112,17 @@ describe("OverviewSummary", () => {
     expect(screen.getByText("Открытых вопросов нет")).toBeInTheDocument();
   });
 
+  it("the reset is there only with the right to it, decided or not", async () => {
+    const onReset = vi.fn();
+    const props = { questions: [], onWizard: vi.fn(), onReset };
+    const { rerender } = render(<OverviewSummary setup={{ total: 1, open: [], steps: ["route"], declined: [] }} {...props} />);
+    await userEvent.click(screen.getByRole("button", { name: "Сбросить настройки" }));
+    rerender(<OverviewSummary setup={{ total: 1, open: ["route"], steps: ["route"], declined: [] }} {...props} />);
+    await userEvent.click(screen.getByRole("button", { name: "Сбросить настройки" }));
+    expect(onReset).toHaveBeenCalledTimes(2);
+    expect(props.onWizard).not.toHaveBeenCalled();
+  });
+
   it("read only without the wizard", () => {
     render(<OverviewSummary setup={{ total: 1, open: [], steps: ["route"], declined: [] }} questions={[]} />);
     expect(screen.getByText("Решено 1 из 1")).toBeInTheDocument();

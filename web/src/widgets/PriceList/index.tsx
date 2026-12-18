@@ -11,6 +11,7 @@
 // an own price takes the core studio's price (base, Shtroba) and shows it muted, "as in Shtroba".
 // Typing makes the price the studio's own; an own price unlike the base can be returned to it
 // (an empty field — null on save). The core studio's own page says its prices are the base.
+// While prices are off (shared/prices.ts) only the joints are left: they change the works.
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +21,7 @@ import { cx } from "@/shared/cx";
 import { locale } from "@/shared/i18n";
 import { deviation, monthText, periodText, place } from "@/shared/market";
 import { amountText, money as moneyText, parseMoney, tidyAmount } from "@/shared/money";
+import { PRICES } from "@/shared/prices";
 import type { MarketSpread, PricePage, PriceRow, SpliceMethod } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
@@ -138,8 +140,8 @@ export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
         <header className={css.head}>
           <Heading level={2} size="title" id="prices-title">{t("prices.title")}</Heading>
           <Text tone="muted">{t("prices.lead", { region: market?.region ?? "" })}</Text>
-          {data?.core && <Text size="small" tone="muted">{t("prices.coreNote")}</Text>}
-          {!data?.core && data?.base && (
+          {PRICES.shown && data?.core && <Text size="small" tone="muted">{t("prices.coreNote")}</Text>}
+          {PRICES.shown && !data?.core && data?.base && (
             <Text size="small" tone="muted">
               {data.base.date
                 ? t("prices.baseNote", { name: data.base.name, date: shortDate(data.base.date, lng) })
@@ -152,8 +154,8 @@ export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
         {!data && !error && <EmptyState>{t("common.loading")}</EmptyState>}
         {data && (
           <>
-            {data.issues.map((m) => <div key={m} className={css.issue}>{m}</div>)}
-            {!!data.stale?.length && <div className={css.issue}>{t("prices.stale", { n: data.stale.length })}</div>}
+            {PRICES.shown && data.issues.map((m) => <div key={m} className={css.issue}>{m}</div>)}
+            {PRICES.shown && !!data.stale?.length && <div className={css.issue}>{t("prices.stale", { n: data.stale.length })}</div>}
             <Stack as="section" gap={2} align="start" className={css.splice} aria-labelledby="splice-title">
               <Heading level={3} size="caps" id="splice-title">{t("prices.splice.title")}</Heading>
               {data.editable ? (
@@ -162,7 +164,7 @@ export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
               ) : <Text weight="medium">{t(`prices.splice.${savedSplice}`)}</Text>}
               <Text size="small" tone="muted">{t("prices.splice.hint")}</Text>
             </Stack>
-            <table className={css.table}>
+            {PRICES.shown && <table className={css.table}>
               <thead>
                 <tr>
                   <th>{t("prices.work")}</th>
@@ -235,9 +237,9 @@ export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
                   );
                 })}
               </tbody>
-            </table>
+            </table>}
 
-            {materials.length > 0 && (
+            {PRICES.shown && materials.length > 0 && (
               <>
                 <Heading level={3} size="caps" className={css.subhead}>{t("prices.materials")}</Heading>
                 <table className={cx(css.table, css.materials)}>
@@ -274,7 +276,7 @@ export function PriceList({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
               </div>
             )}
 
-            {market && (
+            {PRICES.shown && market && (
               <footer className={css.footnote}>
                 <p>
                   {t("prices.footnote", {

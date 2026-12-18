@@ -65,6 +65,7 @@ export interface StageArgs {
   openEstimate: (() => void) | undefined;
   onDrawer: (tab: "questions" | "sources") => void;
   openWizard: () => void;
+  openReset: (() => void) | undefined;  // none: no right to reset the setup
   setPanelMode: (mode: PanelMode) => void;
   answerQuestion: (id: string, answer: Answer | null) => Promise<unknown>;
   toWall: ((key: string) => void) | undefined;
@@ -75,7 +76,7 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
   const {
     t, current, error, project, revision, readOnly, revisionOpen, art, outUrl, canNote, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants,
     electricalOn, openQs, refreshing, choosing, answering, setup, work, shownTask, panelMode, wall, wallPage,
-    elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, onDrawer, openWizard,
+    elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, onDrawer, openWizard, openReset,
     setPanelMode, answerQuestion, toWall,
   } = a;
   let downloadInStage = false;
@@ -94,7 +95,8 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
                           variants={electricalOn ? variants : null} project={project} openQuestions={openQs}
                           canChoose={!readOnly && (project.can?.choose_variant ?? true)} refreshing={refreshing || choosing}
                           onEstimate={openEstimate} onDrawer={onDrawer}
-                          onWizard={setup?.total && !readOnly ? () => openWizard() : undefined} setup={setup ?? undefined} />;
+                          onWizard={setup?.total && !readOnly ? () => openWizard() : undefined} setup={setup ?? undefined}
+                          onReset={openReset} />;
   }
   else if (estimate && page && project) {
     const xlsx = (f: string) => (art?.files.includes(f) ? outUrl(f) : null);

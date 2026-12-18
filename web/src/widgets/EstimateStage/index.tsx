@@ -8,12 +8,14 @@
 // A work row with a scope (TableRow.scope) unfolds: what its price includes and the handover
 // result, so the client sees there are no hidden services. Finish materials are a list without
 // prices (no total, the note under the estimate says why). The title, Excel and the column headings
-// stay on top while the estimate scrolls.
+// stay on top while the estimate scrolls. While prices are off (shared/prices.ts) the tab is the
+// scope of work: quantities only, also for a build made with prices.
 
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/cx";
 import { rowKind } from "@/shared/estimate";
+import { shownEstimate } from "@/shared/prices";
 import type { SideTable, WorkScope } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -36,7 +38,8 @@ export function EstimateStage({ items }: { items: EstimateItem[] }) {
   );
 }
 
-function Estimate({ table, xlsx, report, revision, kind }: EstimateItem) {
+function Estimate({ table: built, xlsx, report, revision, kind }: EstimateItem) {
+  const table = shownEstimate(built);
   const { t } = useTranslation();
   const excel = kind ? t(`estimate.excelOf.${kind}`) : t("estimate.excel");
   const al = (i: number) => (table.align[i] === "left" ? undefined : css.num);
