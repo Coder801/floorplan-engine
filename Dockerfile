@@ -22,9 +22,13 @@ RUN npm run build
 FROM caddy:2.8.4 AS caddy
 
 FROM python:3.12-slim
-# libglib is for opencv-headless from the service group; DejaVu is the ezdxf fallback font for
-# DXF styles other than IBM Plex (the slim image has no fonts: "no fonts available" when building sheets)
-RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 fonts-dejavu-core \
+# libglib is for opencv-headless from the service group; libgl1 and libxcb1 are for the full
+# opencv-python that rapidocr-onnxruntime pulls in: both write the cv2 module, and which one is left
+# depends on the install order (v0.33.0 got the full one and did not start: no libxcb.so.1).
+# DejaVu is the ezdxf fallback font for DXF styles other than IBM Plex (the slim image has no
+# fonts: "no fonts available" when building sheets)
+RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 libgl1 libxcb1 \
+    fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
