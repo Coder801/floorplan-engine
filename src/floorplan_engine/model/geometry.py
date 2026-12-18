@@ -50,6 +50,10 @@ class Vec:
         """Left normal (rotation by +90°)."""
         return Vec(-self.y, self.x)
 
+    def unit(self) -> Vec:
+        """The unit vector along it (not for a zero vector)."""
+        return self * (1.0 / self.length())
+
     def as_tuple(self) -> tuple[float, float]:
         return (self.x, self.y)
 

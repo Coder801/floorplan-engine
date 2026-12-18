@@ -14,12 +14,8 @@ from shapely.geometry import box as shapely_box
 
 from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.drawing.layers import BOX_TEXT_MM, W_BOX, W_TEXT, WIRE_INK, new_document
-from floorplan_engine.drawing.wiring import (
-    cable_layer,
-    draw_wiring,
-    fillet,
-    wiring_notes,
-)
+from floorplan_engine.drawing.wiring import cable_layer, draw_wiring, fillet
+from floorplan_engine.drawing.wiring_tables import wiring_notes
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_size, box_square
 from floorplan_engine.electrical.bundles import bundles, lanes, offset_path, segments
 from floorplan_engine.electrical.chases import (

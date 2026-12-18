@@ -8,7 +8,7 @@ from dataclasses import replace
 
 import pytest
 
-from floorplan_engine.drawing.wiring import wiring_notes
+from floorplan_engine.drawing.wiring_tables import wiring_notes
 from floorplan_engine.electrical.estimate import build_estimate
 from floorplan_engine.electrical.estimate.quantities import quantities
 from floorplan_engine.electrical.mounting_conduits import cable_area

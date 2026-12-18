@@ -40,7 +40,8 @@ from floorplan_engine.drawing.layers import (
 from floorplan_engine.drawing.pipe_paths import lay_out, surface_parts
 from floorplan_engine.drawing.tables import CELL_PAD, TEXT_GAP, Column, Table, name_width
 from floorplan_engine.drawing.titleblock import LW_THICK, LW_THIN
-from floorplan_engine.drawing.wiring import _Labels, fillet
+from floorplan_engine.drawing.wiring import fillet
+from floorplan_engine.drawing.wiring_labels import Labels
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.plumbing import Fixture, FixtureType, ObstacleType, Plumbing
 from floorplan_engine.model.scale import sheet
@@ -125,7 +126,7 @@ def draw_plumbing(msp: Modelspace, plan: Plan, plumbing: Plumbing, net: Network)
     _draw_obstacles(msp, plumbing, net, lang)
     _draw_symbols(msp, plumbing, net)
     paths = lay_out(net)
-    labels = _Labels(paths)
+    labels = Labels(paths)
     for k, pipe in enumerate(net.pipes):
         _draw_pipe(msp, pipe, paths[k], labels)
     _draw_fixtures(msp, plumbing, net, labels)
@@ -133,7 +134,7 @@ def draw_plumbing(msp: Modelspace, plan: Plan, plumbing: Plumbing, net: Network)
     _draw_collectors(msp, net, lang)
 
 
-def _draw_pipe(msp: Modelspace, pipe: Pipe, path: Sequence[Vec], labels: _Labels) -> None:
+def _draw_pipe(msp: Modelspace, pipe: Pipe, path: Sequence[Vec], labels: Labels) -> None:
     attribs = pipe_attribs(pipe.kind)
     with tagged(msp, "pipe", pipe.id):
         for part, surface in surface_parts(pipe, path):
@@ -156,7 +157,7 @@ def dot(msp: BaseLayout, at: Vec, r: float, layer: str, color: int) -> None:
     hatch.paths.add_edge_path().add_arc(at.as_tuple(), r, 0, 360)
 
 
-def _draw_fixtures(msp: Modelspace, plumbing: Plumbing, net: Network, labels: _Labels) -> None:
+def _draw_fixtures(msp: Modelspace, plumbing: Plumbing, net: Network, labels: Labels) -> None:
     numbers = fixture_numbers(plumbing)
     r = sheet(FIXTURE_R_MM)
     placed: list[Vec] = []
@@ -199,7 +200,7 @@ def _clear_of(center: Vec, inward: Vec, r: float, net: Network, placed: Sequence
     return center
 
 
-def _draw_risers(msp: Modelspace, net: Network, labels: _Labels, lang: Language) -> None:
+def _draw_risers(msp: Modelspace, net: Network, labels: Labels, lang: Language) -> None:
     for n, riser in enumerate(net.risers, 1):
         r = max(55.0, sheet(RISER_MIN_R_MM))
         with tagged(msp, "riser", riser.id):

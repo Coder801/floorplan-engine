@@ -10,7 +10,7 @@ from typing import Any
 from ezdxf.document import Drawing
 from ezdxf.filemanagement import readfile
 
-from floorplan_engine.drawing.wiring import write_chases, write_journal
+from floorplan_engine.drawing.wiring_tables import write_chases, write_journal
 from floorplan_engine.electrical.ceilings import ceiling_data
 from floorplan_engine.electrical.colors import group_colors
 from floorplan_engine.electrical.elevations import elevation_data
