@@ -225,7 +225,7 @@ class Router:
 
     def rebased(self, source: End, beside: Sequence[Sequence[Vec]] = ()) -> Router:
         """The same area, bands and holes from another source, kept APART from beside (box leads,
-        wiring_routes._via_lead) instead of its own; itself when nothing changes."""
+        box_leads._via_lead) instead of its own; itself when nothing changes."""
         if source == self.source and not beside and not self.beside:
             return self
         return Router(
@@ -275,7 +275,7 @@ class Router:
         pick: Pick | None = None,
     ) -> list[Vec]:
         """The route to target; before and after are straight pieces added at its ends (the lead
-        out of a box, wiring_routes._one_side), kept in the route and its trace. pick chooses the
+        out of a box, box_leads.one_side), kept in the route and its trace. pick chooses the
         cells among the routes of equal cost (route_ties.Ties: beside the own group's cables,
         decision 2026-11-28); only at right angles, the search and its cost stay the same."""
         cell = self.grid.nearest_free(target.node, open_only=True)

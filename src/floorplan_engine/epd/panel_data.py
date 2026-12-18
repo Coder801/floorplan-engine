@@ -9,11 +9,7 @@ from collections.abc import Sequence
 
 from floorplan_engine.electrical.groups import LIGHT
 from floorplan_engine.electrical.led_supply import DROP_MAX, LED_V, LedLine, led_lines
-from floorplan_engine.electrical.loads import (
-    Kind,
-    PanelGroup,
-    backup_share,
-)
+from floorplan_engine.electrical.loads import Kind, PanelGroup
 from floorplan_engine.electrical.panel import (
     BoardPanel,
     DcBox,
@@ -27,6 +23,7 @@ from floorplan_engine.electrical.panel import (
     reserve_groups,
 )
 from floorplan_engine.electrical.panel_text import text
+from floorplan_engine.electrical.point_loads import backup_share
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.model.schema import Electrical, PointType
 from floorplan_engine.model.texts import Language
@@ -279,7 +276,7 @@ def master_data(panel: BoardPanel, model: Electrical) -> dict[str, object]:
     """What the master switch can cut (key `overview.panel.master`): groups of the model with
     their power and purpose; "on" — cut now, or by the rule while there is no master switch yet
     (the wizard shows the choice before the rebuild); "keep" — a load that stays on by the rule
-    (loads.KEEP_ON). active — the panel has the master switch now."""
+    (point_loads.KEEP_ON). active — the panel has the master switch now."""
     active = panel.master
 
     def on(lines: Sequence[PanelGroup]) -> bool:
@@ -304,8 +301,9 @@ def master_data(panel: BoardPanel, model: Electrical) -> dict[str, object]:
 
 
 def _peak_share(lines: Sequence[PanelGroup]) -> dict[str, int]:
-    """Share of a group in the design peak of the backup bus (loads.backup_share): steady part and
-    its largest occasional appliance; the viewer sums the steady parts and adds one appliance."""
+    """Share of a group in the design peak of the backup bus (point_loads.backup_share): steady
+    part and its largest occasional appliance; the viewer sums the steady parts and adds one
+    appliance."""
     steady, peak = backup_share([ld for g in lines for ld in g.loads])
     return {"steady": round(steady), "peak": round(peak)}
 

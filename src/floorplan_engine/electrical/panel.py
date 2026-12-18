@@ -64,11 +64,9 @@ from pathlib import Path
 
 from floorplan_engine.electrical.loads import (
     SHARED_RCD_KEYS,
-    SOCKETS_A,
     Breaker,
     Kind,
     PanelGroup,
-    demand_factor,
     panel_groups,
     phases_of,
     shared_rcd_key,
@@ -99,6 +97,7 @@ from floorplan_engine.electrical.panel_parts import (
 from floorplan_engine.electrical.panel_rails import choose_enclosure, din_rows
 from floorplan_engine.electrical.panel_text import text
 from floorplan_engine.electrical.phases import PHASES, assign_phases
+from floorplan_engine.electrical.ratings import SOCKETS_A, demand_factor
 from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, PanelScheme, Plan, PointType
 from floorplan_engine.model.texts import Language

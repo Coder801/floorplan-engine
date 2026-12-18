@@ -25,7 +25,7 @@ docs/wiring-variants.md). Fewer lines on the ceiling instead of the shortest cab
   light to light are routed as before (wiring_routes);
 - a box stands BOX_ROWS grid steps beside the box line, off every lane, nearest to the centre of
   its points along the line; all its cables leave it from one side, towards the line, through
-  one lead (RoomAxes.lead, wiring_routes._one_side), and there go along the line both ways.
+  one lead (RoomAxes.lead, box_leads.one_side), and there go along the line both ways.
 
 An open-plan room whose zones split its floor (rooms[].zones, model/zones.room_floors) has axes per
 zone, cut by the zone's outline (decision 2026-12-09: a box stands in the zone of its points):

@@ -3,10 +3,10 @@
 Variant rules:
 - one cable of a group comes into a room (decision 2026-11-13, wiring_context.one_feed): the
   group's box nearest to the panel is fed from the panel, its other boxes in the room from the
-  nearest box already fed (_box_feeders); with light in a chain, the switch nearest to the panel
-  is fed from the panel and the cable branches in its flush box to the group's other switches
-  (light_chains.py). Where every panel line has its own breaker (premium panel, proper layout:
-  lines.per_line) each box and each switch keeps a panel line of its own, as before;
+  nearest box already fed (box_units.box_feeders); with light in a chain, the switch nearest to
+  the panel is fed from the panel and the cable branches in its flush box to the group's other
+  switches (light_chains.py). Where every panel line has its own breaker (premium panel, proper
+  layout: lines.per_line) each box and each switch keeps a panel line of its own, as before;
 - otherwise cable runs only from the panel to a box, from the panel to a load or from a box to a
   load; never from a load to a box. With the loop distribution wall sockets are
   the exception: in a room, two or more sockets of a group go in a daisy chain through their
@@ -25,22 +25,23 @@ Variant rules:
 - a box per group per room if the group has any light there, or two points or more; a single
   socket of a group in a room is fed directly from the panel; lines in a box (feed +
   branches) are at most the entries of a 150×110 (BOX_SIZES, low end); with more lines the
-  boxes are split by zone (decision 2026-11-28, _units, split_weighted): a light set whole with
-  the switches that turn it on stays in one box, so a switch and its light never sit in
-  different boxes; a light from several places (pass switches A and B, cross switches between
+  boxes are split by zone (decision 2026-11-28, box_units.room_units, split_weighted): a light
+  set whole with the switches that turn it on stays in one box, so a switch and its light never
+  sit in different boxes; a light from several places (pass switches A and B, cross switches between
   them, decision 2026-12-18) stays in one box with all its switches even when it alone takes
   more lines than a box has (the travellers join only there; the largest box and a warning,
   box_joints.set_notes), the other points of the room go to the next box; box size is the
   smallest for the number of lines (box_size, the feeds to the next boxes count), 190×140 only
   as a last resort;
-- in an open-plan room with zones (room.yaml, rooms[].zones; decision 2026-12-09, _zone_parts)
-  the points of one box are from one zone (model/zones.place_of: a wall point — the zone of its
-  wall, a ceiling point — the zone whose outline holds it): the hall's switch and lights get a
-  box in the hall, not in the living room. A unit (_units) that spans zones — a two-key switch
-  on the boundary with a light on each side — stays whole, in the zone of most of its points
-  (a tie — the zone first in room.yaml). A zone with no light and a single point gets no box of
-  its own: the point joins the nearest zone, as a lone point of a room would go into its box;
-  a zone without points of the group gets no box. A room without zones is split as before;
+- in an open-plan room with zones (room.yaml, rooms[].zones; decision 2026-12-09,
+  box_units.zone_parts) the points of one box are from one zone (model/zones.place_of: a wall
+  point — the zone of its wall, a ceiling point — the zone whose outline holds it): the hall's
+  switch and lights get a box in the hall, not in the living room. A unit (room_units) that
+  spans zones — a two-key switch on the boundary with a light on each side — stays whole, in the
+  zone of most of its points (a tie — the zone first in room.yaml). A zone with no light and a
+  single point gets no box of its own: the point joins the nearest zone, as a lone point of a room
+  would go into its box; a zone without points of the group gets no box. A room without zones is
+  split as before;
 - from a junction box a two-key, a pass or a cross switch takes two 2-core cables (decision
   2026-12-18: only 2- and 3-core cable on site; box_joints.box_switch_mark: an assumption unless
   the group cable is a single one with enough cores), each switch of a pass set a line of its
@@ -52,10 +53,10 @@ Variant rules:
 - an appliance output of a lighting line in a chain (a fan) is fed from the flush box of the
   line's nearest switch that has the feed, not by a cable of its own from the panel
   (_Group.light_in_chain);
-- behind a box, lights of one set (decision 2026-11-18, _lamp_sets: one kind, the same
+- behind a box, lights of one set (decision 2026-11-18, box_units.lamp_sets: one kind, the same
   switches) share one cable: the box feeds the nearest of them, the cable goes on from light to
   light with a LIGHT_LOOP at each ceiling light; a box joins different sets, switches and
-  outputs, it does not split one set into branches (_lamp_runs);
+  outputs, it does not split one set into branches (box_units.lamp_runs);
 - a set of wall lights over its switch (decision 2026-12-14, _Group.switch_feed): a one-key
   switch that turns on only this set and stands on one vertical with one of its lights
   (wall_jump) feeds the set itself, a small chain behind the box: box → switch (L, N, PE
@@ -78,20 +79,20 @@ from dataclasses import dataclass, field, replace
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.box_joints import box_switch_mark
 from floorplan_engine.electrical.box_spots import box_spot, outside_spot
-from floorplan_engine.electrical.boxes import (
-    BOX_BRANCHES,
-    anchor_end,
-    box_size,
-    merge_zones,
-    split_points,
-    split_weighted,
+from floorplan_engine.electrical.box_units import (
+    LampSet,
+    box_feeders,
+    box_zones,
+    lamp_runs,
+    lamp_sets,
+    room_units,
 )
+from floorplan_engine.electrical.boxes import BOX_BRANCHES, anchor_end, box_size, split_points
 from floorplan_engine.electrical.light_chains import light_chains
 from floorplan_engine.electrical.loads import LOW_TYPES, POWER_TYPES, assumed_mark
 from floorplan_engine.electrical.switch_links import switch_links
 from floorplan_engine.electrical.wiring_context import (
     END_ALLOWANCE,
-    LAMP_TYPES,
     LIGHT_LOOP,
     LIGHT_TYPES,
     SWITCH_TYPES,
@@ -104,25 +105,19 @@ from floorplan_engine.electrical.wiring_context import (
     wall_jump,
 )
 from floorplan_engine.electrical.wiring_model import Circuit, JunctionBox, Route
-from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import (
-    TRAVELLER_TYPES,
     Cable,
     Electrical,
     ElectricalPoint,
     PointType,
     Room,
 )
-from floorplan_engine.model.zones import place_of
 
 HEAVY_SECTION = 4.0  # mm²: from this cross-section a line goes from the panel without boxes
 # A group made only of these goes from the panel to each point without boxes: appliance and fan
 # outputs and floor heating controllers
 DIRECT_TYPES = frozenset({PointType.OUTLET, PointType.FAN, PointType.THERMOSTAT})
 TAPPED_TYPES = frozenset({PointType.OUTLET, PointType.FAN})  # fed from a switch box of a chain
-BOX_LINES_MAX = BOX_BRANCHES + 1  # lines in a 150×110 box: no more feeds from a full one
-
-LampSet = tuple[object, ...]
 
 
 def section(mark: str) -> float:
@@ -187,163 +182,6 @@ def _lamp_end(p: ElectricalPoint, out: bool = False) -> float:
     return 0.0 if out else LIGHT_LOOP
 
 
-def _lamp_sets(elec: Electrical, pts: Sequence[ElectricalPoint]) -> dict[str, LampSet]:
-    """Light set of each light of a group (decision 2026-11-18): lights of one kind turned on by
-    the same switches (switch_links) light up together, so behind a box they share one cable.
-    LED outputs are not in a set: each has its own supply."""
-    ids = {p.id for p in pts}
-    by: dict[str, set[str]] = {}
-    for lk in switch_links(elec):
-        for t in lk.targets:
-            if t in ids:
-                by.setdefault(t, set()).add(lk.switch)
-    return {
-        p.id: (p.type.value, tuple(sorted(by.get(p.id, ()))))
-        for p in pts
-        if p.type in LAMP_TYPES and p.type is not PointType.LED_OUTPUT
-    }
-
-
-def _lamp_runs(
-    ctx: Context,
-    box: JunctionBox,
-    part: Sequence[ElectricalPoint],
-    sets: dict[str, LampSet],
-) -> list[list[ElectricalPoint]]:
-    """Branches of a box (decision 2026-11-18): one per point, except the lights of one set
-    (_lamp_sets), which go in a chain: the box feeds the light of the set nearest to it, the
-    cable goes on to the nearest light not yet taken. A box joins different sets, switches and
-    outputs; it does not split one set into branches."""
-    out: list[list[ElectricalPoint]] = []
-    grouped: dict[LampSet, list[ElectricalPoint]] = {}
-    for p in part:
-        key = sets.get(p.id)
-        if key is None:
-            out.append([p])
-        else:
-            grouped.setdefault(key, []).append(p)
-    for left in grouped.values():
-        out.append(ctx.nearest_chain(box.anchor.node, left, box.route))
-    order = {p.id: k for k, p in enumerate(part)}
-    return sorted(out, key=lambda r: order[r[0].id])
-
-
-def _units(
-    here: Sequence[ElectricalPoint],
-    sets: dict[str, LampSet],
-    on: dict[str, tuple[str, ...]],
-) -> list[tuple[list[int], int]]:
-    """Points of a room that share a box (decision 2026-11-28): a light set whole, with the
-    switches that turn it on (switch_links); a switch and its lights are never split between
-    boxes, or the switched phase would have no core between them. Each unit with its weight —
-    the lines it takes in a box: one per set (it goes on in a chain), one per other point."""
-    parent = list(range(len(here)))
-
-    def root(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    def join(a: int, b: int) -> None:
-        parent[root(a)] = root(b)
-
-    index = {p.id: i for i, p in enumerate(here)}
-    first: dict[LampSet, int] = {}
-    for i, p in enumerate(here):
-        key = sets.get(p.id)
-        if key is not None:
-            join(i, first.setdefault(key, i))
-        for t in on.get(p.id, ()):
-            if t in index:
-                join(i, index[t])
-    groups: dict[int, list[int]] = {}
-    for i in range(len(here)):
-        groups.setdefault(root(i), []).append(i)
-    out: list[tuple[list[int], int]] = []
-    for members in groups.values():
-        keys = {sets[here[i].id] for i in members if here[i].id in sets}
-        rest = sum(1 for i in members if here[i].id not in sets)
-        out.append((members, len(keys) + rest))
-    return out
-
-
-def _centre(nodes: Sequence[Vec]) -> Vec:
-    return Vec(sum(v.x for v in nodes) / len(nodes), sum(v.y for v in nodes) / len(nodes))
-
-
-def _zone_parts(
-    ctx: Context,
-    room: Room,
-    here: Sequence[ElectricalPoint],
-    units: Sequence[tuple[list[int], int]],
-) -> list[list[int]]:
-    """Units (_units) of a room by zone (decision 2026-12-09): the units of each zone, zones in
-    room.yaml order, the points on walls of no zone last. A unit spanning zones goes to the zone
-    of most of its points (a tie — the first zone). A zone with no light and a single point
-    joins the zone with the nearest centre: it gets no box of its own. A room without zones is
-    one part, as before."""
-    if not room.zones:
-        return [list(range(len(units)))]
-    order = list(dict.fromkeys([*(z.name for z in room.zones), room.name]))
-    place = {p.id: place_of(ctx.plan, p) for p in here}
-    by: dict[str, list[int]] = {}
-    for u, (members, _) in enumerate(units):
-        names = [place[here[i].id] for i in members]
-        best = min(order, key=lambda n: (-names.count(n), order.index(n)))
-        by.setdefault(best, []).append(u)
-    parts = [by[n] for n in order if n in by]
-
-    def points(part: list[int]) -> list[ElectricalPoint]:
-        return [here[i] for u in part for i in units[u][0]]
-
-    def lone(part: list[int]) -> bool:
-        pts = points(part)
-        return len(pts) < 2 and not any(p.type in LIGHT_TYPES for p in pts)
-
-    keep = [part for part in parts if not lone(part)]
-    if not keep:
-        return [sorted(u for part in parts for u in part)]
-
-    def centre(part: list[int]) -> Vec:
-        return _centre([ctx.anchors[p.id].node for p in points(part)])
-
-    for part in parts:
-        if lone(part):
-            c = centre(part)
-            near = min(range(len(keep)), key=lambda k: ((centre(keep[k]) - c).length(), k))
-            keep[near] = sorted(keep[near] + part)
-    return keep
-
-
-def _box_feeders(
-    ctx: Context, made: Sequence[tuple[JunctionBox, Sequence[ElectricalPoint]]]
-) -> dict[str, JunctionBox]:
-    """Which box feeds each box of a group in a room: the one nearest to the panel is fed from
-    the panel (it is not in the result), every next one from the nearest box already fed that
-    still has a free entry (BOX_LINES_MAX)."""
-    if len(made) < 2:
-        return {}
-    lines = {b.id: len(part) + 1 for b, part in made}
-    left = sorted(
-        (b for b, _ in made),
-        key=lambda b: (ctx.from_source("board", b.route).cost(b.anchor.node), b.id),
-    )
-    fed = [left.pop(0)]
-    out: dict[str, JunctionBox] = {}
-    while left:
-        free = [a for a in fed if lines[a.id] < BOX_LINES_MAX] or fed
-        a, b = min(
-            ((a, b) for a in free for b in left),
-            key=lambda ab: ((ab[0].anchor.node - ab[1].anchor.node).length(), ab[0].id, ab[1].id),
-        )
-        out[b.id] = a
-        lines[a.id] += 1
-        left.remove(b)
-        fed.append(b)
-    return out
-
-
 def group_links(
     ctx: Context,
     elec: Electrical,
@@ -363,7 +201,7 @@ def group_links(
     g.on = {lk.switch: lk.targets for lk in switch_links(elec)}
     if elec.light_wiring == "chain" and not no_boxes:
         pts = g.light_in_chain(pts)
-    sets = _lamp_sets(elec, pts)
+    sets = lamp_sets(elec, pts)
     # A switch is tapped into the box of its light: in a room where the group has only
     # switches (by the door outside) they get no box or panel line of their own
     lit = {p.room for p in pts if p.type not in SWITCH_TYPES}
@@ -446,6 +284,18 @@ class _Group:
         """A line of its own from the panel."""
         self.to_point("board", self.ctx.board.height, self.ctx.source_rise(self.route), p)
 
+    def up_wall(self, a: ElectricalPoint, p: ElectricalPoint, jump: float) -> None:
+        """From a to p on one frame or one vertical (wall_jump): the cable stays in the wall."""
+        self.link(a.id, p.id, self.ctx.anchors[p.id], 0.0, 0.0, wall=True, jump=jump)
+
+    def set_on(self, run: Sequence[ElectricalPoint]) -> None:
+        """The cable just laid to the first light of a set goes on from light to light: a loop
+        at that light (_lamp_end), then a link to each next one."""
+        if len(run) > 1:
+            self.links[-1] = replace(self.links[-1], ends=END_ALLOWANCE + _lamp_end(run[0]))
+        for a, b in itertools.pairwise(run):
+            self.lamp_link(a, b)
+
     def lamp_link(self, a: ElectricalPoint, b: ElectricalPoint) -> None:
         """Light to light of one set behind a box: on the ceiling if either end is there; two
         wall lights on one vertical straight along the wall (wall_jump)."""
@@ -468,9 +318,8 @@ class _Group:
         self.direct(prev)
         for p in ctx.nearest_chain(ctx.anchors[prev.id].node, left, self.route, prev):
             assert prev.height is not None  # only wall points go in a chain
-            # One frame or one vertical (wall_jump): the cable stays in the wall
             if (jump := wall_jump(prev, p)) is not None:
-                self.link(prev.id, p.id, ctx.anchors[p.id], 0.0, 0.0, wall=True, jump=jump)
+                self.up_wall(prev, p, jump)
             else:
                 self.to_point(prev.id, prev.height, rise(prev, ctx.ceiling, self.route), p)
             prev = p
@@ -507,7 +356,7 @@ class _Group:
                 ),
             )
             if (jump := wall_jump(tap, p)) is not None:  # on one vertical: up the wall
-                self.link(tap.id, p.id, ctx.anchors[p.id], 0.0, 0.0, wall=True, jump=jump)
+                self.up_wall(tap, p, jump)
             else:
                 up, down = rise(tap, ctx.ceiling, self.route), rise(p, ctx.ceiling, self.route)
                 self.link(tap.id, p.id, ctx.anchors[p.id], up, down, cross=tap.room != p.room)
@@ -538,7 +387,7 @@ class _Group:
                 self.direct(p)
             return
         made = self.room_boxes(room, here, boxes, sets)
-        feeder = _box_feeders(ctx, made) if one_feed(elec) else {}
+        feeder = box_feeders(ctx, made) if one_feed(elec) else {}
         for box, part in made:
             src = feeder.get(box.id)
             if src is None:
@@ -547,11 +396,11 @@ class _Group:
                 self.link(
                     src.id, box.id, box.anchor, src.rise_mm, box.rise_mm, src.room != box.room
                 )
-            for run in _lamp_runs(ctx, box, part, sets):
+            for run in lamp_runs(ctx, box, part, sets):
                 fed = self.switch_feed(run, part, sets)
                 if fed is not None:  # over its switch: fed from it up the wall
                     s, lamp, jump = fed
-                    self.link(s.id, lamp.id, ctx.anchors[lamp.id], 0.0, 0.0, wall=True, jump=jump)
+                    self.up_wall(s, lamp, jump)
                     self.switch_rest(s, [p for p in run if p is not lamp])
                     continue
                 head = run[0]
@@ -559,10 +408,7 @@ class _Group:
                 # A wet room's box outside: its branches go in through the door
                 cross = box.room != head.room
                 self.to_point(box.id, height, box.rise_mm, head, cross, from_box=True)
-                if len(run) > 1:  # a light set: the cable goes on from light to light
-                    self.links[-1] = replace(self.links[-1], ends=END_ALLOWANCE + _lamp_end(head))
-                    for a, b in itertools.pairwise(run):
-                        self.lamp_link(a, b)
+                self.set_on(run)  # a light set: the cable goes on from light to light
 
     def switch_rest(self, s: ElectricalPoint, rest: list[ElectricalPoint]) -> None:
         """The other lights of a set fed from its switch (switch_feed): from the switch's flush
@@ -574,10 +420,7 @@ class _Group:
         assert s.height is not None  # a switch is on a wall
         order = ctx.nearest_chain(ctx.anchors[s.id].node, rest, self.route, s)
         self.to_point(s.id, s.height, rise(s, ctx.ceiling, self.route), order[0])
-        if len(order) > 1:
-            self.links[-1] = replace(self.links[-1], ends=END_ALLOWANCE + _lamp_end(order[0]))
-        for a, b in itertools.pairwise(order):
-            self.lamp_link(a, b)
+        self.set_on(order)
 
     def switch_feed(
         self,
@@ -630,29 +473,10 @@ class _Group:
         ctx = self.ctx
         # At most BOX_BRANCHES branches per box: more points means boxes by zone
         # With one cable into the room a box keeps an entry for the feed to the next box
-        units = [(m, w - self.fed_sets(here, m, sets)) for m, w in _units(here, sets, self.on)]
+        units = [(m, w - self.fed_sets(here, m, sets)) for m, w in room_units(here, sets, self.on)]
         total = sum(w for _, w in units)
         cap = BOX_BRANCHES - 1 if one_feed(self.elec) and total > BOX_BRANCHES else BOX_BRANCHES
-        # A switch stays in the box of its lights (_units); a unit too big for a box is split
-        # by points as before, except a light from several places with its switches
-        centres = [_centre([ctx.anchors[here[i].id].node for i in m]) for m, _ in units]
-        zones: list[list[int]] = []
-        # Points of one box are from one zone of the room (decision 2026-12-09, _zone_parts)
-        for in_zone in _zone_parts(ctx, room, here, units):
-            weights = [units[u][1] for u in in_zone]
-            spots = [centres[u] for u in in_zone]
-            # As few boxes as the cap allows (decision 2026-12-18): the cut by geometry, merged
-            for split in merge_zones(spots, weights, split_weighted(spots, weights, cap), cap):
-                zone = [in_zone[k] for k in split]
-                members = sorted(i for u in zone for i in units[u][0])
-                # A light from several places stays whole (decision 2026-12-18): its travellers
-                # join only in its box; too many lines for a box — a warning (box_joints.set_notes)
-                travellers = sum(here[i].type in TRAVELLER_TYPES for i in members)
-                if len(zone) == 1 and units[zone[0]][1] > cap and travellers < 2:
-                    nodes = [ctx.anchors[here[i].id].node for i in members]
-                    zones += [[members[k] for k in z] for z in split_points(nodes, cap)]
-                else:
-                    zones.append(members)
+        zones = box_zones(ctx, room, here, units, cap)
         made: list[tuple[JunctionBox, list[ElectricalPoint]]] = []
         for zone in zones:
             part = [here[i] for i in zone]

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from floorplan_engine.electrical.loads import Breaker, Kind, Load, PanelGroup
+from floorplan_engine.electrical.loads import Breaker, Kind, PanelGroup
 from floorplan_engine.electrical.panel_parts import BoardPanel, Device
+from floorplan_engine.electrical.point_loads import Load
 from floorplan_engine.electrical.stickers import (
     build_stickers,
     group_icon,

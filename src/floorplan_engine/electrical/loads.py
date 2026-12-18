@@ -1,16 +1,13 @@
-"""Loads and panel groups: point power (`power`, or a typical value by kind and note, marked
-"*" as an assumption), group load and current, group breaker (from the model or by kind:
-lighting 10 A, sockets 16 A, heavy loads by current, no more than the cable can carry), an
-overloaded group is split into lines on the panel (QF8 → QF8, QF8.2). Supply 230 V, single or
+"""Panel groups: group load and current from the point power (point_loads.py), group breaker
+(from the model or by kind: lighting 10 A, sockets 16 A, heavy loads by current, no more than
+the cable can carry, ratings.py), an overloaded group is split into lines on the panel (QF8 →
+QF8, QF8.2). Supply 230 V, single or
 three phases (`panel.phases`); on three phases one appliance from THREE_PHASE_W (a cooktop, an
 electric boiler) goes on all three, its current is per phase, its cable five cores; which phase
 the other groups take is electrical/phases.py.
 
-Backup bus (decision 2026-11-11): the source is checked against the design peak, not the sum of
-installed power: lighting and steady appliances (fridge, router, boiler, towel rail…) in full, a
-socket post of typical power at POST_SHARE (a laptop and chargers, not ten loaded sockets), and of
-the occasional appliances (microwave, kettle, oven, washing machine…) only the largest one: on a
-backup source they run one at a time. The headroom of 20 % lives in the viewer (near the limit).
+What the backup bus carries by default: lighting, kitchen sockets and the loads RESERVE_NOTE
+names; its design peak is point_loads.backup_peak.
 
 Leakage protection 30 mA by scheme (decisions 2026-10-27, 2026-11-16): which group is protected
 is `rcd_of`, which of them sit under a shared RCD of their bus, and under which, is
@@ -35,6 +32,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from re import Pattern
 from typing import Literal
 
 from floorplan_engine.electrical.groups import (
@@ -45,7 +43,26 @@ from floorplan_engine.electrical.groups import (
     tell_apart,
 )
 from floorplan_engine.electrical.master import master_on
-from floorplan_engine.electrical.panel_text import text
+from floorplan_engine.electrical.point_loads import (
+    FLOOR_HEATING,
+    KEEP_ON,
+    WATER,
+    Load,
+    point_load,
+    point_loads,
+)
+from floorplan_engine.electrical.ratings import (
+    CABLE_LIMITS,
+    COS_PHI,
+    LIGHT_A,
+    SOCKETS_A,
+    VOLTAGE,
+    cable_for,
+    cable_section,
+    current,
+    parse_breaker,
+    rating_for,
+)
 from floorplan_engine.model.schema import (
     SWITCH_TYPES,
     Electrical,
@@ -54,90 +71,14 @@ from floorplan_engine.model.schema import (
     Plan,
     PointType,
 )
-from floorplan_engine.model.texts import Language, tr
+from floorplan_engine.model.texts import Language
 from floorplan_engine.model.zones import point_places
 
-VOLTAGE = 230.0
-COS_PHI = 1.0  # power factor: a flat is mostly resistive load (assumption)
-RATINGS = (6, 10, 16, 20, 25, 32, 40, 50, 63)  # breaker rating series, A
-LIGHT_A = 10
-SOCKETS_A = 16
-HEAVY_W = 2000.0  # from this power a load is heavy and gets its own line
 THREE_PHASE_W = 5000.0  # from this power one appliance goes on three phases, if the flat has them
-SOCKET_POST_W = 100.0  # design power of a socket post without a note (assumption)
-OUTLET_W = 1000.0  # appliance output without a note (assumption)
-FAN_W = 200.0  # fan or hood output without a note: as a hood by note in NOTE_W (assumption)
-FLOOR_HEATING_W = 1500.0  # floor heating zone behind its controller (assumption)
-FLOOR_HEATING_NOTE = r"\bтп\b|тепл\w* підлог|тепл\w* пол"  # floor heating by the point note
 RCD_30 = "30 мА"  # leakage protection the code sets by scheme
-# Cross-section, mm² → (recommended, maximum) breaker, A: copper, concealed wiring
-CABLE_LIMITS: dict[float, tuple[int, int]] = {
-    1.5: (10, 16),
-    2.5: (16, 25),
-    4.0: (25, 32),
-    6.0: (32, 40),
-    10.0: (40, 50),
-    16.0: (63, 63),
-}
-# Typical point power by kind, W (assumption)
-TYPE_W: dict[PointType, float] = {
-    PointType.LIGHT: 100.0,
-    PointType.PENDANT: 100.0,
-    PointType.SCONCE: 40.0,
-    PointType.DOWNLIGHT: 10.0,
-    PointType.LED_OUTPUT: 50.0,
-    PointType.FAN: FAN_W,
-}
-# Appliances with water, by the point note: in standard such a group gets its own RCBO wherever
-# the appliance stands (WATER); the same patterns name their typical power in NOTE_W
-WASHER = r"пральн|стирал"
-DRYER = r"сушил|сушиль"
-DISHWASHER = r"посудом"
-BOILER = r"бойлер|водонагр"
-WATER = re.compile("|".join((WASHER, DRYER, DISHWASHER, BOILER)), re.IGNORECASE)
-# Typical power by point note, W (assumption); first match wins
-NOTE_W: tuple[tuple[re.Pattern[str], float], ...] = tuple(
-    (re.compile(p, re.IGNORECASE), w)
-    for p, w in (
-        (r"варильн|варочн|індукц|индукц|плит", 7200.0),
-        (r"духов", 3500.0),
-        (BOILER, 2000.0),
-        (r"електрокот|электрокот", 9000.0),  # before "котел": a gas boiler needs only 200 W
-        (WASHER, 2200.0),
-        (DRYER, 2500.0),
-        (DISHWASHER, 2200.0),
-        (r"чайник", 2200.0),
-        (r"кондиц|кондиціон", 1500.0),
-        (FLOOR_HEATING_NOTE, FLOOR_HEATING_W),
-        (r"мікрохвил|микроволн|\bсвч\b", 1200.0),
-        (r"рушникосуш|полотенцесуш", 300.0),
-        (r"холодил", 300.0),
-        (r"витяж|вытяж", FAN_W),
-        (r"\btv\b|телевіз|телевиз", 300.0),
-        (r"котел|котёл|котл", 200.0),
-        (r"насос", 500.0),
-        (r"домофон|роутер|відеоспост|видеонаб", 20.0),
-        (r"вентил", 50.0),  # a ceiling or exhaust fan, not an unknown 1 kW output
-    )
-)
-# Backup bus peak (decision 2026-11-11): share of a typical socket post, and the appliances that
-# run now and then, one at a time on a backup source (only the largest counts)
-POST_SHARE = 0.3
-OCCASIONAL = re.compile(
-    r"варильн|варочн|індукц|индукц|плит|духов|пральн|стирал|сушил|посудом|чайник|"
-    r"мікрохвил|микроволн|\bсвч\b",
-    re.IGNORECASE,
-)
 # What the backup bus carries by default: lighting, kitchen sockets and these loads (by note)
 RESERVE_NOTE = re.compile(r"холодил|котел|котёл|котл|роутер|насос|ворот|домофон", re.IGNORECASE)
 KITCHEN = re.compile(r"кух", re.IGNORECASE)
-# What the master switch never cuts by default (by note): food, heating, water, gates, security
-# and the network; a group with any of them stays on as a whole (panel.master_off)
-KEEP_ON = re.compile(
-    r"холодил|морозил|котел|котёл|котл|роутер|насос|ворот|домофон|сигнализ|охран|"
-    r"видеонаб|відеоспост|сервер|акваріум|аквариум|рекуперат",
-    re.IGNORECASE,
-)
 # Wet zone by name when room.yaml has no wet: true (assumption)
 WET_NAME = re.compile(r"санв|сануз|ванн|душ|пральн|прачеч|постироч", re.IGNORECASE)
 # Private zone by room name (standard, decision 2026-11-16): bedrooms, a nursery, a study, a
@@ -146,36 +87,8 @@ PRIVATE_NAME = re.compile(r"спальн|дитяч|детск|кабінет|к
 Zone = Literal["private", "public"]
 # Shared RCDs of a bus in the order they stand on the panel (shared_rcd_key)
 SHARED_RCD_KEYS = ("wet", "floor", "private", "public")
-FLOOR_HEATING = re.compile(FLOOR_HEATING_NOTE, re.IGNORECASE)
 # Inrush current: such a group gets curve C even in premium
 MOTOR = re.compile(r"кондиц|кондиціон|насос|ворот|компрес", re.IGNORECASE)
-
-
-def demand_factor(installed_kw: float) -> float:
-    """Flat demand factor by installed power (assumption)."""
-    if installed_kw <= 10:
-        return 0.8
-    if installed_kw <= 15:
-        return 0.7
-    if installed_kw <= 25:
-        return 0.6
-    return 0.5
-
-
-def current(watts: float) -> float:
-    return watts / VOLTAGE / COS_PHI
-
-
-def rating_for(amps: float, floor: int = SOCKETS_A) -> int:
-    """Nearest rating in the series not below the current and not below floor."""
-    return next((r for r in RATINGS if r >= max(amps, floor)), RATINGS[-1])
-
-
-def cable_for(amps_: float, cores: int = 3) -> str | None:
-    """Smallest cross-section whose recommended breaker carries the current: "3x6"; three phases
-    are five cores, "5x2.5"."""
-    s = next((s for s, (rec, _) in sorted(CABLE_LIMITS.items()) if rec >= amps_), None)
-    return f"{cores}x{s:g}" if s is not None else None
 
 
 def phases_of(elec: Electrical) -> int:
@@ -183,57 +96,10 @@ def phases_of(elec: Electrical) -> int:
     return elec.panel.phases or 1
 
 
-_SECTION = re.compile(r"(\d+)\s*[xх×*]\s*(\d+(?:[.,]\d+)?)", re.IGNORECASE)
-
-
-def cable_section(mark: str) -> float | None:
-    """Conductor cross-section from a type like "3x2.5", "ВВГнг 3х2,5"; None if unreadable."""
-    m = _SECTION.search(mark)
-    return float(m.group(2).replace(",", ".")) if m else None
-
-
-_BREAKER = re.compile(r"^\s*([BCD])?\s*(\d+)", re.IGNORECASE)
-
-
-def parse_breaker(text: str) -> tuple[str, int] | None:
-    """Parse a rating: "C16" → ("C", 16); "16 А" → ("C", 16); None if unreadable."""
-    m = _BREAKER.match(text)
-    if m is None:
-        return None
-    return (m.group(1) or "C").upper(), int(m.group(2))
-
-
 class Kind(StrEnum):
     LIGHT = "light"
     SOCKETS = "sockets"
     HEAVY = "heavy"
-
-
-@dataclass(frozen=True)
-class Load:
-    """Load: a model point with its power."""
-
-    point: str  # point id
-    room: str  # room name
-    title: str
-    count: int
-    power: float  # W, for the whole point
-    assumed: bool  # typical power, not from the source
-    post: bool = False  # a socket post of typical power (SOCKET_POST_W): no appliance known
-
-    @property
-    def occasional(self) -> bool:
-        """Runs now and then, one at a time on a backup source: microwave, oven, washer…"""
-        return bool(OCCASIONAL.search(self.title))
-
-    @property
-    def heavy(self) -> bool:
-        return self.power >= HEAVY_W
-
-    @property
-    def keep_on(self) -> bool:
-        """The master switch leaves it on: fridge, boiler, router… (KEEP_ON, by the note)."""
-        return bool(KEEP_ON.search(self.title))
 
 
 @dataclass(frozen=True)
@@ -287,46 +153,6 @@ class PanelGroup:
         return any(ld.assumed for ld in self.loads)
 
 
-def point_load(p: ElectricalPoint, room: str, language: Language) -> Load | None:
-    """Load for a point at a place (zone or room name); None for a switch without a note and
-    for low-voltage. A switch with `controls` only switches what it names (a hood switch noted
-    "витяжка" is not a second hood); a noted switch without it is an old-style load
-    ("регулятор ТП")."""
-    if p.type in SWITCH_TYPES and p.controls:
-        return None
-    note_w = next((w for rx, w in NOTE_W if p.note and rx.search(p.note)), None)
-    title = p.note[0].upper() + p.note[1:] if p.note else tr(f"symbol_{p.type.value}", language)
-    if p.power is not None:
-        return Load(p.id, room, title, p.count, p.power, False)
-    if note_w is not None:
-        return Load(p.id, room, title, p.count, note_w, True)
-    if p.type in TYPE_W:
-        return Load(p.id, room, title, p.count, TYPE_W[p.type] * p.count, True)
-    if p.type is PointType.SOCKET:
-        title = text("socket_generic", language) if not p.note else title
-        return Load(p.id, room, title, p.count, SOCKET_POST_W * p.count, True, post=True)
-    if p.type is PointType.OUTLET:
-        title = text("outlet_generic", language) if not p.note else title
-        return Load(p.id, room, title, p.count, OUTLET_W, True)
-    if p.type is PointType.THERMOSTAT:  # whatever the note says: the type names the load
-        return Load(p.id, room, title, p.count, FLOOR_HEATING_W * p.count, True)
-    return None
-
-
-def backup_share(loads: Sequence[Load]) -> tuple[float, float]:
-    """Loads on the backup bus: (steady part, the largest occasional appliance), W. A typical
-    socket post counts at POST_SHARE, an occasional appliance goes to the second number only."""
-    steady = sum(ld.power * (POST_SHARE if ld.post else 1.0) for ld in loads if not ld.occasional)
-    peak = max((ld.power for ld in loads if ld.occasional), default=0.0)
-    return steady, peak
-
-
-def backup_peak(loads: Sequence[Load]) -> float:
-    """Design peak of the backup bus, W: the steady part and one occasional appliance."""
-    steady, peak = backup_share(loads)
-    return steady + peak
-
-
 def is_three_phase(elec: Electrical, group: str, loads: Sequence[Load]) -> bool:
     """A group on all three phases: only with a three-phase supply; the phase of the group in the
     model (3P), or one appliance of THREE_PHASE_W and more."""
@@ -342,7 +168,7 @@ def heavy_cable(elec: Electrical, group: str, points: Sequence[ElectricalPoint])
     """Cable for a group with a heavy load and no type in the model, to match the breaker the
     code picks for it (assumption): on three phases five cores and the current per phase; None
     without a heavy load."""
-    loads = [ld for p in points if (ld := point_load(p, p.room, "ru")) is not None]
+    loads = point_loads(points)
     if not any(ld.heavy for ld in loads):
         return None
     amps_ = current(sum(ld.power for ld in loads))
@@ -415,7 +241,7 @@ def group_kind(elec: Electrical, group: str) -> Kind | None:
     points = [p for p in elec.points if p.group == group]
     if points and all(p.type in LOW for p in points):
         return None
-    loads = [ld for p in points if (ld := point_load(p, p.room, "ru")) is not None]
+    loads = point_loads(points)
     sections = [
         s for c in elec.cables if c.group == group and (s := cable_section(c.cable)) is not None
     ]
@@ -450,6 +276,11 @@ def _wet_group(points: Sequence[ElectricalPoint], wet_rooms: set[str]) -> bool:
         p.room in wet_rooms and p.type in (PointType.SOCKET, PointType.OUTLET, PointType.FAN)
         for p in points
     )
+
+
+def _noted(points: Sequence[ElectricalPoint], rx: Pattern[str]) -> bool:
+    """Some point's note matches rx."""
+    return any(p.note and rx.search(p.note) for p in points)
 
 
 def _floor_heating_group(points: Sequence[ElectricalPoint]) -> bool:
@@ -509,18 +340,43 @@ def shared_rcd_key(scheme: PanelScheme, g: PanelGroup) -> str | None:
 def panel_groups(
     plan: Plan, elec: Electrical, scheme: PanelScheme, backup: bool
 ) -> list[PanelGroup]:
-    lang = plan.language
-    places = point_places(plan, elec.points)
-    wet_rooms = {r.id for r in plan.rooms if r.wet or WET_NAME.search(r.name)}
+    panel = _Panel(
+        elec,
+        scheme,
+        backup,
+        plan.language,
+        point_places(plan, elec.points),
+        {r.id for r in plan.rooms if r.wet or WET_NAME.search(r.name)},
+    )
     names = {p.group for p in elec.points if p.group} | {c.group for c in elec.cables if c.group}
-    reserve = set(elec.panel.reserve)
-    master, master_off = master_on(elec), set(elec.panel.master_off)
     out: list[PanelGroup] = []
     for g in sorted(names, key=group_key):
         points = [p for p in elec.points if p.group == g]
         if points and all(p.type in LOW for p in points):
             continue  # low-voltage: not in the panel
-        loads = [ld for p in points if (ld := point_load(p, places[p.id], lang)) is not None]
+        out += panel.lines(panel.group(g, points), points)
+    by_id = {p.id: p for p in elec.points}
+    told = tell_apart(
+        [(g.purpose, g.purpose_assumed, [by_id[ld.point] for ld in g.loads]) for g in out]
+    )
+    return [replace(g, purpose=t) for g, t in zip(out, told, strict=True)]
+
+
+@dataclass(frozen=True)
+class _Panel:
+    """What every group of the panel needs: the model, the scheme, the places of the points."""
+
+    elec: Electrical
+    scheme: PanelScheme
+    backup: bool
+    lang: Language
+    places: dict[str, str]  # point id → its zone or room name (point_places)
+    wet_rooms: set[str]
+
+    def group(self, g: str, points: Sequence[ElectricalPoint]) -> PanelGroup:
+        """A model group as a whole: its loads, cable, breaker, protection and buses."""
+        elec, places = self.elec, self.places
+        loads = [ld for p in points if (ld := point_load(p, places[p.id], self.lang)) is not None]
         marks = sorted({c.cable for c in elec.cables if c.group == g})
         # No cable in the model: the one the wiring lays (an assumption, "*" in the tables) is
         # the cable of the group all the same — the breaker is checked against it too
@@ -531,8 +387,7 @@ def panel_groups(
         three = is_three_phase(elec, g, loads)
         info = elec.groups.get(g)
         parsed = parse_breaker(info.breaker) if info is not None and info.breaker else None
-        motor = any(p.note and MOTOR.search(p.note) for p in points)
-        curve = "B" if scheme == "premium" and not motor else "C"
+        curve = "B" if self.scheme == "premium" and not _noted(points, MOTOR) else "C"
         breaker = (
             Breaker(parsed[0], parsed[1], False)
             if parsed is not None
@@ -540,76 +395,76 @@ def panel_groups(
                 kind, current(sum(ld.power for ld in loads)) / (3 if three else 1), section, curve
             )
         )
-        wet = _wet_group(points, wet_rooms)
+        wet = _wet_group(points, self.wet_rooms)
         model_rcd = info.rcd if info is not None and info.rcd else None
-        rcd = rcd_of(scheme, kind, points, wet, model_rcd)
         purpose = info.name if info is not None and info.name else None
-        kitchen = kind is Kind.SOCKETS and any(KITCHEN.search(places[p.id]) for p in points)
-        # A three-phase appliance is never on the backup bus: the backup source has one phase
-        reserved = (
-            backup
-            and not three
-            and (
-                g in reserve
-                if reserve
-                else (
-                    kind is Kind.LIGHT
-                    or kitchen
-                    or any(p.note and RESERVE_NOTE.search(p.note) for p in points)
-                )
-            )
-        )
-        base = PanelGroup(
+        return PanelGroup(
             g,
             kind,
-            purpose or composed_purpose(points, places, lang),
+            purpose or composed_purpose(points, places, self.lang),
             purpose is None,
             tuple(loads),
             cable,
             section,
             breaker,
-            rcd,
+            rcd_of(self.scheme, kind, points, wet, model_rcd),
             wet,
-            reserved,
+            self.reserved(g, points, kind, three),
             phase="3P" if three else None,
             cable_assumed=not marks,
             rcd_from_model=model_rcd is not None,
             heating=_floor_heating_group(points),
-            water=any(p.note and WATER.search(p.note) for p in points),
+            water=_noted(points, WATER),
             zone=group_zone(points, places),
-            master=master
-            and (
-                g in master_off
-                if master_off
-                else not any(p.note and KEEP_ON.search(p.note) for p in points)
-            ),
+            master=self.master(g, points),
         )
-        lines = split_loads(loads, breaker.rating * VOLTAGE * COS_PHI * (3 if three else 1))
+
+    def reserved(self, g: str, points: Sequence[ElectricalPoint], kind: Kind, three: bool) -> bool:
+        """On the backup bus: the groups of `panel.reserve`, else lighting, kitchen sockets and
+        the loads RESERVE_NOTE names. A three-phase appliance is never on the backup bus: the
+        backup source has one phase."""
+        if not self.backup or three:
+            return False
+        reserve = set(self.elec.panel.reserve)
+        if reserve:
+            return g in reserve
+        kitchen = kind is Kind.SOCKETS and any(KITCHEN.search(self.places[p.id]) for p in points)
+        return kind is Kind.LIGHT or kitchen or _noted(points, RESERVE_NOTE)
+
+    def master(self, g: str, points: Sequence[ElectricalPoint]) -> bool:
+        """Cut by the master switch: the groups of `panel.master_off`, else every group with no
+        load KEEP_ON names."""
+        if not master_on(self.elec):
+            return False
+        master_off = set(self.elec.panel.master_off)
+        return g in master_off if master_off else not _noted(points, KEEP_ON)
+
+    def lines(self, base: PanelGroup, points: Sequence[ElectricalPoint]) -> list[PanelGroup]:
+        """The group, or its lines on the panel when it is overloaded: each with its own breaker
+        of the same rating (a question)."""
+        breaker = base.breaker
+        capacity = breaker.rating * VOLTAGE * COS_PHI * (3 if base.three_phase else 1)
+        lines = split_loads(base.loads, capacity)
         if base.current <= breaker.rating or len(lines) < 2:
-            out.append(base)
-            continue
-        # Overload: lines on the panel, each with its own breaker of the same rating (a question)
+            return [base]
         by_id = {p.id: p for p in points}
+        out: list[PanelGroup] = []
         for k, line in enumerate(lines, 1):
             pts = [by_id[ld.point] for ld in line]
             out.append(
                 replace(
                     base,
-                    group=g if k == 1 else f"{g}.{k}",
-                    kind=_kind(pts, line, section),
-                    purpose=composed_purpose(pts, places, lang)
-                    if k > 1 or purpose is None
+                    group=base.group if k == 1 else f"{base.group}.{k}",
+                    kind=_kind(pts, line, base.section),
+                    purpose=composed_purpose(pts, self.places, self.lang)
+                    if k > 1 or base.purpose_assumed
                     else base.purpose,
-                    purpose_assumed=k > 1 or purpose is None,
+                    purpose_assumed=k > 1 or base.purpose_assumed,
                     loads=tuple(line),
-                    split_of=g,
+                    split_of=base.group,
                     breaker=replace(breaker, assumed=breaker.assumed or k > 1),
-                    water=any(p.note and WATER.search(p.note) for p in pts),
-                    zone=group_zone(pts, places),
+                    water=_noted(pts, WATER),
+                    zone=group_zone(pts, self.places),
                 )
             )
-    by_id = {p.id: p for p in elec.points}
-    told = tell_apart(
-        [(g.purpose, g.purpose_assumed, [by_id[ld.point] for ld in g.loads]) for g in out]
-    )
-    return [replace(g, purpose=t) for g, t in zip(out, told, strict=True)]
+        return out

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from floorplan_engine.electrical.box_joints import BoxJoint, BoxWarning, BoxWires, Core, End
+from floorplan_engine.electrical.box_cores import BoxJoint, BoxWarning, BoxWires, Core, End
 from floorplan_engine.electrical.boxes import BOX_MM, BOX_TITLES
 from floorplan_engine.electrical.splices import DEEP_BOX_MM, FlushBoxJoints, Splice
 from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring

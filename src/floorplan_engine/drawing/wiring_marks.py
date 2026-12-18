@@ -47,7 +47,7 @@ Spot = tuple[Vec, Vec]  # text centre and reading direction, model mm
 
 
 class Placer(Protocol):
-    """The sheet's label placer (wiring._Labels): the first free spot is taken."""
+    """The sheet's label placer (wiring_labels.Labels): the first free spot is taken."""
 
     def place(
         self, text: str, candidates: Iterable[Spot], inside: BaseGeometry | None = None

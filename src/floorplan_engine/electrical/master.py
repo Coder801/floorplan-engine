@@ -7,8 +7,8 @@
   "yes" if the source has a master switch point, otherwise "no" (master_on).
 - What it cuts (`panel.master_off`, model groups; empty — the rule, an assumption): everything
   except what must keep working with nobody home — fridge and freezer, boiler, router, pump,
-  gates, intercom, alarm, video surveillance, recuperator (loads.KEEP_ON, by the point note).
-  A group with any such load stays on as a whole; if it has other points too, a weak spot.
+  gates, intercom, alarm, video surveillance, recuperator (point_loads.KEEP_ON, by the point
+  note). A group with any such load stays on as a whole; if it has other points too, a weak spot.
 - Backup bus: its groups get a contactor of their own (KM3) behind the ATS or switch, driven by
   the same key; the control circuit is then fed from the backup bus, so the master switch works
   on backup too. Main bus — KM2.
