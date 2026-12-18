@@ -1,3 +1,33 @@
+## v0.33.0 (2026-12-18)
+
+### Feat
+
+- **electrical,viewer**: add wiring path "axes" and make it default
+- **viewer**: add the sketch layers of the electrical sheet
+- **viewer**: split the login screen into two tabs and remember the last one
+- **epd,viewer**: draw real sockets, switches and own boxes in 3D
+- **service,viewer**: open the chat to owners of personal projects
+- **service,viewer**: upload a project without an account and get an access code
+- **admin**: add the intake queue, studio plan and source deletion
+- **viewer**: add upload, waiting and legal pages with account deletion
+- **service,db**: accept design uploads into the operator queue
+- **drawing**: keep point labels off cable lines
+- **viewer,service**: add a chat button for the client
+- **service,viewer**: keep chat assistant off until admin enables it
+- **viewer**: show the studio the assistant's monthly spend
+- **admin**: switch the chat assistant and set its monthly limit
+- **service**: limit the chat assistant's spend per person, project and server
+- **viewer**: show assistant replies with confirm buttons and request card
+- **service**: add client chat assistant with request queue
+
+### Fix
+
+- **service**: pass every confirmed chat request to the AI edit
+
+### Refactor
+
+- **viewer,service,admin**: say «аккаунт» instead of «учётка» in the interface
+
 ## v0.32.0 (2026-12-16)
 
 ### Feat
