@@ -9,17 +9,8 @@ from typing import Any
 import pytest
 
 from floorplan_engine.electrical.anchors import Anchor
-from floorplan_engine.electrical.box_joints import (
-    SWITCH_PAIR_MARK,
-    BoxJoint,
-    BoxWarning,
-    BoxWires,
-    Core,
-    End,
-    box_joints,
-    box_switch_mark,
-    cores,
-)
+from floorplan_engine.electrical.box_cores import BoxJoint, BoxWarning, BoxWires, Core, End
+from floorplan_engine.electrical.box_joints import SWITCH_PAIR_MARK, box_joints, box_switch_mark
 from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Electrical, ElectricalPoint
@@ -47,15 +38,6 @@ def _run_to(wiring: Wiring, target: str) -> Run:
 
 def _joint(w: BoxWires, role: str, key: int | None = None) -> BoxJoint:
     return next(j for j in w.joints if j.role == role and (key is None or j.key == key))
-
-
-@pytest.mark.parametrize(
-    ("mark", "n"),
-    [("3x1.5", 3), ("NYM 5х2,5", 5), ("2x4", 2), ("4×1.5", 4), ("UTP cat.6", None),
-     ("7x1.5", None), ("", None)],
-)  # fmt: skip
-def test_cores_from_cable_type(mark: str, n: int | None) -> None:
-    assert cores(mark) == n
 
 
 @pytest.mark.parametrize(
