@@ -138,7 +138,7 @@ def test_power_and_low_voltage_never_share_a_sleeve() -> None:
 
 
 def test_thick_cable_without_sizes_takes_the_sleeve_of_its_conduit() -> None:
-    """A 3×10 (loads.cable_for goes up to 16 mm²) has a cross-section but no studio size
+    """A 3×10 (ratings.cable_for goes up to 16 mm²) has a cross-section but no studio size
     (mounting.FLAT_CABLE): not a Ø20 like a cable with no section, but alone in the sleeve of its
     conduit — Ø32, no such sleeve, so a Ø40 — marked for the estimate note."""
     assert cable_area("3x10") is None

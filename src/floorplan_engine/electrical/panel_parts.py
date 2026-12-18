@@ -8,9 +8,11 @@ from dataclasses import dataclass
 from typing import Literal
 
 from floorplan_engine.electrical.led_supply import LedLoad
-from floorplan_engine.electrical.loads import Breaker, PanelGroup, backup_peak, current
+from floorplan_engine.electrical.loads import Breaker, PanelGroup
 from floorplan_engine.electrical.panel_text import text
 from floorplan_engine.electrical.phases import phase_loads
+from floorplan_engine.electrical.point_loads import backup_peak
+from floorplan_engine.electrical.ratings import current
 from floorplan_engine.model.panel_catalog import (
     CatalogModel,
     DeviceKind,
@@ -128,7 +130,8 @@ class BoardPanel:
 
     @property
     def reserve_peak(self) -> float:
-        """Design peak of the backup bus, W (loads.backup_peak): checked against the source."""
+        """Design peak of the backup bus, W (point_loads.backup_peak): checked against the
+        source."""
         return backup_peak([ld for g in self.groups if g.reserved for ld in g.loads])
 
     @property

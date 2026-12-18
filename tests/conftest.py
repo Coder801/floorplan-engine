@@ -12,7 +12,7 @@ from floorplan_engine.electrical.price_list import PriceList
 from floorplan_engine.electrical.pricing import Prices
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_model import Wiring
-from floorplan_engine.model.schema import Electrical, Plan
+from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
 from floorplan_engine.sheets import stages
 
 
@@ -112,6 +112,22 @@ def make_flat() -> Plan:
                     ],
                 },
             ],
+        }
+    )
+
+
+def model_point(type_: str, note: str | None = None, count: int = 1) -> ElectricalPoint:
+    """A point on wall w1 of room "r", id "p", for its load."""
+    return ElectricalPoint.model_validate(
+        {
+            "id": "p",
+            "room": "r",
+            "type": type_,
+            "wall": "w1",
+            "offset": 100,
+            "height": 300,
+            "note": note,
+            "count": count,
         }
     )
 

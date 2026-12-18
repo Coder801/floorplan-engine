@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from floorplan_engine.electrical.loads import Breaker, Kind, Load, PanelGroup
+from floorplan_engine.electrical.loads import Breaker, Kind, PanelGroup
 from floorplan_engine.electrical.phases import assign_phases, phase_loads, unbalance
+from floorplan_engine.electrical.point_loads import Load
 from floorplan_engine.model.schema import Electrical
 
 
