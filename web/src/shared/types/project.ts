@@ -124,7 +124,7 @@ export interface Manifest {
 export interface OverviewReserve {
   limit_kw: number | null;  // power of the source; null: a generator of unknown power
   limit_assumed: boolean;
-  // power — installed; steady, peak — share in the design peak (loads.backup_share): the steady
+  // power — installed; steady, peak — share in the design peak (point_loads.backup_share): the steady
   // part and the largest occasional appliance, one at a time (older builds: power counts whole).
   // kind: light | sockets | heavy (older builds have none: no "lighting only" pick)
   items: { id: string; purpose: string; power: number; steady?: number; peak?: number;
