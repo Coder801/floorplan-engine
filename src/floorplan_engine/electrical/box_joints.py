@@ -3,9 +3,8 @@ which, by colour. One calculation for the box card in the viewer (epd/box_card.b
 "wires") and the crimp sleeves of the estimate (estimate.quantities.quantities: a sleeve per
 joint of two wires and more), so the drawing and the estimate cannot drift apart.
 
-Core colours (the user's decision, 2026-11-28), in this order in a cable:
-- 2 cores — brown, blue; 3 — brown (L), blue (N), yellow-green (PE);
-- 4 — brown, black, grey, yellow-green; 5 — brown, black, grey, blue, yellow-green.
+Core colours (the user's decision, 2026-11-28) and which colour carries which role are
+box_cores.py.
 
 What each cable of a box carries (decision 2026-11-28):
 - the feed in, a feed on to the next box, a socket, an appliance output: L, N, PE straight
@@ -24,8 +23,8 @@ What each cable of a box carries (decision 2026-11-28):
   group cable is a single one with enough cores (four, five for a cross switch: then as before,
   brown, black, grey, blue in that order, PE yellow-green). No PE goes to such a switch (a
   mechanism with no metal needs none). A traveller pair takes a cable of its own (from the
-  last), the other wires two by two the first ones (core_list), in each cable brown first, then
-  blue marked brown; an unused core is spare:
+  last), the other wires two by two the first ones (box_cores.split_roles), in each cable
+  brown first, then blue marked brown; an unused core is spare:
   - two-key — brown L, blue key 1 / brown key 2, blue spare;
   - pass switch A — brown L, blue spare / brown T1, blue T2; pass switch B — brown the switched
     phase to the light, blue spare / brown T1, blue T2 (with cross switches: T1', T2');
@@ -58,11 +57,22 @@ number of cores gets no calculation (None).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
 
+from floorplan_engine.electrical.box_cores import (
+    TRAVELLER_ROLES,
+    BoxJoint,
+    BoxWarning,
+    BoxWires,
+    Core,
+    End,
+    Role,
+    RoleKey,
+    cores,
+    line_core_list,
+    line_cores,
+)
 from floorplan_engine.electrical.boxes import BOX_BRANCHES
 from floorplan_engine.electrical.switch_links import (
     chain_ok,
@@ -77,7 +87,6 @@ from floorplan_engine.electrical.wiring_model import (
     JunctionBox,
     Run,
     Wiring,
-    cable_parts,
 )
 from floorplan_engine.model.schema import (
     SWITCH_TYPES,
@@ -87,30 +96,6 @@ from floorplan_engine.model.schema import (
     PointType,
 )
 
-Color = Literal["brown", "blue", "yellow_green", "black", "grey"]
-Role = Literal["L", "N", "PE", "SW", "T1", "T2", "T1'", "T2'"]
-WarningCode = Literal[
-    "switched_elsewhere",
-    "unswitched",
-    "many_switches",
-    "no_light",
-    "spare_key",
-    "cross_needed",
-    "too_few_cores",
-]
-
-# Core colours by the number of cores (decision 2026-11-28)
-CORE_COLORS: dict[int, tuple[Color, ...]] = {
-    2: ("brown", "blue"),
-    3: ("brown", "blue", "yellow_green"),
-    4: ("brown", "black", "grey", "yellow_green"),
-    5: ("brown", "black", "grey", "blue", "yellow_green"),
-}
-# A phase wire after the brown one: black, grey, then blue marked with brown heat shrink
-NEXT_PHASE: tuple[Color, ...] = ("black", "grey", "blue")
-PHASE_COLORS = frozenset({"brown", "black", "grey"})
-PHASE_ROLES = frozenset({"L", "SW", "T1", "T2", "T1'", "T2'"})
-TRAVELLER_ROLES = frozenset({"T1", "T2", "T1'", "T2'"})
 ROLE_ORDER: dict[Role, int] = {
     "L": 0,
     "N": 1,
@@ -130,91 +115,6 @@ PAIR_MARK = "2x1.5"
 SWITCH_PAIR_MARK = CABLE_JOIN.join((PAIR_MARK, PAIR_MARK))
 
 
-@dataclass(frozen=True)
-class Core:
-    """One core of a cable in the box: its colour, what it carries (None — spare, isolated) and,
-    for a switched wire, the key; remark — the heat shrink colour when the core works not by its
-    own colour (a blue switched wire is marked brown)."""
-
-    color: Color
-    role: Role | None
-    key: int | None = None
-    remark: Color | None = None
-    cable: int = 0  # which cable of a line of several (cable_parts), from 0
-
-
-@dataclass(frozen=True)
-class End:
-    """A core end in the box: the run, the core colour and, in a line of several cables
-    (cable_parts), which cable from 0."""
-
-    run: str
-    color: Color
-    cable: int = 0
-
-
-@dataclass(frozen=True)
-class BoxJoint:
-    """One joint of two wires or more: L, N, PE, a switched wire SW of a switch key, or a
-    traveller T1 / T2 (from pass switch A) or T1' / T2' (on to pass switch B) of a pass switch
-    set (switch — its pass switch A; key — the traveller pair number in a set with two cross
-    switches or more, else None)."""
-
-    role: Role
-    ends: tuple[End, ...]
-    key: int | None = None
-    switch: str | None = None  # point id
-    assumed: bool = False  # the key → light link is an assumption
-
-
-@dataclass(frozen=True)
-class BoxWarning:
-    code: WarningCode
-    switch: str | None = None  # point id
-    point: str | None = None  # point id of a light or of the line short of cores
-    key: int | None = None
-
-
-@dataclass(frozen=True)
-class BoxWires:
-    """The cores of each cable of a box (the feed first, then the cables out), the joints in the
-    order L, N, PE, SW by switch point order and key, T1, T2, the spare cores and the
-    warnings."""
-
-    box: str
-    cores: tuple[tuple[str, tuple[Core, ...]], ...]  # run id → cores in colour order
-    joints: tuple[BoxJoint, ...]
-    spare: tuple[End, ...]
-    warnings: tuple[BoxWarning, ...] = ()
-
-    @property
-    def sleeves(self) -> int:
-        """Crimp sleeves: one per joint (each has two wires or more)."""
-        return len(self.joints)
-
-
-def cores(mark: str) -> int | None:
-    """Number of cores from a cable type: "3x1.5" → 3, "NYM 5х2,5" → 5; None if unreadable or
-    not in CORE_COLORS. A line of several cables (cable_parts) — None: see line_cores."""
-    if len(cable_parts(mark)) > 1:
-        return None
-    m = re.search(r"(\d+)\s*[xх×]\s*\d", mark)
-    n = int(m.group(1)) if m else 0
-    return n if n in CORE_COLORS else None
-
-
-def line_cores(mark: str) -> tuple[int, ...] | None:
-    """Cores of each cable of a line (cable_parts): "2x1.5+2x1.5" → (2, 2); None if any is
-    unreadable."""
-    out = tuple(cores(p) for p in cable_parts(mark))
-    return None if any(n is None for n in out) else tuple(n for n in out if n is not None)
-
-
-def needs_four_cores(p: ElectricalPoint) -> bool:
-    """A two-key switch or a pass switch: two switched wires or two travellers besides L."""
-    return p.type is PointType.PASS_SWITCH or (p.type is PointType.SWITCH and p.keys == 2)
-
-
 def box_switch_mark(p: ElectricalPoint, mark: str, assumed: bool) -> tuple[str, bool]:
     """Cable type of a line from a junction box to a point (decisions 2026-11-28, 2026-12-18): a
     two-key, a pass or a cross switch takes two 2-core cables (SWITCH_PAIR_MARK, an assumption:
@@ -223,7 +123,9 @@ def box_switch_mark(p: ElectricalPoint, mark: str, assumed: bool) -> tuple[str, 
     n = cores(mark) or 0
     if p.type is PointType.CROSS_SWITCH and n < FIVE_CORES:
         return SWITCH_PAIR_MARK, True
-    if needs_four_cores(p) and n < FOUR_CORES:
+    # a two-key switch or a pass switch: two switched wires or two travellers besides L
+    two_wires = p.type is PointType.PASS_SWITCH or (p.type is PointType.SWITCH and p.keys == 2)
+    if two_wires and n < FOUR_CORES:
         return SWITCH_PAIR_MARK, True
     return mark, assumed
 
@@ -278,6 +180,7 @@ def set_notes(
 
 
 Driver = tuple[str, int]  # (switch point id, key)
+JointKey = tuple[Role, str, int]  # role, switch point id ("" for L, N, PE), key
 
 
 @dataclass
@@ -304,7 +207,7 @@ class _Joints:
                 self.next_lamps.setdefault(r.source, []).append(r.target)
         self.links = {lk.switch: (lk.targets, lk.assumed) for lk in switch_links(self.elec)}
         switches = [p for p in self.elec.points if p.type in SWITCH_TYPES]
-        on = {s.id: list(self.links.get(s.id, ((), False))[0]) for s in switches}
+        on = {s.id: list(self.targets(s.id)) for s in switches}
         self.pairs, self.ok, self.need_cross = {}, {}, {}
         for g in pass_sets(switches, on):
             ids = tuple(s.id for s in traveller_order(g, lambda s: self.pos(s.id)))
@@ -316,6 +219,14 @@ class _Joints:
     def pos(self, pid: str) -> tuple[int, int]:
         n = len(self.index)
         return self.order.get(pid, n + 1), self.index.get(pid, n)
+
+    def set_of(self, switch: str) -> tuple[str, ...]:
+        """The pass switch set of a switch (A, …, B), or the switch alone."""
+        return self.pairs.get(switch, (switch,))
+
+    def targets(self, switch: str) -> tuple[str, ...]:
+        """The lights a switch turns on (switch_links)."""
+        return self.links.get(switch, ((), False))[0]
 
     def chain(self, head: str) -> set[str]:
         """A light and the lights its cable goes on to (a light set, box_units.lamp_runs)."""
@@ -412,39 +323,43 @@ class _Box:
             self.lamps |= j.chain(r.target)
         driven: dict[str, list[str]] = {}
         for r in lamp_runs:
-            head = r.target
-            found = j.controllers(head)
-            candidates: list[tuple[str, ...]] = []
-            for s in found:
-                ids = j.pairs.get(s, (s,))
-                if j.by_id[s].type in TRAVELLER_TYPES and len(ids) > 1:
-                    if ids not in candidates:
-                        candidates.append(ids)
-                else:
-                    candidates.append((s,))
-            if not candidates:
-                self.warn(BoxWarning("unswitched", point=head))
-                continue
-            if len(candidates) > 1:
-                self.warn(BoxWarning("many_switches", point=head))
-            for c in (c for c in candidates if j.need_cross.get(c[0], False)):
-                self.warn(BoxWarning("cross_needed", switch=c[0]))
-            usable = [c for c in candidates if self.usable(c)]
-            first = next((c for c in usable if set(c) <= here), None)
-            if first is None:  # the switched phase cannot reach the box
-                for s in (s for c in usable for s in c):
-                    self.warn(BoxWarning("switched_elsewhere", switch=s))
-                continue
-            # A pair: the switched phase comes from pass switch B; a switch: from itself
-            driven.setdefault(first[-1], []).append(r.id)
+            first = self.driver_set(r.target, here)
+            if first is not None:  # a pair: the switched phase from pass switch B; else itself
+                driven.setdefault(first[-1], []).append(r.id)
         for s, runs in driven.items():
             p = j.by_id[s]
             two = p.type is PointType.SWITCH and p.keys == 2
-            link_assumed = any(j.links.get(x, ((), False))[1] for x in j.pairs.get(s, (s,)))
+            link_assumed = any(j.links.get(x, ((), False))[1] for x in j.set_of(s))
             for k, rid in enumerate(runs):
                 key = 2 if two and k > 0 else 1
                 self.drivers[rid] = (s, key)
                 self.assumed[(s, key)] = link_assumed or two
+
+    def driver_set(self, head: str, here: set[str]) -> tuple[str, ...] | None:
+        """The switch (or the pass switch set) whose lines from this box drive the light cable to
+        head, with its warnings; None if none can."""
+        j = self.j
+        candidates: list[tuple[str, ...]] = []
+        for s in j.controllers(head):
+            ids = j.set_of(s)
+            if j.by_id[s].type in TRAVELLER_TYPES and len(ids) > 1:
+                if ids not in candidates:
+                    candidates.append(ids)
+            else:
+                candidates.append((s,))
+        if not candidates:
+            self.warn(BoxWarning("unswitched", point=head))
+            return None
+        if len(candidates) > 1:
+            self.warn(BoxWarning("many_switches", point=head))
+        for c in (c for c in candidates if j.need_cross.get(c[0], False)):
+            self.warn(BoxWarning("cross_needed", switch=c[0]))
+        usable = [c for c in candidates if self.usable(c)]
+        first = next((c for c in usable if set(c) <= here), None)
+        if first is None:  # the switched phase cannot reach the box
+            for s in (s for c in usable for s in c):
+                self.warn(BoxWarning("switched_elsewhere", switch=s))
+        return first
 
     def usable(self, ids: tuple[str, ...]) -> bool:
         """A switch on its own (not a lone cross one) or a set that wires (chain_ok)."""
@@ -458,31 +373,10 @@ class _Box:
         if any(j.switched(t) for t in j.next_lamps.get(s, ())):  # it feeds its lights itself
             self.core_list(r.id, r.mark, [("L", None), ("N", None)], s)
             return
-        ids = j.pairs.get(s, (s,))
-        roles: list[tuple[Role, int | None]]
+        ids = j.set_of(s)
+        roles: list[RoleKey]
         if p.type in TRAVELLER_TYPES and len(ids) > 1:
-            k = ids.index(s)
-
-            # The traveller pair between ids[n - 1] and ids[n]: T1 / T2 the first, T1' / T2' the
-            # rest; the pair number only in a set with two cross switches or more
-            def pair(n: int) -> list[tuple[Role, int | None]]:
-                key = n if len(ids) > 3 else None
-                return [("T1", key), ("T2", key)] if n == 1 else [("T1'", key), ("T2'", key)]
-
-            if not j.ok.get(s, False):
-                if j.need_cross.get(s, False):
-                    self.warn(BoxWarning("cross_needed", switch=ids[0]))
-                roles = [("L", None)]
-            elif ids[0] not in self.pass_local:
-                self.warn(BoxWarning("switched_elsewhere", switch=s))
-                roles = [("L", None)]
-            elif k == 0:  # A: the phase in, the travellers
-                roles = [("L", None), *pair(1)]
-            elif k == len(ids) - 1:  # B: the switched phase out, the travellers
-                roles = [("SW", 1), *pair(k)]
-                self.check_keys(p, 1)
-            else:  # a cross switch: the travellers in and out
-                roles = [*pair(k), *pair(k + 1)]
+            roles = self.set_roles(p, ids)
         elif p.type is PointType.CROSS_SWITCH:  # a lone cross switch: the model check's error
             roles = []
         else:  # a switch, or a pass switch with no partner working as a one-key one
@@ -491,6 +385,31 @@ class _Box:
             self.check_keys(p, keys)
         self.core_list(r.id, r.mark, roles, s)
 
+    def set_roles(self, p: ElectricalPoint, ids: tuple[str, ...]) -> list[RoleKey]:
+        """The wires of a switch of a pass switch set ids (A, …, B) and its warnings: the phase
+        alone when the set does not wire here."""
+        s, k = p.id, ids.index(p.id)
+
+        # The traveller pair between ids[n - 1] and ids[n]: T1 / T2 the first, T1' / T2' the
+        # rest; the pair number only in a set with two cross switches or more
+        def pair(n: int) -> list[RoleKey]:
+            key = n if len(ids) > 3 else None
+            return [("T1", key), ("T2", key)] if n == 1 else [("T1'", key), ("T2'", key)]
+
+        if not self.j.ok.get(s, False):
+            if self.j.need_cross.get(s, False):
+                self.warn(BoxWarning("cross_needed", switch=ids[0]))
+            return [("L", None)]
+        if ids[0] not in self.pass_local:
+            self.warn(BoxWarning("switched_elsewhere", switch=s))
+            return [("L", None)]
+        if k == 0:  # A: the phase in, the travellers
+            return [("L", None), *pair(1)]
+        if k == len(ids) - 1:  # B: the switched phase out, the travellers
+            self.check_keys(p, 1)
+            return [("SW", 1), *pair(k)]
+        return [*pair(k), *pair(k + 1)]  # a cross switch: the travellers in and out
+
     def check_keys(self, p: ElectricalPoint, keys: int) -> None:
         used = {k for s, k in self.drivers.values() if s == p.id}
         if used:
@@ -498,8 +417,7 @@ class _Box:
                 if k not in used:
                     self.warn(BoxWarning("spare_key", switch=p.id, key=k))
             return
-        ids = self.j.pairs.get(p.id, (p.id,))
-        targets = {t for x in ids for t in self.j.links.get(x, ((), False))[0]}
+        targets = {t for x in self.j.set_of(p.id) for t in self.j.targets(x)}
         if targets & self.lamps:
             return  # its lights here went to another switch: many_switches on the light
         if targets:
@@ -507,109 +425,21 @@ class _Box:
         else:
             self.warn(BoxWarning("no_light", switch=p.id))
 
-    def core_list(
-        self, rid: str, mark: str, roles: Sequence[tuple[Role, int | None]], point: str | None
-    ) -> None:
-        """The cores of a line: of one cable (cable_colors), or of several (2- and 3-core only on
-        site, decision 2026-12-18): each traveller pair (T1 with T2, T1' with T2' of one key) in a
-        cable of its own, from the last; the other roles two by two in the first ones; roles with
-        no cable left — too_few_cores."""
+    def core_list(self, rid: str, mark: str, roles: Sequence[RoleKey], point: str | None) -> None:
+        """The cores of a line (box_cores.line_core_list); roles with no core —
+        too_few_cores."""
         ns = line_cores(mark)
         assert ns is not None  # supported()
-        if len(ns) == 1:
-            self.cores[rid] = self.cable_colors(roles, ns[0], point, 0)
-            return
-        per: list[list[tuple[Role, int | None]]] = [[] for _ in ns]
-        pairs = list(dict.fromkeys((r.endswith("'"), k) for r, k in roles if r in TRAVELLER_ROLES))
-        rest = [rk for rk in roles if rk[0] not in TRAVELLER_ROLES]
-        short = False
-        slot = len(ns) - len(pairs)
-        for n, (tail, key) in enumerate(pairs):
-            if slot + n < 0:
-                short = True
-                continue
-            per[slot + n] += [rk for rk in roles if rk[0] in TRAVELLER_ROLES
-                              and (rk[0].endswith("'"), rk[1]) == (tail, key)]  # fmt: skip
-        for k, rk in enumerate(rest):
-            c = k // 2
-            if c >= max(slot, 0) or c >= len(ns):
-                short = True
-                continue
-            per[c].append(rk)
+        self.cores[rid], short = line_core_list(ns, roles)
         if short and point is not None:
             self.warn(BoxWarning("too_few_cores", point=point))
-        out: list[Core] = []
-        for c, (n, part) in enumerate(zip(ns, per, strict=True)):
-            out += self.cable_colors(part, n, point, c)
-        self.cores[rid] = out
-
-    def cable_colors(
-        self, roles: Sequence[tuple[Role, int | None]], n: int, point: str | None, cable: int
-    ) -> list[Core]:
-        """Colours of one cable to the roles (PE always to yellow-green when the cable has it): N
-        → blue, the first phase role → brown, the next → black, grey, blue (marked brown); the
-        rest spare. A 2-core cable to a switch has no PE (decision 2026-12-18: a switch with no
-        metal needs none)."""
-        free = list(CORE_COLORS[n])
-        got: dict[Color, Core] = {}
-
-        def take(color: Color, role: Role, key: int | None) -> None:
-            free.remove(color)
-            remark: Color | None = None
-            if role in PHASE_ROLES and color not in PHASE_COLORS:
-                remark = "brown"
-            got[color] = Core(color, role, key, remark, cable)
-
-        if "yellow_green" in free:
-            take("yellow_green", "PE", None)
-        short = False
-        for role, key in [rk for rk in roles if rk[0] == "N"]:
-            if "blue" in free:
-                take("blue", role, key)
-            else:
-                short = True
-        phase = [rk for rk in roles if rk[0] in PHASE_ROLES]
-        for k, (role, key) in enumerate(phase):
-            options: tuple[Color, ...] = ("brown",) if k == 0 else NEXT_PHASE
-            color = next((c for c in options if c in free), None)
-            if color is None:
-                short = True
-                continue
-            take(color, role, key)
-        if short and point is not None:
-            self.warn(BoxWarning("too_few_cores", point=point))
-        return [got.get(c, Core(c, None, cable=cable)) for c in CORE_COLORS[n]]
 
     def joints(self) -> BoxWires:
         """Ends grouped into joints; a group of one end goes to spare."""
         j = self.j
-        groups: dict[tuple[Role, str, int], list[End]] = {}
-        spare: list[End] = []
-        lamp_runs = set(self.drivers)
-        for rid, cs in self.cores.items():
-            run_target = next((r.target for r in self.outs if r.id == rid), "")
-            for c in cs:
-                end = End(rid, c.color, c.cable)
-                if c.role is None:
-                    spare.append(end)
-                elif c.role in ("L", "N", "PE"):
-                    groups.setdefault((c.role, "", 0), []).append(end)
-                elif c.role == "SW":
-                    if rid in lamp_runs:
-                        s, key = self.drivers[rid]
-                    elif run_target in j.by_id and j.by_id[run_target].type in SWITCH_TYPES:
-                        # the switch end first, then its lights
-                        groups.setdefault(("SW", run_target, c.key or 1), []).insert(0, end)
-                        continue
-                    else:  # a light no switch here drives
-                        spare.append(end)
-                        continue
-                    groups.setdefault(("SW", s, key), []).append(end)
-                else:  # T1 / T2 / T1' / T2': by the set's switch A and the pair
-                    a = j.pairs[run_target][0]
-                    groups.setdefault((c.role, a, c.key or 0), []).append(end)
+        groups, spare = self.end_groups()
 
-        def order(kv: tuple[tuple[Role, str, int], list[End]]) -> tuple[int, ...]:
+        def order(kv: tuple[JointKey, list[End]]) -> tuple[int, ...]:
             """L, N, PE, SW by switch and key, then the travellers by set, pair and role."""
             role, s, key = kv[0]
             rank = ROLE_ORDER["T1"] if role in TRAVELLER_ROLES else ROLE_ORDER[role]
@@ -637,3 +467,33 @@ class _Box:
             tuple(spare),
             tuple(self.warnings),
         )
+
+    def end_groups(self) -> tuple[dict[JointKey, list[End]], list[End]]:
+        """Core ends by what they join (role, switch, key), and the spare ends: a core with no
+        role, a switched wire of a light no switch here drives."""
+        j = self.j
+        groups: dict[JointKey, list[End]] = {}
+        spare: list[End] = []
+        for rid, cs in self.cores.items():
+            run_target = next((r.target for r in self.outs if r.id == rid), "")
+            for c in cs:
+                end = End(rid, c.color, c.cable)
+                if c.role is None:
+                    spare.append(end)
+                elif c.role in ("L", "N", "PE"):
+                    groups.setdefault((c.role, "", 0), []).append(end)
+                elif c.role == "SW":
+                    if rid in self.drivers:
+                        s, key = self.drivers[rid]
+                    elif run_target in j.by_id and j.by_id[run_target].type in SWITCH_TYPES:
+                        # the switch end first, then its lights
+                        groups.setdefault(("SW", run_target, c.key or 1), []).insert(0, end)
+                        continue
+                    else:  # a light no switch here drives
+                        spare.append(end)
+                        continue
+                    groups.setdefault(("SW", s, key), []).append(end)
+                else:  # T1 / T2 / T1' / T2': by the set's switch A and the pair
+                    a = j.pairs[run_target][0]
+                    groups.setdefault((c.role, a, c.key or 0), []).append(end)
+        return groups, spare

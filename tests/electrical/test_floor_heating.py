@@ -18,7 +18,7 @@ from floorplan_engine.electrical.floor_heating import (
 from floorplan_engine.electrical.floor_heating import _layout as fh_layout
 from floorplan_engine.electrical.heating_layout import Straight
 from floorplan_engine.electrical.heating_leads import SENSOR_DEPTH
-from floorplan_engine.electrical.loads import point_load
+from floorplan_engine.electrical.point_loads import point_load
 from floorplan_engine.model.furniture import Furniture, solid_spots
 from floorplan_engine.model.geometry import Contour, trace_contour
 from floorplan_engine.model.heating_catalog import GENERIC

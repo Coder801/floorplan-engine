@@ -26,7 +26,7 @@ from floorplan_engine.drawing.schedules import (
     points_table,
 )
 from floorplan_engine.drawing.tables import Guess, Mark, Table
-from floorplan_engine.drawing.wiring import wiring_notes
+from floorplan_engine.drawing.wiring_tables import wiring_notes
 from floorplan_engine.electrical.colors import group_colors
 from floorplan_engine.electrical.estimate import build_estimate
 from floorplan_engine.electrical.estimate.texts import text as estimate_text

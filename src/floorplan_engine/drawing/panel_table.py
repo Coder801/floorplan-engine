@@ -9,10 +9,10 @@ from floorplan_engine.drawing.panel import text
 from floorplan_engine.drawing.panel_device import ASSUMED, clip
 from floorplan_engine.drawing.tables import Column, Mark, Table, name_width
 from floorplan_engine.electrical.led_supply import LedLine
-from floorplan_engine.electrical.loads import current
 from floorplan_engine.electrical.panel import BoardPanel, Device, color_of, device_name, rcd_purpose
 from floorplan_engine.electrical.panel_text import DEVICE_LEGEND, amps, kw
 from floorplan_engine.electrical.panel_text import text as panel_text
+from floorplan_engine.electrical.ratings import current
 from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.model.texts import Language
 

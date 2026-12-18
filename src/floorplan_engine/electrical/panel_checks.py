@@ -6,11 +6,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from floorplan_engine.electrical.loads import CABLE_LIMITS, PanelGroup, current, rating_for
+from floorplan_engine.electrical.loads import PanelGroup
 from floorplan_engine.electrical.master import CONTACTOR_A
 from floorplan_engine.electrical.panel_parts import BoardPanel, Warning, both
 from floorplan_engine.electrical.panel_text import amps, kw
 from floorplan_engine.electrical.phases import PHASES, UNBALANCE, phase_loads, unbalance
+from floorplan_engine.electrical.ratings import CABLE_LIMITS, current, rating_for
 from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.model.schema import Electrical
 

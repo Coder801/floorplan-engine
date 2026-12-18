@@ -69,13 +69,8 @@ from floorplan_engine.drawing.schedules import (
 from floorplan_engine.drawing.symbols import define_blocks
 from floorplan_engine.drawing.tables import Table, draw_table, room_schedule
 from floorplan_engine.drawing.wire_style import SYMBOL_GREY, WireLook, run_looks
-from floorplan_engine.drawing.wiring import (
-    cable_layer,
-    draw_wiring,
-    lay_out,
-    route_areas,
-    wiring_notes,
-)
+from floorplan_engine.drawing.wiring import cable_layer, draw_wiring, lay_out, route_areas
+from floorplan_engine.drawing.wiring_tables import wiring_notes
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
 from floorplan_engine.electrical.ceilings import ceiling_views
 from floorplan_engine.electrical.colors import group_colors, group_families

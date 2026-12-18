@@ -12,7 +12,7 @@ removable non-combustible mass that lets the wiring be replaced.
   holds — the next pass. Power and low-voltage are in different holes already (chases.wall_holes)
   and never share a sleeve;
 - a power cable takes its flat size (mounting_conduits.cable_area). One with a cross-section the
-  studio sizes do not have (mounting_conduits.FLAT_CABLE: 3×10, 5×16 — loads.cable_for goes up to
+  studio sizes do not have (mounting_conduits.FLAT_CABLE: 3×10, 5×16 — ratings.cable_for goes up to
   16 mm²) goes alone, in the sleeve of its conduit (mounting_conduits.conduit_diameter; no such
   sleeve — the largest),
   marked Sleeve.by_section for the estimate note; one without a cross-section — a Ø20 alone;

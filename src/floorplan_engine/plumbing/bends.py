@@ -24,11 +24,6 @@ TEE = (100.0, 50.0, 25.0)  # mm: how far the branch leaves the pipe with an angl
 COS45 = math.cos(math.pi / 4)
 
 
-def _unit(v: Vec) -> Vec:
-    n = v.length()
-    return v * (1 / n)
-
-
 def _rotate(v: Vec, angle: float) -> Vec:
     c, s = math.cos(angle), math.sin(angle)
     return Vec(v.x * c - v.y * s, v.x * s + v.y * c)
@@ -91,7 +86,7 @@ def chamfer(path: Sequence[Vec], size: float = CHAMFER) -> list[Vec]:
         if k <= 1 or k >= 4:
             out.append(p)
             continue
-        u, v = _unit(u_raw), _unit(v_raw)
+        u, v = u_raw.unit(), v_raw.unit()
         sign = 1.0 if u.cross(v) > 0 else -1.0
         dirs = [_rotate(u, sign * math.pi / 4 * (j + 1)) for j in range(k - 1)]
         total = Vec(sum(d.x for d in dirs), sum(d.y for d in dirs))
@@ -128,7 +123,7 @@ def point_at(path: Sequence[Vec], along: float) -> tuple[Vec, Vec, float]:
             return a + d * (along - acc), d, acc
         acc += n
     a, b = path[-2], path[-1]
-    return b, _unit(b - a), acc - (b - a).length()
+    return b, (b - a).unit(), acc - (b - a).length()
 
 
 def tee45(path: Sequence[Vec], parent: Sequence[Vec], along: float) -> tuple[list[Vec], float]:
@@ -141,7 +136,7 @@ def tee45(path: Sequence[Vec], parent: Sequence[Vec], along: float) -> tuple[lis
         return pts, along
     _, d_parent, seg_start = point_at(parent, along)
     flow = d_parent * -1.0  # the pipe flows towards the riser, i.e. towards its start
-    n = _unit(pts[1] - pts[0])
+    n = (pts[1] - pts[0]).unit()
     cos_phi, sin_phi = n.dot(flow), abs(n.cross(flow))
     if -cos_phi >= COS45 - 1e-6 or sin_phi < 1e-3:
         return pts, along  # already at 45° with the flow or along the pipe

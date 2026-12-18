@@ -242,3 +242,9 @@ def test_wall_segment_normals_and_point_at() -> None:
     assert seg.inward == Vec(1, 0)
     assert seg.point_at(500) == Vec(0, 500)
     assert math.isclose(seg.angle_deg, 90)
+
+
+def test_unit_vector() -> None:
+    u = Vec(3, 4).unit()
+    assert u.as_tuple() == pytest.approx((0.6, 0.8))
+    assert math.isclose(Vec(0, -250).unit().length(), 1)
