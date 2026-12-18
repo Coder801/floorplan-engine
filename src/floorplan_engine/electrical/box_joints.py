@@ -318,7 +318,7 @@ class _Joints:
         return self.order.get(pid, n + 1), self.index.get(pid, n)
 
     def chain(self, head: str) -> set[str]:
-        """A light and the lights its cable goes on to (a light set, wiring_links._lamp_runs)."""
+        """A light and the lights its cable goes on to (a light set, box_units.lamp_runs)."""
         out, todo = set(), [head]
         while todo:
             p = todo.pop()
