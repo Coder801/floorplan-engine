@@ -1,0 +1,160 @@
+"""The elevations sheets at the end of the set (decision 2026-11-18): "Electrical elevations" (each
+room's ceiling with its lines and fixings before its walls, the installer notes) and "Plumbing
+elevations", each with only its own walls and items, page by page.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+
+from floorplan_engine.drawing.ceilings import ceiling_panel, fixing_bands
+from floorplan_engine.drawing.elevations import ElevationPanel, elevation_panel
+from floorplan_engine.drawing.mounting import bends_table, fixings_table, lane_turns
+from floorplan_engine.drawing.wire_style import WireLook, run_looks
+from floorplan_engine.drawing.wiring import cable_layer, lay_out
+from floorplan_engine.electrical.ceilings import ceiling_views
+from floorplan_engine.electrical.colors import group_families
+from floorplan_engine.electrical.elevation_views import (
+    WallElevation,
+    WaterMap,
+    electrical_walls,
+    plumbing_walls,
+)
+from floorplan_engine.electrical.elevations import wall_elevations
+from floorplan_engine.electrical.mounting import mounting_notes
+from floorplan_engine.electrical.mounting import text as mounting_text
+from floorplan_engine.electrical.mounting_norms import PRACTICE
+from floorplan_engine.electrical.panel import line_classes
+from floorplan_engine.electrical.wiring_model import Wiring
+from floorplan_engine.model.geometry import Contour
+from floorplan_engine.model.scale import sheet_scale
+from floorplan_engine.model.schema import Electrical, Plan
+from floorplan_engine.model.texts import Language, tr
+from floorplan_engine.sheets.layout import Panel, SheetSpec, stacked, table_panel
+from floorplan_engine.sheets.stage_panels import ELEV_NOTES_W, notes_panel
+
+
+def elevations_specs(
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical,
+    wiring: Wiring | None,
+    water: WaterMap | None = None,
+) -> list[SheetSpec]:
+    """The elevations sheets by section (decision 2026-11-18): "Electrical elevations" and
+    "Plumbing elevations", each with only its own walls and items. No walls, no sheets."""
+    walls = wall_elevations(plan, contours, elec, wiring, water=water)
+    out = [electrical_elevations_spec(plan, contours, elec, wiring, electrical_walls(walls))]
+    out.append(plumbing_elevations_spec(plan, plumbing_walls(walls)))
+    return [spec for spec in out if spec is not None]
+
+
+def electrical_elevations_spec(
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical,
+    wiring: Wiring | None,
+    walls: Sequence[WallElevation],
+) -> SheetSpec | None:
+    """The "Electrical elevations" sheets: wall after wall at the set's scale, page by page, each
+    room's ceiling before its walls (decision 2026-11-12: lines, fixings, boxes from above);
+    first an explanation of how to read them, and with wiring the installer notes, the fixings by
+    the drawing and the bend radii. No walls with electrical items and no ceilings, no sheets.
+    The cable lines look as on the wiring sheet (wire_style.run_looks, wiring.cable_layer)."""
+    looks: dict[str, WireLook] = {}
+    layers: dict[str, str] = {}
+    ceilings: dict[str, list[Panel]] = {}
+    if wiring is not None:
+        looks = run_looks(wiring.runs, group_families(elec))
+        classes = line_classes(plan, elec)
+        layers = {r.id: cable_layer(r, classes) for r in wiring.runs}
+        ceilings = _ceiling_blocks(plan, contours, elec, wiring, looks, layers)
+    if not walls and not ceilings:
+        return None
+    lang = plan.language
+    notes: list[Panel] = [notes_panel([tr("elev_notes", lang)], width=ELEV_NOTES_W)]
+    if wiring is not None:
+        notes += _mounting_panels(wiring, elec, lang)
+    return _elevations_spec(
+        plan, walls, notes, ceilings, "tab_elevations", "elevations_image", looks, layers
+    )
+
+
+def plumbing_elevations_spec(plan: Plan, walls: Sequence[WallElevation]) -> SheetSpec | None:
+    """The "Plumbing elevations" sheets: the walls with water outlets and drains, how to read
+    them first. No such walls, no sheets."""
+    if not walls:
+        return None
+    notes = [notes_panel([tr("elev_notes_plumbing", plan.language)], width=ELEV_NOTES_W)]
+    return _elevations_spec(
+        plan, walls, notes, {}, "tab_plumbing_elevations", "plumbing_elevations_image"
+    )
+
+
+def _elevations_spec(
+    plan: Plan,
+    walls: Sequence[WallElevation],
+    notes: Sequence[Panel],
+    ceilings: Mapping[str, list[Panel]],
+    tab: str,
+    image: str,
+    looks: Mapping[str, WireLook] | None = None,
+    cable_layers: Mapping[str, str] | None = None,
+) -> SheetSpec:
+    """Elevations sheets: the notes, then room by room its ceilings and walls, page by page;
+    looks and cable_layers: the cable lines as on the wiring sheet (wire_style.run_looks,
+    wiring.cable_layer)."""
+    scale = sheet_scale()
+    blocks: list[Panel] = []
+    for room in plan.rooms:
+        blocks += ceilings.get(room.id, [])
+        blocks += [
+            _panel(elevation_panel(e, scale, plan.language, looks, cable_layers))
+            for e in walls
+            if e.room == room.id
+        ]
+    nothing: Callable[[float, float], Panel | None] = lambda w, h: None  # noqa: E731
+    return SheetSpec(tab, image, (), body=nothing, wide=True, spill=(*notes, *blocks), paged=True)
+
+
+def _panel(block: ElevationPanel) -> Panel:
+    return Panel(block.width, block.height, block.draw)
+
+
+def _ceiling_blocks(
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical,
+    wiring: Wiring,
+    looks: Mapping[str, WireLook],
+    cable_layers: Mapping[str, str],
+) -> dict[str, list[Panel]]:
+    """Ceiling views by room (a floor route plane after the ceiling) at the set's scale."""
+    lang = plan.language
+    conduit = elec.conduit_level
+    paths, plane_bundles = lay_out(wiring)
+    turns = lane_turns(wiring, paths, conduit)
+    spots = fixing_bands(wiring, plane_bundles, conduit)
+    out: dict[str, list[Panel]] = {}
+    for view in ceiling_views(plan, contours, elec, wiring):
+        block = ceiling_panel(
+            view, wiring, paths, turns, cable_layers, looks, spots, sheet_scale(), lang
+        )
+        out.setdefault(view.room, []).append(_panel(block))
+    return out
+
+
+def _mounting_panels(wiring: Wiring, elec: Electrical, lang: Language) -> list[Panel]:
+    """Installer notes for this project's variant, the fixings by the drawing and the bend radii
+    (for print; the viewer shows them in the side panel, epd/side.mounting_side_tables)."""
+    conduit = elec.conduit_level
+    title = mounting_text("title", lang)
+    out = [notes_panel([title, *mounting_notes(elec, lang)], width=ELEV_NOTES_W)]
+    table = fixings_table(wiring, conduit, lang)
+    if table is not None:
+        reserve = mounting_text("reserve", lang, pct=round(PRACTICE.reserve * 100))
+        out.append(stacked(table_panel(table), notes_panel([reserve], width=table.width)))
+    bends = bends_table(wiring, lang)
+    if bends is not None:
+        out.append(table_panel(bends))
+    return out

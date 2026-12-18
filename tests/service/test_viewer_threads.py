@@ -18,7 +18,7 @@ from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import COOKIE, Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
-from floorplan_engine.service.api.viewer_threads import waiting_for
+from floorplan_engine.service.api.viewer_thread_view import waiting_for
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import access_codes
 from floorplan_engine.service.db import repositories as repo
