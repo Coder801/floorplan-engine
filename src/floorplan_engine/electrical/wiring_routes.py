@@ -36,6 +36,11 @@
 - manual edits (wiring.yaml, from the viewer, manual_runs): a line with a manual route follows
   it, its ends snapped to the source and target nodes at right angles. An edit whose id now
   means another line is not applied (edit_notes);
+- along the room axes (path "axes", decision 2026-12-18, axes.py): a line on the ceiling without
+  a ceiling point at either end, and not internet or TV, keeps to the axes of the rooms with them
+  (Context.lane_rooms: not of the panel's room for a line out of it), its pieces are put onto the
+  axis lines (_on_lanes), and every cable of a box beside a box line leaves it through one lead
+  towards the line (_axis_leads, _axis_side);
 - a drop never crosses an opening (detours.py, Context.drop): to a point under a window the
   cable goes down beside the window and turns at 90° along the wall to the point; the route on
   the ceiling ends at the drop, the turn is part of the rise (_turn).
@@ -43,7 +48,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from shapely.geometry import LineString, Point, Polygon
@@ -51,6 +56,7 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import Anchor
+from floorplan_engine.electrical.axes import BOX_ROWS, snap_path
 from floorplan_engine.electrical.boxes import anchor_end
 from floorplan_engine.electrical.detours import turn_mm
 from floorplan_engine.electrical.route_bands import Crossing, crossings, room_area
@@ -222,7 +228,39 @@ def route_runs(
         _retie(ctx, laid, placed, found, fixtures)
     runs = [found[k][0] for k, _ in todo]
     ways = [found[k][1] for k, _ in todo]  # each run's router and target, for _one_side
-    return _one_side(boxes, runs, ways, _walls_of(ctx)) if beside is None else runs
+    if beside is None:
+        runs = _one_side(boxes, runs, ways, _walls_of(ctx), _axis_leads(ctx, boxes))
+    return _on_lanes(ctx, runs)
+
+
+def _on_lanes(ctx: Context, runs: Sequence[Run]) -> list[Run]:
+    """The lines along the room axes with their pieces put onto the lane lines (axes.snap_path):
+    one line, one bundle, whichever grid a search ran on."""
+    if not ctx.axes:
+        return list(runs)
+    out: list[Run] = []
+    for r in runs:
+        if not ctx.laned(r.route, r.source, r.target, _comms(r.circuit, r.led)):
+            out.append(r)
+            continue
+        path = snap_path(r.path, ctx.axes)
+        out.append(r if path == r.path else replace(r, path=path, plan_mm=length(path)))
+    return out
+
+
+def _axis_leads(ctx: Context, boxes: Sequence[JunctionBox]) -> dict[str, Vec]:
+    """Leads of the boxes beside a box line (path "axes", decision 2026-12-18, axes.py): from
+    the box square to the line, where all its cables leave it; a box farther from the line (a
+    wet room's box by its door) has none."""
+    out: dict[str, Vec] = {}
+    for b in boxes:
+        ax = ctx.axes_at(b.room, b.anchor.node)
+        if ax is None or not b.on_ceiling or b.route != "ceiling" or b.serves:
+            continue
+        lead = ax.lead(b.anchor.node)
+        if 0 < (lead - b.anchor.node).length() <= max(BOX_ROWS) * STEP + 1e-6:
+            out[b.id] = lead
+    return out
 
 
 def _walls_of(ctx: Context) -> dict[str, tuple[str, str]]:
@@ -355,8 +393,11 @@ class _LineRouters:
     box_anchors: dict[str, Anchor] = field(init=False)
     box_rooms: dict[str, str] = field(init=False)
     beside_paths: dict[Route, list[tuple[Vec, ...]]] = field(init=False)
-    plain: dict[tuple[str, Route, bool], Router] = field(default_factory=dict)  # no holes
-    opened: dict[tuple[str, Route, bool, Circuit, int], Router] = field(default_factory=dict)
+    # No holes, by source, plane, wide and the rooms whose axes it keeps to (Context.lane_rooms)
+    plain: dict[tuple[str, Route, bool, frozenset[str]], Router] = field(default_factory=dict)
+    opened: dict[tuple[str, Route, bool, frozenset[str], Circuit, int], Router] = field(
+        default_factory=dict
+    )
     holes: dict[tuple[Route, Circuit], list[tuple[Crossing, str]]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -389,26 +430,30 @@ class _LineRouters:
         spot = self.drops.get((src, self.routes[src]))
         return spot[0] if spot is not None else self.ctx.anchors[src]
 
-    def router_of(self, src: str, plane: Route, wide: bool) -> Router:
+    def router_of(
+        self, src: str, plane: Route, wide: bool, laned: frozenset[str] = frozenset()
+    ) -> Router:
         """Router of the source on the plane without ready holes: the panel and the cabinet
         through the whole flat; a box or a chain point inside its room, or through the whole flat
         via the openings for a branch to a switch behind a door and a light chain into the next
-        room (wide); in the apart stage, kept off the power routes of the plane."""
-        key = (src, plane, wide)
+        room (wide); laned: along the axes of these rooms (Context.lane_rooms); in the apart
+        stage, kept off the power routes of the plane."""
+        key = (src, plane, wide, laned)
         if key in self.plain:
             return self.plain[key]
         ctx, box_anchors = self.ctx, self.box_anchors
+        lanes = ctx.lanes_in(plane, laned)
         if src in ("board", "media"):
-            router = ctx.from_source(src, plane)
+            router = ctx.from_source(src, plane, laned)
         elif wide:
             end = anchor_end(box_anchors.get(src) or self.source_anchor(src))
-            router = ctx.flat_router(end, plane)
+            router = ctx.flat_router(end, plane, rooms=laned)
         elif src in box_anchors:
             router = Router(room_area(ctx.geoms[self.box_rooms[src]]), anchor_end(box_anchors[src]),
-                            ctx.any_angle)  # fmt: skip
+                            ctx.any_angle, lanes=lanes)  # fmt: skip
         else:  # a daisy chain
             area = room_area(ctx.geoms[ctx.rooms[src]])
-            router = Router(area, anchor_end(self.source_anchor(src)), ctx.any_angle)
+            router = Router(area, anchor_end(self.source_anchor(src)), ctx.any_angle, lanes=lanes)
         if self.beside is not None:
             # No APART within PANEL_FREE of the panel
             router = router.apart_from(self.beside_paths[plane], ctx.board_end.node)
@@ -423,12 +468,15 @@ class _LineRouters:
         """The line's router with the holes made so far on its plane and circuit; searched again
         only when they changed since the last line of this source."""
         wide = ln.source not in ("board", "media") and ln.cross
+        comms = _comms(ln.circuit, ln.led)
+        laned = self.ctx.lane_rooms(ln.route, ln.source, ln.target, self.box_rooms, comms)
         made = self.holes.setdefault((ln.route, _lay(ln)), [])
-        key = (ln.source, ln.route, wide, _lay(ln), len(made))
+        key = (ln.source, ln.route, wide, laned, _lay(ln), len(made))
         router = self.opened.get(key)
         if router is None:
             own = [c for c, src in made if src == ln.source]
-            router = self.router_of(ln.source, ln.route, wide).with_holes([c for c, _ in made], own)
+            plain = self.router_of(ln.source, ln.route, wide, laned)
+            router = plain.with_holes([c for c, _ in made], own)
             self.opened[key] = router
         return router
 
@@ -447,6 +495,7 @@ def _one_side(
     runs: Sequence[Run],
     ways: Sequence[tuple[Router, End, Ties | None] | None],
     walls: dict[str, tuple[str, str]],
+    axis_leads: Mapping[str, Vec] | None = None,
 ) -> list[Run]:
     """A box on the ceiling (floor) with 2 to ONE_SIDE_MAX cables takes them all from one side
     (decision 2026-11-18): the cables run together, straight, BOX_LEAD_MM out of that side and
@@ -456,7 +505,9 @@ def _one_side(
     inside the room and no cable turning back over the box (_via_lead). A cable between two boxes
     of 2 to ONE_SIDE_MAX cables goes through both leads. A wall box needs none of it: its cables
     all come down from the top. Out of the lead the cables to one wall run as one line (_share).
-    ways are each run's router, target end and choice among equal routes."""
+    ways are each run's router, target end and choice among equal routes. A box beside a box line
+    (axis_leads, path "axes", decision 2026-12-18) takes every cable, whatever their number,
+    from the side facing the line through its lead there (_axis_side)."""
     out = list(runs)
     nodes = {b.id: b.anchor.node for b in boxes}
     leads: dict[str, Vec] = {}  # boxes whose every cable takes the side: the lead in front of it
@@ -464,6 +515,11 @@ def _one_side(
         if not b.on_ceiling:
             continue
         mine = [k for k, r in enumerate(out) if b.id in (r.source, r.target)]
+        lead = (axis_leads or {}).get(b.id)
+        if lead is not None:
+            leads[b.id] = lead
+            _axis_side(mine, out, ways, nodes, leads)
+            continue
         whole = 2 <= len(mine) <= ONE_SIDE_MAX
         bundles = [mine] if whole else _wall_bundles(b, mine, out, ways, walls)
         for ks in bundles:
@@ -489,6 +545,27 @@ def _one_side(
                         best[3][k].path()
                 out[k] = replace(out[k], path=path, plan_mm=length(path))
     return out
+
+
+def _axis_side(
+    mine: Sequence[int],
+    out: list[Run],
+    ways: Sequence[tuple[Router, End, Ties | None] | None],
+    nodes: dict[str, Vec],
+    leads: dict[str, Vec],
+) -> None:
+    """Every cable of a box beside the box line through its lead to the line (decision
+    2026-12-18): one bundle leaves the box on the side facing the line and parts there along
+    it; a cable that cannot go so (it would turn back over the box) keeps its route."""
+    for k in mine:
+        if ways[k] is None:
+            continue
+        vias = _vias([k], out, ways, nodes, leads)
+        if vias is None:
+            continue
+        with trace.scope(line=out[k].id, group=out[k].group, stage="one_side"):
+            path = vias[k].path()
+        out[k] = replace(out[k], path=path, plan_mm=length(path))
 
 
 def _wall_bundles(

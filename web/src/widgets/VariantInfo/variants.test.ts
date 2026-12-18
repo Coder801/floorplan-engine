@@ -48,7 +48,7 @@ describe("варианты проводки", () => {
 
   it("сводка точного набора; чего нет — не подставляем похожее", () => {
     const v: Variants = { active: "standard-ceiling-boxes", default: "standard-ceiling-boxes", items: [item("standard", "ceiling", 100)] };
-    const base = { mode: "standard", route: "ceiling", distribution: "boxes", path: "right", conduit: "none", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate" } as const;
+    const base = { mode: "standard", route: "ceiling", distribution: "boxes", path: "axes", conduit: "none", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate" } as const;
     expect(findChoice(v, base)?.total).toBe(100);
     expect(findChoice(v, { ...base, path: "shortest" })).toBeUndefined();
     expect(findChoice(v, { ...base, distribution: "loop" })).toBeUndefined();
@@ -56,14 +56,17 @@ describe("варианты проводки", () => {
     expect(findChoice(v, { ...base, conduit: "walls" })).toBeUndefined();
     expect(findChoice(v, { ...base, led_supply: "board" })).toBeUndefined();
     expect(findChoice(v, { ...base, light_wiring: "chain" })).toBeUndefined();
+    expect(findChoice(v, { ...base, path: "right" })).toBeUndefined();  // not computed: no such summary
     expect(findChoice(v, { ...base, loop_conduit: "shared" })).toBeUndefined();  // an older build: separate  // an older build: boxes  // an older build: at the strip
   });
 
   it("опции старой сборки — по режиму", () => {
     expect(optionsOf(undefined, "economy")).toEqual({ path: "shortest", conduit: "none", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate" });
-    expect(optionsOf(undefined, "proper")).toEqual({ path: "right", conduit: "ceiling", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate" });
+    expect(optionsOf(undefined, "proper")).toEqual({ path: "axes", conduit: "ceiling", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate" });
     expect(optionsOf({ ...item("standard", "ceiling", 1), conduit: true }, "standard").conduit).toBe("ceiling");  // an older build
     expect(optionsOf({ ...item("standard", "ceiling", 1), conduit: "walls" }, "standard").conduit).toBe("walls");
+    expect(optionsOf({ ...item("economy", "ceiling", 1), path: "axes" }, "economy").path).toBe("axes");  // own path over the mode
+    expect(optionsOf({ ...item("standard", "ceiling", 1), path: "right" }, "standard").path).toBe("right");
   });
 
   it("шлейф в гофре спрашиваем, только если спуски шлейфа в гофре", () => {

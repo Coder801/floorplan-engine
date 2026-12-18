@@ -113,6 +113,7 @@ def test_cable_to_other_room_goes_through_door() -> None:
             ],
             # Panel facing the door: the way through it is not a detour
             "board": {"room": "a", "wall": "w1", "offset": 1500, "height": 1700},
+            "path": "right",  # the rules of path "right" (axes by default since 2026-12-18)
         }
     )
     w = wiring_of(plan, elec)

@@ -73,6 +73,11 @@ the rule is a cost, not a ban. Within PANEL_FREE of the panel (decision
 the short way, beside power or across it at any spot. Only for routes at right angles: at any
 angle there is no "the same way".
 
+Room axes (path "axes", decision 2026-12-18, axes.py, Router lanes): in a room with axes a ceiling
+cell off them costs OFF_LANE_COST more, so the route keeps to the box line and the axes even when
+longer and leaves them only where they do not reach; there is always a route. The jog at the drop
+is not slid then: the pieces are put onto the axis lines afterwards (axes.snap_path).
+
 The bands are in route_bands.py, the grid, its searches and the path helpers in route_grid.py, the
 search inputs, the band and hole costs and the memo of searches in route_search.py; here the
 router and its debug trace.
@@ -98,7 +103,7 @@ from floorplan_engine.electrical.route_grid import (
     simplify,
     slide_jog,
 )
-from floorplan_engine.electrical.route_search import End, SearchInputs, search
+from floorplan_engine.electrical.route_search import End, Lanes, SearchInputs, search
 from floorplan_engine.model.geometry import Vec
 
 # Re-exported: drawing/ and epd/ import them from here
@@ -129,7 +134,9 @@ class Router:
     made by lines of the same source, cheaper by the tie-break (HOLE_CELL_COST). beside are the
     routes of power cables a low-voltage route keeps APART from (apart_cells), except within
     PANEL_FREE of calm (the panel); at any angle they are not looked at. weight is the cost of a
-    millimetre of route (1; more for a 12 V LED line, weighted)."""
+    millimetre of route (1; more for a 12 V LED line, weighted). lanes are the room axes of the
+    ceiling (path "axes", decision 2026-12-18, axes.py): a cell of such a room off them costs
+    OFF_LANE_COST more; only at right angles."""
 
     def __init__(
         self,
@@ -143,9 +150,11 @@ class Router:
         holes: Sequence[Crossing] = (),
         own: Sequence[Crossing] = (),
         weight: float = 1.0,
+        lanes: Lanes | None = None,
     ) -> None:
         self.area = area
         self.weight = weight
+        self.lanes = None if any_angle else lanes
         self.walls = tuple(walls)
         self.passes = tuple(passes)
         self.holes = tuple(holes)
@@ -165,6 +174,7 @@ class Router:
             self.holes,
             self.own,
             weight,
+            self.lanes,
         )
         self.grid, self.start, self.prev, self.dist = search(inputs)
 
@@ -190,6 +200,7 @@ class Router:
             self.holes,
             self.own,
             self.weight,
+            self.lanes,
         )
 
     def with_holes(self, holes: Sequence[Crossing], own: Sequence[Crossing] = ()) -> Router:
@@ -209,6 +220,7 @@ class Router:
             holes,
             own,
             self.weight,
+            self.lanes,
         )
 
     def rebased(self, source: End, beside: Sequence[Sequence[Vec]] = ()) -> Router:
@@ -227,6 +239,7 @@ class Router:
             self.holes,
             self.own,
             self.weight,
+            self.lanes,
         )
 
     def weighted(self, weight: float) -> Router:
@@ -245,6 +258,7 @@ class Router:
             self.holes,
             self.own,
             weight,
+            self.lanes,
         )
 
     def cost(self, node: Vec) -> float:
@@ -273,7 +287,9 @@ class Router:
         head = _join(self.source.node, middle[0], self.source.vertical_wall)
         tail = list(reversed(_join(target.node, middle[-1], target.vertical_wall)))
         out = simplify([*head, *middle, *tail])
-        if not self.any_angle:  # the leads before and after stay as given: not slid
+        # The leads before and after stay as given: not slid; along the room axes the route keeps
+        # to its lanes and is put onto their lines afterwards (axes.snap_path)
+        if not self.any_angle and self.lanes is None:
             out = slide_jog(out, self.grid)
         out = simplify([*before, *out, *after])
         if trace.on():

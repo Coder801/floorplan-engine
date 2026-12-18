@@ -205,6 +205,8 @@ export const ART: Record<string, ReactNode> = {
   ),
   "path-shortest": <>{PLAN}<path className={css.hot} d="M28 66L130 21M28 71L138 66" /></>,
   "path-right": <>{PLAN}<path className={css.hot} d="M20 62V18H130M110 18V66H138" /></>,
+  // A common line with the room's boxes; from each point square to it
+  "path-axes": <>{PLAN}<path className={css.hot} d="M20 62V42H144M136 24V42M144 60V42" /><rect x="62" y="38" width="8" height="8" rx="1" /><rect x="102" y="38" width="8" height="8" rx="1" /></>,
   "distribution-boxes": (
     <>
       {SOCKETS}

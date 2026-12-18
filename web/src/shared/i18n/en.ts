@@ -844,6 +844,7 @@ export const en: Messages = {
         options: {
           right: { name: "At right angles", note: "A tidy layout along the walls, the cable is easier to find later." },
           shortest: { name: "Shortest path", note: "Less cable: the route runs at any angle, at least 150 mm from walls." },
+          axes: { name: "Along axes", note: "Cables share a few common lines: from each wall drop straight to the line of boxes. A tidier ceiling, but more cable." },
         },
       },
       conduit: {

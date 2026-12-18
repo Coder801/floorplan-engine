@@ -172,7 +172,8 @@ export interface OverviewPlumbing {
 export type VariantMode = "economy" | "standard" | "proper";
 export type VariantRoute = "ceiling" | "floor";
 export type VariantDistribution = "boxes" | "loop";
-export type VariantPath = "right" | "shortest";
+// axes: on the ceiling cables share a few lines, from each wall drop square to the line of the room's boxes
+export type VariantPath = "right" | "shortest" | "axes";
 export type VariantPlaster = "after" | "before";
 // LED power supplies: at the strip (230 V from the room box) or in the panel (a 12 V line each)
 export type VariantLedSupply = "room" | "board";

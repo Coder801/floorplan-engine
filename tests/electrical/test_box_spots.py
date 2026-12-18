@@ -46,8 +46,9 @@ def test_ceiling_box_in_center_of_its_points() -> None:
         wall_point("s2", "socket", "w3", 1500, 300, "QF1"),
     ]
     elec = Electrical.model_validate(
-        {"points": pts, "board": {"room": "r", "wall": "w4", "offset": 500, "height": 1700}}
-    )
+        {"points": pts, "board": {"room": "r", "wall": "w4", "offset": 500, "height": 1700},
+         "path": "right"}  # along the axes the box stands by its box line instead
+    )  # fmt: skip
     (box,) = wiring_of(plan, elec).boxes
     assert box.on_ceiling
     assert abs(box.anchor.node.x - 2000) <= 100 and abs(box.anchor.node.y - 1500) <= 100
@@ -118,6 +119,7 @@ def _passing_run_elec() -> Electrical:
                 wall_point("s1", "socket", "w3", 1550, 300, "QF2"),
             ],
             "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1700},
+            "path": "right",  # the rules of path "right" (axes by default since 2026-12-18)
         }
     )  # fmt: skip
 

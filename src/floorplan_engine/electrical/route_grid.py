@@ -32,6 +32,11 @@ APART = 150.0  # mm: a low-voltage cable runs no closer than this beside a power
 # 350, not 3000, so a short stretch beside power is not bought off by a detour through other rooms)
 APART_COST = 350.0
 JOG_MAX = 2 * STEP  # mm: a sideways step at a route's end this short is slid back (slide_jog)
+# mm: a step into a ceiling cell off the room axes (decision 2026-12-18, axes.py) costs this much
+# more, a metre off them weighs six: the route keeps to the axes even when they are several
+# times longer, but does not go round through other rooms to avoid a short piece off them
+# (picked on two projects: 50 steps sent the panel's lines through third rooms)
+OFF_LANE_COST = 5 * STEP
 
 
 @dataclass
@@ -52,6 +57,9 @@ class Grid:
     apart: tuple[frozenset[int], frozenset[int]] | None = None
     # Band cells at a ready hole (HOLE_CELL_COST instead of the pass): the route is free there
     opened: frozenset[int] = field(default_factory=frozenset)
+    # Cells of rooms with axes off the axes (decision 2026-12-18, axes.py): a step into one costs
+    # OFF_LANE_COST more; the route ends are found as before (nearest_free)
+    off: frozenset[int] = field(default_factory=frozenset)
 
     @classmethod
     def of(cls, area: BaseGeometry) -> Grid:
@@ -190,6 +198,8 @@ class Grid:
                 c = cost + straight + (TURN_COST if nd != d else 0.0)
                 if self.penalty is not None:
                     c += self.penalty.get(nxt, 0.0)
+                if nxt in self.off:
+                    c += OFF_LANE_COST
                 if self.apart is not None:
                     beside = self.apart[0 if dy == 0 else 1]
                     if nxt in beside or cell in beside:

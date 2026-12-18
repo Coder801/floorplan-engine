@@ -59,7 +59,7 @@ const conduitOf = (c: VariantSummary["conduit"], mode: VariantMode): VariantCond
 // light through boxes and LED supplies at the strip; labels and the insulation test were always
 // in its estimate, the protection test never
 export const optionsOf = (s: VariantSummary | undefined, mode: VariantMode): Options => ({
-  path: s?.path ?? (mode === "economy" ? "shortest" : "right"),
+  path: s?.path ?? (mode === "economy" ? "shortest" : "axes"),
   conduit: conduitOf(s?.conduit, mode),
   light_wiring: s?.light_wiring ?? "boxes",
   led_supply: s?.led_supply ?? "room",

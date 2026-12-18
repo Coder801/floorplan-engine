@@ -289,7 +289,9 @@ class Electrical(StrictModel):
     path: WirePath | None = Field(
         default=None,
         description="Трассы по потолку и полу: right — под прямыми углами; shortest — кратчайшим "
-        "путём. Нет — по mode (economy → shortest). Ставит вариант проводки",
+        "путём; axes — под прямыми углами, по потолку по осям помещения: коробки на одной линии, "
+        "от неё по оси к каждому спуску. Нет — по mode (economy → shortest). Ставит вариант "
+        "проводки",
     )
     conduit: Conduit | None = Field(
         default=None,
@@ -369,6 +371,11 @@ class Electrical(StrictModel):
     def shortest_path(self) -> bool:
         """Ceiling and floor routes at any angle, along the shortest path."""
         return (self.path or mode_path(self.mode)) == "shortest"
+
+    @property
+    def axes_path(self) -> bool:
+        """Ceiling routes along the room axes (decision 2026-12-18, electrical/axes.py)."""
+        return (self.path or mode_path(self.mode)) == "axes"
 
     @property
     def conduit_level(self) -> Conduit:

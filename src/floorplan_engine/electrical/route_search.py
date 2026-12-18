@@ -1,6 +1,7 @@
 """The search of a router (routing.Router): its inputs, the base grid of an area with the pass
-penalties of its bands (drillable walls, openings lower than the ceiling), the ready holes, the
-cells beside power cables (apart_cells) and the memo of searches for one build (search_memo).
+penalties of its bands (drillable walls, openings lower than the ceiling) and the cells off the
+room axes (Lanes, decision 2026-12-18), the ready holes, the cells beside power cables
+(apart_cells) and the memo of searches for one build (search_memo).
 The rules behind the costs are in routing.py.
 """
 
@@ -41,6 +42,33 @@ class End:
 
 
 @dataclass(frozen=True)
+class Lanes:
+    """The room axes of the ceiling (decision 2026-12-18, axes.py): in rooms, the free cells whose
+    centre is in no lane cost route_grid.OFF_LANE_COST more to enter (Grid.off)."""
+
+    rooms: tuple[Polygon, ...]  # rooms with axes
+    lanes: tuple[Polygon, ...]  # the axes, the box line and the strips by the walls, as bands
+
+    def key(self) -> tuple[object, ...]:
+        return (tuple(p.wkb for p in self.rooms), tuple(p.wkb for p in self.lanes))
+
+    def off_cells(self, grid: Grid) -> frozenset[int]:
+        """Free cells of the grid in the rooms and off every lane."""
+        if not self.rooms:
+            return frozenset()
+        idx = [k for k, ok in enumerate(grid.free) if ok]
+        xs = [grid.center(k).x for k in idx]
+        ys = [grid.center(k).y for k in idx]
+        inside = shapely.contains_xy(shapely.unary_union(list(self.rooms)), xs, ys)
+        on = (
+            shapely.contains_xy(shapely.unary_union(list(self.lanes)), xs, ys)
+            if self.lanes
+            else [False] * len(idx)
+        )
+        return frozenset(k for k, a, b in zip(idx, inside, on, strict=True) if a and not b)
+
+
+@dataclass(frozen=True)
 class SearchInputs:
     """What a search depends on; equal inputs give the same search (search_memo)."""
 
@@ -54,6 +82,7 @@ class SearchInputs:
     holes: tuple[Crossing, ...]
     own: tuple[Crossing, ...]
     weight: float = 1.0
+    lanes: Lanes | None = None
 
     def key(self) -> tuple[object, ...]:
         return (
@@ -68,14 +97,17 @@ class SearchInputs:
             tuple((a.as_tuple(), b.as_tuple()) for a, b in self.holes),
             tuple((a.as_tuple(), b.as_tuple()) for a, b in self.own),
             self.weight,
+            None if self.lanes is None else self.lanes.key(),
         )
 
     def grid_key(self) -> tuple[object, ...]:
-        """What the base grid depends on: the area and its bands, before holes and power beside."""
+        """What the base grid depends on: the area, its bands and the room axes, before holes and
+        power beside."""
         return (
             self.area.wkb,
             tuple(w.wkb for w in self.walls),
             tuple(p.wkb for p in self.passes),
+            None if self.lanes is None else self.lanes.key(),
         )
 
 
@@ -157,6 +189,8 @@ def _base_grid(inputs: SearchInputs) -> Grid:
         grid.penalty = _wall_penalty(grid, inputs.walls)
         for k, cost in _wall_penalty(grid, inputs.passes, WALL_PASS_COST - PASS_FAVOUR).items():
             grid.penalty[k] = max(grid.penalty.get(k, 0.0), cost)
+    if inputs.lanes is not None:
+        grid.off = inputs.lanes.off_cells(grid)
     if memo is not None:
         memo.grids[key] = grid
     return grid

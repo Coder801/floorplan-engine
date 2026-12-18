@@ -2,7 +2,7 @@
 mode: standard
 route: ceiling
 distribution: loop
-path: right
+path: axes
 conduit: walls
 light_wiring: chain
 led_supply: board

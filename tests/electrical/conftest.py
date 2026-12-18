@@ -17,6 +17,21 @@ RECT = [{"length": 3000}, {"length": 4000}, {"length": 3000}, {"length": 4000}]
 
 DOOR = {"wall": "w2", "type": "door", "offset": 1000, "width": 900}
 
+# 6000 × 3000 clockwise: w1 up (left), w2 and w3 right (top), w4 down (right), w5 and w6 left
+# (bottom); the hall is the left half (w6, w1, w2), the living room the right one (w3, w4, w5)
+OPEN_PLAN = [
+    {"length": 3000},
+    {"length": 3000, "turn": 180},
+    {"length": 3000},
+    {"length": 3000},
+    {"length": 3000, "turn": 180},
+    {"length": 3000},
+]
+HALL_ZONES = [
+    {"name": "Коридор", "walls": ["w1", "w2", "w6"]},
+    {"name": "Зал", "walls": ["w3", "w4", "w5"]},
+]
+
 
 def wall_point(
     pid: str, kind: str, wall: str, offset: float, height: float, group: str | None

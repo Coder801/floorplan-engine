@@ -1,5 +1,9 @@
 """Where a junction box stands and when it moves.
 
+- with the path "axes" (decision 2026-12-18, axes.py) a box for a ceiling route stands beside
+  the box line of its room (in an open-plan room, of the zone of most of its points, inside that
+  zone: _zone_axes), off the lanes, nearest to the centre of its points along the line; moved
+  off passing lines (clear_boxes) it stays beside the line, in its zone;
 - a box for a ceiling route is always on the ceiling, at least routing.CLEARANCE from walls,
   at the centre of its points: among spots where the route branches to the points around
   walls (boxes.branch_reach) are nearly the shortest, the one closest to their middle (decision
@@ -29,6 +33,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
@@ -38,6 +43,7 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import Anchor
+from floorplan_engine.electrical.axes import RoomAxes, place_line_box
 from floorplan_engine.electrical.boxes import (
     BOX_SIZE_MM,
     box_size,
@@ -57,6 +63,7 @@ from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet
 from floorplan_engine.model.schema import ElectricalPoint, WiringEdits
+from floorplan_engine.model.zones import place_of
 
 # A box keeps off lines that do not go into it (decision 2026-11-17, clear_boxes): at most this
 # many rounds of moving boxes and routing again; a line closer than BOX_LINE_CLEAR_MM on the sheet
@@ -85,17 +92,36 @@ def box_spot(
     own: str = "",
 ) -> Anchor | None:
     """Box spot for the points of a zone: on the ceiling at the centre of the points for a ceiling
-    route, on a wall for a floor route; off avoid (other lines, clear_boxes). own is the box
-    being moved: its old spot does not count as taken."""
+    route (with the path "axes", beside the box line of the room: axes.place_line_box), on a
+    wall for a floor route; off avoid (other lines, clear_boxes). own is the box being moved:
+    its old spot does not count as taken."""
     g = ctx.geoms[room]
     taken = [b.anchor.node for b in boxes if b.room == room and b.id != own]
     targets = [ctx.anchors[p.id] for p in part]
     if not targets:
         return None
+    ax = _zone_axes(ctx, room, part) if route == "ceiling" else None
+    if ax is not None:  # beside the box line of its zone (decision 2026-12-18, axes.py)
+        nodes = [t.node for t in targets]
+        size = sheet(BOX_SIZE_MM)
+        return place_line_box(g, ax, nodes, taken, size, avoid, sheet(BOX_LINE_CLEAR_MM))
     reach = branch_reach(g, targets, ctx.any_angle)
     if route == "floor":
         return place_box(g, ctx.from_source("board", "floor"), reach, taken, avoid)
     return place_ceiling_box(g, reach, targets, taken, sheet(BOX_SIZE_MM), avoid)
+
+
+def _zone_axes(ctx: Context, room: str, part: Sequence[ElectricalPoint]) -> RoomAxes | None:
+    """The axes a box of these points stands by (path "axes"): of the room, or in an open-plan
+    room of the zone most of the points are in (model/zones.place_of; a tie — the zone first in
+    room.yaml), so the box stays in its zone (decision 2026-12-09); None when that has none."""
+    found = ctx.axes.get(room, ())
+    if len(found) == 1 and not found[0].zone:
+        return found[0]
+    votes = Counter(place_of(ctx.plan, p) for p in part)
+    order = {ax.zone: k for k, ax in enumerate(found)}
+    zone = min(votes, key=lambda z: (-votes[z], order.get(z, len(order)), z))
+    return next((ax for ax in found if ax.zone == zone), None)
 
 
 def outside_spot(

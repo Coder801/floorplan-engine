@@ -24,7 +24,10 @@ from tests.electrical.test_variants import _project
 
 
 def test_every_line_has_its_last_search(tmp_path: Path) -> None:
-    tr = trace_wiring(_project(tmp_path))
+    project = _project(tmp_path)
+    # path "right": along the axes the drawn path is the search snapped onto its axis
+    (project / "variant.yaml").write_text("path: right\n", "utf-8")
+    tr = trace_wiring(project)
     assert tr.lines and len(tr.lines) == len(tr.wiring.runs)
     for t in tr.lines:
         assert t.routed >= 1 and t.search is not None

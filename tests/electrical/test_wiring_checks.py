@@ -108,7 +108,7 @@ def test_ceiling_route_past_a_door_needs_its_hole() -> None:
 
 def test_box_on_a_foreign_line() -> None:
     plan = make_plan(RECT, [DOOR])
-    _, wiring = _built(plan, base_elec())
+    _, wiring = _built(plan, base_elec().model_copy(update={"path": "right"}))
     assert box_violations(wiring) == []
     box = wiring.boxes[0]
     k, other = next(

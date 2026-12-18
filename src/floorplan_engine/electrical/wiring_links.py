@@ -93,6 +93,7 @@ from floorplan_engine.electrical.wiring_context import (
     Context,
     Link,
     between_plane,
+    group_route,
     one_feed,
     rise,
     wall_jump,
@@ -342,15 +343,8 @@ def group_links(
     New boxes are appended to boxes."""
     cable = _cable(elec, group)
     mark, assumed = _mark(elec, group, cable, pts)
-    # Route: the group's cable route if it has one; without a cable, the shared electrical route
-    # (wiring variant)
-    floor = cable.route == "floor" if cable is not None else elec.route == "floor"
-    # Lighting (only ceiling lights and switches) runs on the ceiling even with a floor route:
-    # otherwise cable from the floor to a light would cross the room volume
-    lighting = any(p.ceiling is not None for p in pts) and all(
-        p.ceiling is not None or p.type in SWITCH_TYPES for p in pts
-    )
-    route: Route = "floor" if floor and not lighting else "ceiling"
+    # Route: the group's cable route, else the shared one; lighting always on the ceiling
+    route = group_route(elec, group, pts)
     circuit: Circuit = "low" if all(p.type in LOW_TYPES for p in pts) else "power"
     no_boxes = _direct(cable, mark, pts, circuit)
     g = _Group(ctx, elec, group, mark, assumed, route, circuit, no_boxes)

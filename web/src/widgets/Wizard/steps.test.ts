@@ -181,7 +181,7 @@ describe("начальный выбор", () => {
   it("вариант, потолок и ответы; открытый вопрос не выбран за человека", () => {
     const s = setup({ answers: { panel_input: 40, panel_battery: { accept: true } } });
     expect(initialPicks(s)).toEqual({
-      route: "ceiling", distribution: "boxes", lights: "boxes", path: "right", conduit: "none", led: "room", plaster: "after", rough: "no", loopConduit: "separate", breakers: "groups",
+      route: "ceiling", distribution: "boxes", lights: "boxes", path: "axes", conduit: "none", led: "room", plaster: "after", rough: "no", loopConduit: "separate", breakers: "groups",
       labels: "yes", insulation: "yes", protection: "no", ceiling: "2700", input: "40", battery: UNKNOWN,
     });
   });
@@ -192,7 +192,7 @@ describe("начальный выбор", () => {
     const old = setup({ variants: { ...variants, active: "economy-ceiling-boxes" } });
     expect(initialPicks(old)).toMatchObject({ path: "shortest", conduit: "none", breakers: "simple" });
     const premium = setup({ variants: { ...variants, active: "proper-ceiling-boxes" } });
-    expect(initialPicks(premium)).toMatchObject({ path: "right", conduit: "ceiling", breakers: "lines" });
+    expect(initialPicks(premium)).toMatchObject({ path: "axes", conduit: "ceiling", breakers: "lines" });
     // conduit not chosen: "don't know", and the mode decides what it leaves
     const unknown = setup({ variants: { ...variants, active: "proper-ceiling-boxes", conduit: null } });
     expect(initialPicks(unknown).conduit).toBe(UNKNOWN);
@@ -214,15 +214,17 @@ describe("что уходит на сервер", () => {
   it("вариант целиком, высота — только если менялась", () => {
     const s = setup();
     expect(wizardBody(s, { ...initialPicks(s), route: "floor" }).variant)
-      .toEqual({ mode: "standard", route: "floor", distribution: "boxes", path: "right", conduit: "none", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate" });
+      .toEqual({ mode: "standard", route: "floor", distribution: "boxes", path: "axes", conduit: "none", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate" });
     expect(wizardBody(s, { ...initialPicks(s), ceiling: "3000" }).variant)
-      .toEqual({ mode: "standard", route: "ceiling", distribution: "boxes", path: "right", conduit: "none", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate", ceiling_height: 3000 });
+      .toEqual({ mode: "standard", route: "ceiling", distribution: "boxes", path: "axes", conduit: "none", light_wiring: "boxes", led_supply: "room", plaster: "after", rough_light: false, panel_labels: true, insulation_test: true, protection_test: false, loop_conduit: "separate", ceiling_height: 3000 });
   });
   it("каждый пункт меняет вариант", () => {
     const s = setup();
     const with_ = (id: "distribution" | "path" | "conduit", value: string) => wizardBody(s, { ...initialPicks(s), [id]: value }).variant;
     expect(with_("distribution", "loop")?.distribution).toBe("loop");
     expect(with_("path", "shortest")?.path).toBe("shortest");
+    expect(with_("path", "right")?.path).toBe("right");
+    expect(with_("path", "axes")).toBeUndefined();  // the default of the mode: nothing changes
     expect(with_("conduit", "walls")?.conduit).toBe("walls");
     expect(with_("conduit", UNKNOWN)?.conduit).toBeNull();
     const job = (id: "plaster" | "rough", value: string) => wizardBody(s, { ...initialPicks(s), [id]: value }).variant;
@@ -296,7 +298,7 @@ describe("не знаю", () => {
     const s = setup();
     const steps = wizardSteps(s, yes(initialPicks(s)));
     expect(steps.find((x) => x.id === "battery")?.options).toContain(UNKNOWN);
-    expect(steps.find((x) => x.id === "path")?.options).not.toContain(UNKNOWN);
+    expect(steps.find((x) => x.id === "path")?.options).toEqual(["right", "shortest", "axes"]);  // no UNKNOWN
     expect(steps.find((x) => x.id === "standby")?.options).not.toContain(UNKNOWN);
   });
   it("уходит как «оставить» и закрывает шаг", () => {

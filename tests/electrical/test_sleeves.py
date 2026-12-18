@@ -241,7 +241,8 @@ def _door_wiring() -> tuple[Wiring, Electrical]:
         for k in range(2)
     ]
     board = {"room": "a", "wall": "w1", "offset": 1500, "height": 1700}
-    elec = Electrical.model_validate({"points": pts, "board": board})
+    # path "right": along the axes the lines leave room a by the panel (decision 2026-12-18)
+    elec = Electrical.model_validate({"points": pts, "board": board, "path": "right"})
     wiring: Wiring = wiring_of(two_rooms_with_door(), elec)
     return wiring, elec
 

@@ -222,7 +222,7 @@ export function wizardSteps(setup: Setup, picks: Picks): Step[] {
     if (routes.length > 1) steps.push({ id: "route", group: "wiring", kind: "cards", options: routes });
     steps.push({ id: "distribution", group: "wiring", kind: "cards", options: ["boxes", "loop"] });
     steps.push({ id: "lights", group: "wiring", kind: "cards", options: ["boxes", "chain"] });
-    steps.push({ id: "path", group: "wiring", kind: "cards", options: ["right", "shortest"] });
+    steps.push({ id: "path", group: "wiring", kind: "cards", options: ["right", "shortest", "axes"] });
     const mode = modeOfBreakers(picks.breakers) ?? parseKey(setup.variants!.active).mode;
     steps.push({ id: "conduit", group: "wiring", kind: "cards", options: ["none", "ceiling", "walls", UNKNOWN], assumed: modeConduit(mode) });
     // Only while chain drops go in conduit: a daisy chain with conduit in the walls or on the floor

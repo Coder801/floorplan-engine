@@ -326,7 +326,7 @@ def test_switch_under_its_sconces_feeds_them_itself() -> None:
         _pt("sc2", "sconce", 2000, 1300, "QF1"),
         _pt("k", "switch", 1000, 700, "QF1", controls=["sc1", "sc2"]),
     ]
-    wiring, elec = room_wiring(points)
+    wiring, elec = room_wiring(points, path="right")  # the rules of path "right"
     up = _run_to(wiring, "sc1")
     assert (up.source, up.jump_mm, up.rise_start_mm, up.rise_end_mm) == ("k", 600, 0, 0)
     assert _run_to(wiring, "sc2").source == "k"  # up the switch's chase, not over sc1
@@ -340,5 +340,5 @@ def test_switch_under_its_sconces_feeds_them_itself() -> None:
     assert not w.warnings
     for other in ({"keys": 2, "controls": ["sc1", "l1"]}, {"controls": ["sc1", "sc2", "l1"]}):
         changed = [*points[:4], _pt("k", "switch", 1000, 700, "QF1", **other)]
-        wiring, _ = room_wiring(changed)
+        wiring, _ = room_wiring(changed, path="right")
         assert _run_to(wiring, "sc1").source.startswith("box_")

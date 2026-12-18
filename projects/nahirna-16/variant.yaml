@@ -2,7 +2,7 @@
 mode: standard
 route: ceiling
 distribution: boxes
-path: right
+path: axes
 conduit: none
 light_wiring: chain
 led_supply: room

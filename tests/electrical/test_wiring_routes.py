@@ -102,7 +102,7 @@ def test_points_on_both_sides_of_the_box_along_a_wall_are_two_lines() -> None:
     """Four sockets on one wall, the box between them: those above it and those below it are two
     bundles, each out of its own side; no cable goes round to reach its side (no loops)."""
     plan = make_plan(walls=RECT)
-    w = wiring_of(plan, four_sockets())
+    w = wiring_of(plan, four_sockets(path="right"))  # along the axes: one side, decision 2026-12-18
     by_target = {r.target: r.path for r in w.runs}
     up, down = (by_target["s1"], by_target["s2"]), (by_target["s3"], by_target["s4"])
     assert _shared_mm(*up) > 0 and _shared_mm(*down) > 0
@@ -145,6 +145,7 @@ def _two_lines_into_room_b(route: str | None = None) -> Any:
     data: dict[str, Any] = {
         "points": pts,
         "board": {"room": "a", "wall": "w1", "offset": 300, "height": 1700},
+        "path": "right",  # the rules of path "right" (axes by default since 2026-12-18)
     }
     if route is not None:
         data["cables"] = [
@@ -268,6 +269,7 @@ def _light_and_socket(power: float | None = None) -> Wiring:
             "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1500},
             "points": [*pts, sock],
             "light_wiring": "chain",
+            "path": "right",  # the rules of path "right" (axes by default since 2026-12-18)
         }
     )
     w: Wiring = wiring_of(make_plan(walls=RECT), elec)

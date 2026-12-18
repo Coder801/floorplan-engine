@@ -72,6 +72,7 @@ import shapely
 
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import board_anchor, point_anchor
+from floorplan_engine.electrical.axes import Drop, RoomAxes, room_axes
 from floorplan_engine.electrical.box_spots import clear_boxes, moved_boxes, sized
 from floorplan_engine.electrical.boxes import anchor_end
 from floorplan_engine.electrical.chases import (
@@ -96,13 +97,14 @@ from floorplan_engine.electrical.mounting_conduits import with_stacks
 from floorplan_engine.electrical.route_bands import ceiling_passes, drillable_walls, free_area
 from floorplan_engine.electrical.sleeves import with_sleeves
 from floorplan_engine.electrical.wet_rooms import wet_exits, wet_note
-from floorplan_engine.electrical.wiring_context import Context, Link, rise
+from floorplan_engine.electrical.wiring_context import Context, Link, group_route, rise
 from floorplan_engine.electrical.wiring_links import group_links
 from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, Wiring
 from floorplan_engine.electrical.wiring_routes import apart, manual_runs, route_runs
 from floorplan_engine.model.geometry import Contour, room_geometries
 from floorplan_engine.model.scale import DEFAULT_SCALE, drawing_scale
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan, PointType, WiringEdits
+from floorplan_engine.model.zones import room_floors
 
 RESERVE = 0.15  # margin on the total per cable type
 
@@ -157,11 +159,12 @@ def box_wiring(
 
 def _context(plan: Plan, contours: dict[str, Contour], elec: Electrical) -> Context:
     """The context of the build: room geometry, where every point and the panel connect, the
-    drillable walls and the openings lower than the ceiling."""
+    drillable walls and the openings lower than the ceiling; with the path "axes" the room axes
+    of the ceiling (with_axes)."""
     assert elec.board is not None
     geoms = {g.room.id: g for g in room_geometries(plan, contours)}
     rooms = list(geoms.values())
-    return Context(
+    ctx = Context(
         plan,
         geoms,
         # At the wall, not at the stacked symbol: the cable ends where the point really is
@@ -179,6 +182,54 @@ def _context(plan: Plan, contours: dict[str, Contour], elec: Electrical) -> Cont
         {p.id: p for p in elec.points},
         heavy_groups(elec),
     )
+    return with_axes(ctx, elec) if elec.axes_path else ctx
+
+
+def with_axes(ctx: Context, elec: Electrical) -> Context:
+    """The context with the room axes of the ceiling (path "axes", decision 2026-12-18,
+    axes.py): the drops of each room are its wall points of a group whose lines come down from
+    the ceiling (where Context.drop puts them beside an opening), but internet and TV, and the
+    panel and the low-voltage cabinet; an open-plan room whose zones split its floor has axes
+    per zone (model/zones.room_floors), each from the drops on its walls."""
+    groups: dict[str, list[ElectricalPoint]] = {}
+    for p in elec.points:
+        if p.group:
+            groups.setdefault(p.group, []).append(p)
+    planes = {g: group_route(elec, g, pts) for g, pts in groups.items()}
+    drops: dict[str, list[tuple[str, Drop]]] = {}  # room → (wall, drop)
+    for p in elec.points:
+        # Internet and TV keep their own rules (apart from power): no axes of their own
+        if p.wall is None or p.ceiling is not None or p.type in LOW_TYPES or not p.group:
+            continue
+        if planes[p.group] != "ceiling":
+            continue
+        spot = ctx.drop(p.id, "ceiling")
+        a = spot[0] if spot is not None else ctx.anchors[p.id]
+        if a.inward is not None:
+            drops.setdefault(p.room, []).append((p.wall, Drop(a.pos, a.inward)))
+    for board in (ctx.board, ctx.media):
+        if board is not None:
+            a = board_anchor(board, ctx.geoms)
+            if a.inward is not None:
+                drops.setdefault(board.room, []).append((board.wall, Drop(a.pos, a.inward)))
+    axes: dict[str, tuple[RoomAxes, ...]] = {}
+    for room in sorted(drops):
+        g = ctx.geoms.get(room)
+        if g is None:
+            continue
+        floors = room_floors(g.room, g.contour)
+        if len(floors) == 1:  # a room without zones, or zones that do not split it
+            found = [room_axes(g, [d for _, d in drops[room]])]
+        else:  # per zone (decision 2026-12-09: a box stands in the zone of its points)
+            found = [
+                room_axes(g, [d for w, d in drops[room] if w in f.walls], f.vertices, f.name,
+                          f.walls)
+                for f in floors
+            ]  # fmt: skip
+        mine = tuple(ax for ax in found if ax is not None)
+        if mine:
+            axes[room] = mine
+    return replace(ctx, axes=axes)
 
 
 def _topology(

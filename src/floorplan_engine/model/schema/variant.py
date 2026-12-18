@@ -17,7 +17,9 @@ ElectricalMode = Literal["economy", "standard", "proper"]
 WireRoute = Literal["ceiling", "floor"]
 # boxes: through junction boxes; loop: sockets daisy chained through their flush boxes
 Distribution = Literal["boxes", "loop"]
-WirePath = Literal["right", "shortest"]  # right angles or the shortest path, on ceiling and floor
+# right angles, the shortest path (on ceiling and floor), or right angles along the room axes on
+# the ceiling (decision 2026-12-18, electrical/axes.py): one box line and an axis per drop
+WirePath = Literal["right", "shortest", "axes"]
 Plaster = Literal["after", "before"]  # cable laid after the plaster, in chases, or before it
 # LED power supply (decision 2026-11-11): at the strip, 230 V from the room box; or on a DIN rail
 # in the panel, a 12 V line of its own from the panel to each LED output
@@ -35,8 +37,9 @@ LoopConduit = Literal["separate", "shared"]
 
 
 def mode_path(mode: ElectricalMode) -> WirePath:
-    """Path of a mode without its own choice: only economy saves cable."""
-    return "shortest" if mode == "economy" else "right"
+    """Path of a mode without its own choice: economy saves cable, the others run along the room
+    axes (decision 2026-12-18: all builds along the axes unless chosen otherwise)."""
+    return "shortest" if mode == "economy" else "axes"
 
 
 def mode_conduit(mode: ElectricalMode) -> Conduit:

@@ -19,6 +19,8 @@ from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan, room_wiring
 from tests.electrical.conftest import (
     DOOR,
+    HALL_ZONES,
+    OPEN_PLAN,
     RECT,
     base_elec,
     chain_wiring,
@@ -464,22 +466,6 @@ def test_box_different_sets_get_own_branches() -> None:
     assert sources["led1"] == sources["k1"] == sources["k2"] == box.id
     assert {sources["a"], sources["b"]} in ({box.id, "a"}, {box.id, "b"})
     assert {sources["p1"], sources["p2"]} in ({box.id, "p1"}, {box.id, "p2"})
-
-
-# 6000 × 3000 clockwise: w1 up (left), w2 and w3 right (top), w4 down (right), w5 and w6 left
-# (bottom); the hall is the left half (w6, w1, w2), the living room the right one (w3, w4, w5)
-OPEN_PLAN = [
-    {"length": 3000},
-    {"length": 3000, "turn": 180},
-    {"length": 3000},
-    {"length": 3000},
-    {"length": 3000, "turn": 180},
-    {"length": 3000},
-]
-HALL_ZONES = [
-    {"name": "Коридор", "walls": ["w1", "w2", "w6"]},
-    {"name": "Зал", "walls": ["w3", "w4", "w5"]},
-]
 
 
 def _zoned_wiring(points: list[dict[str, Any]], zones: list[dict[str, Any]]) -> Any:

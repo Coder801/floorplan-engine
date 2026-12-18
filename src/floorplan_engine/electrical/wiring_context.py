@@ -25,17 +25,18 @@ switch keeps a panel line of its own.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.anchors import Anchor
+from floorplan_engine.electrical.axes import RoomAxes, all_lanes
 from floorplan_engine.electrical.detours import drop_offset, slant_offset
 from floorplan_engine.electrical.panel import scheme_of
 from floorplan_engine.electrical.route_bands import Crossing
-from floorplan_engine.electrical.route_search import End
+from floorplan_engine.electrical.route_search import End, Lanes
 from floorplan_engine.electrical.routing import Router
 from floorplan_engine.electrical.wiring_model import Circuit, Route
 from floorplan_engine.model.geometry import RoomGeometry, Vec
@@ -68,6 +69,18 @@ def one_feed(elec: Electrical) -> bool:
     """One cable of a group into a room, branching there; False where every line from the panel
     has its own breaker (premium panel or proper layout, as lines.per_line)."""
     return not (elec.mode == "proper" or scheme_of(elec) == "premium")
+
+
+def group_route(elec: Electrical, group: str, pts: Sequence[ElectricalPoint]) -> Route:
+    """Plane of a group's lines: its cable's route if it has one, else the shared electrical
+    route (wiring variant); lighting (only ceiling lights and switches) runs on the ceiling even
+    with a floor route, otherwise cable from the floor to a light would cross the room volume."""
+    cable = next((c for c in elec.cables if c.group == group), None)
+    floor = cable.route == "floor" if cable is not None else elec.route == "floor"
+    lighting = any(p.ceiling is not None for p in pts) and all(
+        p.ceiling is not None or p.type in SWITCH_TYPES for p in pts
+    )
+    return "floor" if floor and not lighting else "ceiling"
 
 
 def same_frame(a: ElectricalPoint, b: ElectricalPoint) -> bool:
@@ -158,30 +171,98 @@ class Context:
     # Groups with a heavy load (loads.heavy_groups): their lines do not lie in a stack and draw
     # no other cables along them (decision 2026-12-14, wiring_routes._shares)
     heavy: frozenset[str] = frozenset()
+    # Ceiling routes along the room axes (path "axes", decision 2026-12-18, axes.py): the axes of
+    # each room with drops
+    # each room with drops, one per zone of an open-plan room (model/zones.room_floors)
+    axes: Mapping[str, tuple[RoomAxes, ...]] = field(default_factory=dict)
     # Routers from the panel and the cabinet by plane, without ready holes (from_source)
-    routers: dict[tuple[str, Route], Router] = field(default_factory=dict, repr=False)
+    routers: dict[tuple[str, Route, frozenset[str]], Router] = field(
+        default_factory=dict, repr=False
+    )
+    lane_sets: dict[frozenset[str], Lanes | None] = field(default_factory=dict, repr=False)
 
     def bands(self, route: Route) -> tuple[Polygon, ...]:
         """What a route of the plane pays to cross: drillable walls on both planes, openings
         lower than the ceiling on the ceiling only (decision 2026-11-23)."""
         return (*self.walls, *self.passes) if route == "ceiling" else tuple(self.walls)
 
-    def flat_router(self, end: End, route: Route, holes: Sequence[Crossing] = ()) -> Router:
+    def flat_router(
+        self,
+        end: End,
+        route: Route,
+        holes: Sequence[Crossing] = (),
+        rooms: frozenset[str] = frozenset(),
+    ) -> Router:
         """Router through the whole flat from the end on the plane: via openings and drillable
-        walls, with the ready holes of the plane."""
+        walls, with the ready holes of the plane; along the axes of the rooms given (lanes_in)."""
         passes = self.passes if route == "ceiling" else ()
-        return Router(self.free, end, self.any_angle, self.walls, passes=passes, holes=holes)
+        lanes = self.lanes_in(route, rooms)
+        return Router(
+            self.free, end, self.any_angle, self.walls, passes=passes, holes=holes, lanes=lanes
+        )
 
-    def from_source(self, source: str, route: Route) -> Router:
+    def from_source(self, source: str, route: Route, rooms: frozenset[str] = frozenset()) -> Router:
         """Router from the panel ("board") or the low-voltage cabinet ("media") on the plane,
         without ready holes: the costs the topology is chosen by (what is nearest to the panel)
-        and the first search of the lines from it."""
-        key = (source, route)
+        and the first search of the lines from it; along the axes of the rooms given."""
+        key = (source, route, rooms)
         if key not in self.routers:
             end = self.media_end if source == "media" else self.board_end
             assert end is not None  # "media" only with a cabinet (low_links.low_link)
-            self.routers[key] = self.flat_router(end, route)
+            self.routers[key] = self.flat_router(end, route, rooms=rooms)
         return self.routers[key]
+
+    def lanes_in(self, route: Route, rooms: frozenset[str]) -> Lanes | None:
+        """The axes of these rooms for a search on the plane: only on the ceiling."""
+        if route != "ceiling" or not rooms:
+            return None
+        if rooms not in self.lane_sets:
+            self.lane_sets[rooms] = all_lanes({r: self.axes[r] for r in rooms if r in self.axes})
+        return self.lane_sets[rooms]
+
+    def axes_at(self, room: str, p: Vec) -> RoomAxes | None:
+        """The axes of the room (of its zone) at p: the zone whose area holds it, else the
+        nearest; None in a room without axes."""
+        found = self.axes.get(room, ())
+        if not found:
+            return None
+        at = Point(p.x, p.y)
+        return min(found, key=lambda ax: (ax.area.distance(at), ax.zone))
+
+    def laned(self, route: Route, source: str, target: str, comms: bool = False) -> bool:
+        """A line goes along the room axes (decision 2026-12-18): with axes, on the ceiling, when
+        neither end is a ceiling point (lines to lights and between them keep their rules) and it
+        is not internet or TV (comms: they keep apart from power, wiring_routes.apart); a line
+        between two points of one wall (a sconce chain) runs by its wall the old way too, not down
+        to the box line and back."""
+        if not self.axes or route != "ceiling" or comms:
+            return False
+        a, b = self.points.get(source), self.points.get(target)
+        walls = [(p.room, p.wall) for p in (a, b) if p is not None and p.wall is not None]
+        if len(walls) == 2 and walls[0] == walls[1]:  # both on one wall: by the wall
+            return False
+        return all(p is None or p.ceiling is None for p in (a, b))
+
+    def lane_rooms(
+        self,
+        route: Route,
+        source: str,
+        target: str,
+        boxes: Mapping[str, str],
+        comms: bool = False,
+    ) -> frozenset[str]:
+        """The rooms whose axes a laned line keeps to: every room with axes, but the panel's (the
+        cabinet's) room for a line out of it into another room: the panel's cables leave it the
+        short way, as one bundle, and keep to the axes of the rooms they pass and come in."""
+        if not self.laned(route, source, target, comms):
+            return frozenset()
+        if source not in ("board", "media"):
+            return frozenset(self.axes)
+        panel = self.media if source == "media" else self.board
+        there = boxes.get(target) or self.rooms.get(target)
+        if panel is None or there == panel.room:
+            return frozenset(self.axes)
+        return frozenset(r for r in self.axes if r != panel.room)
 
     def drop(
         self, pid: str, route: Route, paired: Collection[str] = ()

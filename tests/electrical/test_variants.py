@@ -53,6 +53,11 @@ def test_option_changes_the_key_only_when_it_differs_from_the_mode() -> None:
     assert Variant(conduit="walls").key == "standard-ceiling-boxes-walls"
     assert Variant(mode="proper", conduit="walls").key == "proper-ceiling-boxes-walls"
     assert Variant(distribution="loop").key == "standard-ceiling-loop"
+    # Along the room axes: the path of standard and premium without a choice (decision 2026-12-18)
+    assert Variant(path="axes").key == "standard-ceiling-boxes"
+    assert Variant(path="right").key == "standard-ceiling-boxes-right"
+    assert Variant(mode="economy", path="axes").key == "economy-ceiling-boxes-axes"
+    assert apply_variant(_elec(), Variant(path="axes")).axes_path
 
 
 def test_apply_variant_sets_the_options() -> None:
@@ -60,7 +65,7 @@ def test_apply_variant_sets_the_options() -> None:
     elec = apply_variant(_elec(), chosen)
     assert (elec.distribution, elec.path, elec.conduit) == ("loop", "shortest", "walls")
     assert default_variant(elec).key == chosen.key
-    assert apply_variant(_elec(), Variant(path="right", conduit="none")) == _elec()  # as in project
+    assert apply_variant(_elec(), Variant(path="axes", conduit="none")) == _elec()  # as in project
 
 
 def test_low_voltage_cable_does_not_change_the_project_route() -> None:
@@ -139,15 +144,17 @@ def _options(v: Variant) -> tuple[object, ...]:
 def test_neighbours_change_one_option_each() -> None:
     chosen = Variant(mode="standard", route="ceiling")
     base = chosen_job(_elec(), chosen)
-    assert base.path == "right" and base.plaster == "after" and base.rough_light is False
+    assert base.path == "axes" and base.plaster == "after" and base.rough_light is False
     near = neighbour_variants(_elec(), chosen)
-    # route 1, distribution 1, path 1, conduit 2, light 1, mode 2, plaster 1, rough light 1
-    assert len(near) == 10 and len({_options(v) for v in near}) == 10
+    # route 1, distribution 1, path 2 (right, shortest), conduit 2, light 1, mode 2, plaster 1,
+    # rough light 1
+    assert len(near) == 11 and len({_options(v) for v in near}) == 11
+    assert {v.path for v in near} == {"right", "shortest", "axes"}
     for v in near:
         changed = [a != b for a, b in zip(_options(v), _options(base), strict=True)]
         assert sum(changed) == 1 or v.mode != base.mode  # "don't know" conduit follows the mode
     proper = next(v for v in near if v.mode == "proper")
-    assert proper.conduit_level == "ceiling" and proper.wire_path == "right"  # path as chosen
+    assert proper.conduit_level == "ceiling" and proper.wire_path == "axes"  # path as chosen
 
 
 def test_light_chain_is_in_the_key() -> None:
@@ -172,7 +179,7 @@ def test_led_supply_is_in_the_key_and_a_neighbour_only_with_led_outputs() -> Non
 
 def test_neighbours_keep_to_project_routes() -> None:
     near = neighbour_variants(_elec(routes=["ceiling"]), Variant(route="ceiling", conduit="walls"))
-    assert {v.route for v in near} == {"ceiling"} and len(near) == 9
+    assert {v.route for v in near} == {"ceiling"} and len(near) == 10
     assert all(v.conduit == "walls" for v in near if v.mode != "standard")  # the choice stays
 
 
@@ -338,7 +345,7 @@ def test_build_writes_variant_summaries_to_manifest(tmp_path: Path) -> None:
     assert block["active"] == "proper-ceiling-boxes"
     assert block["default"] == "standard-ceiling-boxes"
     assert block["items"][0]["key"] == "proper-ceiling-boxes"  # the chosen set first
-    assert len(block["items"]) == 11  # and its neighbours, one option changed each
+    assert len(block["items"]) == 12  # and its neighbours, one option changed each
     assert {i["mode"] for i in block["items"]} == {"economy", "standard", "proper"}
     # No studio price list in the folder: no prices (no mock any more), the devices still count
     assert all(i["total"] == 0 and i["devices"] > 0 for i in block["items"])
@@ -358,7 +365,7 @@ def test_chosen_set_of_options_joins_the_summary(tmp_path: Path) -> None:
     assert active["key"] == block["active"]
     assert active["path"] == "shortest" and active["conduit"] == "ceiling"
     assert block["conduit"] == "ceiling"  # chosen, not by the mode
-    assert len(block["items"]) == 11
+    assert len(block["items"]) == 12
     assert not save_variant(project, {"mode": "standard"})
     assert assess_project(project).report.variant.key == "standard-ceiling-boxes"  # type: ignore[union-attr]
 
@@ -380,4 +387,4 @@ def test_project_without_floor_builds_only_ceiling_variants(tmp_path: Path) -> N
     with zipfile.ZipFile(result.artifact) as zf:
         block = json.loads(zf.read("manifest.json"))["variants"]
     assert block["active"] == "standard-ceiling-boxes"
-    assert {i["route"] for i in block["items"]} == {"ceiling"} and len(block["items"]) == 10
+    assert {i["route"] for i in block["items"]} == {"ceiling"} and len(block["items"]) == 11
