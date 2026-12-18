@@ -21,6 +21,7 @@ class FlatService:
 
     price: float = 99.0
     currency: str = "грн"
+    volumes: bool = False
 
     @property
     def splice(self) -> Splice | None:

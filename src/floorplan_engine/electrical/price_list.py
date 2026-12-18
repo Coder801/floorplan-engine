@@ -82,6 +82,11 @@ class PriceList(StrictModel):
         """A plain price is rounded to the cent like Price.price (76.505 → 76.51)."""
         return {k: v if isinstance(v, Price) else cents(v) for k, v in items.items()}
 
+    @property
+    def volumes(self) -> bool:
+        """A list alone is always a priced source (PriceSource)."""
+        return False
+
     def price(self, key: str) -> Price | None:
         item = self.items.get(key)
         return Price(price=item) if isinstance(item, int | float) else item
@@ -114,6 +119,11 @@ class PriceSource(Protocol):
     @property
     def splice(self) -> Splice | None:
         """How wires are joined in flush boxes (Splice); None — not set, DEFAULT_SPLICE."""
+        ...
+
+    @property
+    def volumes(self) -> bool:
+        """Prices are not shown at all: the estimate is a bill of quantities."""
         ...
 
     def lookup(self, key: str) -> Quote: ...

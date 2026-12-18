@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from floorplan_engine.electrical.panel_questions import AUTO_PREFIX
 from floorplan_engine.model.intake import (
     ANSWERS_FILE,
     Accept,
@@ -21,6 +22,7 @@ from floorplan_engine.pipeline.variants import save_variant
 from floorplan_engine.validation.answers_file import build_digest, edit_answers, parse_answers
 from floorplan_engine.validation.issues import (
     VARIANT_FILE,
+    WIRING_FILE,
     Issue,
 )
 from floorplan_engine.validation.validate import validate_project
@@ -207,6 +209,34 @@ def save_wizard(
             path.write_text(old_variant, encoding="utf-8")
     saved.rebuild = not saved.issues and (saved.rebuild or variant is not None)
     return saved
+
+
+def reset_setup(project: Path) -> AnswerSaved:
+    """Back to the project as drawn: the wiring variant with its mounting settings and the ceiling
+    height from the viewer (variant.yaml), the panel answers (panel_…) and old manual wiring edits
+    (wiring.yaml) go, so cables and the panel are calculated anew. Answers about the flat itself
+    stay. If the model gets a new error without them, every file goes back. Nothing to reset — no
+    rebuild."""
+    paths = [project / name for name in (VARIANT_FILE, WIRING_FILE, ANSWERS_FILE)]
+    old = {p: p.read_text("utf-8") for p in paths if p.exists()}
+    answers_path = project / ANSWERS_FILE
+    text = old.get(answers_path, "")
+    answers = parse_answers(text) or Answers()  # a broken file is left for the check to report
+    asked = [qid for qid in answers.answers if qid.startswith(AUTO_PREFIX)]
+    if not asked and not old.keys() - {answers_path}:
+        return AnswerSaved()
+    known = {(i.file, i.path) for i in validate_project(project).errors}
+    for path in old.keys() - {answers_path}:
+        path.unlink()
+    for qid in asked:
+        text = edit_answers(text, qid, None, None)
+    if asked:
+        answers_path.write_text(text, encoding="utf-8")
+    issues = [i for i in validate_project(project).errors if (i.file, i.path) not in known]
+    if issues:
+        for path, before in old.items():
+            path.write_text(before, encoding="utf-8")
+    return AnswerSaved(issues, rebuild=not issues)
 
 
 def review_answer(

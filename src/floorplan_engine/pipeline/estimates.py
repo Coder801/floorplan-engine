@@ -63,7 +63,12 @@ from floorplan_engine.model.schema import Electrical, PointType
 from floorplan_engine.model.texts import Language
 from floorplan_engine.pipeline.assessment import Assessment, assess_project, price_service
 from floorplan_engine.pipeline.files import OUT_DIR, PLUMBING_ESTIMATE_FILES
-from floorplan_engine.pipeline.prices import find_prices, load_price_layers, load_prices
+from floorplan_engine.pipeline.prices import (
+    estimate_prices,
+    find_prices,
+    load_price_layers,
+    load_prices,
+)
 from floorplan_engine.plumbing.estimate import RESERVE as PLUMBING_RESERVE
 from floorplan_engine.plumbing.estimate import build_estimate as build_plumbing_estimate
 from floorplan_engine.plumbing.estimate import text as plumbing_estimate_text
@@ -98,7 +103,7 @@ def write_plumbing_estimate(
     if prices.priced:
         notes = price_notes(est, prices, lang, note=True)
     else:
-        notes = [estimate_text("note_no_prices", lang)]
+        notes = [] if prices.volumes else [estimate_text("note_no_prices", lang)]
     notes += [
         plumbing_estimate_text("note_pipes", lang, pct=round(PLUMBING_RESERVE * 100)),
         plumbing_estimate_text("note_input", lang),
@@ -108,13 +113,14 @@ def write_plumbing_estimate(
     if status is not None and status.open_questions:
         ids = ", ".join(q.id for q in status.open_questions)
         notes.append(plumbing_estimate_text("note_questions", lang, ids=ids))
-    title = plumbing_estimate_text("title", lang, name=plan.name)
+    volumes = prices.volumes
+    title = plumbing_estimate_text("title_volumes" if volumes else "title", lang, name=plan.name)
     out = project / OUT_DIR
     md, csv_, xlsx = (out / name for name in PLUMBING_ESTIMATE_FILES)
     return [
-        write_markdown(est, md, title, notes, lang),
-        write_csv(est, csv_),
-        write_xlsx(est, xlsx, title, notes, lang),
+        write_markdown(est, md, title, notes, lang, volumes=volumes),
+        write_csv(est, csv_, volumes=volumes),
+        write_xlsx(est, xlsx, title, notes, lang, volumes=volumes),
     ]
 
 
@@ -147,9 +153,9 @@ def estimate_project(
     if issues:
         result.issues += issues
         return result
-    if own is not None:
+    prices = estimate_prices(own, price_service(prices_from))
+    if own is not None and prices.priced:
         result.prices = path
-    prices = Prices(own, price_service(prices_from))
     panel = build_panel(report.plan, report.electrical)
     result.estimate, result.files = write_estimate(
         project, assessment, wiring, report.electrical, prices, panel
@@ -169,8 +175,9 @@ def write_estimate(
     wiring sheet; the panel follows the "Panel" sheet set (panel). Next to it the work scope of
     the estimate's work items (electrical/work_scope.py): work-scope.md and a sheet in the
     workbook; after the total, the items agreed with the client apart from the work
-    (electrical/terms.py, decisions in the price list's terms). Written by both estimate and
-    build."""
+    (electrical/terms.py, decisions in the price list's terms). Without prices (Prices.volumes)
+    the agreed items are left out: they are about who pays and how much. Written by both estimate
+    and build."""
     assert assessment.report.plan is not None
     plan = assessment.report.plan
     lang = plan.language
@@ -178,11 +185,13 @@ def write_estimate(
     notes = _estimate_notes(assessment, est, wiring, elec, prices)
     decisions = prices.own.terms if prices.own is not None else {}
     terms = term_rows(decisions, est.materials, est.currency, lang)
+    volumes = prices.volumes
     note = open_note(terms, lang)
-    if note is not None:
+    if note is not None and not volumes:
         notes.append(note)
-    title = estimate_text("title", lang, name=plan.name)
+    title = estimate_text("title_volumes" if volumes else "title", lang, name=plan.name)
     scope = scope_entries(est, lang)
+    agreed_rows = [] if volumes else terms_scope_sheet(terms, est.currency, lang)
     out = project / OUT_DIR
     files = [
         write_markdown(
@@ -191,24 +200,26 @@ def write_estimate(
             title,
             notes,
             lang,
-            terms_markdown(terms, est.total, est.currency, lang),
+            [] if volumes else terms_markdown(terms, est.total, est.currency, lang),
+            volumes=volumes,
         ),
-        write_csv(est, out / ESTIMATE_CSV),
+        write_csv(est, out / ESTIMATE_CSV, volumes=volumes),
         write_xlsx(
             est,
             out / ESTIMATE_XLSX,
             title,
             notes,
             lang,
-            scope_sheet(scope, lang, terms_scope_sheet(terms, est.currency, lang)),
-            terms_sheet_tail(terms, lang),
+            scope_sheet(scope, lang, agreed_rows),
+            None if volumes else terms_sheet_tail(terms, lang),
+            volumes=volumes,
         ),
         write_scope_markdown(
             scope,
             out / WORK_SCOPE_MD,
             scope_text("title", lang, name=plan.name),
             lang,
-            terms_scope_markdown(terms, est.currency, lang),
+            [] if volumes else terms_scope_markdown(terms, est.currency, lang),
         ),
     ]
     return est, files
@@ -260,7 +271,7 @@ def _estimate_notes(
     if prices.priced:
         notes = price_notes(est, prices, lang, note=True)
     else:
-        notes = [estimate_text("note_no_prices", lang)]
+        notes = [] if prices.volumes else [estimate_text("note_no_prices", lang)]
     notes += [
         estimate_text("note_cable", lang, pct=round(RESERVE * 100)),
         estimate_text(
@@ -325,7 +336,7 @@ def _estimate_notes(
                 "note_board_tail", lang, h=f"{elec.board.height:g}", e=f"{END_ALLOWANCE:g}"
             )
         )
-    if prices.own is not None and prices.own.board_kit:
+    if prices.own is not None and prices.own.board_kit and not prices.volumes:
         notes.append(estimate_text("note_board_kit", lang))
     with_boxes = {b.group for b in wiring.boxes}
     direct = sorted({r.group for r in wiring.runs} - with_boxes, key=group_key)

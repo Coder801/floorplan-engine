@@ -11,10 +11,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from floorplan_engine.electrical.pricing import Prices
 from floorplan_engine.model.scale import drawing_scale
 from floorplan_engine.pipeline import (
     assess_project,
+    estimate_prices,
     find_prices,
     furniture_of,
     load_prices,
@@ -39,7 +39,7 @@ def check(project: Path) -> bool:
     )
     prices_path = find_prices(project)
     own = load_prices(prices_path)[0] if prices_path is not None else None
-    prices = Prices(own, price_service(None))  # as in build: the studio price list only
+    prices = estimate_prices(own, price_service(None))  # as in build: the studio price list only
     furniture = furniture_of(assessment)
     paper, scale = choose_paper_and_scale(
         report.plan, report.contours, report.electrical, prices, plumbing=water, furniture=furniture

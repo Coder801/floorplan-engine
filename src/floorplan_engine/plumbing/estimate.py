@@ -184,6 +184,10 @@ LINES: dict[str, tuple[Section, Unit, str, str]] = {
 
 TEXT: dict[str, dict[str, str]] = {
     "title": {"ru": "Смета сантехники: {name}", "uk": "Кошторис сантехніки: {name}"},
+    "title_volumes": {
+        "ru": "Ведомость объёмов сантехники: {name}",
+        "uk": "Відомість обсягів сантехніки: {name}",
+    },
     "sheet_title": {"ru": "Смета сантехники", "uk": "Кошторис сантехніки"},
     "sheet_volumes": {"ru": "Ведомость объёмов сантехники", "uk": "Відомість обсягів сантехніки"},
     "note_pipes": {

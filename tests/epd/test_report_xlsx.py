@@ -87,7 +87,7 @@ def test_missing_section_and_work_scope_sheet() -> None:
     sheets = _sheets(report_xlsx(MANIFEST, {"estimate": est}, ["material_finish", "work_rough"]))
     assert len(sheets) == 2
     first = [r[1] for r in _values(sheets[0])]
-    assert "Чистовые материалы: В смете нет этого раздела" in first
+    assert "Чистовые материалы: В проекте нет этого раздела" in first
     scope = _values(sheets[1])
     assert ["1", "Прокладка кабеля", "разметка; фиксация", "кабель закреплён"] in scope
 
@@ -106,7 +106,7 @@ def test_bill_of_quantities_and_no_estimate() -> None:
     assert [1, "Кабель", "м", 3] in [r[:4] for r in rows]
     assert not any(str(r[1]).startswith("Всего") for r in rows)
     [empty] = _sheets(report_xlsx(MANIFEST, None, XLSX_PARTS))
-    assert [None, "В сборке нет сметы электрики"] in [r[:2] for r in _values(empty)]
+    assert [None, "В сборке нет объёмов по электрике"] in [r[:2] for r in _values(empty)]
 
 
 def test_filename() -> None:
@@ -135,4 +135,4 @@ def test_plumbing_goes_whole_with_its_title() -> None:
     assert str(rows[names.index("Всего, грн")][5]).count("+") == 1
     assert xlsx_filename(MANIFEST, "plumbing") == "Кв 1 — Смета сантехники.xlsx"
     [empty] = _sheets(report_xlsx(MANIFEST, None, None, "plumbing"))
-    assert [None, "В сборке нет сметы сантехники"] in [r[:2] for r in _values(empty)]
+    assert [None, "В сборке нет объёмов по сантехнике"] in [r[:2] for r in _values(empty)]

@@ -104,8 +104,8 @@ def test_scope_files(tmp_path: Path) -> None:
     assert "Не входит" not in text and "отдельная позиция" not in text
     assert "вне сметы" not in text and "- укладка в гофротрубу" not in text
     assert "**Результат:** соединения опрессованы" in text
-    assert "дополнительная: её объём и цена согласуются до выполнения" in text
-    assert "Расходники на инструмент (диски, буры, коронки, свёрла) входят в цену работ" in text
+    assert "дополнительная: её объём и условия согласуются до выполнения" in text
+    assert "Расходники на инструмент (диски, буры, коронки, свёрла) учтены в работах" in text
 
     xlsx = write_xlsx(est, tmp_path / "e.xlsx", "Смета", [], "ru", scope_sheet(entries, "ru"))
     wb = load_workbook(xlsx)

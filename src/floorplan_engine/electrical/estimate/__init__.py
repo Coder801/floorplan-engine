@@ -73,8 +73,8 @@ if TYPE_CHECKING:
 PRICE_TBD = {"ru": "Цена уточняется", "uk": "Ціна уточнюється"}
 PRICE_SERVICE = {"ru": "Цена — из сервиса цен", "uk": "Ціна — із сервісу цін"}
 NO_MATERIAL = {
-    "ru": "Материал стены не указан в плане: цена — по кирпичу, уточняется",
-    "uk": "Матеріал стіни не вказано в плані: ціна — за цеглою, уточнюється",
+    "ru": "Материал стены не указан в плане: считаем как кирпич, уточняется",
+    "uk": "Матеріал стіни не вказано в плані: рахуємо як цеглу, уточнюється",
 }
 
 
@@ -197,7 +197,7 @@ def build_estimate(
         hint = HINTS.get(base, {}).get(language)
         if base in CHASE_KEYS and not param:
             hint = NO_MATERIAL[language]
-        if hint and p is None and not listed:
+        if hint and p is None and not listed and not prices.volumes:
             hint = f"{hint}. {PRICE_TBD[language]}"
         if quote.service and p is not None:
             hint = f"{hint}. {PRICE_SERVICE[language]}" if hint else PRICE_SERVICE[language]

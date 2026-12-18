@@ -12,6 +12,7 @@ appendix after the closing block, the work table says so under its heading.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -71,6 +72,42 @@ def estimate_section(
     return "".join(out)
 
 
+def priced_columns(columns: Sequence[object]) -> bool:
+    """The table has price and sum columns; without them it is a bill of quantities
+    (drawing.schedules.estimate_table)."""
+    return len(columns) >= 6
+
+
+def is_volumes(page: dict[str, Any] | None) -> bool:
+    """The page has an estimate and it is a bill of quantities."""
+    estimate = (page or {}).get("estimate")
+    return estimate is not None and not priced_columns(estimate["columns"])
+
+
+def without_prices(estimate: dict[str, Any]) -> dict[str, Any]:
+    """The estimate table of a page as a bill of quantities: no price and sum columns, totals or
+    price notes. For a build made while prices were shown (pipeline.prices.PRICES_SHOWN)."""
+    if not priced_columns(estimate["columns"]):
+        return estimate
+    out = {k: v for k, v in estimate.items() if k != "total"}
+    out["columns"] = list(estimate["columns"])[:4]
+    out["align"] = list(estimate["align"])[:4]
+    out["rows"] = [
+        {
+            **{k: v for k, v in row.items() if k != "hint" or not _PRICE_NOTE.search(str(v))},
+            "cells": list(row["cells"])[:4],
+        }
+        for row in estimate["rows"]
+        if row.get("section") or not _is_subtotal([str(c) for c in row["cells"]])
+    ]
+    out["notes"] = [n for n in estimate.get("notes") or [] if not _PRICE_NOTE.search(str(n))]
+    return out
+
+
+# "Цены: прайс студии", "Без цены: 3 поз.", "ведомость без цен" and the same in Ukrainian
+_PRICE_NOTE = re.compile(r"\b(цен|цін)", re.IGNORECASE)
+
+
 def _missing(title: str, message: str) -> str:
     return "".join(
         [
@@ -127,7 +164,7 @@ def _block(block: EstimateBlock, columns: list[str], align: list[str], language:
     ref = ""
     if _scoped(block):
         ref = f'<p class="r-lines__ref">{escape(text("appendix_ref", language))}</p>'  # fmt: skip
-    if block.listed:  # a bill of quantities: no total, prices come with the chosen series
+    if block.listed and priced_columns(columns):  # no total, prices come with the chosen series
         listed = f'<p class="r-lines__ref">{escape(estimate_text("listed", language))}</p>'
         ref = f"{ref}{listed}"
     elif block.subtotal is not None:

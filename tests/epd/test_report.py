@@ -17,7 +17,7 @@ from floorplan_engine.epd.report import (
     report_html,
     report_title,
 )
-from floorplan_engine.epd.report_estimate import estimate_blocks
+from floorplan_engine.epd.report_estimate import estimate_blocks, is_volumes, without_prices
 from floorplan_engine.epd.report_plan import PLAN_BOX_MM, plan_svg
 
 MANIFEST: dict[str, Any] = {"project": {"name": "Кв <1>", "language": "ru"}, "pages": []}
@@ -125,6 +125,20 @@ def test_no_closing_block_without_prices() -> None:
     assert "r-closing" not in html.split("</style>")[1]
 
 
+def test_priced_build_goes_without_prices() -> None:
+    """A build made with prices, downloaded while they are off (decision 2026-12-17)."""
+    page = _page()
+    page["estimate"] = without_prices({**ESTIMATE, "notes": ["Цены: прайс", "Запас кабеля"]})
+    assert is_volumes(page) and not is_volumes(_page())
+    assert page["estimate"]["notes"] == ["Запас кабеля"]
+    assert "total" not in page["estimate"]
+    assert without_prices(page["estimate"]) == page["estimate"]
+    body = report_html(MANIFEST, page, PARTS).split("</style>")[1]
+    assert "Прокладка кабеля" in body and "фиксация" in body and "Розетка" in body
+    for money in ("450", "340", "1 200,50", "1 990,50", "Итого", "Всего", "Цен", "цен"):
+        assert money not in body, money
+
+
 def test_header_and_page_margin() -> None:
     html = report_html(MANIFEST, _page(), ["plan", "work_rough"])
     assert '<div class="r-head__project">Кв &lt;1&gt;</div>' in html
@@ -170,13 +184,13 @@ def test_not_split_materials_shown_once() -> None:
 
 def test_missing_wiring_and_section() -> None:
     html = report_html(MANIFEST, None, PARTS)
-    assert "В сборке нет листа проводки" in html and "В сборке нет сметы электрики" in html
+    assert "В сборке нет листа проводки" in html and "В сборке нет объёмов по электрике" in html
     rows = ESTIMATE["rows"][:3]
     page = _page() | {"estimate": {**ESTIMATE, "rows": rows}}
     html = report_html(MANIFEST, page, ["work_rough"])
     assert (
         '<h2 class="r-lines__title">Черновые работы</h2>' in html
-        and "В смете нет этого раздела" in html
+        and "В проекте нет этого раздела" in html
     )
 
 

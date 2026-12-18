@@ -203,6 +203,11 @@ def estimate(
     if result.estimate is None:
         raise typer.Exit(code=1)
     est = result.estimate
+    if not est.has_prices:
+        typer.echo(f"Ведомость объёмов: {len(est.lines)} поз., без цен")
+        for path in result.files:
+            typer.echo(f"  {path}")
+        return
     cur = est.currency
     typer.echo(f"Черновые материалы: {format_money(est.materials)} {cur}")
     typer.echo(f"Черновые работы:    {format_money(est.subtotal('rough'))} {cur}")

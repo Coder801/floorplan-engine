@@ -59,6 +59,16 @@ from floorplan_engine.validation.issues import (
     parse_model,
 )
 
+# Prices are off for now (decision 2026-12-17): estimates, sheets, files and work tasks carry
+# quantities only. Price lists stay in the database and are still checked; True brings the prices
+# back at the next build. The viewer has its own switch: web/src/shared/prices.ts
+PRICES_SHOWN = False
+
+
+def estimate_prices(own: PriceList | None, service: PriceSource | None) -> Prices:
+    """Prices of an estimate: the list over the service, or quantities only (PRICES_SHOWN)."""
+    return Prices(own, service, volumes=not PRICES_SHOWN)
+
 
 def sheet_inputs(
     project: Path, assessment: Assessment, service: PriceSource | None
@@ -72,7 +82,7 @@ def sheet_inputs(
     if elec is None and plumbing_of(assessment) is None:
         return None, None, []
     own, issues = load_price_layers(project)
-    return elec, Prices(own, service), issues
+    return elec, estimate_prices(own, service), issues
 
 
 def price_files(project: Path) -> list[Path]:

@@ -3,27 +3,34 @@
 from __future__ import annotations
 
 import json
+import re
 import zipfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from openpyxl import load_workbook
 
 from floorplan_engine.model.intake import AnswerNote, Question
 from floorplan_engine.pipeline import (
+    AnswerSaved,
     assess_project,
     build_project,
     estimate_project,
     for_client,
     for_installer,
+    reset_setup,
     review_answer,
     save_answer,
     save_answers,
     save_variant,
     save_wizard,
 )
-from floorplan_engine.validation.issues import QuestionState
+from floorplan_engine.pipeline import answers as answers_module
+from floorplan_engine.pipeline import prices as price_layers
+from floorplan_engine.validation.issues import Issue, QuestionState
+from floorplan_engine.validation.validate import Report, validate_project
 from tests.conftest import make_flat
 from tests.electrical.test_estimate import RECT
 from tests.electrical.test_variants import _project
@@ -277,6 +284,43 @@ def test_wizard_writes_the_variant_and_answers_or_nothing(project: Path) -> None
     assert not save_wizard(project, None, {}, NOTE).rebuild
 
 
+def test_reset_returns_the_setup_to_the_project_as_drawn(project: Path) -> None:
+    """The variant, panel answers and manual routes go; answers about the flat stay."""
+    assert reset_setup(project) == AnswerSaved()  # nothing set: nothing to rebuild
+    length = RECT[0]["length"]
+    variant = {"mode": "economy", "route": "floor", "distribution": "boxes", "ceiling_height": 2600}
+    answers = {"q1": length, "panel_input": 40, "panel_phases": 3}
+    assert not save_wizard(project, variant, answers, NOTE).issues
+    (project / "wiring.yaml").write_text("wires: {}\n", "utf-8")
+    saved = reset_setup(project)
+    assert not saved.issues and saved.rebuild
+    assert not (project / "variant.yaml").exists()
+    assert not (project / "wiring.yaml").exists()
+    left = yaml.safe_load((project / "answers.yaml").read_text("utf-8"))
+    assert left["answers"] == {"q1": length} and set(left["log"]) == {"q1"}
+    assert not reset_setup(project).rebuild
+
+
+def test_reset_puts_everything_back_if_the_model_breaks(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    variant = {"mode": "economy", "route": "floor", "distribution": "boxes"}
+    assert not save_wizard(project, variant, {"panel_input": 40}, NOTE).issues
+    names = ("variant.yaml", "answers.yaml")
+    before = [(project / n).read_text("utf-8") for n in names]
+
+    def broken(folder: Path) -> Report:
+        report = validate_project(folder)
+        if not (folder / "variant.yaml").exists():
+            report.issues.append(Issue("electrical.yaml", "panel.input", "не хватает ввода"))
+        return report
+
+    monkeypatch.setattr(answers_module, "validate_project", broken)
+    saved = reset_setup(project)
+    assert [i.path for i in saved.issues] == ["panel.input"] and not saved.rebuild
+    assert [(project / n).read_text("utf-8") for n in names] == before
+
+
 def _reserve_block(project: Path) -> dict[str, Any]:
     with zipfile.ZipFile(project / "out" / "project.epd") as zf:
         manifest = json.loads(zf.read("manifest.json"))
@@ -377,7 +421,7 @@ def test_terms_go_after_the_estimate_and_into_the_work_scope(project: Path) -> N
     assert "| 4 | Вывоз строительного мусора | Заказчик | силами заказчика | — |" in md
     assert "**Всего со сопутствующими:" in md
     assert "- Не обговорено с заказчиком: подъём и занос материалов," in md
-    assert "- Расходники на инструмент (диски, буры, коронки, свёрла) входят в цену работ" in md
+    assert "- Расходники на инструмент (диски, буры, коронки, свёрла) учтены в работах" in md
     assert "Вне сметы" not in md  # the note and the section are gone (decision 2026-11-22)
     scope = (project / "out" / "work-scope.md").read_text("utf-8")
     assert "Договорённость: студия, фиксированная сумма — 1 500,00 грн" in scope
@@ -421,3 +465,38 @@ def test_plumbing_estimate_has_no_outside_note(tmp_path: Path) -> None:
 def test_whom_a_question_is_for(fields: dict[str, Any], client: bool, installer: bool) -> None:
     q = Question.model_validate({"id": "q", "text": "?", "severity": "minor", **fields})
     assert (for_client(q), for_installer(q)) == (client, installer)
+
+
+@pytest.mark.parametrize("shown", [True, False])
+def test_prices_off_leaves_quantities_only(
+    project: Path, monkeypatch: pytest.MonkeyPatch, shown: bool
+) -> None:
+    """PRICES_SHOWN (decision 2026-12-17): the files, the sheets' data and the work tasks have
+    quantities without prices, sums or words about them; the quantities are the same."""
+    monkeypatch.setattr(price_layers, "PRICES_SHOWN", shown)
+    (project / "intake.yaml").unlink()
+    (project / "prices.yaml").write_text("items: { socket_box: 1234.5, cable: 77 }\n", "utf-8")
+    result = estimate_project(project)
+    build_project(project)
+    out = project / "out"
+    with zipfile.ZipFile(out / "project.epd") as zf:
+        pages = [zf.read(n).decode("utf-8") for n in zf.namelist() if n.endswith(".json")]
+        manifest = json.loads(zf.read("manifest.json"))
+        wiring = next(p for p in manifest["pages"] if p["stage"] == "wiring")
+        table = json.loads(zf.read(wiring["file"]))["estimate"]
+    md = (out / "estimate.md").read_text("utf-8")
+    header = (out / "estimate.csv").read_text("utf-8-sig").splitlines()[0]
+    sheet = load_workbook(out / "estimate.xlsx").worksheets[0]
+    cells = [c for row in sheet.iter_rows(values_only=True) for c in row]
+    assert result.estimate is not None and result.estimate.lines
+    assert {ln.key for ln in result.estimate.lines} >= {"socket_box"}
+    assert result.estimate.has_prices is shown
+    assert ("1 234,50" in md) is shown and ("price" in header) is shown
+    assert (1234.5 in cells) is shown
+    assert (len(table["columns"]) == 6) is shown and bool(table.get("total")) is shown
+    assert any("1 234,50" in p for p in pages) is shown
+    if not shown:
+        assert "Ведомость объёмов" in md
+        texts = md + (out / "work-scope.md").read_text("utf-8")
+        assert not re.search(r"\b[Цц]ен[аыу]?\b|грн|[Ии]того", texts)
+        assert not any(isinstance(c, str) and c.startswith("=") for c in cells)

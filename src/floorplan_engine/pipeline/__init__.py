@@ -12,6 +12,7 @@ from floorplan_engine.pipeline.answers import (
     AnswerSaved,
     for_client,
     for_installer,
+    reset_setup,
     review_answer,
     save_answer,
     save_answers,
@@ -53,6 +54,7 @@ from floorplan_engine.pipeline.files import (
 )
 from floorplan_engine.pipeline.prices import (
     NEW_PRICES,
+    estimate_prices,
     find_prices,
     load_market,
     load_price_layers,
@@ -90,6 +92,7 @@ __all__ = [
     "PrintResult",
     "assess_project",
     "build_project",
+    "estimate_prices",
     "estimate_project",
     "find_prices",
     "for_client",
@@ -103,6 +106,7 @@ __all__ = [
     "price_service",
     "print_project",
     "render_sheets",
+    "reset_setup",
     "review_answer",
     "save_answer",
     "save_answers",

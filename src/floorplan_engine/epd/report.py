@@ -65,6 +65,7 @@ from floorplan_engine.epd.report_estimate import (
     CLOSING_CSS,
     LINES_CSS,
     estimate_section,
+    is_volumes,
 )
 from floorplan_engine.epd.report_plan import PLAN_BOX_MM, PLAN_CSS, plan_section
 from floorplan_engine.epd.single_line import assumed_any, single_line_svgs
@@ -125,19 +126,20 @@ def parts_of(values: Sequence[str]) -> tuple[Part, ...]:
     return tuple(p for p in PARTS if p in values)
 
 
-def report_title(parts: Sequence[Part], language: Language) -> str:
+def report_title(parts: Sequence[Part], language: Language, volumes: bool = False) -> str:
     """The document the report is: the estimate when it holds an estimate part (or nothing),
-    otherwise the plan or the single-line diagram; the PDF file is named after it too."""
+    otherwise the plan or the single-line diagram; the PDF file is named after it too. volumes:
+    the estimate has no prices, a bill of quantities."""
     if any(p in ESTIMATE_PARTS for p in parts) or not parts:
-        return text("estimate", language)
+        return text("volumes" if volumes else "estimate", language)
     return text("plan" if "plan" in parts else "panel", language)
 
 
-def report_filename(manifest: dict[str, Any], parts: Sequence[Part]) -> str:
+def report_filename(manifest: dict[str, Any], parts: Sequence[Part], volumes: bool = False) -> str:
     """The PDF file name: "<project> — <document>.pdf"; characters a file system refuses
     (/ \\ : * ? " < > |) become spaces."""
     project = str((manifest.get("project") or {}).get("name") or "").strip()
-    title = report_title(parts, report_language(manifest))
+    title = report_title(parts, report_language(manifest), volumes)
     name = f"{project} — {title}" if project else title
     safe = "".join(" " if c in '/\\:*?"<>|' or ord(c) < 32 else c for c in name)
     return " ".join(safe.split()) + ".pdf"
@@ -164,7 +166,7 @@ def report_html(
     project = str((manifest.get("project") or {}).get("name") or "")
     estimate = (wiring or {}).get("estimate")
     chosen = [p for p in parts if p in ESTIMATE_PARTS]
-    title = report_title(parts, language)
+    title = report_title(parts, language, is_volumes(wiring))
     body = [_header(project, title)]
     styles = [_page_css(project, orientation, language), HEAD_CSS]
     if "plan" in parts:

@@ -32,6 +32,9 @@ class Prices:
 
     own: PriceList | None = None
     service: PriceSource | None = None
+    # Prices are not shown (pipeline.prices.PRICES_SHOWN): a bill of quantities; own still gives
+    # the splice, it changes the quantities
+    volumes: bool = False
 
     @property
     def currency(self) -> str:
@@ -42,7 +45,7 @@ class Prices:
     @property
     def priced(self) -> bool:
         """There is a price source; otherwise the estimate is a bill of quantities."""
-        return self.own is not None or self.service is not None
+        return not self.volumes and (self.own is not None or self.service is not None)
 
     @property
     def splice(self) -> Splice | None:
@@ -53,6 +56,8 @@ class Prices:
         return None if self.service is None else self.service.splice
 
     def lookup(self, key: str) -> Quote:
+        if self.volumes:
+            return Quote(None, None, False)
         if self.own is not None:
             quote = self.own.lookup(key)
             if quote.price is not None:

@@ -36,7 +36,12 @@ from floorplan_engine.epd.report_common import (
     report_language,
     text,
 )
-from floorplan_engine.epd.report_estimate import EstimateBlock, estimate_blocks
+from floorplan_engine.epd.report_estimate import (
+    EstimateBlock,
+    estimate_blocks,
+    is_volumes,
+    priced_columns,
+)
 from floorplan_engine.model.texts import Language
 
 XLSX_PARTS: tuple[Part, ...] = tuple(ESTIMATE_PARTS)
@@ -46,9 +51,13 @@ Stage = Literal["wiring", "plumbing"]
 STAGES: tuple[Stage, ...] = get_args(Stage)
 TEXT: dict[str, dict[Language, str]] = {
     "plumbing": {"ru": "Смета сантехники", "uk": "Кошторис сантехніки"},
+    "plumbing_volumes": {
+        "ru": "Ведомость объёмов сантехники",
+        "uk": "Відомість обсягів сантехніки",
+    },
     "no_plumbing": {
-        "ru": "В сборке нет сметы сантехники",
-        "uk": "У збірці немає кошторису сантехніки",
+        "ru": "В сборке нет объёмов по сантехнике",
+        "uk": "У збірці немає обсягів із сантехніки",
     },
 }
 EXCEL_MEDIA = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -65,11 +74,11 @@ WIDTHS = (6, 50, 8, 11, 13, 15)
 ALIGN = ("center", "left", "center", "right", "right", "right")
 
 
-def xlsx_filename(manifest: dict[str, Any], stage: Stage = "wiring") -> str:
+def xlsx_filename(manifest: dict[str, Any], stage: Stage = "wiring", volumes: bool = False) -> str:
     """The Excel file name: "<project> — <estimate>.xlsx", like the PDF one."""
     if stage == "wiring":
-        return report_filename(manifest, XLSX_PARTS).removesuffix(".pdf") + ".xlsx"
-    title = TEXT["plumbing"][report_language(manifest)]
+        return report_filename(manifest, XLSX_PARTS, volumes).removesuffix(".pdf") + ".xlsx"
+    title = TEXT["plumbing_volumes" if volumes else "plumbing"][report_language(manifest)]
     project = str((manifest.get("project") or {}).get("name") or "").strip()
     name = f"{project} — {title}" if project else title
     safe = "".join(" " if c in '/\\:*?"<>|' or ord(c) < 32 else c for c in name)
@@ -87,7 +96,12 @@ def report_xlsx(
     parts None: every section the estimate has, in its order (the plumbing estimate)."""
     language = report_language(manifest)
     project = str((manifest.get("project") or {}).get("name") or "")
-    title = text("estimate", language) if stage == "wiring" else TEXT["plumbing"][language]
+    estimate = (page or {}).get("estimate")
+    volumes = is_volumes(page)
+    if stage == "wiring":
+        title = text("volumes" if volumes else "estimate", language)
+    else:
+        title = TEXT["plumbing_volumes" if volumes else "plumbing"][language]
     wb = Workbook()
     ws = wb.active
     assert ws is not None
@@ -96,7 +110,6 @@ def report_xlsx(
     ws["A1"] = f"{title}{f' — {project}' if project else ''}"
     ws["A1"].font = _font(size=15, bold=True)
     ws.row_dimensions[1].height = 30
-    estimate = (page or {}).get("estimate")
     if not estimate:
         ws.append([])
         missing = (
@@ -107,7 +120,7 @@ def report_xlsx(
         return _save(wb)
     columns = [str(c) for c in estimate["columns"]]
     width = len(columns)
-    priced = width >= 6
+    priced = priced_columns(columns)
     ws.append([])
     ws.append(columns)
     head_row = ws.max_row
@@ -187,7 +200,7 @@ def _block(
             ws.cell(r, 6).number_format = XLSX_MONEY
         if row.get("hint"):
             ws.cell(r, 2).comment = Comment(str(row["hint"]), "Shtroba")
-    if block.listed:
+    if block.listed and priced:
         ws.append(["", estimate_text("listed", language)])
         _row(ws, ws.max_row, width, font=_font(size=9, color=MUTED, italic=True), height=20)
         return None
