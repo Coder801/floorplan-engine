@@ -4,12 +4,14 @@ import json
 import os
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from floorplan_engine.pipeline import build_project
+from floorplan_engine.pipeline import prices as price_layers
 from floorplan_engine.service.api.viewer import create_viewer
 from tests.electrical.test_variants import _project
 
@@ -133,6 +135,38 @@ def test_result_pdf_goes_through_the_service(root: Path, monkeypatch: pytest.Mon
     html = client.get("/api/projects/kv1/result?parts=panel&orientation=landscape").text
     assert sent["html"] == html
     assert client.get("/api/projects/kv1/result.pdf?parts=photos").status_code == 400
+
+
+def test_result_of_a_priced_build_while_prices_are_off(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A build made with prices is downloaded as a bill of quantities (decision 2026-12-17)."""
+    row = ["1", "Прокладка кабеля", "м", "10", "34", "340"]
+    estimate = {
+        "title": "Смета электрики",
+        "columns": ["№", "Наименование", "Ед.", "Кол.", "Цена, грн", "Сумма, грн"],
+        "align": ["left"] * 6,
+        "rows": [
+            {"cells": ["", "Черновые работы", "", "", "", ""], "section": True},
+            {"cells": row},
+            {"cells": ["", "Итого", "", "", "", "340"]},
+        ],
+        "total": ["", "Всего", "", "", "", "340"],
+    }
+    path = root / "kv1" / "out" / "project.epd"
+    with zipfile.ZipFile(path) as zf:
+        manifest = json.loads(zf.read("manifest.json"))
+    manifest["pages"] = [{**manifest["pages"][0], "stage": "wiring"}]
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("manifest.json", json.dumps(manifest))
+        zf.writestr("pages/01.json", json.dumps({**PAGE, "estimate": estimate}))
+    client = TestClient(create_viewer(root))
+    monkeypatch.setattr(price_layers, "PRICES_SHOWN", False)
+    body = client.get("/api/projects/kv1/result").text.split("</style>")[1]
+    assert "Прокладка кабеля" in body
+    assert "r-closing" not in body and "Цена" not in body and "340" not in body
+    name = client.get("/api/projects/kv1/result.xlsx").headers["content-disposition"]
+    assert quote("Ведомость объёмов") in name
 
 
 def test_result_xlsx(root: Path) -> None:
@@ -357,6 +391,14 @@ def test_wizard_saves_everything_with_one_rebuild(tmp_path: Path) -> None:
     assert client.post("/api/projects/kv/wizard", json={"answers": []}).status_code == 422
     assert client.post("/api/projects/kv/wizard", json={"variant": 1}).status_code == 422
     assert client.post("/api/projects/kv/wizard", json={}).json()["rebuilt"] is False
+
+    # "Reset the setup": back to the project as drawn, the answer about the flat stays
+    assert client.post("/api/projects/kv/wizard/reset").json() == {"built": True, "rebuilt": True}
+    assert not (project / "variant.yaml").exists()
+    p = client.get("/api/projects/kv").json()
+    assert set(p["answers"]) == {"q2"} and p["stale"] is False
+    again = client.post("/api/projects/kv/wizard/reset")
+    assert again.json() == {"built": False, "rebuilt": False}
 
 
 def test_answer_refused_with_field_and_blocker(tmp_path: Path) -> None:

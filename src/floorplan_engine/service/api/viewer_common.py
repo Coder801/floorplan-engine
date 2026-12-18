@@ -1,7 +1,7 @@
 """What the folder viewer (viewer.py) and the database viewer (viewer_db.py) share: the .epd
 manifest check, the caller's side (`side_of`: studio, client, installer) and which questions
 it sees (`sees`, `shown`), what it may do (`permitted`), who answered (`answer_note`), and the
-bodies of POST /answers, /answers/review and /wizard."""
+bodies of POST /answers, /answers/review and /wizard, the right to /wizard/reset."""
 
 from __future__ import annotations
 
@@ -157,6 +157,12 @@ def answer_body(data: dict[str, Any]) -> tuple[str, Any]:
     if not isinstance(qid, str) or not qid:
         raise HTTPException(422, "id: нужен id вопроса")
     return qid, data.get("answer")
+
+
+def reset_right(allowed: Callable[[acc.Action], bool]) -> None:
+    """POST /wizard/reset drops both the variant and the panel answers: both rights are needed."""
+    if not (allowed("choose_variant") and allowed("answer")):
+        raise HTTPException(403, "нет права на это действие")
 
 
 def wizard_body(

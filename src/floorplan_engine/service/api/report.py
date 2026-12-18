@@ -33,6 +33,7 @@ from floorplan_engine.epd.report import (
     report_filename,
     report_html,
 )
+from floorplan_engine.epd.report_estimate import is_volumes, without_prices
 from floorplan_engine.epd.report_xlsx import (
     EXCEL_MEDIA,
     STAGES,
@@ -41,6 +42,7 @@ from floorplan_engine.epd.report_xlsx import (
     report_xlsx,
     xlsx_filename,
 )
+from floorplan_engine.pipeline import prices
 from floorplan_engine.service.api.pdf import render_pdf
 
 
@@ -56,7 +58,7 @@ def result_pdf(
 ) -> Response:
     """The same report as a PDF download."""
     chosen, side = _parts(parts), _orientation(orientation)
-    name = report_filename(manifest, chosen)
+    name = report_filename(manifest, chosen, is_volumes(_wiring(zf, manifest)))
     pdf = render_pdf(_report(zf, manifest, chosen, side), side, name)
     return _download(pdf, "application/pdf", name, "report.pdf")
 
@@ -73,14 +75,21 @@ def result_xlsx(
             raise HTTPException(400, "у сметы сантехники разделы не выбираются")
         page = _page(zf, manifest, "plumbing")
         data = report_xlsx(manifest, page, None, cast(Stage, stage))
-        return _download(data, EXCEL_MEDIA, xlsx_filename(manifest, "plumbing"), "estimate.xlsx")
+        return _download(
+            data,
+            EXCEL_MEDIA,
+            xlsx_filename(manifest, "plumbing", is_volumes(page)),
+            "estimate.xlsx",
+        )
     chosen = _parts(parts) if parts is not None else XLSX_PARTS
     drawings = [p for p in chosen if p not in XLSX_PARTS]
     if drawings:
         allowed = ", ".join(XLSX_PARTS)
         raise HTTPException(400, f"в Excel только разделы сметы ({allowed}): {', '.join(drawings)}")
-    data = report_xlsx(manifest, _wiring(zf, manifest), chosen)
-    return _download(data, EXCEL_MEDIA, xlsx_filename(manifest), "estimate.xlsx")
+    wiring = _wiring(zf, manifest)
+    data = report_xlsx(manifest, wiring, chosen)
+    name = xlsx_filename(manifest, volumes=is_volumes(wiring))
+    return _download(data, EXCEL_MEDIA, name, "estimate.xlsx")
 
 
 def _download(data: bytes, media: str, name: str, fallback: str) -> Response:
@@ -125,6 +134,12 @@ def _wiring(zf: zipfile.ZipFile, manifest: dict[str, Any]) -> dict[str, Any] | N
 
 
 def _page(zf: zipfile.ZipFile, manifest: dict[str, Any], stage: str) -> dict[str, Any] | None:
-    """The first page of the stage in the .epd; None — none in the build."""
+    """The first page of the stage in the .epd; None — none in the build. While prices are off,
+    the estimate of an older build goes without them too."""
     entry = next((p for p in manifest["pages"] if p.get("stage") == stage), None)
-    return cast(dict[str, Any], json.loads(zf.read(entry["file"]))) if entry is not None else None
+    if entry is None:
+        return None
+    page = cast(dict[str, Any], json.loads(zf.read(entry["file"])))
+    if not prices.PRICES_SHOWN and page.get("estimate"):
+        page["estimate"] = without_prices(page["estimate"])
+    return page

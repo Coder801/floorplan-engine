@@ -23,6 +23,7 @@ POST /api/projects/{name}/answers       one answer → answers.yaml and rebuild 
 POST /api/projects/{name}/answers/review the developer takes a client answer into account or
                                         sends it back with a comment
 POST /api/projects/{name}/wizard        variant and answers together, one rebuild
+POST /api/projects/{name}/wizard/reset  the setup back to the project as drawn, one rebuild
 GET /api/prices                         studio price page, read only: works, price, market spread
 GET /api/auth/me                        who is logged in ({"auth": false} means login is off)
 
@@ -62,6 +63,7 @@ from floorplan_engine.pipeline import (
     BuildResult,
     build_project,
     price_page,
+    reset_setup,
     review_answer,
     save_answer,
     save_wizard,
@@ -79,6 +81,7 @@ from floorplan_engine.service.api.viewer_common import (
     question_counts,
     refused_answer,
     request_side,
+    reset_right,
     review_body,
     shown,
     wizard_body,
@@ -386,6 +389,13 @@ def _edit_routes(
             installer=installer_side(request),
         )
         return _rebuilt(path, saved)
+
+    @app.post("/api/projects/{name}/wizard/reset")
+    def reset(request: Request, name: str) -> dict[str, Any]:
+        """The setup starts over: no chosen variant, panel answers or manual routes, one rebuild."""
+        path = project_dir(request, name)
+        reset_right(lambda action: _allowed(auth, request, action))
+        return _rebuilt(path, reset_setup(path))
 
 
 def _price_routes(app: FastAPI, root: Path, studio_dir: Callable[[Request], Path]) -> None:

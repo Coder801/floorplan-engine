@@ -39,6 +39,7 @@ from floorplan_engine.pipeline import (
     PROJECT_FILE,
     AnswerSaved,
     price_page,
+    reset_setup,
     review_answer,
     save_answer,
     save_prices,
@@ -61,6 +62,7 @@ from floorplan_engine.service.api.viewer_common import (
     question_counts,
     refused_answer,
     request_side,
+    reset_right,
     review_body,
     shown,
     wizard_body,
@@ -381,10 +383,12 @@ def _edit_routes(
         key: str,
         apply: Callable[[Path], list[Issue]],
         rebuild: Callable[[], bool] = lambda: True,
+        keep: Callable[[], bool] = lambda: True,
     ) -> dict[str, Any]:
         """A change by a core function in the latest version's folder → a new version by the user
         and a rebuild (unless rebuild() says the change does not need one, it is asked after
-        apply); errors (with a field path) give 422 and change nothing."""
+        apply); errors (with a field path) give 422 and change nothing. keep() false, asked after
+        apply too: nothing changed, no new version."""
         with auth.db() as db:
             p = project_of(db, request, key)
             ps.lock(db, p)
@@ -393,6 +397,8 @@ def _edit_routes(
                 if issues:
                     raise HTTPException(422, "; ".join(f"{i.path}: {i.message}" for i in issues))
                 files = sync.model_files(folder)
+            if not keep():
+                return {"built": False, "notes": []}
             who = auth.principal(db, request)
             user_id = who.user.id if who is not None and who.user is not None else None
             label = answer_note(who).by or ""
@@ -470,6 +476,24 @@ def _edit_routes(
                 folder, variant, items, note, client=client, installer=installer
             ),
         )
+
+    @app.post("/api/projects/{key}/wizard/reset")
+    def reset(request: Request, key: str) -> dict[str, Any]:
+        """The setup starts over: no chosen variant, panel answers or manual routes → one new model
+        version, one rebuild; the state before stays in the older version. Nothing to reset — no
+        version."""
+        reset_right(lambda action: allowed(request, action))
+        saved = AnswerSaved()
+
+        def apply(folder: Path) -> list[Issue]:
+            nonlocal saved
+            saved = reset_setup(folder)
+            if saved.issues:
+                raise refused_answer(saved)
+            return []
+
+        result = rewrite(request, key, apply, keep=lambda: saved.rebuild)
+        return {"built": result["built"], "rebuilt": saved.rebuild}
 
 
 def _price_routes(app: FastAPI, auth: Auth, market_root: Path) -> None:

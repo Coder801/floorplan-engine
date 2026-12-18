@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from floorplan_engine.model.money import cents, line_total, money_sum
+from floorplan_engine.pipeline import prices as price_layers
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db.models import (
     AppUser,
@@ -390,8 +391,9 @@ def plan_action(
     body: Mapping[str, Any] | None = None,
 ) -> WorkPlan | None:
     """propose (studio), approve (client: tasks go to todo, who and when is kept; the studio — only
-    for the client, with on_behalf in body), close (studio: every task accepted and paid), discard
-    (studio: a plan not approved yet is removed). The plan, None after discard."""
+    for the client, with on_behalf in body), close (studio: every task accepted and paid; only
+    accepted while prices are off, pipeline.prices.PRICES_SHOWN), discard (studio: a plan not
+    approved yet is removed). The plan, None after discard."""
     if action not in PLAN_ACTIONS:
         raise WorkError(f"действие плана — одно из: {', '.join(PLAN_ACTIONS)}", 404)
     states, to, right = PLAN_ACTIONS[action]
@@ -401,9 +403,15 @@ def plan_action(
     if plan.state not in states:
         raise WorkError(f"план в состоянии {plan.state}: {action} недоступно")
     if action == "close":
-        open_ = [t.title for t in plan.tasks if t.status != "accepted" or not totals(t).settled]
+        paid = price_layers.PRICES_SHOWN
+        open_ = [
+            t.title
+            for t in plan.tasks
+            if t.status != "accepted" or (paid and not totals(t).settled)
+        ]
         if open_:
-            raise WorkError(f"не приняты или не оплачены: {', '.join(open_)}")
+            what = "не приняты или не оплачены" if paid else "не приняты"
+            raise WorkError(f"{what}: {', '.join(open_)}")
     confirm = on_behalf(actor, right, body)
     payload: dict[str, Any] = {"plan": str(plan.id), "from": plan.state, "to": to}
     if confirm is not None:

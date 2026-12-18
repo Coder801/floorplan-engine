@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 
+from floorplan_engine.pipeline import prices as price_layers
 from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import COOKIE, Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
@@ -102,7 +103,7 @@ def test_plan_skips_tasks_of_switched_off_services(world: World) -> None:
     assert len(work.service_tasks(world.project, draft)) == 3
 
 
-def test_plan_life_and_close(world: World) -> None:
+def test_plan_life_and_close(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     work.create_plan(world.db, world.project, world.build, DRAFT, world.owner)
     plan = world.plan()
     with fails(409, "draft"):
@@ -129,6 +130,13 @@ def test_plan_life_and_close(world: World) -> None:
         world.status(task, "accepted", world.client)
     with fails(409, "не оплачены"):
         work.plan_action(world.db, world.project, plan, "close", world.owner)
+    # While prices are off a sum left from before holds nothing back (decision 2026-12-17)
+    with monkeypatch.context() as off, world.db.begin_nested() as undo:
+        off.setattr(price_layers, "PRICES_SHOWN", False)
+        work.plan_action(world.db, world.project, plan, "close", world.owner)
+        assert plan.state == "closed"
+        undo.rollback()
+    world.db.refresh(plan)
     for task in (chases, cable):
         total = work.totals(task).total
         records.add_payment(

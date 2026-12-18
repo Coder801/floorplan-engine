@@ -97,6 +97,7 @@ def test_visitor_sees_all_read_only(auth: Auth, root: Path) -> None:
     names = {p["name"] for p in client.get("/api/projects").json()}
     assert names == {"kv1", "kv2", "folder-only"}
     assert client.post("/api/projects/kv1/wizard", json={"variant": {}}).status_code == 403
+    assert client.post("/api/projects/kv1/wizard/reset").status_code == 403
     assert client.get("/api/prices").json()["editable"] is False  # reads, does not edit
     assert client.post("/api/prices", json={"items": {}}).status_code == 403
     client.post("/api/auth/logout")
@@ -282,6 +283,7 @@ def test_access_code_login(auth: Auth, root: Path) -> None:
     assert client.get("/api/projects/kv1").status_code == 200
     assert client.get("/api/projects/kv2").status_code == 404
     assert client.post("/api/projects/kv1/wizard", json={"variant": {}}).status_code == 403
+    assert client.post("/api/projects/kv1/wizard/reset").status_code == 403
     assert client.get("/api/projects/kv1").json()["can"] == {
         "choose_variant": False,
         "review": False,

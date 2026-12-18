@@ -393,6 +393,19 @@ def test_wizard_is_one_new_version_by_the_studio_client(
     refused = client.post(url, json={"answers": {"panel_input": -1}})
     assert refused.status_code == 422 and version() == start + 1
 
+    # The client starts the setup over: one new version without the variant and panel answers
+    client.cookies.set(COOKIE, tokens["b"])
+    assert client.post(f"{url}/reset").status_code == 404
+    client.cookies.set(COOKIE, tokens["client"])
+    assert client.post(f"{url}/reset").json() == {"built": True, "rebuilt": True}
+    assert version() == start + 2
+    with auth.db() as db:
+        latest = repo.latest_model(db, uuid.UUID(pid))
+        assert latest is not None and latest.variant_yaml is None
+    assert "panel_input" not in client.get(f"/api/projects/{pid}").json()["answers"]
+    assert client.post(f"{url}/reset").json() == {"built": False, "rebuilt": False}
+    assert version() == start + 2  # nothing to reset, no version
+
 
 def test_answers_need_the_right(
     setup: tuple[TestClient, LocalObjectStore, dict[str, str]],

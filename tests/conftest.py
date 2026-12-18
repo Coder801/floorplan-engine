@@ -13,6 +13,7 @@ from floorplan_engine.electrical.pricing import Prices
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.model.schema import Electrical, Plan
+from floorplan_engine.pipeline import prices as price_layers
 from floorplan_engine.sheets import stages
 
 
@@ -27,6 +28,13 @@ def studio_prices(price: float = 10.0, **items: float) -> Prices:
     prices: dict[str, float] = dict.fromkeys(keys, price)
     prices |= {k.replace("__", "."): v for k, v in items.items()}
     return Prices(PriceList(items=dict(prices)))
+
+
+@pytest.fixture(autouse=True)
+def prices_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prices are off in the product for now (pipeline.prices.PRICES_SHOWN), but the priced path
+    stays in the code and is tested; the tests of quantities only turn them off themselves."""
+    monkeypatch.setattr(price_layers, "PRICES_SHOWN", True)
 
 
 @pytest.fixture(autouse=True)

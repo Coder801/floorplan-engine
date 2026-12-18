@@ -306,6 +306,8 @@ class Auth:
             action: acc.Action = "view"
             if request.method == "POST" and parts[-1] == "variant":
                 action = "choose_variant"
+            elif request.method == "POST" and parts[4:] == ["wizard", "reset"]:
+                action = "choose_variant"  # and `answer`: viewer_common.reset_right
             elif request.method == "POST" and parts[-1] == "answers":
                 action = "answer"
             elif request.method == "POST" and parts[-2:] == ["answers", "review"]:
