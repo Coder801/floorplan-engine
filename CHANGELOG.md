@@ -1,3 +1,9 @@
+## v0.33.1 (2026-12-18)
+
+### Fix
+
+- **deploy**: add libgl1 and libxcb1 so either OpenCV build starts
+
 ## v0.33.0 (2026-12-18)
 
 ### Feat
