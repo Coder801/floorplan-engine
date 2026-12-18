@@ -1,3 +1,9 @@
+## v0.34.0 (2026-12-18)
+
+### Feat
+
+- **electrical,viewer**: add cross switch, 2-3 core cables, fewer boxes
+
 ## v0.33.1 (2026-12-18)
 
 ### Fix
