@@ -25,7 +25,7 @@ const SEGMENTS = 32;
 const PLASTIC = "#f7f6f2", KEY = "#ffffff", RECESS = "#d3d1ca", CONTACT = "#3a3835";
 
 const SOCKETS = new Set(["socket", "data", "tv"]);
-const SWITCHES = new Set(["switch", "pass_switch"]);
+const SWITCHES = new Set(["switch", "pass_switch", "cross_switch"]);
 
 // A part in one colour: not indexed, so that boxes and extrusions merge into one geometry
 function part(geo: THREE.BufferGeometry, color: string): THREE.BufferGeometry {

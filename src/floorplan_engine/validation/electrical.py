@@ -1,8 +1,8 @@
 """Electrical check (electrical.yaml): references to rooms and walls, anchoring points to walls
 and heights (a point above the ceiling is a warning), frames of mechanisms too close to each
-other (a warning), the panel, switch `controls`, groups
-spanning several rooms in standard and proper modes, LED strips too long for 12 V from one end
-(a warning). Floor heating zones are checked in floor_heating.py."""
+other (a warning), the panel, switch `controls`, a cross switch without its two pass switches,
+groups spanning several rooms in standard and proper modes, LED strips too long for 12 V from
+one end (a warning). Floor heating zones are checked in floor_heating.py."""
 
 from __future__ import annotations
 
@@ -13,8 +13,10 @@ from floorplan_engine.electrical.frames import BOX_HALF_MM, POST_PITCH_MM, close
 from floorplan_engine.electrical.led_supply import STRIP_MAX_M, long_strips, strip_metres
 from floorplan_engine.electrical.low_links import is_low
 from floorplan_engine.electrical.panel_text import text
+from floorplan_engine.electrical.switch_links import pass_sets, switch_links
 from floorplan_engine.model.geometry import Contour, Vec, point_in_polygon
 from floorplan_engine.model.schema import (
+    SWITCH_TYPES,
     SWITCHED_TYPES,
     Board,
     Electrical,
@@ -57,6 +59,38 @@ def _check_controls(elec: Electrical, file: str) -> list[Issue]:
         for j, ref in enumerate(pt.controls)
         if ref not in lights
     ]
+
+
+def _check_cross(elec: Electrical, file: str) -> list[Issue]:
+    """A cross switch stands between the two pass switches of its light (decision 2026-12-18):
+    its set (switch_links.pass_sets — by controls or assumed by group and room) has exactly two
+    pass switches, otherwise the travellers have nowhere to go."""
+    index = {p.id: k for k, p in enumerate(elec.points)}
+    switches = [p for p in elec.points if p.type in SWITCH_TYPES]
+    links = {lk.switch: list(lk.targets) for lk in switch_links(elec)}
+    on = {s.id: links.get(s.id, []) for s in switches}
+    issues: list[Issue] = []
+    for g in pass_sets(switches, on):
+        passes = sum(s.type is PointType.PASS_SWITCH for s in g)
+        if passes == 2:
+            continue
+        for c in (s for s in g if s.type is PointType.CROSS_SWITCH):
+            k = index[c.id]
+            field = "controls" if c.controls else "type"
+            if not on[c.id]:
+                why = "не включает ни одного света (нет controls и света его группы в помещении)"
+            else:
+                why = f"на его свете проходных выключателей {passes}, а нужно ровно два"
+            issues.append(
+                Issue(
+                    file,
+                    f"points[{k}].{field}",
+                    f"перекрёстный выключатель {c.id} {why}: свет из трёх мест и больше — "
+                    "проходной, перекрёстный (один или несколько), проходной на тот же свет "
+                    "(controls или одна группа в помещении)",
+                )
+            )
+    return issues
 
 
 def _above_ceiling(elec: Electrical, plan: Plan, file: str) -> list[Issue]:
@@ -231,6 +265,7 @@ def validate_electrical(
     issues += _above_ceiling(elec, plan, file)
     issues += _check_frames(elec, file)
     issues += _check_controls(elec, file)
+    issues += _check_cross(elec, file)
     for path, board in (("board", elec.board), ("media", elec.media)):
         if board is not None:
             issues += _check_board(plan, board, path, file)

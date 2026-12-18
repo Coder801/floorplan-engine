@@ -13,8 +13,8 @@ describe("SpliceScheme", () => {
   it("a switch: the feed, two cables on, a Wago 413 per conductor", () => {
     const { container } = render(<SpliceScheme splice={hallSwitch()} colors={COLORS} />);
     const scheme = screen.getByRole("group", { name: "Схема подрозетника: соединений — 3" });
-    expect(within(scheme).getByText("QF7 · 3x1.5 · 9,8 м")).toBeInTheDocument();
-    expect(within(scheme).getByText("3x1.5 · 3,7 м")).toBeInTheDocument();
+    expect(within(scheme).getByText("QF7 · 3×1,5 · 9,8 м")).toBeInTheDocument();
+    expect(within(scheme).getByText("3×1,5 · 3,7 м")).toBeInTheDocument();
     for (const c of ["L", "N", "PE"]) expect(joint(c)).toHaveAttribute("title", "проводов в соединении: 3");
     expect(screen.getByText("клеммы Wago 221 · подрозетник ≥60 мм")).toBeInTheDocument();
     // The feed and two cables out in the group colour, a dot per joint in the box
@@ -26,7 +26,7 @@ describe("SpliceScheme", () => {
 
   it("a switch: the cable to the lights comes off the terminals, neutral and earth joined", () => {
     render(<SpliceScheme splice={hallSwitch()} colors={COLORS} />);
-    expect(screen.getByText("4x1.5 · 4 м · с клемм")).toBeInTheDocument();
+    expect(screen.getByText("4×1,5 · 4 м · с клемм")).toBeInTheDocument();
     expect(joint("L").textContent).toBe("Lввод49механизмWago 413");
     expect(joint("N").textContent).toBe("Nввод5249Wago 413");
     const off = screen.getByText("С клемм механизма").closest("li")!;

@@ -48,7 +48,9 @@ def test_quantities_from_model() -> None:
     assert q.get("work.chase_wide", 0) == pytest.approx(round(wide / 1000, 1))
     assert "work.marking" not in q  # end marking is part of work.cable
     assert q["work.insulation_test"] == 2  # per power group
-    assert q["work.cable"] == pytest.approx(round(sum(r.length_mm for r in wiring.runs) / 1000, 1))
+    # Per cable: the two-key switch's line is two 2x1.5 (decision 2026-12-18)
+    cable_mm = sum(r.length_mm * r.cables for r in wiring.runs)
+    assert q["work.cable"] == pytest.approx(round(cable_mm / 1000, 1))
 
 
 def test_wet_boxes_and_wall_holes_in_estimate() -> None:
@@ -253,3 +255,26 @@ def test_box_crimps_without_a_joint_calculation_fall_back_to_lines() -> None:
     wiring = replace(wiring, runs=odd)
     assert sorted(w is None for w in box_joints(wiring, elec).values()) == [False, True]
     assert box_crimps(wiring, elec) == (3 + 2) + 3
+
+
+def test_cross_switch_is_a_mechanism_and_its_box_line_is_two_pairs() -> None:
+    """Decision 2026-12-18: the cross switch is its own mechanism (cross_switch, a flush box and a
+    frame like any switch); its line and the pass switches' from the box are two 2x1.5 each, in
+    the estimate 2x1.5 twice the length, no 4- or 5-core cable; a sleeve per joint, the
+    travellers included."""
+    points = [
+        {"id": "l1", "room": "r", "type": "downlight", "ceiling": [1500, 2000], "group": "QF1"},
+        _pt("a", "pass_switch", 2500, 900, "QF1", controls=["l1"]),
+        _pt("c", "cross_switch", 1800, 900, "QF1", controls=["l1"]),
+        _pt("b", "pass_switch", 600, 900, "QF1", controls=["l1"]),
+    ]
+    wiring, elec = room_wiring(points)
+    q = quantities(wiring, elec)
+    assert q["cross_switch"] == 1 and q["pass_switch"] == 2
+    assert q["work.mechanism"] == 3 and q["frame.1"] == 3
+    pairs = sum(r.length_mm for r in wiring.runs if r.target in ("a", "b", "c"))
+    assert q["cable.2x1.5"] == pytest.approx(round(2 * pairs / 1000 * (1 + RESERVE), 1))
+    assert not {k for k in q if k in ("cable.4x1.5", "cable.5x1.5", "cable.2x1.5+2x1.5")}
+    (w,) = box_joints(wiring, elec).values()
+    assert w is not None and q["crimp"] == w.sleeves == 8  # L N PE SW T1 T2 T1' T2'
+    assert "cross_switch" in LINES

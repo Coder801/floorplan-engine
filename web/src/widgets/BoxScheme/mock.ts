@@ -100,6 +100,46 @@ export const twoGangBox = (): BoxData => lightBox({
   },
 });
 
+// Light from three places, each switch on two 2x1.5 (decision 2026-12-18): pass switch A №3 —
+// cable 1 brown L, blue spare, cable 2 brown T1, blue T2; the intermediate switch №5 — cable 1
+// brown T1, blue T2 (in from A), cable 2 brown T1', blue T2' (out to B); pass switch B №8 —
+// cable 1 brown switched phase to the light №4, blue spare, cable 2 brown T1', blue T2'. A blue
+// core as a traveller gets brown heat shrink
+export const crossBox = (): BoxData => {
+  const pair = "2x1.5+2x1.5";
+  const a = branch(0, { mark: pair });
+  const cross = branch(2, { to: "Вимикач перехресний, Зал", point_type: "cross_switch", mark: pair });
+  const b = branch(5, { mark: pair });
+  const two = (one: [BoxCore, BoxCore], second: [BoxCore, BoxCore]) =>
+    [...one.map((c) => ({ ...c, part: 1 })), ...second.map((c) => ({ ...c, part: 2 }))];
+  const blue = (role: CoreRole | null) => core("blue", role, role ? { remark: "brown" } : {});
+  const p = (cable: string, color: CoreColor, part: number): BoxCoreEnd => ({ cable, color, part });
+  return lightBox({
+    out: [a, cross, b, branch(1)],
+    wires: {
+      cores: {
+        "wire:wire_1": LINE,
+        [a.key]: two([core("brown", "L"), blue(null)], [core("brown", "T1"), blue("T2")]),
+        [cross.key]: two([core("brown", "T1"), blue("T2")], [core("brown", "T1'"), blue("T2'")]),
+        [b.key]: two([core("brown", "SW", { key: 1 }), blue(null)], [core("brown", "T1'"), blue("T2'")]),
+        "wire:wire_3": TO_LIGHT(),
+      },
+      joints: [
+        { role: "L", ends: [end("wire:wire_1", "brown"), p(a.key, "brown", 1)] },
+        { role: "N", ends: [end("wire:wire_1", "blue"), end("wire:wire_3", "blue")] },
+        { role: "PE", ends: [end("wire:wire_1", "yellow_green"), end("wire:wire_3", "yellow_green")] },
+        { role: "SW", key: 1, switch: "point:p8", ends: [p(b.key, "brown", 1), end("wire:wire_3", "brown")] },
+        { role: "T1", switch: "point:p3", ends: [p(a.key, "brown", 2), p(cross.key, "brown", 1)] },
+        { role: "T2", switch: "point:p3", ends: [p(a.key, "blue", 2), p(cross.key, "blue", 1)] },
+        { role: "T1'", switch: "point:p3", ends: [p(cross.key, "brown", 2), p(b.key, "brown", 2)] },
+        { role: "T2'", switch: "point:p3", ends: [p(cross.key, "blue", 2), p(b.key, "blue", 2)] },
+      ],
+      spare: [p(a.key, "blue", 1), p(b.key, "blue", 1)],
+      warnings: [],
+    },
+  });
+};
+
 // A socket box: the feed 3x2.5 and three sockets on, phase, neutral and earth joined
 export const socketBox = (): BoxData => {
   const outs = [branch(2, { group: "QF5", mark: "3x2.5" }), branch(3, { group: "QF5", mark: "3x2.5" }), branch(7, { group: "QF5", mark: "3x2.5" })];

@@ -6,6 +6,7 @@
 // where the route runs: no group, cable and lengths
 
 import { useTranslation } from "react-i18next";
+import { cableMark } from "@/shared/cable";
 import { cx } from "@/shared/cx";
 import type { BoxCable, BoxData } from "@/shared/types";
 import { Button } from "@/ui/Button";
@@ -62,7 +63,7 @@ export function CableRoute({ route, colors = {}, brief = false, onPick, onBox }:
     <li key={`c${i}`} className={css.cable} style={colors[c.group] ? { ["--rail" as string]: colors[c.group] } : undefined}
         data-cable={c.key}>
       <span className={css.rail} aria-hidden="true" />
-      {!brief && <span className={css.meta}>{[c.group, c.mark, metres(c.length_m)].join(" · ")}</span>}
+      {!brief && <span className={css.meta}>{[c.group, cableMark(c.mark), metres(c.length_m)].join(" · ")}</span>}
     </li>
   );
 

@@ -61,6 +61,7 @@ BLOCK_SOCKET = "E_SOCKET"
 BLOCK_SWITCH = "E_SWITCH"
 BLOCK_SWITCH2 = "E_SWITCH2"
 BLOCK_PASS_SWITCH = "E_PASS_SWITCH"
+BLOCK_CROSS_SWITCH = "E_CROSS_SWITCH"
 BLOCK_LIGHT = "E_LIGHT"
 BLOCK_DOWNLIGHT = "E_DOWNLIGHT"
 BLOCK_PENDANT = "E_PENDANT"
@@ -94,6 +95,7 @@ SYMBOLS: dict[str, SymbolSpec] = {
         (PointType.SWITCH, BLOCK_SWITCH, E_SWITCH),
         ("switch2", BLOCK_SWITCH2, E_SWITCH),
         (PointType.PASS_SWITCH, BLOCK_PASS_SWITCH, E_SWITCH),
+        (PointType.CROSS_SWITCH, BLOCK_CROSS_SWITCH, E_SWITCH),
         (PointType.LIGHT, BLOCK_LIGHT, E_LIGHT),
         (PointType.DOWNLIGHT, BLOCK_DOWNLIGHT, E_LIGHT),
         (PointType.PENDANT, BLOCK_PENDANT, E_LIGHT),
@@ -118,6 +120,7 @@ LEGEND_ORDER: tuple[str, ...] = (
     PointType.SWITCH,
     "switch2",
     PointType.PASS_SWITCH,
+    PointType.CROSS_SWITCH,
     PointType.LIGHT,
     PointType.DOWNLIGHT,
     PointType.PENDANT,
@@ -181,6 +184,17 @@ def _pass_switch(blk: BlockLayout) -> None:
     _switch_body(blk)
     _arm(blk, 45, ticks=1)
     _arm(blk, 225, ticks=1)
+
+
+def _cross_switch(blk: BlockLayout) -> None:
+    """Cross (intermediate) switch: two crossing levers through the circle, a tick at each of the
+    four ends (ГОСТ 21.614, a switch for two directions doubled: the pass switch lever and its
+    mirror). The levers below the wall face lie in the wall, as the pass switch's far one."""
+    _switch_body(blk)
+    _arm(blk, 45, ticks=1)
+    _arm(blk, 225, ticks=1)
+    _arm(blk, 135, ticks=1, tick_turn=90.0)
+    _arm(blk, 315, ticks=1, tick_turn=90.0)
 
 
 def _light(blk: BlockLayout) -> None:
@@ -298,6 +312,7 @@ _BUILDERS: dict[str, Callable[[BlockLayout], None]] = {
     BLOCK_SWITCH: _switch,
     BLOCK_SWITCH2: _switch2,
     BLOCK_PASS_SWITCH: _pass_switch,
+    BLOCK_CROSS_SWITCH: _cross_switch,
     BLOCK_LIGHT: _light,
     BLOCK_DOWNLIGHT: _downlight,
     BLOCK_PENDANT: _pendant,

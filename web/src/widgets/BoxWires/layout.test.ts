@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { BoxData } from "@/shared/types";
-import { lightBox, manyWires, smallBox, socketBox, twoGangBox } from "@/widgets/BoxScheme/mock";
+import { crossBox, lightBox, manyWires, smallBox, socketBox, twoGangBox } from "@/widgets/BoxScheme/mock";
 import { readWires } from "@/widgets/BoxScheme/wires";
 import { SLEEVE_H, SLEEVE_W, wiresLayout, type WiresLayout } from "./layout";
 
 const layout = (box: BoxData) => wiresLayout(box, readWires(box)!);
+// The sheath of a core or an end: a cable of a line of several is its own
+const sheath = (e: { cable: string; part?: number | null }) => (e.part == null ? e.cable : `${e.cable}#${e.part}`);
 type R = { x: number; y: number; w: number; h: number };
 const apart = (a: R, b: R) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
 // Pairs of cores that cross: each path as a polyline (the lead, then the curve in 24 steps), a
@@ -32,7 +34,7 @@ function crossings(g: WiresLayout): number {
   return n;
 }
 
-const BOXES = { light: lightBox(), small: smallBox(), twoGang: twoGangBox(), sockets: socketBox(), many: manyWires() };
+const BOXES = { light: lightBox(), small: smallBox(), twoGang: twoGangBox(), sockets: socketBox(), many: manyWires(), cross: crossBox() };
 
 describe("wiresLayout", () => {
   for (const [name, box] of Object.entries(BOXES)) {
@@ -60,7 +62,7 @@ describe("wiresLayout", () => {
       const cores = g.cables.flatMap((c) => c.cores);
       list.nodes.forEach((n, i) => {
         for (const e of n.ends) {
-          const c = cores.find((x) => x.cable === e.cable && x.color === e.color)!;
+          const c = cores.find((x) => x.cable === sheath(e) && x.color === e.color)!;
           expect(c, `${e.cable} ${e.color}`).toBeDefined();
           expect(c.node).toBe(i);
           const r = g.nodes[i].rect;
@@ -68,17 +70,26 @@ describe("wiresLayout", () => {
           expect(c.end[1]).toBeGreaterThanOrEqual(r.y);
           expect(c.end[1]).toBeLessThanOrEqual(r.y + r.h);
           // From the left a core reaches the left end of its sleeve, from the right — the right one
-          const side = g.cables.find((x) => x.cable === e.cable)!.side;
+          const side = g.cables.find((x) => x.cable === sheath(e))!.side;
           expect(c.end[0]).toBe(side === "left" ? r.x : r.x + SLEEVE_W);
         }
       });
       // Every listed core is drawn, the spare ones as tails with no sleeve
       for (const [cable, own] of Object.entries(box.wires!.cores)) {
-        for (const core of own) expect(cores.some((x) => x.cable === cable && x.color === core.color)).toBe(true);
+        for (const core of own) expect(cores.some((x) => x.cable === sheath({ cable, part: core.part }) && x.color === core.color)).toBe(true);
       }
-      for (const e of list.spare) expect(cores.find((x) => x.cable === e.cable && x.color === e.color)).toMatchObject({ node: null, spare: true });
+      for (const e of list.spare) expect(cores.find((x) => x.cable === sheath(e) && x.color === e.color)).toMatchObject({ node: null, spare: true });
     });
   }
+
+  it("a line of two cables: a sheath per cable, each with its line and number, two cores each", () => {
+    const g = layout(crossBox());
+    const cross = g.cables.filter((c) => c.line === "wire:wire_4");
+    expect(cross.map((c) => [c.cable, c.part])).toEqual([["wire:wire_4#1", 1], ["wire:wire_4#2", 2]]);
+    for (const c of cross) expect(c.cores.map((x) => x.color)).toEqual(expect.arrayContaining(["brown", "blue"]));
+    expect(cross.every((c) => c.cores.length === 2)).toBe(true);
+    expect(g.cables.find((c) => c.line === "wire:wire_1")).toMatchObject({ cable: "wire:wire_1", part: null });
+  });
 
   it("the feed comes in on the left at the top, ten cables split between the sides", () => {
     const g = layout(manyWires());

@@ -273,3 +273,28 @@ def test_box_card_wires_spare_and_warnings() -> None:
     )
     assert named["wires"]["warnings"][0]["number"] == 4  # type: ignore[index]
     assert {e["color"] for e in wires["spare"]} == {"brown"} and len(wires["spare"]) == 2
+
+
+def test_box_wires_of_a_cross_switch_set_number_the_cables_of_a_line() -> None:
+    """Decision 2026-12-18: lines of two 2x1.5 to pass and cross switches — their cores and ends
+    carry "part" (the cable of the line, from 1); the travellers T1' / T2' go to B through the
+    cross switch; a line of one cable has no "part"."""
+    points = [
+        {"id": "l1", "room": "r", "type": "downlight", "ceiling": [1500, 2000], "group": "QF1"},
+        wall_point("a", "pass_switch", 2500, 900, "QF1", controls=["l1"]),
+        wall_point("c", "cross_switch", 1800, 900, "QF1", controls=["l1"]),
+        wall_point("b", "pass_switch", 600, 900, "QF1", controls=["l1"]),
+    ]
+    wiring, elec = room_wiring(points)
+    (b,) = wiring.boxes
+    by_id = {p.id: p for p in elec.points}
+    card = box_card(b, wiring, {}, by_id, lambda e: e, box_joints(wiring, elec)[b.id])
+    wires = card["wires"]
+    assert isinstance(wires, dict)
+    run = {r.target: f"wire:{r.id}" for r in wiring.runs}
+    cross = wires["cores"][run["c"]]
+    assert [(c["role"], c["part"]) for c in cross] == [("T1", 1), ("T2", 1), ("T1'", 2), ("T2'", 2)]
+    assert all("part" not in c for c in wires["cores"][run["l1"]])
+    t1b = next(j for j in wires["joints"] if j["role"] == "T1'")
+    assert t1b["switch"] == "point:a"
+    assert {"cable": run["b"], "color": "brown", "part": 2} in t1b["ends"]

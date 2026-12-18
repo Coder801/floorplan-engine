@@ -41,8 +41,8 @@ CHASE_CABLES = 4  # cables per chase, at most
 # follows the same rule, so a line goes into a hole already made rather than beside it
 
 # A drop to a point: wall offset, rise, point id, turn past an opening (offset and height),
-# whether that turn is a wall light's 45° entry
-_Drop = tuple[float, float, str, tuple[float, float] | None, bool]
+# whether that turn is a wall light's 45° entry, the cables of the line (Run.cables)
+_Drop = tuple[float, float, str, tuple[float, float] | None, bool, int]
 
 
 def wall_chases(
@@ -88,7 +88,7 @@ def wall_chases(
                 pt, up = far
                 assert pt.wall is not None and pt.offset is not None
                 drops[(pt.room, pt.wall, r.route, r.lay)].append(
-                    (entries.get(pt.id, pt.offset), up, pt.id, None, False)
+                    (entries.get(pt.id, pt.offset), up, pt.id, None, False, r.cables)
                 )
         # In a daisy chain the line also leaves a point: a second cable in its chase
         for end, rise, at, slant in (
@@ -100,13 +100,15 @@ def wall_chases(
                 continue
             bend = None if at is None or p.height is None else (p.offset, p.height)
             drops[(p.room, p.wall, r.route, r.lay)].append(
-                (entries.get(p.id, p.offset) if at is None else at, rise, p.id, bend, slant)
-            )
+                (entries.get(p.id, p.offset) if at is None else at, rise, p.id, bend, slant,
+                 r.cables)
+            )  # fmt: skip
     out: list[Chase] = []
     for key, items in sorted(drops.items()):
         group: list[_Drop] = []
         for item in sorted(items):
-            if group and (item[0] - group[0][0] > CHASE_SHARE or len(group) == CHASE_CABLES):
+            full = sum(g[5] for g in group) + item[5] > CHASE_CABLES
+            if group and (item[0] - group[0][0] > CHASE_SHARE or full):
                 # A chain point's cable in and cable out stay in one chase (they may share a
                 # conduit, with_conduit): a full chase hands the first of the pair on
                 carry = group.pop() if len(group) > 1 and group[-1][2] == item[2] else None
@@ -119,7 +121,9 @@ def wall_chases(
     def bundle(kind: str, room: str, wall: str, offset: float, source: str) -> None:
         for same in source_rises(runs, source):
             rise, route, circuit = same[0].rise_start_mm, same[0].route, same[0].circuit
-            out.append(Chase(kind, room, wall, offset, rise, len(same), (), route, circuit))
+            n = sum(r.cables for r in same)
+            out.append(Chase(kind, room, wall, offset, rise, n, (), route, circuit,
+                             doubled=n - len(same)))  # fmt: skip
 
     if board is not None:
         bundle("board", board.room, board.wall, board.offset, "board")
@@ -128,11 +132,23 @@ def wall_chases(
     for b in boxes:
         if b.on_ceiling:  # on the ceiling: no chase in the wall
             continue
-        n = sum(1 for r in runs if b.id in (r.source, r.target))
-        for k in range(math.ceil(n / CHASE_CABLES)):
-            cables = min(CHASE_CABLES, n - k * CHASE_CABLES)
-            out.append(Chase("box", b.room, "", 0.0, b.rise_mm, cables, (), b.route))
+        lines = [r.cables for r in runs if b.id in (r.source, r.target)]
+        for part in _by_cables(lines):
+            out.append(Chase("box", b.room, "", 0.0, b.rise_mm, sum(part), (), b.route,
+                             doubled=sum(part) - len(part)))  # fmt: skip
     return tuple(out)
+
+
+def _by_cables(lines: Sequence[int]) -> list[list[int]]:
+    """Lines (their cables) by chase, in order, up to CHASE_CABLES cables in one; a line of more
+    cables than that takes a chase of its own."""
+    out: list[list[int]] = []
+    for n in lines:
+        if out and sum(out[-1]) + n <= CHASE_CABLES:
+            out[-1].append(n)
+        else:
+            out.append([n])
+    return out
 
 
 def _jump_span(r: Run, by_id: Mapping[str, ElectricalPoint], dropped: set[str]) -> Chase | None:
@@ -148,8 +164,8 @@ def _jump_span(r: Run, by_id: Mapping[str, ElectricalPoint], dropped: set[str]) 
     (lo, low), (hi, high) = sorted(((a.height, a.id), (b.height, b.id)))
     if (low if r.route == "floor" else high) in dropped:
         return None
-    return Chase("point", a.room, a.wall, a.offset, hi - lo, 1, (low, high), r.route, r.lay,
-                 span=(lo, hi))  # fmt: skip
+    return Chase("point", a.room, a.wall, a.offset, hi - lo, r.cables, (low, high), r.route,
+                 r.lay, span=(lo, hi), doubled=r.cables - 1)  # fmt: skip
 
 
 def _jump_slant(
@@ -178,12 +194,13 @@ def _jump_slant(
     if other.id in dropped and entries.get(other.id) == at:
         lo = hi = foot
         up = other.height if r.route == "floor" else max(ceiling - other.height, 0.0)
-        along = (at, up, other.id, None, False)
+        along = (at, up, other.id, None, False, r.cables)
     else:
         lo, hi = sorted((other.height, foot))
-    chase = Chase("point", light.room, light.wall, at, hi - lo + d * math.sqrt(2.0), 1,
+    chase = Chase("point", light.room, light.wall, at, hi - lo + d * math.sqrt(2.0), r.cables,
                   (other.id, light.id), r.route, r.lay, span=(lo, hi),
-                  bend=(light.offset, light.height), slant=True)  # fmt: skip
+                  bend=(light.offset, light.height), slant=True,
+                  doubled=r.cables - 1)  # fmt: skip
     return chase, along
 
 
@@ -258,7 +275,7 @@ def with_conduit(
         if c.kind == "channel" or not (c.route == "floor" or conduit == "walls"):
             out.append(c)
             continue
-        twice = max(c.cables - len(c.targets), 0) if c.kind == "point" else 0
+        twice = max(c.cables - c.doubled - len(c.targets), 0) if c.kind == "point" else 0
         pairs = min(twice, sum((joined or {}).get(t, 0) for t in c.targets))
         out.append(replace(c, conduit=True, pairs=pairs))
     return tuple(out)
@@ -305,6 +322,7 @@ def _shared(key: ChaseKey, group: Sequence[_Drop]) -> Chase:
     (the light line of a bedside frame, detours.light_feeds): the vertical to the farthest drop,
     plus the 45° piece."""
     room, wall, route, circuit = key
+    cables = sum(g[5] for g in group)
     offsets = [g[0] for g in group]
     middle = (min(offsets) + max(offsets)) / 2
     bends = [(g[3], g[4]) for g in group if g[3] is not None]
@@ -320,11 +338,12 @@ def _shared(key: ChaseKey, group: Sequence[_Drop]) -> Chase:
         wall,
         middle,
         length,
-        len(group),
+        cables,
         tuple(dict.fromkeys(g[2] for g in group)),  # a chain passes a point twice
         route,
         circuit,
         bend=bend[0] if bend else None,
+        doubled=cables - len(group),
         slant=bool(bend and bend[1]),
     )
 

@@ -30,6 +30,9 @@ class PointType(StrEnum):
     SOCKET = "socket"
     SWITCH = "switch"  # keys: 1 or 2 keys
     PASS_SWITCH = "pass_switch"  # two-way switch
+    # Intermediate (cross) switch between the two pass switches of one light: light from three
+    # places and more (decision 2026-12-18)
+    CROSS_SWITCH = "cross_switch"
     LIGHT = "light"  # ceiling light (general)
     DOWNLIGHT = "downlight"  # spot light
     PENDANT = "pendant"  # pendant
@@ -55,7 +58,9 @@ LIGHT_TYPES = frozenset(
         PointType.LED_OUTPUT,
     }
 )
-SWITCH_TYPES = frozenset({PointType.SWITCH, PointType.PASS_SWITCH})
+SWITCH_TYPES = frozenset({PointType.SWITCH, PointType.PASS_SWITCH, PointType.CROSS_SWITCH})
+# Switches of a light from several places: pass switches at the ends, cross ones between them
+TRAVELLER_TYPES = frozenset({PointType.PASS_SWITCH, PointType.CROSS_SWITCH})
 # What a switch may turn on (controls): lights, LED outputs and a fan output
 SWITCHED_TYPES = LIGHT_TYPES | {PointType.FAN}
 

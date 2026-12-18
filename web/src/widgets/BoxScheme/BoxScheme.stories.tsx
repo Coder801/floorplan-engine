@@ -4,7 +4,7 @@
 // the target in Actions; "Details" opens the dialog
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { BoxScheme } from ".";
-import { boxData, COLORS, lightBox, manyOuts, manyWires, socketBox, twoGangBox } from "./mock";
+import { boxData, COLORS, crossBox, lightBox, manyOuts, manyWires, socketBox, twoGangBox } from "./mock";
 
 const meta = {
   title: "Widgets/BoxScheme",
@@ -35,6 +35,8 @@ export const English: Story = { globals: { lang: "en" } };
 export const Joints: Story = { args: { box: lightBox() } };
 
 export const JointsTwoGang: Story = { args: { box: twoGangBox() } };
+
+export const JointsCross: Story = { args: { box: crossBox() } };
 
 export const JointsSockets: Story = { args: { box: socketBox() } };
 

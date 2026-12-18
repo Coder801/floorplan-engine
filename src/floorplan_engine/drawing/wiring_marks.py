@@ -32,7 +32,7 @@ from floorplan_engine.drawing.callouts import reading
 from floorplan_engine.drawing.ids import tagged
 from floorplan_engine.drawing.layers import WIRE_INK, add_text, text_descender, text_width
 from floorplan_engine.electrical.bundles import Bundle
-from floorplan_engine.electrical.wiring_model import Run, Wiring
+from floorplan_engine.electrical.wiring_model import Run, Wiring, cable_parts
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet
 
@@ -55,7 +55,14 @@ class Placer(Protocol):
 
 
 def cable_text(mark: str) -> str:
-    """Cable mark as on a drawing: "3x1.5" → "3×1,5"; a mark without sizes stays as it is."""
+    """Cable mark as on a drawing: "3x1.5" → "3×1,5"; a mark without sizes stays as it is. A line
+    of several cables (wiring_model.cable_parts, decision 2026-12-18): the same ones as
+    "2×(2×1,5)", different ones "3×1,5 + 2×1,5"."""
+    parts = cable_parts(mark)
+    if len(parts) > 1:
+        texts = [cable_text(p) for p in parts]
+        same = len(set(texts)) == 1
+        return f"{len(texts)}×({texts[0]})" if same else " + ".join(texts)
     return _SECTION.sub(lambda m: f"{m[1]}×{m[2].replace('.', ',')}", mark)
 
 

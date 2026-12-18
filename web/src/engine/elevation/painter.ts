@@ -365,6 +365,13 @@ export class ElevationPainter extends ElevationCanvas {
       ctx.stroke();
       // Floor heating thermostat: a plate with a circle inside, as on the sheet (drawing/elevations.py)
       if (type === "thermostat") { ctx.beginPath(); ctx.arc(x, cy, r * 0.55, 0, 2 * Math.PI); ctx.stroke(); }
+      // Intermediate switch: a cross in the plate, so it is not taken for a pass switch
+      if (type === "cross_switch") {
+        const k = r * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(x - k, cy - k); ctx.lineTo(x + k, cy + k); ctx.moveTo(x + k, cy - k); ctx.lineTo(x - k, cy + k);
+        ctx.stroke();
+      }
     }
   }
 

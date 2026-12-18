@@ -45,7 +45,13 @@ from floorplan_engine.model.zones import room_floors
 
 # Points whose pinned hint draws the frame they stand in, even when alone in it (a floor heating
 # thermostat too: a plate "t°" on its own or beside sockets)
-FRAME_TYPES = (*BLOCK_TYPES, PointType.SWITCH, PointType.PASS_SWITCH, PointType.THERMOSTAT)
+FRAME_TYPES = (
+    *BLOCK_TYPES,
+    PointType.SWITCH,
+    PointType.PASS_SWITCH,
+    PointType.CROSS_SWITCH,
+    PointType.THERMOSTAT,
+)
 
 
 def describe_objects(

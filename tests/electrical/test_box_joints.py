@@ -1,6 +1,6 @@
 """Joints in junction boxes by core (electrical/box_joints.py, decisions 2026-11-28): the colours
-of each cable, which core joins which, spare cores and warnings; the 4-core cable to two-key and
-pass switches from a box."""
+of each cable, which core joins which, spare cores and warnings; two 2-core cables to two-key,
+pass and cross switches from a box (decision 2026-12-18)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import pytest
 
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.box_joints import (
+    SWITCH_PAIR_MARK,
     BoxJoint,
     BoxWarning,
     BoxWires,
@@ -19,7 +20,6 @@ from floorplan_engine.electrical.box_joints import (
     box_switch_mark,
     cores,
 )
-from floorplan_engine.electrical.light_chains import TWO_KEY_MARK
 from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Electrical, ElectricalPoint
@@ -61,16 +61,20 @@ def test_cores_from_cable_type(mark: str, n: int | None) -> None:
 @pytest.mark.parametrize(
     ("point", "mark", "expected"),
     [
-        ({"type": "switch", "keys": 2}, "3x1.5", (TWO_KEY_MARK, True)),
-        ({"type": "pass_switch"}, "3x1.5", (TWO_KEY_MARK, True)),
+        ({"type": "switch", "keys": 2}, "3x1.5", (SWITCH_PAIR_MARK, True)),
+        ({"type": "pass_switch"}, "3x1.5", (SWITCH_PAIR_MARK, True)),
+        ({"type": "cross_switch"}, "3x1.5", (SWITCH_PAIR_MARK, True)),
+        ({"type": "cross_switch"}, "4x1.5", (SWITCH_PAIR_MARK, True)),
+        ({"type": "cross_switch"}, "5x1.5", ("5x1.5", False)),
         ({"type": "switch"}, "3x1.5", ("3x1.5", False)),
         ({"type": "switch", "keys": 2}, "5x1.5", ("5x1.5", False)),  # the group cable has enough
         ({"type": "socket"}, "3x2.5", ("3x2.5", False)),
     ],
 )
 def test_box_switch_mark(point: dict[str, Any], mark: str, expected: tuple[str, bool]) -> None:
-    """From a box a two-key or a pass switch takes 4x1.5 (an assumption) unless the group cable
-    already has four cores or more (decision 2026-11-28)."""
+    """From a box a two-key, a pass or a cross switch takes two 2-core cables (an assumption:
+    only 2- and 3-core cable on site, decision 2026-12-18) unless the group cable is a single one
+    with enough cores (four, five for a cross switch)."""
     p = ElectricalPoint.model_validate(_pt("p", point.pop("type"), 500, 900, "QF1", **point))
     assert box_switch_mark(p, mark, False) == expected
 
@@ -111,8 +115,9 @@ def test_link_by_group_and_room_is_assumed() -> None:
     assert _joint(_only(wiring, elec), "SW").assumed
 
 
-def test_two_key_switch_takes_four_cores_and_a_key_per_light_cable() -> None:
-    """A two-key switch from a box: 4x1.5 — brown L, black key 1, grey key 2, PE; the first light
+def test_two_key_switch_takes_two_pairs_and_a_key_per_light_cable() -> None:
+    """A two-key switch from a box: two 2x1.5 (decision 2026-12-18) — the first brown L, blue key
+    1 (marked brown), the second brown key 2, blue spare; no PE to the switch. The first light
     cable by point order is key 1, the next key 2, always assumed."""
     points = [
         _lamp("l1", 1000),
@@ -122,17 +127,18 @@ def test_two_key_switch_takes_four_cores_and_a_key_per_light_cable() -> None:
     wiring, elec = room_wiring(points)
     w = _only(wiring, elec)
     sw = _run_to(wiring, "k1")
-    assert (sw.mark, sw.mark_assumed) == (TWO_KEY_MARK, True)
+    assert (sw.mark, sw.mark_assumed) == (SWITCH_PAIR_MARK, True) and sw.cables == 2
     assert dict(w.cores)[sw.id] == (
         Core("brown", "L"),
-        Core("black", "SW", 1),
-        Core("grey", "SW", 2),
-        Core("yellow_green", "PE"),
+        Core("blue", "SW", 1, "brown"),
+        Core("brown", "SW", 2, cable=1),
+        Core("blue", None, cable=1),
     )
     k1, k2 = _joint(w, "SW", 1), _joint(w, "SW", 2)
-    assert k1.ends[0] == End(sw.id, "black") and k2.ends[0] == End(sw.id, "grey")
+    assert k1.ends[0] == End(sw.id, "blue") and k2.ends[0] == End(sw.id, "brown", 1)
     assert {k1.ends[1].run, k2.ends[1].run} == {_run_to(wiring, "l1").id, _run_to(wiring, "l2").id}
     assert k1.assumed and k2.assumed and w.warnings == ()
+    assert w.spare == (End(sw.id, "blue", 1),)
 
 
 def test_two_key_switch_with_one_light_cable_has_a_spare_key() -> None:
@@ -140,13 +146,14 @@ def test_two_key_switch_with_one_light_cable_has_a_spare_key() -> None:
     wiring, elec = room_wiring(points)
     w = _only(wiring, elec)
     sw = _run_to(wiring, "k1")
-    assert w.spare == (End(sw.id, "grey"),)
+    assert w.spare == (End(sw.id, "brown", 1), End(sw.id, "blue", 1))
     assert w.warnings == (BoxWarning("spare_key", switch="k1", key=2),)
 
 
 def test_pass_switches_from_one_box_join_their_travellers() -> None:
-    """Through a box each pass switch has a line of its own (box → A, box → B) on 4x1.5: A —
-    brown L, black T1, grey T2; B — brown the switched phase to the light, black T1, grey T2."""
+    """Through a box each pass switch has a line of its own (box → A, box → B) of two 2x1.5
+    (decision 2026-12-18): A — brown L and a spare blue, then brown T1, blue T2 (marked brown); B
+    — brown the switched phase to the light and a spare blue, then T1, T2 the same way."""
     points = [
         _lamp("l1", 1500),
         _pt("a", "pass_switch", 2500, 900, "QF1", controls=["l1"]),
@@ -156,28 +163,118 @@ def test_pass_switches_from_one_box_join_their_travellers() -> None:
     w = _only(wiring, elec)
     ra, rb, lamp = _run_to(wiring, "a"), _run_to(wiring, "b"), _run_to(wiring, "l1")
     assert ra.source == rb.source == w.box  # not a → b
-    assert ra.mark == rb.mark == TWO_KEY_MARK
+    assert ra.mark == rb.mark == SWITCH_PAIR_MARK
     by = dict(w.cores)
     assert by[ra.id] == (
         Core("brown", "L"),
-        Core("black", "T1"),
-        Core("grey", "T2"),
-        Core("yellow_green", "PE"),
+        Core("blue", None),
+        Core("brown", "T1", cable=1),
+        Core("blue", "T2", remark="brown", cable=1),
     )
     assert by[rb.id] == (
         Core("brown", "SW", 1),
-        Core("black", "T1"),
-        Core("grey", "T2"),
-        Core("yellow_green", "PE"),
+        Core("blue", None),
+        Core("brown", "T1", cable=1),
+        Core("blue", "T2", remark="brown", cable=1),
     )
     assert [j.role for j in w.joints] == ["L", "N", "PE", "SW", "T1", "T2"]
     assert _joint(w, "L").ends == (End(_run_to(wiring, w.box).id, "brown"), End(ra.id, "brown"))
     assert _joint(w, "SW") == BoxJoint(
         "SW", (End(rb.id, "brown"), End(lamp.id, "brown")), 1, "b", False
     )
-    assert _joint(w, "T1") == BoxJoint("T1", (End(ra.id, "black"), End(rb.id, "black")), switch="a")
-    assert _joint(w, "T2").ends == (End(ra.id, "grey"), End(rb.id, "grey"))
-    assert w.spare == () and w.warnings == ()
+    assert _joint(w, "T1") == BoxJoint(
+        "T1", (End(ra.id, "brown", 1), End(rb.id, "brown", 1)), switch="a"
+    )
+    assert _joint(w, "T2").ends == (End(ra.id, "blue", 1), End(rb.id, "blue", 1))
+    assert w.spare == (End(ra.id, "blue"), End(rb.id, "blue")) and w.warnings == ()
+
+
+def test_light_from_three_places_through_a_cross_switch() -> None:
+    """Light from three places (decision 2026-12-18): pass A, cross, pass B, each with a line of
+    its own from the box of two 2x1.5; the cross switch — brown T1, blue T2 in, brown T1', blue
+    T2' out (the blue ones marked brown); A's travellers join the cross switch's T1 / T2, its
+    T1' / T2' join B's. No cross_needed."""
+    points = [
+        _lamp("l1", 1500),
+        _pt("a", "pass_switch", 2500, 900, "QF1", controls=["l1"]),
+        _pt("c", "cross_switch", 1800, 900, "QF1", controls=["l1"]),
+        _pt("b", "pass_switch", 600, 900, "QF1", controls=["l1"]),
+    ]
+    wiring, elec = room_wiring(points)
+    w = _only(wiring, elec)
+    ra, rc, rb = (_run_to(wiring, s) for s in ("a", "c", "b"))
+    lamp = _run_to(wiring, "l1")
+    assert ra.source == rb.source == rc.source == w.box
+    assert ra.mark == rb.mark == SWITCH_PAIR_MARK
+    assert (rc.mark, rc.mark_assumed) == (SWITCH_PAIR_MARK, True)
+    by = dict(w.cores)
+    assert by[rc.id] == (
+        Core("brown", "T1"),
+        Core("blue", "T2", remark="brown"),
+        Core("brown", "T1'", cable=1),
+        Core("blue", "T2'", remark="brown", cable=1),
+    )
+    assert by[rb.id] == (
+        Core("brown", "SW", 1),
+        Core("blue", None),
+        Core("brown", "T1'", cable=1),
+        Core("blue", "T2'", remark="brown", cable=1),
+    )
+    assert [j.role for j in w.joints] == ["L", "N", "PE", "SW", "T1", "T2", "T1'", "T2'"]
+    assert _joint(w, "SW") == BoxJoint(
+        "SW", (End(rb.id, "brown"), End(lamp.id, "brown")), 1, "b", False
+    )
+    assert _joint(w, "T1") == BoxJoint(
+        "T1", (End(ra.id, "brown", 1), End(rc.id, "brown")), switch="a"
+    )
+    assert _joint(w, "T2").ends == (End(ra.id, "blue", 1), End(rc.id, "blue"))
+    assert _joint(w, "T1'") == BoxJoint(
+        "T1'", (End(rc.id, "brown", 1), End(rb.id, "brown", 1)), switch="a"
+    )
+    assert _joint(w, "T2'").ends == (End(rc.id, "blue", 1), End(rb.id, "blue", 1))
+    assert w.spare == (End(ra.id, "blue"), End(rb.id, "blue")) and w.warnings == ()
+
+
+def test_two_cross_switches_number_the_traveller_pairs() -> None:
+    """Light from four places: A — cross 1 — cross 2 — B; the travellers carry the pair number
+    (key) so the middle pair does not join the last one."""
+    points = [
+        _lamp("l1", 1500),
+        _pt("a", "pass_switch", 2500, 900, "QF1", controls=["l1"]),
+        _pt("c1", "cross_switch", 2000, 900, "QF1", controls=["l1"]),
+        _pt("c2", "cross_switch", 1200, 900, "QF1", controls=["l1"]),
+        _pt("b", "pass_switch", 600, 900, "QF1", controls=["l1"]),
+    ]
+    wiring, elec = room_wiring(points)
+    w = _only(wiring, elec)
+    ra, r1, r2, rb = (_run_to(wiring, s).id for s in ("a", "c1", "c2", "b"))
+    by = dict(w.cores)
+    assert [(c.role, c.key, c.cable) for c in by[r2]] == [
+        ("T1'", 2, 0), ("T2'", 2, 0), ("T1'", 3, 1), ("T2'", 3, 1)
+    ]  # fmt: skip
+    travellers = [(j.role, j.key, {e.run for e in j.ends}) for j in w.joints if j.role[0] == "T"]
+    assert travellers == [
+        ("T1", 1, {ra, r1}),
+        ("T2", 1, {ra, r1}),
+        ("T1'", 2, {r1, r2}),
+        ("T2'", 2, {r1, r2}),
+        ("T1'", 3, {r2, rb}),
+        ("T2'", 3, {r2, rb}),
+    ]
+    assert w.warnings == ()
+
+
+def test_three_pass_switches_need_a_cross_one() -> None:
+    """Three pass switches on one light and no cross one: cross_needed, the light is not wired."""
+    points = [
+        _lamp("l1", 1500),
+        *(_pt(s, "pass_switch", x, 900, "QF1", controls=["l1"])
+          for s, x in (("a", 2500), ("m", 1800), ("b", 600))),
+    ]  # fmt: skip
+    wiring, elec = room_wiring(points)
+    w = _only(wiring, elec)
+    assert BoxWarning("cross_needed", switch="a") in w.warnings
+    assert not any(j.role[0] == "T" for j in w.joints)
 
 
 def test_light_without_a_switch_is_spare_with_a_warning() -> None:

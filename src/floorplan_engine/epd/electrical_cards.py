@@ -17,7 +17,13 @@ from floorplan_engine.electrical.panel_text import amps, kw
 from floorplan_engine.electrical.point_numbers import block_name, number_points
 from floorplan_engine.electrical.splices import DEFAULT_SPLICE, Splice, back_box_joints, splice_cell
 from floorplan_engine.electrical.wiring import RESERVE
-from floorplan_engine.electrical.wiring_model import BOX_ABOVE_FLOOR, BOX_BELOW_CEILING, Run, Wiring
+from floorplan_engine.electrical.wiring_model import (
+    BOX_ABOVE_FLOOR,
+    BOX_BELOW_CEILING,
+    Run,
+    Wiring,
+    cable_parts,
+)
 from floorplan_engine.epd.box_card import box_card, splice_card
 from floorplan_engine.epd.object_info import ObjectInfo, metres, mm, text
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
@@ -181,7 +187,8 @@ def _run_info(
     run: Run, short: Callable[[str], str], where: Callable[[str], str], lang: Language
 ) -> ObjectInfo:
     route = text("floor" if run.route == "floor" else "ceiling", lang)
-    mark = text("assumed", lang, mark=run.mark) if run.mark_assumed else run.mark
+    shown = " + ".join(cable_parts(run.mark))  # a line of several cables: each of them
+    mark = text("assumed", lang, mark=shown) if run.mark_assumed else shown
     parts = text(
         "parts",
         lang,

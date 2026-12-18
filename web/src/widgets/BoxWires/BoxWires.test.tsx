@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { COLORS, lightBox, manyWires, twoGangBox } from "@/widgets/BoxScheme/mock";
+import { COLORS, crossBox, lightBox, manyWires, twoGangBox } from "@/widgets/BoxScheme/mock";
 import { routeCards } from "@/widgets/CableRoute/mock";
 import { BoxWires } from "./index";
 
@@ -34,6 +34,21 @@ describe("BoxWires", () => {
     expect(screen.queryByText("Сначала пометьте")).toBeNull();
   });
 
+  it("a switch on two cables: a sheath per cable with its number and mark; the steps name the cable", () => {
+    open(crossBox());
+    const art = screen.getByRole("img", { name: "Схема соединения жил в коробке К1" });
+    // The feed, the light and three switches of two cables each
+    expect(art.querySelectorAll("[data-cable]")).toHaveLength(8);
+    expect(within(art).getAllByText("кабель 2 · 2×1,5")).toHaveLength(3);
+    expect(within(art).getAllByText("кабель 1 · 2×1,5")).toHaveLength(3);
+    expect(within(art).getAllByText("3×1,5")).toHaveLength(2);
+    expect(within(art).getByText("1 · L")).toBeInTheDocument();
+    expect(within(art).getAllByText(/T1'/).length).toBeGreaterThan(0);
+    const steps = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(steps).toContain("Перекидной 1 за перекрёстным — выключатель №3. Коричневый к №5, кабель 2 + коричневый к №8, кабель 2 — в одну гильзу, опрессовать");
+    expect(steps).toContain("синий к №3, кабель 1 — заизолировать");
+  });
+
   it("ten cables: every cable and sleeve drawn; Close closes", async () => {
     const onClose = vi.fn();
     const box = manyWires();
@@ -58,7 +73,7 @@ describe("BoxWires", () => {
     const dialog = screen.getByRole("dialog", { name: "Маршрут: ЩР → К2" });
     const route = within(dialog).getByRole("list", { name: "Маршрут кабеля от ЩР до К2" });
     expect(route.querySelectorAll("[data-cable]")).toHaveLength(2);
-    expect(within(route).getByText("QF1 · 3x1.5 · 3,9 м")).toBeInTheDocument();
+    expect(within(route).getByText("QF1 · 3×1,5 · 3,9 м")).toBeInTheDocument();
     // К2 at the end keeps its cables out: a fork opens its route
     await user.click(within(dialog).getByRole("button", { name: "Маршрут к: К3" }));
     expect(screen.getByRole("dialog", { name: "Маршрут: ЩР → К3" })).toBeInTheDocument();
@@ -74,7 +89,7 @@ describe("BoxWires", () => {
     render(<BoxWires start={{ kind: "route", key: "point:p10" }} cards={routeCards()} brief onClose={() => {}} />);
     const route = screen.getByRole("list", { name: "Маршрут кабеля от ЩР до Розетка, Балкон" });
     expect(within(route).getByText("№10 Розетка, Балкон")).toBeInTheDocument();
-    expect(within(route).queryByText(/3x1\.5/)).toBeNull();
+    expect(within(route).queryByText(/3×1,5/)).toBeNull();
     expect(screen.queryByText(/Кабеля по маршруту/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
   });

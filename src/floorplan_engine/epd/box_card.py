@@ -66,9 +66,41 @@ def wires_card(
 ) -> dict[str, object]:
     """The joints of a box by core (decision 2026-11-28, docs/epd-format.md): "cores" — the
     cores of each cable by its key, in colour order; "joints" — L, N, PE, SW by switch, T1, T2,
-    each of two ends or more; "spare" — the cores isolated in the box; "warnings" by code. The
-    switch or point a joint or a warning names gets its number on the sheets and its short name
-    (as out[].number and out[].to): it may be a point no cable of this box goes to."""
+    T1', T2' (a set with cross switches), each of two ends or more; "spare" — the cores isolated
+    in the box; "warnings" by code. The switch or point a joint or a warning names gets its
+    number on the sheets and its short name (as out[].number and out[].to): it may be a point no
+    cable of this box goes to. A line of several cables (decision 2026-12-18): its cores and
+    their ends carry "part" — the cable of the line, from 1."""
+    several = {rid for rid, cs in w.cores if any(c.cable for c in cs)}
+
+    def core_of(c: Core, rid: str) -> dict[str, object]:
+        out: dict[str, object] = {"color": c.color, "role": c.role}
+        if c.key is not None:
+            out["key"] = c.key
+        if c.remark is not None:
+            out["remark"] = c.remark
+        if rid in several:
+            out["part"] = c.cable + 1
+        return out
+
+    def end_of(e: End) -> dict[str, object]:
+        out: dict[str, object] = {"cable": f"wire:{e.run}", "color": e.color}
+        if e.run in several:
+            out["part"] = e.cable + 1
+        return out
+
+    def joint_of(j: BoxJoint) -> dict[str, object]:
+        out: dict[str, object] = {"role": j.role}
+        if j.role == "SW":
+            out |= {"key": j.key, "switch": f"point:{j.switch}", "assumed": j.assumed}
+        elif j.switch is not None:  # T1 / T2 / T1' / T2': the set's pass switch A
+            out["switch"] = f"point:{j.switch}"
+            if j.key is not None:  # the traveller pair, with two cross switches and more
+                out["key"] = j.key
+        if j.switch is not None:
+            out |= named(j.switch)
+        out["ends"] = [end_of(e) for e in j.ends]
+        return out
 
     def named(pid: str) -> dict[str, object]:
         out: dict[str, object] = {"label": short(pid)}
@@ -77,39 +109,14 @@ def wires_card(
         return out
 
     return {
-        "cores": {f"wire:{rid}": [_core(c) for c in cs] for rid, cs in w.cores},
-        "joints": [_joint(j, named) for j in w.joints],
-        "spare": [_end(e) for e in w.spare],
+        "cores": {f"wire:{rid}": [core_of(c, rid) for c in cs] for rid, cs in w.cores},
+        "joints": [joint_of(j) for j in w.joints],
+        "spare": [end_of(e) for e in w.spare],
         "warnings": [_warning(x, named) for x in w.warnings],
     }
 
 
-def _core(c: Core) -> dict[str, object]:
-    out: dict[str, object] = {"color": c.color, "role": c.role}
-    if c.key is not None:
-        out["key"] = c.key
-    if c.remark is not None:
-        out["remark"] = c.remark
-    return out
-
-
-def _end(e: End) -> dict[str, object]:
-    return {"cable": f"wire:{e.run}", "color": e.color}
-
-
 Named = Callable[[str], dict[str, object]]
-
-
-def _joint(j: BoxJoint, named: Named) -> dict[str, object]:
-    out: dict[str, object] = {"role": j.role}
-    if j.role == "SW":
-        out |= {"key": j.key, "switch": f"point:{j.switch}", "assumed": j.assumed}
-    elif j.switch is not None:  # T1 / T2: the pair's pass switch A
-        out["switch"] = f"point:{j.switch}"
-    if j.switch is not None:
-        out |= named(j.switch)
-    out["ends"] = [_end(e) for e in j.ends]
-    return out
 
 
 def _warning(x: BoxWarning, named: Named) -> dict[str, object]:

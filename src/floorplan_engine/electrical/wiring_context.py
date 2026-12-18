@@ -44,7 +44,7 @@ from floorplan_engine.model.schema import Board, Electrical, ElectricalPoint, Pl
 
 END_ALLOWANCE = 200.0  # mm: cable tail at every connection except the panel
 LIGHT_LOOP = 600.0  # mm: cable loop at each ceiling light of a chain, 30 cm each way
-SWITCH_TYPES = frozenset({PointType.SWITCH, PointType.PASS_SWITCH})
+SWITCH_TYPES = frozenset({PointType.SWITCH, PointType.PASS_SWITCH, PointType.CROSS_SWITCH})
 # Lighting in a room goes through a box (decision 2026-10-21), unless in a chain (light_wiring)
 LIGHT_TYPES = frozenset(
     {
@@ -54,6 +54,7 @@ LIGHT_TYPES = frozenset(
         PointType.SCONCE,
         PointType.SWITCH,
         PointType.PASS_SWITCH,
+        PointType.CROSS_SWITCH,
         PointType.LED_OUTPUT,
     }
 )

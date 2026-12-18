@@ -29,12 +29,12 @@ describe("CeilingLines", () => {
   it("groups the lines by panel group with the cable summary; transit groups last", () => {
     render(<CeilingLines ceiling={ceiling()} />);
     expect(screen.getByRole("heading", { name: /Линии на потолке/ })).toHaveTextContent("6");
-    expect(screen.getByText("3x1.5 — 5,1 м · 3x2.5 — 2,4 м")).toBeInTheDocument();
+    expect(screen.getByText("3×1,5 — 5,1 м · 3×2,5 — 2,4 м")).toBeInTheDocument();
     const rows = screen.getAllByRole("listitem");
     expect(rows.map((r) => r.querySelector("span:nth-child(2)")?.textContent)).toEqual(["QF1", "QF3", "QF4"]);
     expect(rows[0]).toHaveTextContent("линий: 4 · 4,1 м");
     expect(rows[1]).toHaveTextContent("ЩР → 31 · Розетка");  // one line: the row itself, no chevron
-    expect(rows[1]).toHaveTextContent("3x2.5 · 2,4 м");
+    expect(rows[1]).toHaveTextContent("3×2,5 · 2,4 м");
     expect(within(rows[2]).getByText("транзит")).toBeInTheDocument();
     expect(screen.queryByText("На проводке →")).toBeNull();
   });

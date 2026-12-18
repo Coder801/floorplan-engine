@@ -73,6 +73,7 @@ import shapely
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import board_anchor, point_anchor
 from floorplan_engine.electrical.axes import Drop, RoomAxes, room_axes
+from floorplan_engine.electrical.box_joints import set_notes
 from floorplan_engine.electrical.box_spots import clear_boxes, moved_boxes, sized
 from floorplan_engine.electrical.boxes import anchor_end
 from floorplan_engine.electrical.chases import (
@@ -150,6 +151,7 @@ def box_wiring(
         boxes, links = moved_boxes(ctx, boxes, links, edits, edited, notes)
     boxes, runs, box_notes, wire_notes = _routed(ctx, boxes, links, edits, edited)
     box_notes += _wet_notes(ctx, boxes)
+    box_notes += set_notes(boxes, runs, elec)  # a light from several places too big for a box
     notes += wire_notes
     if led:
         runs = led_sections(runs, elec)

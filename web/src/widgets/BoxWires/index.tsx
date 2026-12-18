@@ -12,6 +12,7 @@
 
 import { useId, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { cableMark, cableParts } from "@/shared/cable";
 import { cx } from "@/shared/cx";
 import type { BoxData, CoreColor, ObjectCard } from "@/shared/types";
 import { Button } from "@/ui/Button";
@@ -98,7 +99,7 @@ function Joints({ box, list, colors, title, routeOf }: JointsProps) {
   const g = wiresLayout(box, list);
   const steps = stepsText(t, list);
   const group = (cable: string) => (box.in?.key === cable ? box.in.group : box.out.find((c) => c.key === cable)?.group);
-  const linked = g.cables.some((c) => routeOf(c.cable));
+  const linked = g.cables.some((c) => routeOf(c.line));
 
   const core = (c: CoreGeom, i: number) => (
     <g key={`${c.cable}|${c.color}|${i}`} data-core={`${c.cable}|${c.color}`}>
@@ -121,9 +122,12 @@ function Joints({ box, list, colors, title, routeOf }: JointsProps) {
         <text className={css.boxLabel} x={g.boxLabel.x} y={g.boxLabel.y} textAnchor={g.boxLabel.anchor}>{`${box.label} · ${box.size}`}</text>
         {g.cables.map((c) => c.cores.map(core))}
         {g.cables.map((c) => {
-          const { name, mark } = cableText(t, box, c.cable);
-          const stripe = colors[group(c.cable) ?? ""];
-          const go = routeOf(c.cable);
+          const { name, mark: line } = cableText(t, box, c.line);
+          // A cable of a line of several: its number and its own mark ("cable 2 · 2×1,5")
+          const mark = !line || c.part == null ? cableMark(line)
+            : t("tip.wires.partMark", { n: c.part, mark: cableMark(cableParts(line)[c.part - 1] ?? line) });
+          const stripe = colors[group(c.line) ?? ""];
+          const go = routeOf(c.line);
           const press = go ? {
             role: "button", tabIndex: 0, className: css.link, "aria-label": t("tip.route.show", { name }),
             onClick: go, onKeyDown: (ev: KeyboardEvent) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } },

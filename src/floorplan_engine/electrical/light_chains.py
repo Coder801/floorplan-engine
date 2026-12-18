@@ -1,7 +1,9 @@
 """Light in a chain without boxes (Electrical.light_wiring "chain", decision 2026-11-11).
 
 Panel → switch → its lights one after another; pass switches panel → first → second (PASS_MARK)
-→ lights; a two-key switch feeds its lights with TWO_KEY_MARK; a LIGHT_LOOP loop at each
+→ lights, with cross switches between them (decision 2026-12-18): panel → pass A → cross → … →
+pass B → lights, each cable between two switches of the set PASS_MARK (the two travellers, N,
+PE); a two-key switch feeds its lights with TWO_KEY_MARK; a LIGHT_LOOP loop at each
 ceiling light for its future output. Lights no switch takes go in a chain from the panel; a
 switch with no light of the group gets a line of its own. The cable is on the ceiling wherever
 a ceiling point is at either end.
@@ -24,7 +26,7 @@ from dataclasses import dataclass, field
 
 from floorplan_engine.electrical.boxes import anchor_end
 from floorplan_engine.electrical.routing import Router
-from floorplan_engine.electrical.switch_links import switch_links
+from floorplan_engine.electrical.switch_links import pass_sets, switch_links, traveller_order
 from floorplan_engine.electrical.wiring_context import (
     END_ALLOWANCE,
     LAMP_TYPES,
@@ -37,10 +39,13 @@ from floorplan_engine.electrical.wiring_context import (
     wall_jump,
 )
 from floorplan_engine.electrical.wiring_model import Route
-from floorplan_engine.model.schema import Electrical, ElectricalPoint, PointType
+from floorplan_engine.model.schema import TRAVELLER_TYPES, Electrical, ElectricalPoint
 
-PASS_MARK = "4x1.5"  # between pass switches without a box: two travellers, N, PE (assumption)
-TWO_KEY_MARK = "4x1.5"  # from a two-key switch to its lights: two switched lines (assumption)
+# Only 2- and 3-core cable on site (decision 2026-12-18): four wires go in a 3-core cable (N, PE
+# and one phase wire) and a 2-core one beside it (the other phase wire and a spare); assumptions.
+# Between pass (cross) switches without a box: the two travellers, N, PE
+PASS_MARK = "3x1.5+2x1.5"
+TWO_KEY_MARK = "3x1.5+2x1.5"  # from a two-key switch to its lights: two switched lines, N, PE
 # One cable of a group into a room (decision 2026-11-13): it branches in a switch flush box
 BACK_BOX_FEEDS = 3  # feeds to the next switches from one flush box (assumption: a deep box)
 
@@ -70,12 +75,13 @@ def light_chains(
             on[lk.switch] = [t for t in lk.targets if t in lamps]
     chain = _Chain(ctx, group, mark, assumed, route, one_feed, lamps)
     for g in pass_sets(switches, on):
-        g.sort(key=lambda x: (chain.from_board(x), x.id))
+        # Pass switches at the ends, cross ones between them (decision 2026-12-18)
+        g = traveller_order(g, lambda x: (chain.from_board(x), x.id))
         chain.start(g[0])
         for a, b in itertools.pairwise(g):
             chain.point_link(a, b, PASS_MARK, True)
         chain.lamps_after(g[-1], [t for x in g for t in on[x.id]], mark, assumed)
-    for s in (s for s in switches if s.type is not PointType.PASS_SWITCH):
+    for s in (s for s in switches if s.type not in TRAVELLER_TYPES):
         chain.start(s)
         two = s.keys == 2
         chain.lamps_after(s, on[s.id], TWO_KEY_MARK if two else mark, two or assumed)
@@ -88,20 +94,6 @@ def light_chains(
     if chain.starts:
         chain.feed(chain.starts)
     return chain.out, {*lamps, *(s.id for s in switches)}
-
-
-def pass_sets(
-    switches: Sequence[ElectricalPoint], on: dict[str, list[str]]
-) -> list[list[ElectricalPoint]]:
-    """Pass switches that share a light are one set: fed one after another, the lights after the
-    last."""
-    sets: list[list[ElectricalPoint]] = []
-    for s in (s for s in switches if s.type is PointType.PASS_SWITCH):
-        mine = set(on[s.id])
-        joined = [g for g in sets if mine & {t for x in g for t in on[x.id]}]
-        merged = [x for g in joined for x in g] + [s]
-        sets = [g for g in sets if g not in joined] + [merged]
-    return sets
 
 
 @dataclass

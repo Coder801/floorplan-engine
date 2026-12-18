@@ -22,7 +22,7 @@ export interface LegendEntry {
   items: Item[];
 }
 
-// One point of a frame: its kind (socket, switch, pass_switch, data, tv…), its posts and whether
+// One point of a frame: its kind (socket, switch, pass_switch, cross_switch, data, tv…), its posts and whether
 // it is the point the hint is about
 export interface BlockItem {
   type: string;
@@ -43,7 +43,7 @@ export interface PointBlock {
 export interface BoxCable {
   key: string;            // wire:<id>
   group: string;
-  mark: string;           // "3x1.5", as in the estimate
+  mark: string;           // "3x1.5", as in the estimate; a line of several cables "2x1.5+2x1.5" (shared/cable.ts)
   length_m: number;
 }
 
@@ -73,25 +73,30 @@ export interface BoxData {
 }
 
 // Core insulation colour and what the core does: L phase, N neutral, PE earth, SW the switched
-// phase of key `key` of a switch, T1 / T2 the travellers of pass switches
+// phase of key `key` of a switch, T1 / T2 the travellers of pass switches (into an intermediate
+// switch when there is one), T1' / T2' the travellers out of the intermediate switch
 export type CoreColor = "brown" | "blue" | "yellow_green" | "black" | "grey";
-export type CoreRole = "L" | "N" | "PE" | "SW" | "T1" | "T2";
+export type CoreRole = "L" | "N" | "PE" | "SW" | "T1" | "T2" | "T1'" | "T2'";
 
 // A core of a cable in the box; role null — the core is not needed (it is in spare); remark — it
 // works not by its colour: its end gets heat shrink of this colour (a blue core as the switched
-// phase — brown heat shrink)
+// phase — brown heat shrink); part — the cable of a line of several ("2x1.5+2x1.5"), from 1;
+// absent for a line of one cable. key of a traveller — the pair number with two intermediate
+// switches and more
 export interface BoxCore {
   color: CoreColor;
   role: CoreRole | null;
   key?: number;
   remark?: CoreColor;
+  part?: number;
 }
 
 // One end in a joint or a spare one: the core of colour `color` of the cable `cable` (in.key or
-// out[].key of BoxData)
+// out[].key of BoxData); part — which cable of a line of several, as in BoxCore
 export interface BoxCoreEnd {
   cable: string;
   color: CoreColor;
+  part?: number;
 }
 
 // A joint of the box: one crimp sleeve. switch — point:<id> whose key `key` (SW) or travellers

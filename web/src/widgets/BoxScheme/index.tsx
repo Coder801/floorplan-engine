@@ -12,8 +12,9 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cableMark } from "@/shared/cable";
 import { cx } from "@/shared/cx";
-import type { BoxCable, BoxData, ObjectCard } from "@/shared/types";
+import type { BoxCable, BoxData, CoreRole, ObjectCard } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { Text } from "@/ui/Text";
 import { BoxWires } from "@/widgets/BoxWires";
@@ -42,7 +43,7 @@ export function BoxScheme({ box, colors = {}, brief = false, onOpen, canOpen, ca
   const { h, cy, ys } = fanLayout(box.out.length, row);
   const base = box.in?.group ?? box.out[0]?.group ?? null;
   const metres = (v: number) => t("tip.box.m", { v: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(v) });
-  const meta = (c: BoxCable) => [c.group !== base ? c.group : null, c.mark, metres(c.length_m)].filter(Boolean).join(" · ");
+  const meta = (c: BoxCable) => [c.group !== base ? c.group : null, cableMark(c.mark), metres(c.length_m)].filter(Boolean).join(" · ");
   const color = (g: string) => colors[g] ?? null;
   // A row lights its cable and target; a click opens the target, if it can be opened
   const lighter = (c: BoxCable, target: string | null) => (yes: boolean) =>
@@ -56,7 +57,7 @@ export function BoxScheme({ box, colors = {}, brief = false, onOpen, canOpen, ca
   const feed = box.in;
   const source = feed && (
     <CableLine source brief={brief} name={feed.from} lit={on(feed.key, feed.from_key)} onLight={lighter(feed, feed.from_key)}
-               meta={brief ? null : [feed.group, feed.mark, metres(feed.length_m)].join(" · ")}
+               meta={brief ? null : [feed.group, cableMark(feed.mark), metres(feed.length_m)].join(" · ")}
                open={open(feed.from_key)} label={t("tip.box.open", { name: feed.from })} />
   );
 
@@ -92,7 +93,7 @@ export function BoxScheme({ box, colors = {}, brief = false, onOpen, canOpen, ca
   );
 }
 
-const ROLE_CLASS = { L: css.l, N: css.n, PE: css.pe, SW: css.sw, T1: css.sw, T2: css.sw } as const;
+const ROLE_CLASS: Record<CoreRole, string> = { L: css.l, N: css.n, PE: css.pe, SW: css.sw, T1: css.sw, T2: css.sw, "T1'": css.sw, "T2'": css.sw };
 const CORE_CLASS = { brown: css.brown, blue: css.blue, yellow_green: css.yellowGreen, black: css.black, grey: css.grey } as const;
 // Heat shrink of this colour on the end: a ring round the core dot
 const RING_CLASS = { brown: css.rBrown, blue: css.rBlue, yellow_green: css.rYellowGreen, black: css.rBlack, grey: css.rGrey } as const;
@@ -119,6 +120,7 @@ function Joints({ box, list, colors, brief, light, cards }: JointsProps) {
         <span className={cx(css.core, CORE_CLASS[e.color], e.remark && RING_CLASS[e.remark])} aria-hidden="true" />
         {e.branch ? <CableBadge branch={e.branch} color={color(e.branch.group)} small />
           : <span className={css.feed} aria-hidden="true">{e.feed ? t("tip.wires.in") : e.cable.replace(/^wire:/, "")}</span>}
+        {e.part != null && <span className={css.partNo} aria-hidden="true">{e.part}</span>}
       </span>
     );
   };
@@ -132,7 +134,7 @@ function Joints({ box, list, colors, brief, light, cards }: JointsProps) {
             <li key={n.id} className={css.node} onPointerEnter={() => light(n.cables)} onPointerLeave={() => light(null)}>
               <abbr className={cx(css.role, ROLE_CLASS[n.role])} title={t(`tip.wires.role.${n.role}`)}>{n.role}</abbr>
               <span className={css.parts}>
-                {(n.role === "SW" || n.role === "T1" || n.role === "T2") && (
+                {n.role !== "L" && n.role !== "N" && n.role !== "PE" && (
                   <span className={css.what}>
                     {nodeText(t, n)}
                     {n.assumed && <abbr className={css.assumed} title={t("tip.wires.assumed")}>*</abbr>}

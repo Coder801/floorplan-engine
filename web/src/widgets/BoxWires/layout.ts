@@ -10,10 +10,12 @@
 // are moved between the sides while it helps, the cables of a side go by the mean place of their
 // sleeves and the cores of a cable in the order of its sleeves. A sleeve of many ends is taller:
 // they come in one under another, as their cables stand, in a bundle rather than into one
-// point; it stands at the mean height of its ends. A spare core is a short tail with a cap.
+// point; it stands at the mean height of its ends. A spare core is a short tail with a cap. A
+// line of several cables ("2x1.5+2x1.5", the cores and ends with `part`) is a sheath per cable:
+// inside the layout a sheath is keyed `<cable>#<part>`, the geometry gives back the line and part.
 
 import type { BoxCore, BoxData, CoreColor } from "@/shared/types";
-import type { WireList } from "@/widgets/BoxScheme/wires";
+import type { WireEnd, WireList } from "@/widgets/BoxScheme/wires";
 
 const LABEL = 150;               // label column on each side
 const SHEATH_OUT = 24;           // the sheath starts this far outside the box
@@ -50,7 +52,9 @@ export interface CoreGeom {
 }
 
 export interface CableGeom {
-  cable: string;
+  cable: string;                 // the sheath: the line key, `<line>#<part>` for a cable of a line of several
+  line: string;                  // the line key (in.key or out[].key of the box)
+  part: number | null;           // the cable of a line of several, from 1
   side: Side;
   y: number;                     // centre of the sheath
   sheath: { x: number; y: number; w: number; h: number };
@@ -75,15 +79,37 @@ export interface WiresLayout {
 const k = (cable: string, color: string) => `${cable}|${color}`;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : Infinity);
 
-export function wiresLayout(box: BoxData, list: WireList): WiresLayout {
-  const cores = box.wires?.cores ?? {};
+// The sheath of a core or an end: its line, and the cable in it when the line has several
+const sheathOf = (cable: string, part: number | null | undefined) => (part == null ? cable : `${cable}#${part}`);
+
+export function wiresLayout(box: BoxData, wires: WireList): WiresLayout {
+  // The cores by sheath, in the order of the cables of a line
+  const cores: Record<string, BoxCore[]> = {};
+  const lineOf = new Map<string, { line: string; part: number | null }>();
+  for (const [cable, own] of Object.entries(box.wires?.cores ?? {})) {
+    for (const c of [...own].sort((a, b) => (a.part ?? 0) - (b.part ?? 0))) {
+      const s = sheathOf(cable, c.part);
+      (cores[s] ??= []).push(c);
+      lineOf.set(s, { line: cable, part: c.part ?? null });
+    }
+  }
+  const toSheath = (e: WireEnd): WireEnd => {
+    const s = sheathOf(e.cable, e.part);
+    if (!lineOf.has(s)) lineOf.set(s, { line: e.cable, part: e.part });
+    return { ...e, cable: s };
+  };
+  const list: WireList = { ...wires, nodes: wires.nodes.map((n) => ({ ...n, ends: n.ends.map(toSheath) })), spare: wires.spare.map(toSheath) };
+  const sheathsOf = (line: string) => {
+    const own = [...lineOf].filter(([, v]) => v.line === line).map(([s]) => s);
+    return own.length ? own : [line];
+  };
   // Which sleeve each core goes to
   const target = new Map<string, number>();
   list.nodes.forEach((n, i) => n.ends.forEach((e) => target.set(k(e.cable, e.color), i)));
   const spare = new Set(list.spare.map((e) => k(e.cable, e.color)));
   // Cables in the order of the card: the feed, then the cables out; a cable the joints name but the
   // card does not list is drawn too, after them
-  const keys = [...(box.in ? [box.in.key] : []), ...box.out.map((c) => c.key)];
+  const keys = [...(box.in ? [box.in.key] : []), ...box.out.map((c) => c.key)].flatMap(sheathsOf);
   for (const n of list.nodes) for (const e of n.ends) if (!keys.includes(e.cable)) keys.push(e.cable);
   for (const e of list.spare) if (!keys.includes(e.cable)) keys.push(e.cable);
   // The cores of a cable; an end whose core the cable does not list is drawn as one more core
@@ -284,7 +310,7 @@ export function wiresLayout(box: BoxData, list: WireList): WiresLayout {
         return { cable, color: c.color, remark, node, spare: false, start: [x0, cy], end: [0, 0], d: "", cuff };
       });
       placed.push({
-        cable, side, y,
+        cable, line: lineOf.get(cable)?.line ?? cable, part: lineOf.get(cable)?.part ?? null, side, y,
         sheath: { x: side === "left" ? edge - SHEATH_OUT : edge - SHEATH_IN, y: y - bh / 2, w: SHEATH_OUT + SHEATH_IN, h: bh },
         label: { x: edge - dir * (SHEATH_OUT + 6), y, anchor: side === "left" ? "end" : "start" },
         cores: geoms,

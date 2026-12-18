@@ -371,7 +371,7 @@ def assumed_mark(elec: Electrical, group: str, points: Sequence[ElectricalPoint]
 
 
 MINOR_W = 200.0  # W: a fan or a hood on a lighting line does not make it a socket line
-_MINOR_TYPES = frozenset({PointType.OUTLET, PointType.FAN, PointType.SWITCH, PointType.PASS_SWITCH})
+_MINOR_TYPES = frozenset({PointType.OUTLET, PointType.FAN}) | SWITCH_TYPES
 
 
 def lighting_line(points: Sequence[ElectricalPoint]) -> bool:

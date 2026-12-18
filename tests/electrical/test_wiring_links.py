@@ -540,3 +540,77 @@ def test_lone_point_of_a_zone_joins_the_nearest_zone_box() -> None:
     points.append(wall_point("s1", "socket", "w2", 2500, 300, "QF1"))
     w = _zoned_wiring(points, HALL_ZONES)
     assert sorted(map(sorted, _box_points(w))) == [["h1", "h2", "k2", "s1"]]
+
+
+def _ceil(pid: str, kind: str, x: float, y: float) -> dict[str, Any]:
+    return {"id": pid, "room": "r", "type": kind, "ceiling": [x, y], "group": "QF1"}
+
+
+def _wall(pid: str, kind: str, offset: float, **kw: Any) -> dict[str, Any]:
+    return {"id": pid, "room": "r", "type": kind, "wall": "w3", "offset": offset, "height": 900,
+            "group": "QF1", **kw}  # fmt: skip
+
+
+def test_light_from_three_places_stays_in_one_box_when_the_room_splits() -> None:
+    """Decision 2026-12-18: pass A, pass B, the cross switch and their light go to one box even
+    when the room takes two boxes; the other switch with its light goes to the next box."""
+    points = [
+        _ceil("d1", "downlight", 1000, 2000),
+        _ceil("d2", "downlight", 2000, 2000),
+        _wall("a", "pass_switch", 300, controls=["d1", "d2"]),
+        _wall("c", "cross_switch", 1500, controls=["d1", "d2"]),
+        _wall("b", "pass_switch", 2700, controls=["d1", "d2"]),
+        _ceil("p1", "pendant", 600, 3500),
+        _wall("k1", "switch", 900, controls=["p1"]),
+        _wall("k2", "switch", 2100, controls=["o1"]),
+        {**_wall("o1", "led_output", 2400), "height": 2000},
+    ]
+    wiring, _ = room_wiring(points)
+    assert len(wiring.boxes) == 2
+    box_of = {r.target: r.source for r in wiring.runs}
+    head = box_of["d1"] if box_of["d1"] in {b.id for b in wiring.boxes} else box_of["d2"]
+    assert box_of["a"] == box_of["b"] == box_of["c"] == head
+    assert not wiring.box_notes
+
+
+def test_light_from_many_places_is_not_split_and_warns() -> None:
+    """A light from eight places takes more branches than a box: it stays in one box (the
+    travellers join only there), with a warning in the report (box_joints.set_notes)."""
+    crosses = [_wall(f"c{k}", "cross_switch", 400 + 300 * k, controls=["d1"]) for k in range(6)]
+    points = [
+        _ceil("d1", "downlight", 1500, 2000),
+        _wall("a", "pass_switch", 200, controls=["d1"]),
+        *crosses,
+        _wall("b", "pass_switch", 2800, controls=["d1"]),
+    ]
+    wiring, _ = room_wiring(points)
+    (box,) = wiring.boxes
+    assert all(r.source == box.id for r in wiring.runs if r.target != box.id)
+    (note,) = wiring.box_notes
+    assert note[0] == box.id and "9 веток" in note[1] and "больше 6" in note[1]
+
+
+def test_a_light_from_three_places_two_lamp_switches_and_a_pair_take_two_boxes() -> None:
+    """Decision 2026-12-18: as few boxes as possible. A set of four (pass A, cross, pass B, their
+    light), two switches that feed their sconces over them (no branch of the box) and a switch
+    with its LED output: two boxes — the set with both sconce switches, the pair in the other;
+    no box with one branch. The pair's switch has no controls: it is not guessed into the set."""
+    points = [
+        _ceil("d1", "downlight", 1500, 2000),
+        _wall("a", "pass_switch", 600, controls=["d1"]),
+        _wall("c", "cross_switch", 1000, controls=["d1"]),
+        _wall("b", "pass_switch", 2000, controls=["d1"]),
+        _wall("k1", "switch", 1000, controls=["s1"]),
+        {**_wall("s1", "sconce", 1000), "height": 1600},
+        _wall("k2", "switch", 2000, controls=["s2"]),
+        {**_wall("s2", "sconce", 2000), "height": 1600},
+        {**_wall("k3", "switch", 2600), "wall": "w1"},
+        {**_wall("o1", "led_output", 2800), "wall": "w1", "height": 2000},
+    ]
+    wiring, _ = room_wiring(points)
+    assert len(wiring.boxes) == 2
+    box_of = {r.target: r.source for r in wiring.runs}
+    assert box_of["a"] == box_of["b"] == box_of["c"] == box_of["k1"] == box_of["k2"]
+    assert box_of["k3"] == box_of["o1"] != box_of["a"]
+    branches = [sum(1 for r in wiring.runs if r.source == b.id) for b in wiring.boxes]
+    assert min(branches) >= 2

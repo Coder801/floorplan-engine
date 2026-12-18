@@ -65,7 +65,6 @@ from floorplan_engine.electrical.estimate.items import CHASE_KEYS, FIXTURES, WAL
 from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEASED
 from floorplan_engine.electrical.led_supply import led_outputs as led_outputs_of
 from floorplan_engine.electrical.mounting_conduits import (
-    conduit_diameter,
     conduit_of,
     plan_conduits,
     shared_drops,
@@ -97,7 +96,14 @@ from floorplan_engine.model.schema import (
 CONDUIT_JOINT_EVERY = 50_000.0
 # Devices in flush boxes: one flush box per post, one frame per block
 MOUNTED = frozenset(
-    {PointType.SOCKET, PointType.SWITCH, PointType.PASS_SWITCH, PointType.DATA, PointType.TV}
+    {
+        PointType.SOCKET,
+        PointType.SWITCH,
+        PointType.PASS_SWITCH,
+        PointType.CROSS_SWITCH,
+        PointType.DATA,
+        PointType.TV,
+    }
 )
 
 
@@ -135,7 +141,7 @@ def conduit_lengths(wiring: Wiring, conduit: Conduit) -> dict[int, float]:
             mm -= r.rise_end_mm
             d = conduit_of([r.mark, *(g.mark for g in going)])
             out[d] = out.get(d, 0.0) + r.rise_end_mm
-        d = conduit_diameter(r.mark)
+        d = conduit_of([r.mark])  # a line of several cables: one conduit for them
         out[d] = out.get(d, 0.0) + mm
     return out
 
@@ -196,7 +202,7 @@ def quantities(
             pieces["switch2" if p.keys == 2 else "switch1"] += p.count
         else:
             pieces[p.type.value] += p.count
-    for key in ("socket", "switch1", "switch2", "pass_switch", "data", "tv"):
+    for key in ("socket", "switch1", "switch2", "pass_switch", "cross_switch", "data", "tv"):
         if pieces[key]:
             q[key] = pieces[key]
     for n, k in sorted(Counter(p.count for p in mounted).items()):
@@ -219,7 +225,8 @@ def quantities(
         q["rough_holder"] = q["rough_lamp"] = q["rough_switch"] = rough_rooms
     if HEATING_RELEASED:  # held back until the next release (floor_heating.RELEASED)
         q.update(heating_quantities(wiring))
-    q["work.cable"] = round(sum(r.length_mm for r in wiring.runs) / 1000, 1)
+    # Per cable: a line of several cables (wiring_model.cable_parts) is laid as many times
+    q["work.cable"] = round(sum(r.length_mm * r.cables for r in wiring.runs) / 1000, 1)
     in_conduit = sum(conduit_mm(r, elec.conduit_level) for r in wiring.runs)
     if in_conduit > 0:
         q["work.conduit"] = round(in_conduit / 1000, 1)

@@ -20,7 +20,7 @@ from floorplan_engine.drawing.wiring import (
     fillet,
     wiring_notes,
 )
-from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
+from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_size, box_square
 from floorplan_engine.electrical.bundles import bundles, lanes, offset_path, segments
 from floorplan_engine.electrical.chases import (
     shared_rises,
@@ -840,6 +840,20 @@ def test_split_weighted_by_lines() -> None:
     assert split_weighted(pts[:1], [9], 7) == [[0]]  # too heavy: the caller splits it
 
 
+def test_merge_zones_leaves_as_few_boxes_as_the_cap_allows() -> None:
+    """Decision 2026-12-18: the cut by geometry may leave more zones than needed ([2, 2, 6] at cap
+    6 in three); the nearest zones that fit together become one, no lone branch is left."""
+    from floorplan_engine.electrical.boxes import merge_zones, split_weighted
+
+    pts = [Vec(0, 0), Vec(3000, 0), Vec(1500, 0)]
+    weights = [2, 2, 6]
+    zones = split_weighted(pts, weights, 6)
+    assert len(zones) == 3
+    merged = merge_zones(pts, weights, zones, 6)
+    assert len(merged) == 2 and sorted(map(sorted, merged)) == [[0, 1], [2]]
+    assert merge_zones(pts, [4, 3, 6], [[0], [1], [2]], 6) == [[0], [1], [2]]  # nothing fits
+
+
 def test_bare_flat_power_cables_may_stack() -> None:
     """Decision 2026-12-14: lights and sockets on a bare ceiling may lie in a stack (Run.stack),
     internet does not; in conduit on the ceiling nothing stacks."""
@@ -849,3 +863,30 @@ def test_bare_flat_power_cables_may_stack() -> None:
     assert any(r.stack for r in w.runs) and not any(r.stack for r in w.runs if r.target == "d1")
     piped = wiring_of(plan, base_elec().model_copy(update={"conduit": "ceiling"}))
     assert not any(r.stack for r in piped.runs)
+
+
+def test_a_line_of_two_cables_is_two_cables_in_its_chase_and_one_conduit() -> None:
+    """Decision 2026-12-18: the two 2x1.5 of a switch line both go down its chase (cables), in one
+    conduit (doubled)."""
+    pair = Chase("point", "r", "w1", 500.0, 1200.0, 2, ("s1",), doubled=1)
+    assert pair.conduits == 1 and not pair.wide
+    (walls,) = with_conduit([pair], "walls")
+    assert walls.pairs == 0 and walls.conduits == 1 and not walls.wide
+    two = Chase("point", "r", "w1", 500.0, 1200.0, 4, ("s1", "s2"), doubled=2)
+    assert two.wide and with_conduit([two], "walls")[0].conduits == 2
+
+
+def test_switch_lines_of_two_cables_in_chases_and_box_entries() -> None:
+    """A pass switch line from the box is two 2x1.5 (decision 2026-12-18): its chase holds both,
+    in one conduit, and the box takes an entry per cable (box_spots.sized)."""
+    points = [
+        {"id": "l1", "room": "r", "type": "downlight", "ceiling": [1500, 2000], "group": "QF1"},
+        w3_point("a", "pass_switch", 2500, 900, "QF1", controls=["l1"]),
+        w3_point("b", "pass_switch", 600, 900, "QF1", controls=["l1"]),
+    ]
+    wiring, _ = room_wiring(points)
+    (box,) = wiring.boxes
+    chase = next(c for c in wiring.chases if "a" in c.targets)
+    assert chase.cables == 2 and chase.doubled == 1 and chase.conduits == 1
+    entries = 1 + sum(r.cables for r in wiring.runs if r.source == box.id)
+    assert entries == 6 and box.size == box_size(entries)

@@ -10,22 +10,26 @@ import type { WireEnd, WireNode, WireList } from "./wires";
 export const targetText = (t: TFunction, b: BoxBranch): string =>
   (b.kind === "point" && b.number != null ? t("tip.wires.toN", { n: b.number }) : b.to);
 
+// An end of a line of several cables names its cable: "blue to #5, cable 2"
+const withPart = (t: TFunction, e: WireEnd, text: string): string =>
+  (e.part == null ? text : t("tip.wires.withPart", { end: text, n: e.part }));
+
 // "brown of the feed", "blue to #3", "brown of the cable to «Socket, Balcony»" (a point without a
 // number: its name does not decline); a cable the box does not list — by its key
 export const endText = (t: TFunction, e: WireEnd): string => {
   const color = t(`tip.wires.color.${e.color}`);
-  if (e.feed) return t("tip.wires.endFeed", { color });
+  if (e.feed) return withPart(t, e, t("tip.wires.endFeed", { color }));
   const b = e.branch;
-  if (b?.kind === "point" && b.number == null) return t("tip.wires.endNamed", { color, name: t("tip.wires.quoted", { name: b.to }) });
-  return t("tip.wires.endTo", { color, to: b ? targetText(t, b) : e.cable.replace(/^wire:/, "") });
+  if (b?.kind === "point" && b.number == null) return withPart(t, e, t("tip.wires.endNamed", { color, name: t("tip.wires.quoted", { name: b.to }) }));
+  return withPart(t, e, t("tip.wires.endTo", { color, to: b ? targetText(t, b) : e.cable.replace(/^wire:/, "") }));
 };
 
 // An end in a list of one colour: "feed", "#3", "К2", "cable to «Socket, Balcony»"
 const placeText = (t: TFunction, e: WireEnd): string => {
-  if (e.feed) return t("tip.wires.in");
+  if (e.feed) return withPart(t, e, t("tip.wires.in"));
   const b = e.branch;
-  if (!b) return e.cable.replace(/^wire:/, "");
-  return b.kind === "point" && b.number == null ? t("tip.wires.toNamed", { name: t("tip.wires.quoted", { name: b.to }) }) : targetText(t, b);
+  if (!b) return withPart(t, e, e.cable.replace(/^wire:/, ""));
+  return withPart(t, e, b.kind === "point" && b.number == null ? t("tip.wires.toNamed", { name: t("tip.wires.quoted", { name: b.to }) }) : targetText(t, b));
 };
 
 // Ends of one colour from this many on are listed by place after the colour once
@@ -38,18 +42,25 @@ export const switchText = (t: TFunction, b: BoxBranch | null): string => {
   return b.number != null ? t("tip.wires.switchN", { n: b.number }) : b.to;
 };
 
-// Name of a node: "phase" for L, N, PE; "Key 1 — switch #3", "Traveller 1 — switch #8"
+const isTraveller = (n: WireNode) => n.role !== "L" && n.role !== "N" && n.role !== "PE" && n.role !== "SW";
+
+// Name of a node: "phase" for L, N, PE; "Key 1 — switch #3", "Traveller 1 — switch #8"; a
+// traveller with two intermediate switches and more names its pair: "Traveller 1, pair 2"
 export function nodeText(t: TFunction, n: WireNode): string {
   if (n.role === "L" || n.role === "N" || n.role === "PE") return t(`tip.wires.role.${n.role}`);
-  const what = n.role === "SW"
+  let what = n.role === "SW"
     ? (n.keys > 1 && n.key != null ? t("tip.wires.key", { key: n.key }) : t("tip.wires.keyOne"))
-    : t("tip.wires.travel", { n: n.role === "T1" ? 1 : 2 });
+    : t(n.role.endsWith("'") ? "tip.wires.travelOut" : "tip.wires.travel", { n: n.role.startsWith("T1") ? 1 : 2 });
+  if (isTraveller(n) && n.key != null) what = t("tip.wires.pair", { what, key: n.key });
   return n.switchKey ? t("tip.wires.of", { what, switch: switchText(t, n.switchBranch) }) : what;
 }
 
-// The short label of a sleeve on the illustration: "L", "key 1", "T1"
-export const shortText = (t: TFunction, n: WireNode): string =>
-  (n.role === "SW" ? t("tip.wires.short.SW", { key: n.key ?? 1 }) : t(`tip.wires.short.${n.role}`));
+// The short label of a sleeve on the illustration: "L", "key 1", "T1", "T1' (2)" for a pair
+export const shortText = (t: TFunction, n: WireNode): string => {
+  if (n.role === "SW") return t("tip.wires.short.SW", { key: n.key ?? 1 });
+  const role = t(`tip.wires.short.${n.role}`);
+  return isTraveller(n) && n.key != null ? t("tip.wires.short.pair", { role, key: n.key }) : role;
+};
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

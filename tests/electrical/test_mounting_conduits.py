@@ -99,3 +99,14 @@ def test_rise_and_plan_have_the_same_conduits() -> None:
     assert up == along
     assert {"r2"} in up and {"r6"} in up and max(len(p) for p in up) == 3
     assert sorted(r for p in up for r in p) == [r.id for r in runs]
+
+
+def test_a_line_of_two_cables_takes_room_for_both() -> None:
+    """Decision 2026-12-18: two 2x1.5 to a switch — both in its conduit (the area of both), two of
+    the CONDUIT_CABLES of a shared one."""
+    one = cable_area("2x1.5")
+    assert one is not None and cable_area("2x1.5+2x1.5") == pytest.approx(2 * one)
+    assert conduit_of(["2x1.5+2x1.5"]) == shared_diameter(["2x1.5", "2x1.5"])
+    pair = _run("2x1.5+2x1.5")
+    assert pair.cables == 2
+    assert one_conduit([pair, _run()]) and not one_conduit([pair, _run(), _run()])

@@ -9,6 +9,7 @@
 // Not to scale: the route is on the sheet
 
 import { useTranslation } from "react-i18next";
+import { cableMark } from "@/shared/cable";
 import { cx } from "@/shared/cx";
 import type { BoxCable, SpliceData, SpliceJoint } from "@/shared/types";
 import { Text } from "@/ui/Text";
@@ -41,7 +42,7 @@ export function SpliceScheme({ splice, colors = {}, brief = false, onOpen, canOp
   const base = splice.in?.group ?? splice.out[0]?.group ?? null;
   const metres = (v: number) => t("tip.box.m", { v: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(v) });
   const meta = (c: BoxCable) => (brief ? null : [
-    c.group !== base ? c.group : null, c.mark, metres(c.length_m), terminals.has(c.key) ? t("tip.splice.terminalsHint") : null,
+    c.group !== base ? c.group : null, cableMark(c.mark), metres(c.length_m), terminals.has(c.key) ? t("tip.splice.terminalsHint") : null,
   ].filter(Boolean).join(" · "));
   const color = (g: string) => colors[g] ?? null;
   const lighter = (c: BoxCable, target: string | null) => (yes: boolean) =>
@@ -73,7 +74,7 @@ export function SpliceScheme({ splice, colors = {}, brief = false, onOpen, canOp
       <div className={css.cables}>
         {feed
           ? <CableLine source brief={brief} name={feed.from} lit={on(feed.key, feed.from_key)} onLight={lighter(feed, feed.from_key)}
-                       meta={brief ? null : [feed.group, feed.mark, metres(feed.length_m)].join(" · ")}
+                       meta={brief ? null : [feed.group, cableMark(feed.mark), metres(feed.length_m)].join(" · ")}
                        open={open(feed.key)} label={t("tip.splice.open", { name: feed.from })} />
           : <span className={css.none}>{t("tip.box.noFeed")}</span>}
         <div className={css.fan} style={{ height: h }}>

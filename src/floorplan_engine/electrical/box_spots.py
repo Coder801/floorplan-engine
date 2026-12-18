@@ -59,7 +59,7 @@ from floorplan_engine.electrical.bundles import lane_paths
 from floorplan_engine.electrical.route_bands import room_area
 from floorplan_engine.electrical.wet_rooms import wet_exits
 from floorplan_engine.electrical.wiring_context import Context, Link
-from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run
+from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, cable_count
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet
 from floorplan_engine.model.schema import ElectricalPoint, WiringEdits
@@ -170,8 +170,11 @@ def outside_spot(
 
 
 def sized(boxes: Sequence[JunctionBox], links: Sequence[Link]) -> list[JunctionBox]:
-    """Box size by the final number of lines, including switches behind the door."""
-    lines = {b.id: 1 + sum(1 for ln in links if ln.source == b.id) for b in boxes}
+    """Box size by the final number of cable entries, including switches behind the door; a line
+    of several cables (wiring_model.cable_count) takes an entry per cable."""
+    lines = {
+        b.id: 1 + sum(cable_count(ln.mark) for ln in links if ln.source == b.id) for b in boxes
+    }
     return [replace(b, size=box_size(lines[b.id])) for b in boxes]
 
 

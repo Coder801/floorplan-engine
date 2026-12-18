@@ -9,18 +9,22 @@ rule) and turns on the lights of its group in its room. Such a link is an assump
 A light named in the `controls` of a plain switch is not guessed onto another switch (decision
 2026-12-09): the source said which switch turns it on, so a switch without `controls` takes the
 rest ("кухня / зал" in the hall no longer takes the hall lights of the hall switch). A pass
-switch's `controls` claim nothing: the other switch of its pair turns on the same lights.
+or a cross switch's `controls` claim their lights only from plain switches (decision
+2026-12-18: a plain switch is not guessed into a light from several places): the other pass
+and cross switches of its set turn on the same lights.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from floorplan_engine.electrical.master import is_master, master_on
 from floorplan_engine.model.schema import (
     LIGHT_TYPES,
     SWITCH_TYPES,
+    TRAVELLER_TYPES,
     Electrical,
     ElectricalPoint,
     PointType,
@@ -79,6 +83,9 @@ def switch_links(elec: Electrical) -> list[SwitchLink]:
     switched_rooms = {(p.group, p.room) for p in elec.points if p.type in SWITCH_TYPES}
     # Lights a plain switch turns on by the source (decision 2026-12-09): not guessed onto another
     named = {c for s in elec.points if s.type is PointType.SWITCH for c in s.controls}
+    # A plain switch neither takes the lights a pass or a cross switch names (decision
+    # 2026-12-18): they belong to that set; a pass switch without controls still may
+    in_sets = {c for s in elec.points if s.type in TRAVELLER_TYPES for c in s.controls}
     for s in elec.points:
         if s.type not in SWITCH_TYPES:
             continue
@@ -102,7 +109,8 @@ def switch_links(elec: Electrical) -> list[SwitchLink]:
                 and p.group == s.group
                 and (p.group, p.room) not in switched_rooms
             ]
-        candidates = [c for c in candidates if c.id not in named] or candidates
+        taken = named | in_sets if s.type is PointType.SWITCH else named
+        candidates = [c for c in candidates if c.id not in taken] or candidates
         hinted = _by_note(s, candidates)
         if hinted:
             out.append(SwitchLink(s.id, tuple(hinted), True))
@@ -115,3 +123,42 @@ def switch_links(elec: Electrical) -> list[SwitchLink]:
         out.append(SwitchLink(s.id, tuple(rest), True))
     order = {p.id: k for k, p in enumerate(elec.points)}
     return sorted(out, key=lambda lk: order[lk.switch])
+
+
+def pass_sets(
+    switches: Sequence[ElectricalPoint], on: dict[str, list[str]]
+) -> list[list[ElectricalPoint]]:
+    """Pass and cross switches that share a light are one set (decision 2026-12-18: light from
+    three places and more — pass switches at the ends, cross ones between them): fed one after
+    another, the lights after the last. Order inside a set — traveller_order."""
+    sets: list[list[ElectricalPoint]] = []
+    for s in (s for s in switches if s.type in TRAVELLER_TYPES):
+        mine = set(on[s.id])
+        joined = [g for g in sets if mine & {t for x in g for t in on[x.id]}]
+        merged = [x for g in joined for x in g] + [s]
+        sets = [g for g in sets if g not in joined] + [merged]
+    return sets
+
+
+def traveller_order(
+    g: Sequence[ElectricalPoint], key: Callable[[ElectricalPoint], Any]
+) -> list[ElectricalPoint]:
+    """A set of pass_sets in wiring order: the first pass switch by key (A), the cross switches
+    by key, then the other pass switches (B). Only pass switches — by key, as before."""
+    passes = sorted((s for s in g if s.type is PointType.PASS_SWITCH), key=key)
+    crosses = sorted((s for s in g if s.type is PointType.CROSS_SWITCH), key=key)
+    return passes[:1] + crosses + passes[1:]
+
+
+def chain_ok(g: Sequence[ElectricalPoint]) -> bool:
+    """A set of switches wires as a light from several places: exactly two pass switches, any
+    number of cross ones."""
+    return len(g) > 1 and sum(s.type is PointType.PASS_SWITCH for s in g) == 2
+
+
+def cross_needed(g: Sequence[ElectricalPoint]) -> bool:
+    """Three pass switches or more on one light and no cross one: the middle ones must be cross
+    switches."""
+    return sum(s.type is PointType.PASS_SWITCH for s in g) > 2 and not any(
+        s.type is PointType.CROSS_SWITCH for s in g
+    )

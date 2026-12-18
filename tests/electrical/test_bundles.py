@@ -86,7 +86,7 @@ def test_stack_up_to_three_and_the_next_beside() -> None:
     order they leave the bundle; a fourth starts the next stack beside, at the same spot."""
     paths = _five_from_the_panel()
     segs = segments(paths)
-    numbers = lane_numbers(segs, paths, set(range(5)))
+    numbers = lane_numbers(segs, paths, dict.fromkeys(range(5), 1))
     pieces = bundles(segs, {}, numbers)
     first = min(pieces, key=lambda b: b.lo)  # all five
     assert len(first.runs) == 5 and sorted(len(s) for s in first.stacks) == [2, STACK_MAX]
@@ -95,7 +95,17 @@ def test_stack_up_to_three_and_the_next_beside() -> None:
     # Where cables have left, the rest stay in their stacks: never more than STACK_MAX per lane
     assert all(len(s) <= STACK_MAX for b in pieces for s in b.stacks)
     # Deterministic
-    assert lane_numbers(segs, paths, set(range(5))) == numbers
+    assert lane_numbers(segs, paths, dict.fromkeys(range(5), 1)) == numbers
+
+
+def test_a_line_of_two_cables_counts_twice_in_a_stack() -> None:
+    """Decision 2026-12-18: a line of two cables (two 2x1.5 to a switch) puts both on the pad, so
+    a stack holds it and one more cable, not two more."""
+    paths = _five_from_the_panel()
+    segs = segments(paths)
+    numbers = lane_numbers(segs, paths, {0: 2, 1: 1, 2: 1, 3: 1, 4: 1})
+    first = min(bundles(segs, {}, numbers), key=lambda b: b.lo)
+    assert set(first.stacks) == {(0, 1), (2, 3, 4)}
 
 
 def test_a_cable_that_may_not_stack_has_a_lane_and_breaks_the_stack() -> None:
@@ -103,7 +113,7 @@ def test_a_cable_that_may_not_stack_has_a_lane_and_breaks_the_stack() -> None:
     has a lane, as before."""
     paths = _five_from_the_panel()
     segs = segments(paths)
-    numbers = lane_numbers(segs, paths, {0, 1, 3, 4})  # 2 — a heavy line
+    numbers = lane_numbers(segs, paths, dict.fromkeys((0, 1, 3, 4), 1))  # 2 — a heavy line
     first = min(bundles(segs, {}, numbers), key=lambda b: b.lo)
     assert (2,) in first.stacks
     assert all(len(s) == 1 or 2 not in s for s in first.stacks)
@@ -115,7 +125,7 @@ def test_a_stack_is_drawn_as_one_lane() -> None:
     """The cables of a stack have one offset on the sheet: one band."""
     paths = _five_from_the_panel()
     segs = segments(paths)
-    numbers = lane_numbers(segs, paths, set(range(5)))
+    numbers = lane_numbers(segs, paths, dict.fromkeys(range(5), 1))
     off = lanes(segs, 30.0, 1000.0, None, paths, numbers)
     first = min(bundles(segs, off, numbers), key=lambda b: b.lo)
     by_stack = [{off[(k, 0)] for k in st} for st in first.stacks]

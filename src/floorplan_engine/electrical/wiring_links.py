@@ -27,8 +27,12 @@ Variant rules:
   branches) are at most the entries of a 150×110 (BOX_SIZES, low end); with more lines the
   boxes are split by zone (decision 2026-11-28, _units, split_weighted): a light set whole with
   the switches that turn it on stays in one box, so a switch and its light never sit in
-  different boxes; box size is the smallest for the number of lines
-  (box_size, the feeds to the next boxes count), 190×140 only as a last resort;
+  different boxes; a light from several places (pass switches A and B, cross switches between
+  them, decision 2026-12-18) stays in one box with all its switches even when it alone takes
+  more lines than a box has (the travellers join only there; the largest box and a warning,
+  box_joints.set_notes), the other points of the room go to the next box; box size is the
+  smallest for the number of lines (box_size, the feeds to the next boxes count), 190×140 only
+  as a last resort;
 - in an open-plan room with zones (room.yaml, rooms[].zones; decision 2026-12-09, _zone_parts)
   the points of one box are from one zone (model/zones.place_of: a wall point — the zone of its
   wall, a ceiling point — the zone whose outline holds it): the hall's switch and lights get a
@@ -37,10 +41,10 @@ Variant rules:
   (a tie — the zone first in room.yaml). A zone with no light and a single point gets no box of
   its own: the point joins the nearest zone, as a lone point of a room would go into its box;
   a zone without points of the group gets no box. A room without zones is split as before;
-- from a junction box a two-key or a pass switch takes a 4-core cable (decision 2026-11-28,
-  box_joints.box_switch_mark: an assumption unless the group cable has four cores or more), each
-  pass switch of a pair a line of its own from the box; which core joins which in the box —
-  box_joints.py;
+- from a junction box a two-key, a pass or a cross switch takes two 2-core cables (decision
+  2026-12-18: only 2- and 3-core cable on site; box_joints.box_switch_mark: an assumption unless
+  the group cable is a single one with enough cores), each switch of a pass set a line of its
+  own from the box; which core joins which in the box — box_joints.py;
 - direct lines run from the panel to each point without boxes: cross-section from
   HEAVY_SECTION mm² (hob, oven, boiler), a group made only of appliance outputs (air
   conditioner, towel rail) and floor heating controllers (`thermostat`), and low-voltage; in
@@ -78,6 +82,7 @@ from floorplan_engine.electrical.boxes import (
     BOX_BRANCHES,
     anchor_end,
     box_size,
+    merge_zones,
     split_points,
     split_weighted,
 )
@@ -100,7 +105,14 @@ from floorplan_engine.electrical.wiring_context import (
 )
 from floorplan_engine.electrical.wiring_model import Circuit, JunctionBox, Route
 from floorplan_engine.model.geometry import Vec
-from floorplan_engine.model.schema import Cable, Electrical, ElectricalPoint, PointType, Room
+from floorplan_engine.model.schema import (
+    TRAVELLER_TYPES,
+    Cable,
+    Electrical,
+    ElectricalPoint,
+    PointType,
+    Room,
+)
 from floorplan_engine.model.zones import place_of
 
 HEAVY_SECTION = 4.0  # mm²: from this cross-section a line goes from the panel without boxes
@@ -419,8 +431,8 @@ class _Group:
     ) -> None:
         """Branch to a point; to a ceiling point with a floor route, up the wall and along the
         ceiling (from_height is the connection height at the source, from the floor). From a
-        junction box a two-key or a pass switch takes a 4-core cable (box_joints.box_switch_mark,
-        decision 2026-11-28)."""
+        junction box a two-key, a pass or a cross switch takes two 2-core cables
+        (box_joints.box_switch_mark, decision 2026-12-18)."""
         ctx = self.ctx
         cable = box_switch_mark(p, self.mark, self.assumed) if from_box else None
         if self.route == "floor" and p.ceiling is not None:
@@ -594,6 +606,18 @@ class _Group:
         jump, _, lamp = min(over)
         return s, lamp, jump
 
+    def fed_sets(
+        self, here: Sequence[ElectricalPoint], members: Sequence[int], sets: dict[str, LampSet]
+    ) -> int:
+        """Light sets of a unit its switch feeds itself (switch_feed, a wall light over its
+        switch): they take no branch of the box, so the unit weighs that much less."""
+        by_set: dict[LampSet, list[ElectricalPoint]] = {}
+        for i in members:
+            key = sets.get(here[i].id)
+            if key is not None:
+                by_set.setdefault(key, []).append(here[i])
+        return sum(1 for run in by_set.values() if self.switch_feed(run, here, sets) is not None)
+
     def room_boxes(
         self,
         room: Room,
@@ -606,20 +630,25 @@ class _Group:
         ctx = self.ctx
         # At most BOX_BRANCHES branches per box: more points means boxes by zone
         # With one cable into the room a box keeps an entry for the feed to the next box
-        units = _units(here, sets, self.on)
+        units = [(m, w - self.fed_sets(here, m, sets)) for m, w in _units(here, sets, self.on)]
         total = sum(w for _, w in units)
         cap = BOX_BRANCHES - 1 if one_feed(self.elec) and total > BOX_BRANCHES else BOX_BRANCHES
         # A switch stays in the box of its lights (_units); a unit too big for a box is split
-        # by points as before
+        # by points as before, except a light from several places with its switches
         centres = [_centre([ctx.anchors[here[i].id].node for i in m]) for m, _ in units]
         zones: list[list[int]] = []
         # Points of one box are from one zone of the room (decision 2026-12-09, _zone_parts)
         for in_zone in _zone_parts(ctx, room, here, units):
             weights = [units[u][1] for u in in_zone]
-            for split in split_weighted([centres[u] for u in in_zone], weights, cap):
+            spots = [centres[u] for u in in_zone]
+            # As few boxes as the cap allows (decision 2026-12-18): the cut by geometry, merged
+            for split in merge_zones(spots, weights, split_weighted(spots, weights, cap), cap):
                 zone = [in_zone[k] for k in split]
                 members = sorted(i for u in zone for i in units[u][0])
-                if len(zone) == 1 and units[zone[0]][1] > cap:
+                # A light from several places stays whole (decision 2026-12-18): its travellers
+                # join only in its box; too many lines for a box — a warning (box_joints.set_notes)
+                travellers = sum(here[i].type in TRAVELLER_TYPES for i in members)
+                if len(zone) == 1 and units[zone[0]][1] > cap and travellers < 2:
                     nodes = [ctx.anchors[here[i].id].node for i in members]
                     zones += [[members[k] for k in z] for z in split_points(nodes, cap)]
                 else:

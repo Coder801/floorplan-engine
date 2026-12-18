@@ -31,6 +31,20 @@ Circuit = Literal["power", "low"]  # 230 V power and low-voltage
 
 ChaseKey = tuple[str, str, Route, Circuit]  # room, wall, route plane, circuit
 
+# A line of several cables (decision 2026-12-18: only 2- and 3-core cable on site): their marks
+# joined by "+", "2x1.5+2x1.5"; the cables of a line go side by side along one route
+CABLE_JOIN = "+"
+
+
+def cable_parts(mark: str) -> tuple[str, ...]:
+    """The cables of a line by its mark: "3x1.5" → ("3x1.5",), "2x1.5+2x1.5" → two."""
+    return tuple(p.strip() for p in mark.split(CABLE_JOIN)) if CABLE_JOIN in mark else (mark,)
+
+
+def cable_count(mark: str) -> int:
+    """How many cables a line of this mark is (cable_parts)."""
+    return len(cable_parts(mark))
+
 
 @dataclass(frozen=True)
 class JunctionBox:
@@ -105,6 +119,11 @@ class Run:
     heavy: bool = False
 
     @property
+    def cables(self) -> int:
+        """Cables of the line (cable_parts): 2 for "2x1.5+2x1.5"."""
+        return cable_count(self.mark)
+
+    @property
     def lay(self) -> Circuit:
         """Which cables the line lies with, in a chase, a wall hole and a conduit: a 12 V LED line
         from the panel goes with the power cables (decision 2026-11-13: its cable has 230 V
@@ -161,10 +180,14 @@ class Chase:
     # short of height y and goes straight on to the point
     slant: bool = False
 
+    # Cables that go with another cable of their line (a line of several cables, cable_parts):
+    # in its conduit, not in one of their own
+    doubled: int = 0
+
     @property
     def conduits(self) -> int:
-        """Conduits down the chase: a cable each, less those in a shared one."""
-        return self.cables - self.pairs
+        """Conduits down the chase: a line each, less those in a shared one."""
+        return self.cables - self.pairs - self.doubled
 
     @property
     def wide(self) -> bool:
@@ -250,8 +273,10 @@ class Wiring:
         return sum(c.length_mm for c in self.chases if c.wide == wide)
 
     def by_mark(self) -> dict[str, float]:
-        """Length by cable type, m, without margin."""
+        """Length by cable type, m, without margin; a line of several cables (cable_parts) counts
+        each of them."""
         out: dict[str, float] = defaultdict(float)
         for r in self.runs:
-            out[r.mark] += r.length_mm / 1000
+            for part in cable_parts(r.mark):
+                out[part] += r.length_mm / 1000
         return dict(sorted(out.items()))

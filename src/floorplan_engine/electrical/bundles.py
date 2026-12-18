@@ -183,7 +183,8 @@ def plane_lanes(runs: tuple[Run, ...], route: Route, fits: RunFits | None = None
         groups = conduit_groups(
             orders, lambda js: may([runs[idx[j]] for j in js]), list(rises.values())
         )
-    stack = {j for j, k in enumerate(idx) if fits is None and runs[k].stack}
+    # The cables each stackable line puts in a stack (a line of several cables, Run.cables)
+    stack = {j: runs[k].cables for j, k in enumerate(idx) if fits is None and runs[k].stack}
     numbers: dict[Key, int] = {}
     for order in orders:
         numbers |= _laned(order, stack, groups)
@@ -266,7 +267,7 @@ def lanes(
             if numbers is not None:
                 lane_of = {(s.run, s.index): numbers[(s.run, s.index)] for s in cluster}
             elif paths is not None:
-                lane_of = _laned(_order(cluster, paths), (), {})
+                lane_of = _laned(_order(cluster, paths), {}, {})
             else:
                 lane_of = _first_free(cluster)
             count = max(lane_of.values()) + 1
@@ -294,7 +295,7 @@ def lanes(
 def lane_numbers(
     segs: Sequence[Segment],
     paths: Sequence[Sequence[Vec]],
-    stack: Collection[int] = (),
+    stack: Mapping[int, int] | None = None,
     groups: Mapping[int, int] | None = None,
 ) -> dict[Key, int]:
     """Lane of each piece, (route, piece) → number within its group of overlapping pieces of a
@@ -304,7 +305,7 @@ def lane_numbers(
     out: dict[Key, int] = {}
     for line in by_line(segs).values():
         for cluster in _overlapping(line):
-            out |= _laned(_order(cluster, paths), stack, groups or {})
+            out |= _laned(_order(cluster, paths), stack or {}, groups or {})
     return out
 
 
@@ -361,7 +362,7 @@ def conduit_groups(
 
 
 def _laned(
-    order: Sequence[Segment], stack: Collection[int], groups: Mapping[int, int]
+    order: Sequence[Segment], stack: Mapping[int, int], groups: Mapping[int, int]
 ) -> dict[Key, int]:
     """Lanes of the pieces of one line, order from − to + across the bundle (_order): each piece
     goes one lane past the pieces before it that it overlaps, so pieces that do not overlap may
@@ -369,8 +370,9 @@ def _laned(
 
     Routes that lie together share a lane. In conduit, those of one conduit (groups, decision
     2026-12-15, _conduit_lanes). Bare, stacks (decision 2026-12-14): a piece goes into the lane
-    of the pieces before it that it overlaps if it and they are all of routes in stack and fewer
-    than STACK_MAX of them overlap it at any spot. The pieces are then taken from the end of the
+    of the pieces before it that it overlaps if it and they are all of routes in stack and with
+    its cables there are at most STACK_MAX at any spot (stack: route → its cables, a line of
+    several cables counts each, decision 2026-12-18). The pieces are then taken from the end of the
     order where the route with the least number lies (the first and the last piece compared):
     the end does not depend on the direction of the axis, so a stack keeps its cables through a
     turn."""
@@ -389,7 +391,7 @@ def _laned(
         stacked = (
             s.run in stack
             and all(t.run in stack and t.run != s.run for t in mates)
-            and _depth(mates, s.lo, s.hi) < STACK_MAX
+            and _depth(mates, s.lo, s.hi, stack) + stack[s.run] <= STACK_MAX
         )
         lane_of[(s.run, s.index)] = top if stacked else top + 1
     if flip:  # back from − to +
@@ -425,10 +427,14 @@ def _conduit_lanes(order: Sequence[Segment], groups: Mapping[int, int]) -> dict[
     return None
 
 
-def _depth(pieces: Sequence[Segment], lo: float, hi: float) -> int:
-    """The most pieces lying over one spot of lo..hi (touching ends do not count)."""
+def _depth(
+    pieces: Sequence[Segment], lo: float, hi: float, weight: Mapping[int, int] | None = None
+) -> int:
+    """The most pieces lying over one spot of lo..hi (touching ends do not count); weight —
+    how many each route's piece counts for (its cables), 1 by default."""
+    w = weight or {}
     events = sorted(
-        (x, d)
+        (x, d * w.get(s.run, 1))
         for s in pieces
         for x, d in ((max(s.lo, lo), 1), (min(s.hi, hi), -1))
         if min(s.hi, hi) - max(s.lo, lo) > _TOL

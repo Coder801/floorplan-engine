@@ -11,6 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cableMark } from "@/shared/cable";
 import { cx } from "@/shared/cx";
 import { toggledGroups, useView, view } from "@/shared/store";
 import type { CeilingData, CeilingLine } from "@/shared/types";
@@ -76,7 +77,7 @@ export function CeilingLines({ ceiling }: { ceiling: CeilingData }) {
       {ceiling.lines.length === 0 ? <Text tone="muted">{t("ceiling.none")}</Text> : (
         <>
           <Text size="small" tone="muted" className={css.cables}>
-            {cableTotals(ceiling.lines).map(([mark, mm]) => t("ceiling.cable", { mark, v: metres(mm) })).join(" · ")}
+            {cableTotals(ceiling.lines).map(([mark, mm]) => t("ceiling.cable", { mark: cableMark(mark), v: metres(mm) })).join(" · ")}
           </Text>
           <ul className={css.list} ref={list}>
             {groups.map((g) => {
@@ -95,12 +96,12 @@ export function CeilingLines({ ceiling }: { ceiling: CeilingData }) {
                   )}
                   <span className={css.mark} style={g.color ? { background: g.color } : undefined}>{g.group}</span>
                   <span className={css.name} title={single ? `${single.from} → ${single.to}` : undefined}>
-                    {single ? `${single.from} → ${single.to}` : g.marks.join(", ")}
+                    {single ? `${single.from} → ${single.to}` : g.marks.map(cableMark).join(", ")}
                   </span>
                   {g.transit ? <TransitTag /> : <span />}
                   <span className={cx(css.meta, "mono")}>
                     {single
-                      ? t("ceiling.lineMeta", { mark: single.mark, v: metres(single.length) })
+                      ? t("ceiling.lineMeta", { mark: cableMark(single.mark), v: metres(single.length) })
                       : t("ceiling.groupMeta", { n: g.lines.length, v: metres(g.length) })}
                   </span>
                   <EyeToggle on={shown(g.group)} what={g.group} className={css.eye}
@@ -174,7 +175,7 @@ function RouteCard({ line, lines }: { line: CeilingLine | null; lines: CeilingLi
         <span className={css.path}>{route}</span>
       </div>
       <Text size="small" tone="muted">
-        {t("ceiling.lineMeta", { mark: line.mark, v: metres(line.length) })}
+        {t("ceiling.lineMeta", { mark: cableMark(line.mark), v: metres(line.length) })}
         {line.transit && <> · {t("ceiling.transit")}</>}
       </Text>
     </div>

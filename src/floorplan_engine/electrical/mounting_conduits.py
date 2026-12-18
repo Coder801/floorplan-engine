@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 
 from floorplan_engine.electrical.bundles import PlaneLanes, RunFits, plane_lanes
 from floorplan_engine.electrical.mounting_norms import Surface
-from floorplan_engine.electrical.wiring_model import Route, Run, Wiring
+from floorplan_engine.electrical.wiring_model import Route, Run, Wiring, cable_parts
 from floorplan_engine.model.schema import Conduit
 
 # Cross-section, mm² → conduit Ø, mm. A flat 3×1.5 is up to 11.5 mm wide: it does not go in a
@@ -74,7 +74,7 @@ def one_conduit(runs: Sequence[Run]) -> bool:
     """The cables may lie in one conduit (decision 2026-12-15): up to CONDUIT_CABLES shareable
     ones that fill the largest conduit to at most CONDUIT_FILL."""
     return (
-        len(runs) <= CONDUIT_CABLES
+        sum(r.cables for r in runs) <= CONDUIT_CABLES
         and all(shareable(r) for r in runs)
         and shared_diameter([r.mark for r in runs]) is not None
     )
@@ -100,7 +100,13 @@ def conduit_diameter(mark: str) -> int:
 
 def cable_area(mark: str) -> float | None:
     """Cross-section a cable takes in a conduit, mm²: the ellipse of a flat cable (FLAT_CABLE,
-    three cores), more cores in proportion; None for a cable without sizes."""
+    three cores), more cores in proportion, fewer as three (no sizes of a 2-core one: the larger
+    bound); a line of several cables (cable_parts) — their sum; None for a cable without
+    sizes."""
+    parts = cable_parts(mark)
+    if len(parts) > 1:
+        areas = [cable_area(p) for p in parts]
+        return None if any(a is None for a in areas) else sum(a for a in areas if a is not None)
     section = cable_section(mark)
     size = FLAT_CABLE.get(section) if section is not None else None
     if size is None:
@@ -130,9 +136,11 @@ def _piece(runs: Sequence[Run], length: float, surface: Surface) -> ConduitPiece
 
 
 def conduit_of(marks: Sequence[str]) -> int:
-    """Ø of the conduit cables of these types lie in together (the lines of one lane), mm."""
-    shared = shared_diameter(marks) if len(marks) > 1 else None
-    return shared or max(conduit_diameter(m) for m in marks)
+    """Ø of the conduit cables of these types lie in together (the lines of one lane, the
+    cables of a line of several, cable_parts), mm."""
+    parts = [p for m in marks for p in cable_parts(m)]
+    shared = shared_diameter(parts) if len(parts) > 1 else None
+    return shared or max(conduit_diameter(m) for m in parts)
 
 
 @dataclass(frozen=True)

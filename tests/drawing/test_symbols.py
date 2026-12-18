@@ -6,12 +6,16 @@ from ezdxf.entities.line import Line
 
 from floorplan_engine.drawing.layers import new_document
 from floorplan_engine.drawing.symbols import (
+    BLOCK_CROSS_SWITCH,
     BLOCK_PASS_SWITCH,
     BLOCK_SWITCH,
     BLOCK_SWITCH2,
+    LEGEND_ORDER,
+    SYMBOLS,
     define_blocks,
 )
 from floorplan_engine.electrical.anchors import SWITCH_ARM
+from floorplan_engine.model.schema import PointType
 
 
 def _lines(block: str) -> list[Line]:
@@ -42,3 +46,15 @@ def test_pass_switch_is_a_lever_through_the_circle_with_opposite_ticks() -> None
     assert (a + b).magnitude < 1e-6  # opposite directions, one line through the circle
     ticks = [e.dxf.end - e.dxf.start for e in lines if e not in levers]
     assert (ticks[0] + ticks[1]).magnitude < 1e-6  # ticks turned opposite ways
+
+
+def test_cross_switch_is_two_crossing_levers_with_a_tick_at_each_end() -> None:
+    """Cross switch (decision 2026-12-18): the pass switch lever and its mirror, four ticks."""
+    lines = _lines(BLOCK_CROSS_SWITCH)
+    levers = _levers(lines)
+    assert len(levers) == 4 and len(lines) == 8
+    dirs = [e.dxf.end - e.dxf.start for e in levers]
+    assert (dirs[0] + dirs[1]).magnitude < 1e-6 and (dirs[2] + dirs[3]).magnitude < 1e-6
+    assert abs(dirs[0].dot(dirs[2])) < 1e-6  # the two levers cross at a right angle
+    assert SYMBOLS[PointType.CROSS_SWITCH].block == BLOCK_CROSS_SWITCH
+    assert PointType.CROSS_SWITCH in LEGEND_ORDER

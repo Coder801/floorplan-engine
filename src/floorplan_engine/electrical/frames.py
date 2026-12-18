@@ -36,13 +36,14 @@ from floorplan_engine.model.schema import ElectricalPoint, PointType
 POST_PITCH_MM = 71.0  # post step in a frame
 BOX_HALF_MM = 34.0  # flush box Ø68: the cable goes in by its top (bottom) edge
 LOW_VOLTAGE = (PointType.DATA, PointType.TV)
-SWITCH_TYPES = (PointType.SWITCH, PointType.PASS_SWITCH)
+SWITCH_TYPES = (PointType.SWITCH, PointType.PASS_SWITCH, PointType.CROSS_SWITCH)
 # Mechanisms in a flush box: the cable goes in by the side of their frame
 MECHANISMS = frozenset(
     {
         PointType.SOCKET,
         PointType.SWITCH,
         PointType.PASS_SWITCH,
+        PointType.CROSS_SWITCH,
         PointType.DATA,
         PointType.TV,
         PointType.THERMOSTAT,

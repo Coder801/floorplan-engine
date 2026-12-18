@@ -16,14 +16,18 @@ const MAX_POST = 40, MAX_ROW = 204;                  // 6 posts still fit betwee
 // thermostat a plate with letters
 function Glyph({ type, x, size }: { type: string; x: number; size: number }) {
   const r = size * 0.34;
-  if (type === "switch" || type === "pass_switch") {
-    // A plate with its key inside; a pass switch has the key split in two
+  if (type === "switch" || type === "pass_switch" || type === "cross_switch") {
+    // A plate with its key inside; a pass switch has the key split in two, an intermediate switch
+    // a cross in it (the travellers swap over)
     const k = r * 0.62;
     return (
       <>
         <rect className={css.post} x={x - r} y={CY - r} width={2 * r} height={2 * r} rx={2} />
         <rect className={css.post} x={x - k} y={CY - k} width={2 * k} height={2 * k} rx={1} />
         {type === "pass_switch" && <path className={css.post} d={`M${x} ${CY - k}V${CY + k}`} />}
+        {type === "cross_switch" && (
+          <path className={css.post} d={`M${x - k} ${CY - k}L${x + k} ${CY + k}M${x + k} ${CY - k}L${x - k} ${CY + k}`} />
+        )}
       </>
     );
   }

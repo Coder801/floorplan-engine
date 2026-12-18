@@ -3,6 +3,7 @@
 // it, the line to the next box last. Ends are matched by id (source / target of the build); an
 // older .epd without them falls back to the names.
 
+import { cableParts } from "@/shared/cable";
 import type { CeilingLine } from "@/shared/types";
 
 // A row of an open group: a node (box, panel, chain point) the lines below leave from, or a line.
@@ -72,10 +73,11 @@ export function lineGroups(lines: CeilingLine[]): LineGroup[] {
   return [...groups.filter((g) => !g.transit), ...groups.filter((g) => g.transit)];
 }
 
-// Cable in the room by mark, in order of first use: [["3x1.5", 38400], …], mm
+// Cable in the room by mark, in order of first use: [["3x1.5", 38400], …], mm. A line of several
+// cables ("2x1.5+2x1.5") adds its length to each of its cables
 export function cableTotals(lines: CeilingLine[]): [string, number][] {
   const sums = new Map<string, number>();
-  for (const ln of lines) sums.set(ln.mark, (sums.get(ln.mark) ?? 0) + ln.length);
+  for (const ln of lines) for (const mark of cableParts(ln.mark)) sums.set(mark, (sums.get(mark) ?? 0) + ln.length);
   return [...sums];
 }
 

@@ -279,3 +279,43 @@ def test_frames_too_close_are_a_warning_on_the_right_offset() -> None:
     assert "44.5 мм — коробки налезают" in issue.message
     same = Electrical.model_validate({"points": [switch, socket | {"offset": 1450}]})
     assert not [i for i in validate_electrical(same, plan, contours) if "рамки" in i.message]
+
+
+def _switch_issues(points: list[dict[str, Any]]) -> list[str]:
+    plan = make_plan(ROOM)
+    _, contours = validate_plan(plan)
+    elec = Electrical.model_validate({"points": points})
+    return [
+        f"{i.path}: {i.message}"
+        for i in validate_electrical(elec, plan, contours)
+        if i.severity is Severity.ERROR
+    ]
+
+
+def _sw(pid: str, kind: str, offset: float, **kw: Any) -> dict[str, Any]:
+    point = {"room": "r", "wall": "w1", "offset": offset, "height": 900, "group": "QF1"}
+    return {"id": pid, "type": kind, **point, **kw}
+
+
+LAMP = {"id": "l1", "room": "r", "type": "downlight", "ceiling": [1500, 2000], "group": "QF1"}
+
+
+def test_cross_switch_between_two_pass_switches_is_valid() -> None:
+    points = [
+        LAMP,
+        _sw("a", "pass_switch", 500),
+        _sw("c", "cross_switch", 1500),
+        _sw("b", "pass_switch", 2500),
+    ]
+    assert _switch_issues(points) == []
+
+
+def test_cross_switch_without_two_pass_switches_is_an_error_with_a_path() -> None:
+    """Decision 2026-12-18: a cross switch stands between the two pass switches of its light."""
+    points = [LAMP, _sw("a", "pass_switch", 500), _sw("c", "cross_switch", 1500, controls=["l1"])]
+    (only,) = _switch_issues(points)
+    assert only.startswith("points[2].controls: перекрёстный выключатель c ")
+    assert "проходных выключателей 1, а нужно ровно два" in only
+    lone = [LAMP, _sw("c", "cross_switch", 1500)]
+    (no_pass,) = _switch_issues(lone)
+    assert no_pass.startswith("points[1].type: перекрёстный выключатель c ")

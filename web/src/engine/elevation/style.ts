@@ -22,7 +22,7 @@ export const LEADER = "#9a9288";   // dashed leader from a moved label to its an
 export const MIN_R = 5;           // px: symbol no smaller than this
 export const ISO_PAD = 28;        // px around the isometry: number badges
 export const SIDE_ALPHA = 0.45;   // neighbouring wall in isometry is translucent
-export const SWITCHES = new Set(["switch", "pass_switch"]);
+export const SWITCHES = new Set(["switch", "pass_switch", "cross_switch"]);
 export const LOW = new Set(["data", "tv"]);
 
 export const INK = "#29251f", GREY = "#9a9288", LIGHT = "#d9d3c8", BACK = "#b0a99d";

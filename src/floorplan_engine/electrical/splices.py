@@ -21,9 +21,9 @@ DEEP_BOX_MM and more. Junction boxes are always crimped.
 What is joined at a switch: N and PE — the cable in + the cables out, the switch does not take
 them; the phase (L) — in + one tap per device + the feeds on (to another switch or an output);
 the switched wire to the lights (and to a fan output the switch turns on) and the travellers to
-the second pass switch go from the device terminals, no joint; the second pass switch gets the
-travellers, not the phase. Lights are joined at their own outputs, not in flush boxes: they are
-not counted.
+the next switch of a pass set go from the device terminals, no joint; a cross switch and the
+second pass switch get the travellers, not the phase (decision 2026-12-18). Lights are joined
+at their own outputs, not in flush boxes: they are not counted.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from typing import Literal
 from floorplan_engine.electrical.switch_links import switch_links
 from floorplan_engine.electrical.wiring_context import LAMP_TYPES
 from floorplan_engine.electrical.wiring_model import Run, Wiring
-from floorplan_engine.model.schema import SWITCH_TYPES, Electrical, PointType
+from floorplan_engine.model.schema import SWITCH_TYPES, TRAVELLER_TYPES, Electrical
 from floorplan_engine.model.texts import Language
 
 Splice = Literal["wago", "crimp"]
@@ -109,13 +109,14 @@ def back_box_joints(wiring: Wiring, elec: Electrical) -> dict[str, FlushBoxJoint
     lights = {lk.switch: set(lk.targets) for lk in switch_links(elec)}
 
     def travellers(a: str, b: str) -> bool:
-        """Two pass switches of one set (light_chains.pass_sets): the cable between them carries
-        the travellers, not the phase."""
+        """Two pass or cross switches of one set (switch_links.pass_sets): the cable between
+        them carries the travellers, not the phase."""
         pa, pb = by_id.get(a), by_id.get(b)
         return (
             pa is not None
             and pb is not None
-            and pa.type is pb.type is PointType.PASS_SWITCH
+            and pa.type in TRAVELLER_TYPES
+            and pb.type in TRAVELLER_TYPES
             and bool(lights.get(a, set()) & lights.get(b, set()))
         )
 

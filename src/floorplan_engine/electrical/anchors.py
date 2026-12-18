@@ -48,6 +48,7 @@ SYMBOL_DEPTH: dict[str, float] = {
     PointType.SWITCH: SWITCH_DEPTH,
     "switch2": SWITCH_DEPTH,
     PointType.PASS_SWITCH: SWITCH_DEPTH,
+    PointType.CROSS_SWITCH: SWITCH_DEPTH,
     PointType.LIGHT: LIGHT_R,
     PointType.DOWNLIGHT: DOWNLIGHT_R * 1.8,
     PointType.PENDANT: PENDANT_R,

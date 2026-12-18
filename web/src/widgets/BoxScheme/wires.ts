@@ -9,6 +9,7 @@ import type { BoxBranch, BoxCore, BoxCoreEnd, BoxData, BoxJoint, BoxWiresWarning
 export interface WireEnd {
   cable: string;
   color: CoreColor;
+  part: number | null;         // the cable of a line of several, from 1; null — a line of one cable
   feed: boolean;
   branch: BoxBranch | null;    // the cable out; null for the feed or a cable the box does not list
   remark: CoreColor | null;    // heat shrink of this colour on the end
@@ -34,7 +35,11 @@ export interface WireList {
 }
 
 const coreOf = (cores: Record<string, BoxCore[]>, e: BoxCoreEnd): BoxCore | undefined =>
-  cores[e.cable]?.find((c) => c.color === e.color);
+  cores[e.cable]?.find((c) => c.color === e.color && (c.part ?? null) === (e.part ?? null));
+
+// One core of the box: its cable, the cable of the line (part) and its colour
+export const coreKey = (e: { cable: string; color: string; part?: number | null }): string =>
+  `${e.cable}|${e.part ?? ""}|${e.color}`;
 
 // The joints of a box, or null when the build did not work them out (wires null or absent)
 export function readWires(box: BoxData): WireList | null {
@@ -43,7 +48,7 @@ export function readWires(box: BoxData): WireList | null {
   const byKey = new Map(box.out.map((c) => [c.key, c]));
   const byTarget = new Map(box.out.map((c) => [c.to_key, c]));
   const end = (e: BoxCoreEnd): WireEnd => ({
-    cable: e.cable, color: e.color, feed: e.cable === box.in?.key, branch: byKey.get(e.cable) ?? null,
+    cable: e.cable, color: e.color, part: e.part ?? null, feed: e.cable === box.in?.key, branch: byKey.get(e.cable) ?? null,
     remark: coreOf(w.cores, e)?.remark ?? null,
   });
   const keysOf = (sw: string | undefined) =>
@@ -61,7 +66,7 @@ export function readWires(box: BoxData): WireList | null {
   const spare = w.spare.map(end);
   const seen = new Set<string>();
   const marked = [...nodes.flatMap((n) => n.ends), ...spare].filter((e) => {
-    const k = `${e.cable}|${e.color}`;
+    const k = coreKey(e);
     if (!e.remark || seen.has(k)) return false;
     seen.add(k);
     return true;

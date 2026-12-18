@@ -52,6 +52,11 @@ it("cableTotals sums the room part by mark", () => {
     .toEqual([["3x1.5", 2000], ["UTP", 1000]]);
 });
 
+it("cableTotals counts each cable of a line of several", () => {
+  expect(cableTotals([ln("a", "Q", "b", "c", { mark: "2x1.5+2x1.5" }), ln("b", "Q", "b", "d", { mark: "3x1.5+2x1.5" })]))
+    .toEqual([["2x1.5", 3000], ["3x1.5", 1000]]);
+});
+
 it("routeTo follows the group chain back to its start", () => {
   const lines = [ln("a", "Q", "board", "k1"), ln("b", "Q", "k1", "k2"), ln("c", "Q", "k2", "p")];
   expect(routeTo(lines, lines[2])).toEqual(["BOARD", "K1", "K2", "P"]);

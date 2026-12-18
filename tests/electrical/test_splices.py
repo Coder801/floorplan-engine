@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from floorplan_engine.electrical.light_chains import PASS_MARK
 from floorplan_engine.electrical.splices import (
     FlushBoxJoints,
     Joint,
@@ -84,6 +85,25 @@ def test_light_chain_pass_switches_get_no_phase_joint() -> None:
     wiring, elec = room_wiring(points, light_wiring="chain")
     assert {(r.source, r.target) for r in wiring.runs} & {("p1", "p2"), ("p2", "p1")}
     assert _clamps(back_box_joints(wiring, elec)) == {"p1": {"412": 2}, "p2": {"412": 2}}
+
+
+def test_light_chain_cross_switch_between_the_pass_switches() -> None:
+    """Light from three places in a chain (decision 2026-12-18): panel → pass A → cross → pass B
+    → the light, the travellers, N and PE from switch to switch on PASS_MARK; the cross switch
+    and both pass switches join only N and PE, no phase."""
+    points = [
+        _lamp("l1", 1500, 2000),
+        _pt("p1", "pass_switch", 500, 900, "QF1"),
+        _pt("x", "cross_switch", 1500, 900, "QF1"),
+        _pt("p2", "pass_switch", 2500, 900, "QF1"),
+    ]
+    wiring, elec = room_wiring(points, light_wiring="chain")
+    links = {(r.source, r.target): r for r in wiring.runs}
+    first = "p1" if ("p1", "x") in links else "p2"
+    last = "p2" if first == "p1" else "p1"
+    assert (first, "x") in links and ("x", last) in links and (last, "l1") in links
+    assert links[(first, "x")].mark == links[("x", last)].mark == PASS_MARK
+    assert _clamps(back_box_joints(wiring, elec)) == {s: {"412": 2} for s in ("p1", "x", "p2")}
 
 
 def test_light_chain_switch_feeding_another_branches_the_phase() -> None:

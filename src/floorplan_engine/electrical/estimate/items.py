@@ -133,6 +133,12 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
     "switch1": ("material_finish", "шт", "Выключатель одноклавишный", "Вимикач одноклавішний"),
     "switch2": ("material_finish", "шт", "Выключатель двухклавишный", "Вимикач двоклавішний"),
     "pass_switch": ("material_finish", "шт", "Выключатель проходной", "Вимикач прохідний"),
+    "cross_switch": (
+        "material_finish",
+        "шт",
+        "Выключатель перекрёстный",
+        "Вимикач перехресний",
+    ),
     "data": ("material_finish", "шт", "Розетка интернет", "Розетка інтернет"),
     "tv": ("material_finish", "шт", "Розетка TV", "Розетка TV"),
     "frame": ("material_finish", "шт", "Рамка {n}-постовая", "Рамка {n}-постова"),

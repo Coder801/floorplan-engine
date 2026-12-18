@@ -61,7 +61,7 @@ describe("Tip", () => {
     expect(screen.queryByRole("group", { name: /Схема коробки/ })).toBeNull();
     act(() => view.set({ pinned: "box:b1" }));
     expect(screen.getByRole("group", { name: "Схема коробки К1: кабелей из неё — 4" })).toBeInTheDocument();
-    expect(screen.getByText("3x1.5 · 1,6 м")).toBeInTheDocument();
+    expect(screen.getByText("3×1,5 · 1,6 м")).toBeInTheDocument();
     // The point is on this sheet, the next box К2 is not
     expect(screen.queryByRole("button", { name: /К2/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /Вимикач, Коридор/ }));
@@ -73,7 +73,7 @@ describe("Tip", () => {
     view.set({ cables: false, pinned: "box:b1" });
     render(<Tip index={index} />);
     expect(screen.getByText("Вимикач, Коридор")).toBeInTheDocument();
-    expect(screen.queryByText(/3x1\.5/)).toBeNull();
+    expect(screen.queryByText(/3×1,5/)).toBeNull();
   });
 
   it("a point with joints: the flush box scheme pinned, at the cursor only where asked", async () => {

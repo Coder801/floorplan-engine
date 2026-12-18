@@ -41,6 +41,7 @@ from floorplan_engine.electrical.mounting_fixings import (
 from floorplan_engine.electrical.mounting_norms import PRACTICE, SURFACES, MountingNorms, Surface
 from floorplan_engine.electrical.route_grid import APART
 from floorplan_engine.electrical.route_search import PANEL_FREE
+from floorplan_engine.electrical.wiring_model import cable_parts
 from floorplan_engine.model.schema import Electrical, PointType
 from floorplan_engine.model.texts import Language
 
@@ -75,7 +76,7 @@ def bend_size(mark: str, in_conduit: bool, norms: MountingNorms = PRACTICE) -> B
     the radius is the manufacturer's."""
     section = cable_section(mark)
     if in_conduit:
-        d = conduit_diameter(mark)
+        d = conduit_of([mark])  # a line of several cables: one conduit for them
         inside = CABLE_IN_CONDUIT_BEND.get(section, 0.0) if section is not None else 0.0
         return BendSize(float(d), max(CONDUIT_BEND[d], inside))
     if section is None or section not in FLAT_CABLE:
@@ -94,7 +95,7 @@ def lane_size(
     if not sizes:
         return None
     width, radius = max(s.width for s in sizes), max(s.radius for s in sizes)
-    if in_conduit and len(marks) > 1:
+    if in_conduit and sum(len(cable_parts(m)) for m in marks) > 1:
         d = conduit_of(marks)
         width, radius = float(d), max(CONDUIT_BEND[d], radius)
     return BendSize(width, radius)
@@ -224,8 +225,8 @@ TEXT: dict[str, dict[str, str]] = {
     "pad": {"ru": "Площадка, кабель", "uk": "Площадка, кабель"},
     "clip": {"ru": "Клипса, гофра {n} мм", "uk": "Кліпса, гофра {n} мм"},
     "reserve": {
-        "ru": "В смете — на {pct} % больше: запас на осечки.",
-        "uk": "У кошторисі — на {pct} % більше: запас на осічки.",
+        "ru": "В объёме — на {pct} % больше: запас на осечки.",
+        "uk": "В обсязі — на {pct} % більше: запас на осічки.",
     },
 }
 
@@ -298,7 +299,8 @@ def bend_rows(
     """Smallest radius by cable type: (type, without conduit, conduit Ø, in conduit), mm; types
     without sizes are left out."""
     rows: list[tuple[str, str, str, str]] = []
-    for mark in sorted(set(marks), key=lambda m: (cable_section(m) or 0.0, m)):
+    parts = {p for m in marks for p in cable_parts(m)}  # a line of several cables: each type
+    for mark in sorted(parts, key=lambda m: (cable_section(m) or 0.0, m)):
         bare, inside = bend_size(mark, False, norms), bend_size(mark, True, norms)
         if bare is None or inside is None:
             continue

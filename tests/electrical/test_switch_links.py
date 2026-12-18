@@ -129,3 +129,22 @@ def test_pass_switch_controls_leave_its_lights_to_the_pair() -> None:
         ]
     )
     assert _links(elec)["p2"] == (("l1", "l2"), True)
+
+
+def test_a_plain_switch_is_not_guessed_into_a_light_from_several_places() -> None:
+    """Decision 2026-12-18: the lights a pass or a cross switch names are not guessed onto a plain
+    switch without controls (it takes the rest); a pass switch without controls still may."""
+    elec = _elec(
+        [
+            {"id": "p1", "type": "pass_switch", "offset": 500, "controls": ["l1"], **SW},
+            {"id": "x", "type": "cross_switch", "offset": 600, "controls": ["l1"], **SW},
+            {"id": "p2", "type": "pass_switch", "offset": 700, **SW},
+            {"id": "k", "type": "switch", "offset": 900, **SW},
+            {"id": "l1", "ceiling": [500, 500], **CEIL},
+            {"id": "o1", "type": "led_output", "wall": "w1", "offset": 2000, "height": 2000,
+             "room": "r", "group": "QF1"},
+        ]
+    )  # fmt: skip
+    links = _links(elec)
+    assert links["k"] == (("o1",), True)
+    assert "l1" in links["p2"][0]

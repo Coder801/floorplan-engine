@@ -51,6 +51,9 @@ describe("pointSolid", () => {
     expect(depthAt(two, 0.5, 1)).toBe(12);    // the gap between two keys
     expect(depthAt(two, 14, 1)).toBe(17);
     expect(depthAt(two, -14, 1)).toBe(17);
+    // An intermediate switch is a switch with one key, as a pass switch
+    expect(size(solid("cross_switch", [0, 1]).geo)).toEqual([70, 29, 110]);
+    expect(depthAt(solid("cross_switch", [0, 1]).geo, 0.5, 1)).toBe(17);
   });
 
   it("блок — механизмы по постам рядом, у наклонной стены — вдоль неё", () => {

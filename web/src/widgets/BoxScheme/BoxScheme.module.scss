@@ -58,6 +58,8 @@
 .assumed { margin-left: 2px; color: var(--warn-text); text-decoration: none; cursor: help; }
 .end { display: inline-flex; align-items: center; gap: 3px; }
 .feed { color: var(--text); }
+// The cable of a line of several: its number after the end
+.partNo { @include type(caps); color: var(--muted); }
 
 // The core colour of an end; the heat shrink — a ring of its colour round the dot
 .core { width: 10px; height: 10px; border-radius: 50%; flex: none; }

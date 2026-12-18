@@ -2,7 +2,8 @@
 routing.CLEARANCE from walls (place_ceiling_box); for floor routes, on a wall (step BOX_STEP,
 at least BOX_CLEARANCE from corners, place_box). Branch reach along the route
 (branch_reach), box size by number of lines (box_size), splitting points into zones
-(split_points, split_weighted), moving a box after an edit in the viewer (moved_anchor). A box
+(split_points, split_weighted; as few as the cap allows, merge_zones), moving a box after an
+edit in the viewer (moved_anchor). A box
 keeps off the lines that do not go into it (decision 2026-11-17): the placing functions take
 `avoid`, the lanes of the other lines, and skip spots whose square (box_square) touches them. A
 box of a wet room stands outside by its door: on the ceiling of the dry room (decision 2026-12-14,
@@ -263,6 +264,36 @@ def split_weighted(points: Sequence[Vec], weights: Sequence[int], cap: int) -> l
         return split(part[:cut]) + split(part[cut:])
 
     return split(list(range(len(points))))
+
+
+def merge_zones(
+    points: Sequence[Vec], weights: Sequence[int], zones: Sequence[Sequence[int]], cap: int
+) -> list[list[int]]:
+    """As few zones as the cap allows (decision 2026-12-18: as few boxes as possible, a box with
+    one branch only when nothing else fits): while two zones together weigh at most cap, the
+    two nearest (by the weighted centre of their items) become one; ties by zone order. The
+    zones split_weighted cuts by geometry are not always the fewest ([2, 2, 6] at cap 6 gave
+    three)."""
+    out = [list(z) for z in zones]
+
+    def centre(z: Sequence[int]) -> Vec:
+        w = sum(max(weights[i], 1) for i in z)
+        x = sum(points[i].x * max(weights[i], 1) for i in z) / w
+        y = sum(points[i].y * max(weights[i], 1) for i in z) / w
+        return Vec(x, y)
+
+    while True:
+        fits = [
+            ((centre(out[a]) - centre(out[b])).length(), a, b)
+            for a in range(len(out))
+            for b in range(a + 1, len(out))
+            if sum(weights[i] for i in out[a] + out[b]) <= cap
+        ]
+        if not fits:
+            return out
+        _, a, b = min(fits)
+        out[a] = sorted(out[a] + out[b])
+        del out[b]
 
 
 def place_ceiling_box(

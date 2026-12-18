@@ -20,6 +20,7 @@
 // the block gets a bracket "QD1 · title" above. A block split between rails: a section on each,
 // the jumpers from the RCD go down to the next rail. Three phases: the section is the RCD phase.
 
+import { cableMark } from "@/shared/cable";
 import type { PanelData, PanelLedLine } from "@/shared/types";
 import { clip, plate, rendererFor, SCREW, text, type Pen } from "./catalog";
 import { busSegments, groupPath, LABELS, MODULE, STUB, termX, type Placed } from "./layout";
@@ -115,7 +116,7 @@ export class PanelPainter extends PanelWiring {
     const parts = [
       texts.strip.replace("{m}", dec(ln.metres)) + star(ln.metres_assumed),
       `${dec(ln.power)} Вт${star(ln.power_assumed)}`,
-      ...(ln.cable ? [ln.cable.replace("x", "×").replace(".", ",")] : []),
+      ...(ln.cable ? [cableMark(ln.cable)] : []),
       ...(ln.length !== undefined ? [`${dec(ln.length)} м`] : []),
     ];
     const tail = ` · ${parts.join(" · ")}`;

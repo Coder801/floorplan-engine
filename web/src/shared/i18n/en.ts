@@ -112,7 +112,7 @@ export const en: Messages = {
       status: { proposed: "waits for the client's “Yes”", confirmed: "confirmed by the client", superseded: "replaced by a newer one", noted: "the assistant is asking" },
       action: { add: "add", remove: "remove", move: "move", change: "change", separate_circuit: "separate line", connect: "connect" },
       element: {
-        socket: "socket", switch: "switch", pass_switch: "two-way switch", light: "light", downlight: "downlight", pendant: "pendant light", sconce: "wall light",
+        socket: "socket", switch: "switch", pass_switch: "two-way switch", cross_switch: "intermediate switch", light: "light", downlight: "downlight", pendant: "pendant light", sconce: "wall light",
         data: "data", tv: "TV", led_output: "LED strip outlet", outlet: "cable outlet", fan: "fan outlet", thermostat: "thermostat", group: "group",
       },
     },
@@ -693,8 +693,8 @@ export const en: Messages = {
     },
     wires: {
       title: "Core joints", more: "Details", in: "feed", count: "joints: {{n}}, all crimp sleeves",
-      role: { L: "phase", N: "neutral", PE: "earth", SW: "switched phase", T1: "traveller 1", T2: "traveller 2" },
-      key: "Key {{key}}", keyOne: "Key", travel: "Traveller {{n}}", of: "{{what}} — {{switch}}",
+      role: { L: "phase", N: "neutral", PE: "earth", SW: "switched phase", T1: "traveller 1", T2: "traveller 2", "T1'": "traveller 1 past the intermediate switch", "T2'": "traveller 2 past the intermediate switch" },
+      key: "Key {{key}}", keyOne: "Key", travel: "Traveller {{n}}", pair: "{{what}}, pair {{key}}", withPart: "{{end}}, cable {{n}}", partMark: "cable {{n}} · {{mark}}", travelOut: "Traveller {{n}} past the intermediate switch", of: "{{what}} — {{switch}}",
       switchN: "switch #{{n}}", switchBox: "switch past {{box}}", switchAny: "a switch not off this box", pointAny: "a point not off this box", quoted: "“{{name}}”",
       assumed: "Which key switches what is an assumption: check it against the project",
       spare: "Insulate", spareHint: "Cores left unjoined: insulate their ends in the box",
@@ -706,7 +706,7 @@ export const en: Messages = {
       endNamed: "{{color}} of the cable to {{name}}", toNamed: "cable to {{name}}", endFeed: "{{color}} of the feed", endTo: "{{color}} to {{to}}", toN: "#{{n}}",
       mark: "{{end}}: mark with {{color}} heat shrink", markHint: "heat shrink: {{color}}",
       stepSame: "{{color}}: {{ends}} — into one sleeve, crimp", step: "{{ends}}: into one sleeve, crimp", insulate: "{{end}}: insulate",
-      short: { L: "L", N: "N", PE: "PE", SW: "key {{key}}", T1: "T1", T2: "T2" },
+      short: { L: "L", N: "N", PE: "PE", SW: "key {{key}}", T1: "T1", T2: "T2", "T1'": "T1'", "T2'": "T2'", pair: "{{role}} ({{key}})" },
       dialog: {
         title: "Box {{label}}: core joints", aria: "Core joints in box {{label}}",
         lead: "Not to scale. A cable is a grey band labelled with where it goes; cores are in their colours; a node is a sleeve.",

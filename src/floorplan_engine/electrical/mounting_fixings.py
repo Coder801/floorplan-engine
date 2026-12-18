@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from floorplan_engine.electrical.bundles import Bundle
 from floorplan_engine.electrical.mounting_conduits import (
     AXIS_TOL_MM,
-    conduit_diameter,
     conduit_of,
     plan_in_conduit,
     shared_drops,
@@ -34,7 +33,7 @@ CLIP = "conduit_clip"  # estimate key of a conduit clip, conduit_clip.<Ø>
 
 def fixing_key(run: Run, in_conduit: bool) -> str:
     """Estimate item of a fixing: a clip by conduit diameter, or a pad."""
-    return f"{CLIP}.{conduit_diameter(run.mark)}" if in_conduit else PAD
+    return f"{CLIP}.{conduit_of([run.mark])}" if in_conduit else PAD
 
 
 def spots(length: float, step: float, offset: float) -> list[float]:
