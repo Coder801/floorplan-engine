@@ -3,9 +3,12 @@ takes a client answer into account or sends it back (review_answer)."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
+
+import yaml
 
 from floorplan_engine.electrical.panel_questions import AUTO_PREFIX
 from floorplan_engine.model.intake import (
@@ -21,6 +24,7 @@ from floorplan_engine.model.intake import (
 from floorplan_engine.pipeline.variants import save_variant
 from floorplan_engine.validation.answers_file import build_digest, edit_answers, parse_answers
 from floorplan_engine.validation.issues import (
+    ELECTRICAL_FILE,
     VARIANT_FILE,
     WIRING_FILE,
     Issue,
@@ -211,27 +215,98 @@ def save_wizard(
     return saved
 
 
+_PANEL_KEY = re.compile(r"panel:[ \t]*(#.*)?")
+_FLOW_BACKUP = re.compile(r"backup:[ \t]*[^,}\s]+[ \t]*,?[ \t]*")
+
+
+def _panel_without_backup(lines: list[str]) -> list[str]:
+    """Lines of electrical.yaml without `backup` in the top-level `panel` block (block or flow
+    style). A block left empty goes with its header and the comments right above it: they
+    describe it."""
+    out = list(lines)
+    for i, line in enumerate(out):
+        if line.startswith("panel:") and "{" in line:  # panel: { backup: none, demand: 0.4 }
+            line = _FLOW_BACKUP.sub("", line, count=1).replace(", }", " }")
+            if re.match(r"panel:[ \t]*\{[ \t]*\}", line):
+                return _drop_block(out, i, i + 1)
+            out[i] = line
+            return out
+        if not _PANEL_KEY.fullmatch(line.rstrip("\n")):
+            continue
+        end = i + 1
+        while end < len(out) and (not out[end].strip() or out[end][0] in " \t#"):
+            end += 1
+        while end > i + 1 and (not out[end - 1].strip() or out[end - 1].startswith("#")):
+            end -= 1  # blank lines and comments of the next key are not the block's
+        body = [
+            j for j in range(i + 1, end) if out[j].strip() and not out[j].lstrip().startswith("#")
+        ]
+        indent = min((len(out[j]) - len(out[j].lstrip()) for j in body), default=0)
+        backup = [
+            j for j in body if out[j][indent:].startswith("backup:") and out[j][:indent].isspace()
+        ]
+        if not backup:
+            return out
+        if len(body) == 1:
+            return _drop_block(out, i, end)
+        del out[backup[0]]
+        return out
+    return out
+
+
+def _drop_block(lines: list[str], start: int, end: int) -> list[str]:
+    while start > 0 and lines[start - 1].startswith("#"):
+        start -= 1
+    return lines[:start] + lines[end:]
+
+
+def drop_panel_backup(text: str) -> str | None:
+    """electrical.yaml without panel.backup, comments and order kept, so the wizard asks about the
+    backup again (panel_backup); None if there is none or the text edit would change anything
+    else (the file is then left alone)."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return None
+    panel = data.get("panel") if isinstance(data, dict) else None
+    if not isinstance(panel, dict) or "backup" not in panel:
+        return None
+    new = "".join(_panel_without_backup(text.splitlines(keepends=True)))
+    want = {k: v for k, v in data.items() if k != "panel"}
+    if rest := {k: v for k, v in panel.items() if k != "backup"}:
+        want["panel"] = rest
+    try:
+        return new if yaml.safe_load(new) == want else None
+    except yaml.YAMLError:
+        return None
+
+
 def reset_setup(project: Path) -> AnswerSaved:
     """Back to the project as drawn: the wiring variant with its mounting settings and the ceiling
-    height from the viewer (variant.yaml), the panel answers (panel_…) and old manual wiring edits
-    (wiring.yaml) go, so cables and the panel are calculated anew. Answers about the flat itself
-    stay. If the model gets a new error without them, every file goes back. Nothing to reset — no
-    rebuild."""
-    paths = [project / name for name in (VARIANT_FILE, WIRING_FILE, ANSWERS_FILE)]
-    old = {p: p.read_text("utf-8") for p in paths if p.exists()}
+    height from the viewer (variant.yaml), the panel answers (panel_…), the backup written in the
+    model (panel.backup, so the wizard asks it again) and old manual wiring edits (wiring.yaml) go,
+    so cables and the panel are calculated anew. Answers about the flat itself stay. If the model
+    gets a new error without them, every file goes back. Nothing to reset — no rebuild."""
+    names = (VARIANT_FILE, WIRING_FILE, ANSWERS_FILE, ELECTRICAL_FILE)
+    old = {p: p.read_text("utf-8") for p in (project / n for n in names) if p.exists()}
     answers_path = project / ANSWERS_FILE
+    electrical_path = project / ELECTRICAL_FILE
     text = old.get(answers_path, "")
     answers = parse_answers(text) or Answers()  # a broken file is left for the check to report
     asked = [qid for qid in answers.answers if qid.startswith(AUTO_PREFIX)]
-    if not asked and not old.keys() - {answers_path}:
+    electrical = drop_panel_backup(old.get(electrical_path, ""))
+    dropped = old.keys() - {answers_path, electrical_path}
+    if not asked and not dropped and electrical is None:
         return AnswerSaved()
     known = {(i.file, i.path) for i in validate_project(project).errors}
-    for path in old.keys() - {answers_path}:
+    for path in dropped:
         path.unlink()
     for qid in asked:
         text = edit_answers(text, qid, None, None)
     if asked:
         answers_path.write_text(text, encoding="utf-8")
+    if electrical is not None:
+        electrical_path.write_text(electrical, encoding="utf-8")
     issues = [i for i in validate_project(project).errors if (i.file, i.path) not in known]
     if issues:
         for path, before in old.items():

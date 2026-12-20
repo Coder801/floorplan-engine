@@ -301,6 +301,16 @@ def test_reset_returns_the_setup_to_the_project_as_drawn(project: Path) -> None:
     assert not reset_setup(project).rebuild
 
 
+def test_reset_drops_the_backup_written_in_the_model(project: Path) -> None:
+    """panel.backup in electrical.yaml goes too, so the wizard asks the backup again."""
+    path = project / "electrical.yaml"
+    path.write_text(path.read_text("utf-8") + "panel:\n  backup: none\n", "utf-8")
+    saved = reset_setup(project)
+    assert not saved.issues and saved.rebuild
+    assert "panel" not in (yaml.safe_load(path.read_text("utf-8")) or {})
+    assert not reset_setup(project).rebuild
+
+
 def test_reset_puts_everything_back_if_the_model_breaks(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
