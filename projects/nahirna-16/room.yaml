@@ -37,7 +37,7 @@ rooms:
       - { id: w3, length: 2750, thickness: 100 }    # w3: правая, с коридором (вниз)
       - { id: w4, length: 1830 }                    # w4: нижняя наружная
     openings:
-      - { id: bath2_door_1, wall: w3, type: door, offset: 1060, width: 700, hinge: end, swing: out }
+      - { id: bath2_door_1, wall: w3, type: door, offset: 490, width: 700, hinge: end, swing: out }  # заметка №2, 2026-12-20: дверь зсунуто 1060 → 490
 
   - id: study
     name: "Кабінет"
@@ -59,7 +59,7 @@ rooms:
       - { id: w3, length: 2590, thickness: 100 }               # w3: стена кабинета со стороны кухни (вверх)
       - { id: w4, length: 3770 }                               # w4: верхняя наружная (кухня)
       - { id: w5, length: 6300, thickness: 200 }               # w5: правая — к столовой и спальне (вниз)
-      - { id: w6, length: 5090 }                               # w6: нижняя наружная, вітальня (влево)
+      - { id: w6, length: 4940 }                               # w6: нижняя наружная, вітальня (влево)  # 2026-12-20: перегородку передпокою зсунуто на 150 від 2.C (5090 → 4940)
       - { id: w7, length: 1900, thickness: 100 }               # w7: перегородка передпокою, сторона вітальні (вверх)
       - { id: w8, length: 420, thickness: 100, turn: 270 }     # w8: низ шафи (вправо)
       - { id: w9, length: 640, thickness: 100, turn: 270 }     # w9: торец шафи «середина стінки» (вверх)
@@ -67,14 +67,14 @@ rooms:
       - { id: w11, length: 640, thickness: 100, turn: 270 }     # w11: шафа со стороны коридору (вниз)
       - { id: w12, length: 380, thickness: 100 }                # w12: низ шафи над перегородкой (вправо)
       - { id: w13, length: 1900, thickness: 100 }               # w13: перегородка, сторона передпокою (вниз)
-      - { id: w14, length: 1850 }                               # w14: нижняя наружная, вхід (влево)
+      - { id: w14, length: 2000 }                               # w14: нижняя наружная, вхід (влево)  # 2026-12-20: від 2.C до перегородки 2000 (було 1850)
     openings:
-      - { id: living_opening_1, wall: w1, type: opening, offset: 990, width: 700 }    # дверь санвузла 2
+      - { id: living_opening_1, wall: w1, type: opening, offset: 1560, width: 700 }    # дверь санвузла 2, заметка №2: 990 → 1560
       - { id: living_opening_2, wall: w1, type: opening, offset: 2940, width: 700 }   # дверь санвузла
       - { id: living_opening_3, wall: w2, type: opening, offset: 2350, width: 760 }   # дверь кабинета
       - { id: living_opening_4, wall: w5, type: opening, offset: 760, width: 1890 }   # проём в столовую
       - { id: living_opening_5, wall: w5, type: opening, offset: 4990, width: 700 }   # дверь спальни
-      - { id: living_door_1, wall: w14, type: door, offset: 650, width: 1000, hinge: end, swing: out }  # входная
+      - { id: living_door_1, wall: w14, type: door, offset: 800, width: 1000, hinge: end, swing: out }  # входная  # вхідні двері на місці: 650 + 150
 
   - id: dining
     name: "Їдальня"

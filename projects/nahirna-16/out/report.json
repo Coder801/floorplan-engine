@@ -1,6 +1,6 @@
 {
   "project": "Квартира 71 м²",
-  "answers_digest": "14b505feea6ac68b",
+  "answers_digest": "6e868431925305ef",
   "stages": [
     {
       "stage": "plan",
@@ -180,6 +180,30 @@
       "state": "open"
     },
     {
+      "id": "panel_backup",
+      "stage": "panel",
+      "audience": "studio",
+      "text": "Чи потрібен резерв живлення? Зараз — гібридний інвертор з АКБ (припущення): none — без резерву, inverter — інвертор, plug — генератор через силову вилку, station — зарядна станція",
+      "target": "panel.backup",
+      "also": [],
+      "answer": "choice",
+      "options": [
+        "none",
+        "inverter",
+        "plug",
+        "station"
+      ],
+      "option_labels": {
+        "none": "Без резерву",
+        "inverter": "Інвертор з АКБ",
+        "plug": "Генератор через силову вилку",
+        "station": "Зарядна станція"
+      },
+      "assumption": "inverter",
+      "severity": "minor",
+      "state": "answered"
+    },
+    {
       "id": "panel_phases",
       "stage": "panel",
       "audience": "studio",
@@ -205,6 +229,53 @@
       "options": [],
       "option_labels": {},
       "assumption": 63.0,
+      "severity": "minor",
+      "state": "answered"
+    },
+    {
+      "id": "panel_backup_power",
+      "stage": "panel",
+      "audience": "studio",
+      "text": "Потужність інвертора, кВт? Зараз 5 кВт (припущення): від неї струм розряду, автомат і кабель АКБ. Пік резервної шини — 7,43 кВт",
+      "target": "panel.backup_power",
+      "also": [],
+      "answer": "value",
+      "unit": "кВт",
+      "options": [],
+      "option_labels": {},
+      "assumption": 5.0,
+      "severity": "minor",
+      "state": "answered"
+    },
+    {
+      "id": "panel_reserve",
+      "stage": "panel",
+      "audience": "studio",
+      "text": "Що тримати на резерві? Зараз: QF1, QF2, QF3, QF4, QF5, QF6, QF7, QF8, QF9, QF15, QF17 — світло, холодильник, роутер, котел, насос, ворота, розетки кухні (припущення)",
+      "also": [],
+      "answer": "groups",
+      "options": [
+        "QF1",
+        "QF2",
+        "QF3",
+        "QF4",
+        "QF5",
+        "QF6",
+        "QF7",
+        "QF8",
+        "QF9",
+        "QF10",
+        "QF11",
+        "QF12",
+        "QF13",
+        "QF14",
+        "QF15",
+        "QF16",
+        "QF17",
+        "QF18",
+        "QF19"
+      ],
+      "option_labels": {},
       "severity": "minor",
       "state": "answered"
     },
@@ -250,13 +321,13 @@
     },
     {
       "file": "electrical.yaml",
-      "path": "points[69]",
+      "path": "points[68]",
       "severity": "warning",
       "message": "тёплый пол «auto_entry_floor_reg» (зона по регулятору): в floor_heating зоны нет — построена кодом: Кухня-вітальня, коридор, передпокій* (допущение: помещение по подписи или месту регулятора); уточните по дизайну или задайте heating_rooms"
     },
     {
       "file": "electrical.yaml",
-      "path": "points[69]",
+      "path": "points[68]",
       "severity": "warning",
       "message": "тёплый пол «auto_entry_floor_reg» (зона по регулятору): одной змейкой покрыта не вся зона: 2 из 3 участков — разбейте зону на две записи floor_heating или поправьте exclude"
     },
@@ -265,6 +336,12 @@
       "path": "groups.QF17",
       "severity": "warning",
       "message": "QF17: Регулятор ТП (2,16 кВт) в общей группе — нужна своя линия"
+    },
+    {
+      "file": "electrical.yaml",
+      "path": "panel",
+      "severity": "warning",
+      "message": "Зарядная станция — только через силовую вилку-ввод и перекидной рубильник; кабель «вилка-вилка» в розетку запрещён: на штырях напряжение"
     },
     {
       "file": "plumbing.yaml",

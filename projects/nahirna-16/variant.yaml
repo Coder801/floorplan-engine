@@ -4,11 +4,12 @@ route: ceiling
 distribution: boxes
 path: axes
 conduit: none
-light_wiring: chain
+light_wiring: boxes
 led_supply: room
-plaster: before
-rough_light: false
+plaster: after
+rough_light: true
 panel_labels: true
 insulation_test: false
 protection_test: false
 loop_conduit: separate
+ceiling_height: 2950.0

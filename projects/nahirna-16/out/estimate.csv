@@ -1,36 +1,41 @@
 ﻿section;key;name;unit;qty
-material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;135,9
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;359,7
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;353,1
-material_rough;cable.3x4;Кабель ВВГнг 3×4;м;17,3
-material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;12,9
-material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,5
+material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;141,3
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;366,7
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;358,2
+material_rough;cable.3x4;Кабель ВВГнг 3×4;м;17,2
+material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;12,8
+material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;1
 material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,7
-material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,1
+material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,3
 material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1
-material_rough;socket_box;Підрозетник;шт;72
-material_rough;junction_box.80;Коробка розподільча 80×80;шт;2
-material_rough;junction_box.100x100;Коробка розподільча 100×100;шт;5
-material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;1
-material_rough;crimp;Гільза і термоусадка (опресування);шт;24
-material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;558
-material_rough;dowel_clamp;Дюбель-хомут для кабелю;шт;517
+material_rough;socket_box;Підрозетник;шт;71
+material_rough;junction_box.80;Коробка розподільча 80×80;шт;4
+material_rough;junction_box.100x100;Коробка розподільча 100×100;шт;8
+material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;6
+material_rough;junction_box.190x140;Коробка розподільча 190×140;шт;1
+material_rough;crimp;Гільза і термоусадка (опресування);шт;74
+material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;641
+material_rough;dowel_clamp;Дюбель-хомут для кабелю;шт;420
 material_rough;board_enclosure;Корпус щита Hager Golf VS412PD, 48 мод.;шт;1
+material_rough;rough_holder;Патрон E27 чорновий;шт;6
+material_rough;rough_lamp;Лампа LED E27 чорнова;шт;6
+material_rough;rough_switch;Вимикач чорновий;шт;6
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1
 material_finish;relay.63 А;Реле напруги, 63 А;шт;1
-material_finish;breaker.C10;Автомат 1P C10;шт;7
-material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;4
+material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;5
 material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;2
-material_finish;breaker.C16;Автомат 1P C16;шт;7
+material_finish;breaker.C16;Автомат 1P C16;шт;6
 material_finish;breaker.C20;Автомат 1P C20;шт;1
+material_finish;changeover.I-0-II;Перекидний рубильник I-0-II, I-0-II;шт;1
+material_finish;breaker.C10;Автомат 1P C10;шт;7
 material_finish;busbar.1P;Шина гребінчаста 1P, 1 м;шт;1
 material_finish;busbar.2P;Шина гребінчаста 2P, 1 м;шт;1
 material_finish;socket;Розетка із заземленням;шт;50
 material_finish;switch1;Вимикач одноклавішний;шт;11
 material_finish;switch2;Вимикач двоклавішний;шт;7
-material_finish;pass_switch;Вимикач прохідний;шт;3
+material_finish;pass_switch;Вимикач прохідний;шт;2
 material_finish;data;Розетка інтернет;шт;1
-material_finish;frame.1;Рамка 1-постова;шт;30
+material_finish;frame.1;Рамка 1-постова;шт;29
 material_finish;frame.2;Рамка 2-постова;шт;16
 material_finish;frame.3;Рамка 3-постова;шт;2
 material_finish;frame.4;Рамка 4-постова;шт;1
@@ -44,13 +49,16 @@ material_finish;thermostat;Регулятор теплої підлоги;шт;2
 material_finish;fan;Вивід під вентиляцію / витяжку;шт;2
 material_finish;led_strip;LED-підсвітка;м;5,63
 material_finish;led_psu;Блок живлення LED 12 В;шт;8
-rough;work.cable;Прокладання кабелю;м;764,2
-rough;work.cable_pass;Кабельний прохід;шт;14
-rough;work.socket_box;Свердління і встановлення підрозетника;шт;72
-rough;work.junction_box;Монтаж коробки з опресуванням;шт;8
-rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;14
+rough;work.cable;Прокладання кабелю;м;779,3
+rough;work.chase;Штроба вузька, 1–2 кабелі;м;90,8
+rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;26,4
+rough;work.cable_pass;Кабельний прохід;шт;18
+rough;work.socket_box;Свердління і встановлення підрозетника;шт;71
+rough;work.junction_box;Монтаж коробки з опресуванням;шт;19
 rough;work.board_install;Встановлення щита;шт;1
-finish;work.board_module;Збирання щита;мод.;32
+rough;work.rough_light;Підключення чорнового патрона з лампою до готового виводу;шт;6
+rough;work.rough_switch;Встановлення тимчасового вимикача;шт;6
+finish;work.board_module;Збирання щита;мод.;36
 finish;work.panel_labels;Маркування апаратів щита наліпками;щит;1
-finish;work.mechanism;Встановлення механізмів;шт;72
+finish;work.mechanism;Встановлення механізмів;шт;71
 finish;work.led_psu;Встановлення і підключення блока живлення LED біля стрічки;шт;8
