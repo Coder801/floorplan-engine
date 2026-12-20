@@ -72,6 +72,7 @@ describe("sheetColor", () => {
     dark();
     expect(sheetColor({ c: "#34465a", l: "R-FIX", k: "s" }, "fixings")).toBe("#b9c0c9");
     expect(sheetColor({ c: "#34465a", l: "R-MARK", k: "f" }, "fixings")).toBe("#b9c0c9");
+    expect(sheetColor({ c: "#34465a", l: "R-COORD", k: "s" }, "fixings")).toBe("#b9c0c9");
     expect(sheetColor({ c: "#8a9099", l: "R-ROW", k: "s" }, "fixings")).toBe("#8a9099");
   });
 
