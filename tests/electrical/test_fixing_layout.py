@@ -18,6 +18,7 @@ from floorplan_engine.electrical.fixing_layout import (
     clamp_total,
     csv_rows,
     fixing_layout,
+    ruler_ticks,
 )
 from floorplan_engine.electrical.mounting_fixings import (
     CLAMP,
@@ -121,6 +122,40 @@ def test_binding_reads_axis_first_step_count() -> None:
     assert _row("h", 1, None).binding("ru") == "Р3: Y 1450 от 1.B · X 300 от 1.A"
     edge = FixingRow(**{**_row("h", 2).__dict__, "left": None})
     assert "X 300 от края" in edge.binding("ru")
+
+
+def test_chain_runs_from_the_wall_to_every_spot_and_adds_up() -> None:
+    """The chain ruler along a row (2026-12-20): the first spot from its wall, then the gaps, from
+    the same coordinates as out/fixings.csv; a slanted row has none."""
+    assert _row("h", 4).chain() == (300.0, 500.0, 500.0, 500.0)
+    plan, contours, elec, wiring = _room()
+    rough = fixing_layout(plan, contours, elec, wiring)
+    straight = [r for r in rough.rows if r.axis in ("h", "v")]
+    assert straight
+    for row in straight:
+        chain = row.chain()
+        assert chain[0] == row.first
+        assert sum(chain) == row.along(row.spots[-1])
+        assert len(chain) == len(row.spots)
+        if len(row.spots) > 1:  # a share of the row (a fragment): still from the wall
+            assert row.chain(row.spots[1:])[0] == row.along(row.spots[1])
+    assert _row(None, 3).chain() == ()
+
+
+def test_ruler_ticks_merge_rows_on_one_axis() -> None:
+    """A wall ruler tick per axis offset, the rows on it named together; "h" rows on the left
+    ruler, "v" rows on the bottom one, slanted rows nowhere."""
+    a, b = _row("h", 2), FixingRow(**{**_row("h", 3).__dict__, "label": "Р7"})
+    c = FixingRow(**{**_row("h", 1).__dict__, "label": "Р9", "offset": 600.0})
+    v = _row("v", 2)
+    ticks = ruler_ticks([a, b, c, v, _row(None, 2)], "h")
+    assert [(t.value, t.label("ru")) for t in ticks] == [
+        (600.0, "600 · Р9"),
+        (1450.0, "1450 · Р3, Р7"),
+    ]
+    assert [t.label("ru") for t in ruler_ticks([a, v], "v")] == ["1450 · Р3"]
+    floor = FixingRow(**{**_row("h", 2).__dict__, "plane": "floor"})
+    assert ruler_ticks([floor], "h")[0].label("uk") == "1450 · Р3 (підлога)"
 
 
 @pytest.mark.parametrize(("conduit", "item"), [("none", CLAMP), ("walls", CLIP)])

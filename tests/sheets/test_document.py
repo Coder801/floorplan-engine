@@ -3,6 +3,7 @@ from __future__ import annotations
 import itertools
 import math
 import re
+from typing import Any
 
 import pytest
 from ezdxf.document import Drawing
@@ -111,9 +112,20 @@ WIDE_L = [
 ]
 
 
-def _wide_l(fmt: str) -> Drawing:
-    """The set of the WIDE_L room on paper fmt: a light in the square, one in the wing."""
-    plan = make_plan(WIDE_L, [{"wall": "w6", "type": "door", "offset": 1000, "width": 900}])
+# The same, 400 mm lower: on A3 its fragments fit beside the wall rulers (fixing_rulers.py)
+LOW_L = [
+    {"length": 3600},
+    {"length": 9000},
+    {"length": 1200},
+    {"length": 4000, "turn": 270},
+    {"length": 2400},
+    {"length": 5000},
+]
+
+
+def _wide_l(fmt: str, walls: list[dict[str, Any]] = WIDE_L) -> Drawing:
+    """The set of the L room (WIDE_L) on paper fmt: a light in the square, one in the wing."""
+    plan = make_plan(walls, [{"wall": "w6", "type": "door", "offset": 1000, "width": 900}])
     plan = plan.model_copy(update={"sheet": plan.sheet.model_copy(update={"format": fmt})})
     _, contours = validate_plan(plan)
     light = {"room": "r", "type": "downlight", "group": "QF1"}
@@ -148,7 +160,7 @@ def test_a_room_too_large_at_1_10_goes_on_consecutive_fragment_sheets() -> None:
 def test_a_match_line_names_the_fragment_sheet_not_its_continuation() -> None:
     """On A3 the legend and notes of a fragment go to a continuation sheet after it: the match
     line names the neighbour fragment's own sheet."""
-    doc = _wide_l("A3")
+    doc = _wide_l("A3", LOW_L)
     names = [layout.name for layout in sheet_layouts(doc)]
     parts = [n for n in names if ", часть " in n]
     numbers = [int(n.split(" ", 1)[0]) for n in parts]

@@ -252,10 +252,13 @@ MOUNTING_LAYERS = (M_FIX, A_SHEET)
 # The rough-in sheet (decision 2026-12-20): the row axes, the fixing marks, the row bindings
 R_ROW = LayerSpec("R-ROW", 8, "Разметка: оси рядов креплений", ROW_LINETYPE, rgb=0x8A9099)
 R_FIX = LayerSpec("R-FIX", 7, "Разметка: места креплений и спуски по стенам", rgb=WIRE_INK)
-R_MARK = LayerSpec("R-MARK", 7, "Разметка: ряды креплений и их привязка", rgb=WIRE_INK)
+R_MARK = LayerSpec("R-MARK", 7, "Разметка: номера рядов креплений, подписи и выноски", rgb=WIRE_INK)
 # The cut line of a room fragment on its sheet, dash-dot (2026-12-20)
 R_CUT = LayerSpec("R-CUT", 7, "Разметка: линия разрыва помещения", CUT_LINETYPE)
-ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK, R_CUT)
+# The coordinates on their own layer, to switch off (2026-12-20): the row binding without its
+# number, the wall rulers of the row axes, the chain to every spot along a row
+R_COORD = LayerSpec("R-COORD", 7, "Разметка: координаты рядов и линейки", rgb=WIRE_INK)
+ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK, R_CUT, R_COORD)
 E_LINK = LayerSpec("E-LINK", 5, "Освещение: что чем включает выключатель", CABLE_LINETYPE)
 L_TEXT = LayerSpec("L-TEXT", 7, "Освещение: номера светильников и выключателей")
 LW_LINK = 18  # switch link line weight, 1/100 mm

@@ -252,13 +252,19 @@
   `electrical/fixing_layout.py` — лист «Разметка» (решение 2026-12-20): ряды креплений по
   помещениям «Р1», «Р2»… с привязкой «Y 1450 от 1.B · X 300 от 1.A · шаг 500 · ×8» (`fixing_layout`
   → `RoughIn`: `FixingRow`, `SpotMark`, спуски по стенам `WallDrop` с развёрток, стены привязки
-  `RefWall`), строки `out/fixings.csv` (`csv_rows`); `electrical/fixing_parts.py` — большое
+  `RefWall`), риски линеек у стен (`ruler_ticks` → `RulerTick`) и цепочка ряда
+  (`FixingRow.chain`), строки `out/fixings.csv` (`csv_rows`); `electrical/fixing_parts.py` — большое
   помещение фрагментами (`room_parts` → `RoomPart`: разрез по сужению или поперёк, линии разрыва
   с номером соседа); `drawing/fixings.py` — помещение (или его фрагмент, `room_split`) на своём листе
   (`fitting_plate` → `RoomPlate`, масштаб — самый крупный, что влезает, `fitting_scale`): стены,
   проёмы (`opening_shapes`), коробки, щит, оси рядов пунктиром, площадка — квадрат, клипса —
   кружок, спуск — треугольник у стены с числом креплений и Ø клипсы, привязка у каждого ряда —
-  вдоль ряда или на выноске (`RoomPlate.led`, `crowded`), легенда (`fixings_legend`); `epd/fixing_cards.py` — карточки рядов
+  вдоль ряда или на выноске (`RoomPlate.led`, `crowded`): номер ряда на `R-MARK`, координаты на
+  `R-COORD`, легенда (`fixings_legend`), полоса линеек (`rough_band`); `drawing/fixing_plate.py` —
+  поверхность листа разметки (`Plate`: операции рисования с объектом, занятые подписями места,
+  общие размеры); `drawing/fixing_rulers.py` — линейки на слое `R-COORD` (решение 2026-12-20):
+  у стен — оси рядов от стены (`wall_rulers`, `ruler_band`), вдоль ряда — цепочка до каждого места
+  (`chains`), подписи без места пропускаются (`RoomPlate.skipped`); `epd/fixing_cards.py` — карточки рядов
   `frow:`, мест `fix:` и спусков `clamp:` с привязкой данными (`fixing`) и таблицы боковой панели
   (`fixing_tables`);
 - `electrical/sleeves.py` — кабельные проходки через стену (решения 2026-11-28): одна проходка —

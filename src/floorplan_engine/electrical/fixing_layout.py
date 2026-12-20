@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 from shapely.geometry import LineString, Point, Polygon
 
@@ -123,6 +124,21 @@ class FixingRow:
             return f"{self.label} ({text('row_floor', language)})"
         return self.label
 
+    def along(self, spot: SpotMark) -> float:
+        """Where a spot stands along a straight row, mm from the wall its first spot is bound to:
+        x from the left wall for "h", y from the bottom wall for "v" (as in out/fixings.csv)."""
+        return spot.y if self.axis == "v" else spot.x
+
+    def chain(self, spots: Sequence[SpotMark] | None = None) -> tuple[float, ...]:
+        """The chain ruler along a straight row (2026-12-20), mm: from the wall (the room's edge)
+        to the first spot, then each gap to the next; they add up to the last spot's distance.
+        spots: a share of the row (a room fragment), the row's own by default. Empty for a
+        slanted row."""
+        if self.axis is None:
+            return ()
+        at = [self.along(s) for s in (self.spots if spots is None else spots)]
+        return (at[0], *(b - a for a, b in pairwise(at))) if at else ()
+
 
 @dataclass(frozen=True)
 class WallDrop:
@@ -206,6 +222,30 @@ class RoughIn:
 
     def room_drops(self, room: str) -> tuple[WallDrop, ...]:
         return tuple(d for d in self.drops if d.room == room)
+
+
+@dataclass(frozen=True)
+class RulerTick:
+    """A tick of a wall ruler (2026-12-20): the axis offset of its rows from the wall, mm
+    (FixingRow.offset, as in the binding), the rows on that axis; rows on one axis share a tick."""
+
+    value: float
+    rows: tuple[FixingRow, ...]
+
+    def label(self, language: Language) -> str:
+        """ "1650 · Р3, Р7"."""
+        return f"{self.value:.0f} · " + ", ".join(r.name(language) for r in self.rows)
+
+
+def ruler_ticks(rows: Sequence[FixingRow], axis: str) -> list[RulerTick]:
+    """The ticks of the rows along axis ("h": their Y from the bottom wall, on the ruler along the
+    left side; "v": their X from the left wall, on the ruler along the bottom side), ascending;
+    slanted rows have none."""
+    by_value: dict[float, list[FixingRow]] = defaultdict(list)
+    for row in rows:
+        if row.axis == axis:
+            by_value[row.offset].append(row)
+    return [RulerTick(v, tuple(by_value[v])) for v in sorted(by_value)]
 
 
 def _wall(code: str | None, language: Language) -> str:

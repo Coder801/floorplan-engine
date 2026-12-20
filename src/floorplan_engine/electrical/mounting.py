@@ -333,14 +333,37 @@ TEXT: dict[str, dict[str, str]] = {
         "en": "Wall drop: the number of dowel clamps (clips, conduit Ø), heights on the elevation",
     },
     "legend_row": {
-        "ru": "Ось ряда креплений, привязка: «Р3: Y 1450 от 1.B · X 300 от 1.A · шаг 500 · ×8»",
-        "uk": "Вісь ряду кріплень, прив'язка: «Р3: Y 1450 від 1.B · X 300 від 1.A · крок 500 · ×8»",
-        "en": 'Fixing row axis, binding: "Р3: Y 1450 from 1.B · X 300 from 1.A · step 500 · ×8"',
+        "ru": "Ось ряда креплений «Р3», привязка: «Y 1450 от 1.B · X 300 от 1.A · шаг 500 · ×8»",
+        "uk": "Вісь ряду кріплень «Р3», прив'язка: "
+        "«Y 1450 від 1.B · X 300 від 1.A · крок 500 · ×8»",
+        "en": 'Fixing row axis "Р3", binding: "Y 1450 from 1.B · X 300 from 1.A · step 500 · ×8"',
+    },
+    "legend_ruler": {
+        "ru": "Линейки, мм: у стен — оси рядов от стены «1650 · Р3», вдоль ряда — до каждого "
+        "крепления (слой координат, его можно скрыть)",
+        "uk": "Лінійки, мм: біля стін — осі рядів від стіни «1650 · Р3», уздовж ряду — до кожного "
+        "кріплення (шар координат, його можна сховати)",
+        "en": 'Rulers, mm: by the walls — the row axes from the wall "1650 · Р3", along a row — '
+        "to every fixing (the coordinates layer, can be hidden)",
     },
     "legend_box": {
         "ru": "Распаечная коробка",
         "uk": "Розподільча коробка",
         "en": "Junction box",
+    },
+    "rough_rulers": {
+        "ru": "Линейки: слева — оси рядов «Р» вдоль X от нижней стены (Y), снизу — оси рядов "
+        "вдоль Y от левой стены (X); вдоль ряда — цепочка от стены до первого крепления и между "
+        "креплениями. Привязка и линейки — на слое координат R-COORD: его можно скрыть, номера "
+        "рядов останутся.",
+        "uk": "Лінійки: ліворуч — осі рядів «Р» уздовж X від нижньої стіни (Y), знизу — осі рядів "
+        "уздовж Y від лівої стіни (X); уздовж ряду — ланцюжок від стіни до першого кріплення і "
+        "між кріпленнями. Прив'язка й лінійки — на шарі координат R-COORD: його можна сховати, "
+        "номери рядів залишаться.",
+        "en": "Rulers: on the left — the axes of the rows along X from the bottom wall (Y), at the "
+        "bottom — the axes of the rows along Y from the left wall (X); along a row — a chain "
+        "from the wall to the first fixing and between fixings. The binding and the rulers are "
+        "on the coordinates layer R-COORD: it can be hidden, the row numbers stay.",
     },
     "rough_csv": {
         "ru": "Координаты каждого крепления — в файле fixings.csv и в подсказке просмотра.",
