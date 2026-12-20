@@ -1,6 +1,6 @@
 // The chat beside the preliminary sketch (pages/Sketch): the questions of the setup wizard a client
 // can answer, asked by the assistant one at a time (talk.ts); the rest is settled as typical. Options are cards under the question, a number and the
-// client's own words go through the input; words that are no answer go to the studio as a general
+// client's own words go through the input (a height with its unit too: "2900 мм", "2,9 м"); words that are no answer go to the studio as a general
 // message (POST /threads, the right note, only with the database) and the question stays. Any
 // answer can be changed until the end. Nothing is written before "Build the project": then all
 // the answers go together, with one rebuild (as in widgets/Wizard). No prices here: the summary
@@ -27,7 +27,7 @@ import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 import { ReserveList } from "@/widgets/ReserveList";
 import { reserveOn } from "@/widgets/ReserveList/reserve";
-import { CEILING_MAX, CEILING_MIN } from "@/widgets/Wizard/ceiling";
+import { CEILING_MAX, CEILING_MIN, typedCeiling } from "@/widgets/Wizard/ceiling";
 import { UNKNOWN, initialPicks, invalid, isPicked, optionKey, wizardBody, type Setup, type Step, type StepId } from "@/widgets/Wizard/steps";
 import { answer, askedSteps, currentStep, decideRest, keep, loadTalk, newTalk, progressOf, reopen, saveTalk, settled, shownLog, type Talk } from "./talk";
 import { useTyping } from "./typed";
@@ -107,11 +107,13 @@ export function SetupChat({ project: p, setup, onBuild, onAsIs, api = threadsApi
   const send = () => {
     const text = draft.trim();
     if (!text || busy) return;
-    if (step?.kind === "number" && !invalid(step, text)) { choose(step.id, text); return; }
+    // A height as a person writes it ("2900 мм", "2,9 м") is an answer, not a message to the studio
+    const number = step?.kind === "number" ? (step.id === "ceiling" ? typedCeiling(text) : text) : null;
+    if (step && number && !invalid(step, number)) { choose(step.id, number); return; }
     const named = step?.kind === "cards" ? step.options.find((v) => optionName(step, v).toLowerCase() === text.toLowerCase()) : undefined;
     if (step && named) { choose(step.id, named); return; }
     // A number out of its limits is a mistake, not a message
-    if (step?.kind === "number" && (!canNote || /^[\d\s.,]+$/.test(text))) {
+    if (step?.kind === "number" && (!canNote || /^[\d\s.,]+(мм|mm|см|cm|м|m)?\.?$/i.test(text))) {
       setProblem(t("overview.ceilingRange", { min: CEILING_MIN, max: CEILING_MAX }));
       return;
     }

@@ -76,6 +76,19 @@ describe("SetupChat", () => {
     expect(screen.getByRole("group", { name: "Нужен черновой свет?" })).toBeInTheDocument();
   });
 
+  it("the ceiling height with its unit is an answer, not a message to the studio", async () => {
+    const user = userEvent.setup();
+    const p = client();
+    const { api } = open(p, setupOf(p, variants(), 2700, null));
+    await user.type(screen.getByRole("textbox", { name: "Ваш ответ, мм" }), "2,9 м{Enter}");
+    expect(screen.getByText("2900 мм")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Нужен черновой свет?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Изменить/ }));
+    await user.type(screen.getByRole("textbox"), "5 м{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent(/2000/);
+    expect(api.general).not.toHaveBeenCalled();
+  });
+
   it("the studio's preview keeps and sends nothing", async () => {
     const user = userEvent.setup();
     const p = client(), api = { general: vi.fn() };
