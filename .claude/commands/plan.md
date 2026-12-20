@@ -53,8 +53,10 @@ show the table again.
 1. Run `uv run floorplan-engine check projects/<name>`.
    If there is an error, do not change numbers yourself: show the closure error and the suggested
    options and ask which size is wrong.
-2. Run `uv run floorplan-engine build projects/<name>`.
-3. Run `uv run floorplan-engine render-artifact projects/<name>`, open the plan sheet
+2. Run `uv run python scripts/after_build.py <name> --db --png`: build, sheet layout and mounting
+   rules checked by code, local database rebuilt, a short summary (full logs in
+   `out/debug/after-build/`). If it reports a problem, show it before anything else.
+3. The plan is new, so its look must be checked once: open only the plan sheet
    `projects/<name>/out/artifact/01-plan.png` with Read and check that:
    - the outline is closed and the walls are in place;
    - each opening is on its wall, on the right side, at the right width; the door arc opens the

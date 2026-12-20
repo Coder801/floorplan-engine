@@ -46,6 +46,7 @@ cd web && npm run check && npm test                     # типы TypeScript и
 cd admin && npm install && npm run dev                  # админка платформы http://127.0.0.1:5174/admin/ (API — view, вход — в просмотре)
 uv run floorplan-engine analyze projects/<имя>               # LLM-анализ source/ → YAML (подписка)
 uv run floorplan-engine analyze projects/<имя> --stages furniture,floor_heating  # точечно: только furniture.yaml и раздел floor_heating
+uv run floorplan-engine analyze projects/<имя> --no-cache    # без кеша: те же источники, ответы и модель — иначе модель не зовётся (analysis-cache.json)
 uv run floorplan-engine pdf-facts projects/<имя>/source/x.pdf # выжимка из векторного PDF без LLM (--json)
 uv run floorplan-engine facts projects/<имя>/source/x.jpg   # выжимка из любого источника: вектор или растр
 uv run floorplan-engine facts-bench projects/<имя>/source/x.pdf # точность растра против вектора
@@ -53,7 +54,11 @@ uv run floorplan-engine preview projects/<имя>               # PNG листо
 uv run floorplan-engine trace projects/<имя> [--line wire_3 | --group QF3 | --point box_6] [--cost]  # отладка трасс: SVG сетки поиска и путей в out/debug/
 TEST_REQUIRE_DB=1 uv run pytest --cov && uv run mypy && uv run ruff check . && uv run ruff format --check . && uv run lint-imports
 uv run python scripts/flow.py feature <имя> | integrate | release [--dry-run]  # ветки и релиз: develop → feature → develop → main (docs/development.md)
+uv run python scripts/flow.py risks [--docker]                 # риски выкладки с прошлого тега: npm, миграции, переменные, формат .epd, пересборка, проекты в коммитах
 uv run python scripts/flow.py ship [--increment patch] [--no-backup|--no-rebuild|--no-local]  # всё после /commit: вливание, проверки, релиз, бэкап при миграции, пуш, пересборка на сервере и локально
+uv run python scripts/fill_defaults.py projects/<имя> [--write]  # типовые высоты с «# допущение» и вопросы typical_… кодом (без --write — только показать)
+uv run python scripts/sizes_table.py <имя> [--all-questions]  # таблицы «стена → длина → источник», проёмы, открытые вопросы с весом (правило 2)
+uv run python scripts/after_build.py <имя>… | --all [--db] [--png] [--diff]  # build + раскладка листов + правила монтажа (+ база, + PNG) одной командой, итог в несколько строк; логи — out/debug/after-build/; --all — все проекты и какие файлы out/ изменились
 uv run python scripts/check_rules.py [<имя>…] [--neighbours]  # правила монтажа готовой проводки кодом: стены, отверстия, коробки, слаботочка, спуски (код 1 — нарушение)
 uv run python scripts/server.py check | rebuild [имена] [--wait] | send <проект> room.yaml | studio-prices [--yes] | backup  # боевой сервер через railway ssh; studio-prices — прайс студии с сервера в projects/prices.yaml и прайс главной студии в projects/prices.core.yaml (рабочая копия, обратно не шлётся); backup — база и файлы в ~/shtroba-backups
 ```
@@ -89,11 +94,17 @@ Slash-команды: `/plan`, `/electrical`, `/check`, `/review`, `/commit`, `/
 1. **Фото: выписывай только размеры, которые написаны на фото.** Не оценивай размеры на глаз,
    не считай по пропорциям и плитке. Всё, что не видно, — вопрос в `intake.yaml`.
 2. **Перед генерацией покажи таблицу** «стена → длина → источник (фото / текст / допущение)»,
-   а также таблицу проёмов и вопросы из `intake.yaml` с их весом.
-3. **После `build` запусти `render-artifact`, открой PNG нужных листов `out/artifact/NN-<лист>.png`
-   (`01-plan`, `02-electrical`, `03-lighting`, `04-wiring`, `NN-plumbing`, `NN-floor_heating` (тёплый пол), `NN-points`, `NN-elevations` — стены с электрикой и потолки помещений, `NN-plumbing_elevations` — стены с сантехникой) (Read) и проверь сам** — это ровно то, что клиент
-   увидит в браузере (решение 2026-10-23: PNG при сборке не пишутся). Замкнут ли контур, на месте
-   ли проёмы (стена, сторона, ширина), читаются ли размеры и не налезают ли подписи.
+   а также таблицу проёмов и вопросы из `intake.yaml` с их весом. Когда `room.yaml` уже
+   записан, таблицы печатает `uv run python scripts/sizes_table.py <имя>` — не собирай их руками.
+3. **После сборки — `scripts/after_build.py <имя> --db`, картинки — по делу** (решение
+   2026-12-20, `docs/automation-plan.md`): скрипт собирает проект и проверяет кодом раскладку
+   листов и правила монтажа, пересобирает проект в локальной базе и печатает короткий итог.
+   PNG листов (`--png` или `render-artifact`, `out/artifact/NN-<лист>.png`: `01-plan`,
+   `02-electrical`, `03-lighting`, `04-wiring`, `NN-plumbing`, `NN-floor_heating`, `NN-points`,
+   `NN-elevations`, `NN-plumbing_elevations`) открывай (Read), только если скрипт нашёл
+   проблему, правка меняет вид листа (новая модель из источников, геометрия, подписи, раскладка)
+   или пользователь просит, — и только нужные листы. Тогда проверь: замкнут ли контур, на месте
+   ли проёмы (стена, сторона, ширина), читаются ли размеры, не налезают ли подписи.
    Только потом сообщай результат.
 4. **При ошибке валидации не подгоняй числа.** Покажи невязку ΔX/ΔY и варианты из сообщения
    («стена w2: 4000 → 4100 мм») и спроси, какой размер неверный.
@@ -123,6 +134,9 @@ Slash-команды: `/plan`, `/electrical`, `/check`, `/review`, `/commit`, `/
 - из раздела «Раунды» действует всё про этапы: все этапы, по которым есть данные, пишутся сразу
   (решение 2026-10-21), не дожидаясь ответов;
 - у векторного PDF выжимку получаешь сам: `uv run floorplan-engine pdf-facts <файл>`;
+- типовые высоты розеток, выключателей и щита и вопросы `typical_…` (высоты, материал стен,
+  слаботочный щит, врезка в стояк) после анализатора ставит код; после ручной записи YAML запусти
+  `uv run python scripts/fill_defaults.py projects/<имя>` (покажет, что добавит) и с `--write`;
 - вопросы всё равно идут в `intake.yaml`, а чего не хватает для решения — спроси в ответе
   (см. «Правила работы с проектами»).
 
@@ -147,6 +161,9 @@ Slash-команды: `/plan`, `/electrical`, `/check`, `/review`, `/commit`, `/
 - Число, выбор, группы и вопросы кода (`value`, `choice`, `groups`, `panel_…`, `heating_…`) у
   вопросов студии отвечаются формой (заказчик и монтажник отвечают только сообщением) (`POST /api/projects/{key}/answers`, право `answer`): значение подставляется
   сразу, без ИИ, тред вопроса закрывается. Ответ, дающий новую ошибку проверки, не сохраняется.
+  Принятое сообщение с простым ответом («1800 мм», вариант, «да» к допущению) и заметку-команду
+  на точке («удалить», «сдвинуть на 200 вправо», «высота 1100») код тоже применяет без ИИ
+  (решение 2026-12-20, `docs/question-threads.md` и `docs/notes-mode.md`, «… без ИИ»).
   Строки `answers` правит код и оставляет комментарии рядом, кто и когда — в разделе `log`.
   Разобранный (`resolved: true`) ответ можно изменить, но не снять. Текстовый ответ (просмотр над
   папкой) только сохраняется: чертёж не меняется, сборка не считается устаревшей.

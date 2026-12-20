@@ -38,8 +38,10 @@ of routes, and a list of assumptions and questions. Wait for confirmation.
 ## 4. After confirmation
 1. Write `electrical.yaml`. Run `uv run floorplan-engine check projects/<name>`.
    If there is an error, show it and ask; do not adjust numbers to fit.
-2. Run `uv run floorplan-engine build projects/<name>`.
-3. Run `uv run floorplan-engine render-artifact projects/<name>` and open with Read the electrical
+2. Run `uv run python scripts/after_build.py <name> --db --png`: build, sheet layout and mounting
+   rules checked by code, local database rebuilt, a short summary (full logs in
+   `out/debug/after-build/`). If it reports a problem, show it before anything else.
+3. The electrical points are new, so their look must be checked once: open with Read only the electrical
    sheet `out/artifact/02-electrical.png` (and the wiring sheet `03-wiring.png`; with floor
    heating, also `NN-floor_heating.png`: the serpentine inside each zone, no cable under baths
    and solid furniture, the zones table readable). Check that:

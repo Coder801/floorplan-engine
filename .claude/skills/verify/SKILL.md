@@ -26,9 +26,10 @@ description: Full check of Shtroba changes without an LLM and without looking at
 3. If sheets changed (`sheets/document.py`, tables, legend, title block), build the projects and
    check the layout with code: paper size, scale, nothing overflowing or lying on top of the plan:
    ```bash
-   uv run floorplan-engine build projects/<name>
-   uv run python scripts/check_layout.py <name> [<name>…]
+   uv run python scripts/after_build.py <name> [<name>…]
    ```
+   It builds, then checks the layout and the mounting rules (step 4) by code and prints a short
+   summary; full logs are in `projects/<name>/out/debug/after-build/`.
    Open sheet images (`render-artifact`) only if the user asks or code cannot find the problem: it
    is expensive.
 4. If wiring changed (`electrical/routing*`, `route_*`, `wiring*.py`, `boxes.py`, `box_spots.py`,
