@@ -677,6 +677,8 @@ export const en: Messages = {
     back: "Back to the wall", count: "Walls: {{n}}",
     open: "Open: {{title}}",
   },
+  pick: { title_one: "{{count}} line here", title_few: "{{count}} lines here", title_many: "{{count}} lines here", title_other: "{{count}} lines here",
+    hint: "Click to choose", more: "{{n}} more", aria: "Lines under the cursor" },
   tip: { close: "Close tooltip", openWall: "Wall elevation", mm: "{{v}} mm", blockAria: "Block: {{n}} posts, {{x}} mm from the wall start, {{y}} mm from the floor",
     box: { aria: "Box {{label}} scheme: {{n}} cables out", noFeed: "feed not given", m: "{{v}} m", open: "Open: {{name}}" },
     splice: { aria: "Flush box scheme: {{n}} joints", open: "Show the line: {{name}}", joints: "Joints", in: "feed",
