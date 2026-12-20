@@ -18,6 +18,7 @@ from floorplan_engine.drawing.fixings import (
     fixings_legend,
     opening_shapes,
     room_split,
+    rough_band,
 )
 from floorplan_engine.electrical.fixing_layout import RoughIn, fixing_layout
 from floorplan_engine.electrical.fixing_parts import RoomPart
@@ -39,7 +40,11 @@ def fixings_specs(
     lang = plan.language
     notes = (
         notes_panel(
-            [mounting_text("rough_order", lang), mounting_text("rough_csv", lang)],
+            [
+                mounting_text("rough_order", lang),
+                mounting_text("rough_rulers", lang),
+                mounting_text("rough_csv", lang),
+            ],
             width=ELEV_NOTES_W,
         ),
     )
@@ -67,9 +72,10 @@ def _split(
     """The room's sheets on the space of a sheet: itself if it fits at 1:10, else one sheet per
     fragment (drawing/fixings.room_split), each knowing its neighbours' sheet numbers."""
     view = rough.views[room]
+    band = rough_band(rough, room, lang)
 
     def pages(width: float, height: float) -> list[SheetSpec]:
-        parts = room_split(view, lang, width, height)
+        parts = room_split(view, lang, width, height, band)
         if len(parts) == 1:
             return [replace(spec, split=None)]
         sheets: dict[int, int] = {}
@@ -81,7 +87,7 @@ def _split(
                 return None if plate is None else Panel(plate.width, plate.height, plate.draw)
 
             def image(w: float, h: float, part: RoomPart = part) -> str:
-                scale = fitting_scale(view, lang, w, h, part) or SCALES[-1]
+                scale = fitting_scale(view, lang, w, h, part, band) or SCALES[-1]
                 return mounting_text(
                     "rough_part_image",
                     lang,
@@ -120,9 +126,10 @@ def _body(
 def _image(rough: RoughIn, room: str, lang: Language) -> Callable[[float, float], str]:
     """The title block name: the room and the scale it is drawn at on that space."""
     view = rough.views[room]
+    band = rough_band(rough, room, lang)
 
     def image(width: float, height: float) -> str:
-        scale = fitting_scale(view, lang, width, height) or SCALES[-1]
+        scale = fitting_scale(view, lang, width, height, band=band) or SCALES[-1]
         return mounting_text("rough_image", lang, room=view.room_name, scale=f"{scale:g}")
 
     return image

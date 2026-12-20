@@ -70,8 +70,8 @@ function sheetToken(l: string, stage?: string): string | null {
   // W-TEXT: box captions, rises at the panel and the cable samples of the legend
   if (CABLE_LAYER.test(l) || l === "W-TEXT") return palette.sheetCable;
   if (l === "W-BOX") return palette.sheetBox;
-  // The rough-in sheet: fixing marks and row labels are in the cable ink (WIRE_INK), the axes grey
-  if (l === "R-FIX" || l === "R-MARK") return palette.sheetCable;
+  // The rough-in sheet: fixing marks, row labels and coordinates are in the cable ink (WIRE_INK), the axes grey
+  if (l === "R-FIX" || l === "R-MARK" || l === "R-COORD") return palette.sheetCable;
   if (stage === "wiring" && SYMBOL_LAYERS.has(l)) return palette.sheetSymbol;
   return null;
 }

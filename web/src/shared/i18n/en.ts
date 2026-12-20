@@ -33,7 +33,7 @@ export const en: Messages = {
     "W-CABLE-LIGHT": "cables: light", "W-CABLE-SOCKET": "cables: sockets", "W-CABLE-DEVICE": "cables: appliances",
     "W-CABLE-LOW": "cables: comms", "W-CABLE-RCD": "cables with RCD/RCBO", "W-CABLE-NORCD": "cables without RCD/RCBO",
     "W-CABLE-CEILING": "ceiling cables",
-    "W-CABLE-FLOOR": "floor cables", "W-TEXT": "wiring labels", "E-ELEV": "elevations: walls and points", "M-FIX": "fixings", "R-ROW": "fixing row axes", "R-FIX": "fixing spots and wall drops", "R-MARK": "fixing rows and binding", "E-LINK": "light links",
+    "W-CABLE-FLOOR": "floor cables", "W-TEXT": "wiring labels", "E-ELEV": "elevations: walls and points", "M-FIX": "fixings", "R-ROW": "fixing row axes", "R-FIX": "fixing spots and wall drops", "R-MARK": "fixing rows and binding", "R-COORD": "rough-in coordinates and rulers", "E-LINK": "light links",
     "L-TEXT": "light numbers",
     "P-COLD": "cold water", "P-HOT": "hot water", "P-SEWER": "sewer", "P-FIXT": "fixtures",
     "P-RISER": "risers and manifolds", "P-OBST": "obstacles", "P-TEXT": "plumbing labels",
@@ -41,7 +41,7 @@ export const en: Messages = {
     "F-FURN": "furniture",
     "0": "other",
   },
-  layerGroup: { points: "Points and outlets", cables: "Cables and boxes", fixings: "Fixings", plumbing: "Plumbing", heating: "Floor heating", furniture: "Furniture", labels: "Labels and dimensions", building: "Room", other: "Other" },
+  layerGroup: { points: "Points and outlets", cables: "Cables and boxes", fixings: "Fixings", coords: "Coordinates", plumbing: "Plumbing", heating: "Floor heating", furniture: "Furniture", labels: "Labels and dimensions", building: "Room", other: "Other" },
   object: {
     room: "Room", zone: "Room zone", wall: "Wall", dimension: "Wall dimensions", opening: "Opening",
     point: "Point", label: "Point label", board: "Panel", cable: "Cable", led_strip: "LED strip",

@@ -124,16 +124,20 @@ export function layerShown(own: Set<string>, hidden: Set<string>, extra: Set<str
 }
 
 // Sections of "Layers", in panel order: what the rows are about. A section has an eye of its own
-export const LAYER_GROUPS = ["points", "cables", "fixings", "plumbing", "heating", "furniture", "labels", "building", "other"] as const;
+export const LAYER_GROUPS = ["points", "cables", "fixings", "coords", "plumbing", "heating", "furniture", "labels", "building", "other"] as const;
 export type LayerGroup = typeof LAYER_GROUPS[number];
 
 // A label on the sheet: a filled string on a labels layer (dimension numbers, room names, point
-// labels). Each string is one primitive, so the screen can enlarge it about its own centre
-export const isLabel = (it: Item): boolean => it.k === "f" && layerGroup(it.l) === "labels";
+// labels) or on the rough-in coordinates (row binding, ruler numbers). Each string is one
+// primitive, so the screen can enlarge it about its own centre
+const LABEL_GROUPS: ReadonlySet<LayerGroup> = new Set(["labels", "coords"]);
+export const isLabel = (it: Item): boolean => it.k === "f" && LABEL_GROUPS.has(layerGroup(it.l));
 
 // The section of a "Layers" row (a layer, or a cable row of layerRows)
 export function layerGroup(row: string): LayerGroup {
   if (row.endsWith("-TEXT") || row === "A-DIMS" || row === "R-MARK") return "labels";
+  // the rough-in coordinates: row binding and rulers, an eye of their own (decision 2026-12-20)
+  if (row === "R-COORD") return "coords";
   if (row.startsWith("R-")) return "fixings";  // the rough-in sheet: row axes, fixing spots, wall drops
   if (row.startsWith("W-") || row === "E-LINK") return "cables";
   if (row.startsWith("E-FLOORHEAT")) return "heating";  // cable, cold lead, sensor, no-cable areas

@@ -130,7 +130,7 @@ describe("layerGroup", () => {
     expect(layerGroup("F-FURN")).toBe("furniture");
     expect(["0", "M-FIX"].map(layerGroup)).toEqual(["other", "other"]);
     // The rough-in sheet: axes and spots are fixings, the row bindings are labels
-    expect(["R-ROW", "R-FIX", "R-MARK"].map(layerGroup)).toEqual(["fixings", "fixings", "labels"]);
+    expect(["R-ROW", "R-FIX", "R-MARK", "R-COORD"].map(layerGroup)).toEqual(["fixings", "fixings", "labels", "coords"]);
   });
 });
 
@@ -140,10 +140,12 @@ describe("isLabel", () => {
     expect(isLabel(item("f", "A-DIMS"))).toBe(true);
     expect(isLabel(item("f", "A-TEXT"))).toBe(true);
     expect(isLabel(item("f", "E-TEXT"))).toBe(true);
+    expect(isLabel(item("f", "R-COORD"))).toBe(true);  // row binding and ruler numbers grow like dimensions
   });
   it("is not a line or a fill elsewhere", () => {
     expect(isLabel(item("s", "A-DIMS"))).toBe(false);
     expect(isLabel(item("f", "E-SOCKET"))).toBe(false);
+    expect(isLabel(item("s", "R-COORD"))).toBe(false);
     expect(isLabel(item("f", "A-SHEET"))).toBe(false);
   });
 });

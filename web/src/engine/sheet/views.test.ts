@@ -66,7 +66,7 @@ describe("views of the electrical tab", () => {
 
   it("the rough-in sheet has boxes, no cables: the simple mode keeps them", () => {
     const fixings = { stage: "fixings" } as Page;
-    const layers = new Set(["A-WALL", "W-BOX", "R-ROW", "R-FIX", "R-MARK"]);
+    const layers = new Set(["A-WALL", "W-BOX", "R-ROW", "R-FIX", "R-MARK", "R-COORD"]);
     const d = { own: new Map([[fixings, layers]]), items: [] } as unknown as Drawing;
     expect(ownLayers(d, fixings, "sockets", false)).toBe(layers);
   });

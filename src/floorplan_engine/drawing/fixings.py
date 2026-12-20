@@ -15,7 +15,11 @@ from above as on the plan, at the largest scale that fits the sheet (`fitting_pl
 - the row binding, every row (2026-12-20): "Р3: Y 1450 от 1.B · X 300 от 1.A · шаг 500 · ×8"
   along the row on a free side; where the row has no room for it, in the nearest free spot of
   the room with a thin leader to the row; only for want of any free spot over something (the
-  plate reports it, `RoomPlate.crowded`);
+  plate reports it, `RoomPlate.crowded`); the row number "Р3" on R-MARK, the rest on the
+  coordinates layer R-COORD, which the viewer switches off (2026-12-20);
+- the rulers on R-COORD (drawing/fixing_rulers.py): the row axes on the wall rulers left of and
+  below the room (their band reserved on the plate, `rough_band`), a chain along every straight
+  row to each spot;
 - a drop along a wall: a filled triangle at the wall with the number of its fixings, in conduit
   with the clip Ø, "6 · Ø20"; the heights are on the wall elevation.
 
@@ -30,27 +34,41 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from ezdxf.colors import RGB, int2rgb
 from ezdxf.enums import TextEntityAlignment
-from ezdxf.layouts.base import BaseLayout
 from ezdxf.layouts.layout import Paperspace
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.base import BaseGeometry
 
-from floorplan_engine.drawing.elevations import DARK, GREY, LIGHT, SIDE_GAP, TITLE_GAP, TITLE_H
-from floorplan_engine.drawing.ids import tagged
+from floorplan_engine.drawing.elevations import DARK, GREY, LIGHT, SIDE_GAP, TITLE_H
+from floorplan_engine.drawing.fixing_plate import (
+    CODE_GAP,
+    CODE_PAD,
+    GAP_MM,
+    HEAD,
+    LABEL_MM,
+    NO_BAND,
+    PAD_MM,
+    SIDE_MM,
+    SMALL_MM,
+    Band,
+    Op,
+    Plate,
+    fill_shape,
+    fits,
+    label_rect,
+)
+from floorplan_engine.drawing.fixing_rulers import chains, ruler_band, wall_rulers
 from floorplan_engine.drawing.layers import (
     A_DOOR,
     A_WIND,
     BOX_TEXT_MM,
     E_BOARD,
     E_ELEV,
+    R_COORD,
     R_CUT,
     R_FIX,
     R_MARK,
     R_ROW,
-    TEXT_ROOM_MM,
-    TEXT_SMALL_MM,
     W_BOX,
     WIRE_INK,
     add_text,
@@ -74,16 +92,8 @@ from floorplan_engine.model.geometry import Contour, Vec, room_geometries
 from floorplan_engine.model.schema import OpeningType, Plan
 from floorplan_engine.model.texts import Language, tr
 
-LABEL_MM = TEXT_ROOM_MM  # a row binding: one GOST size above the small labels
-SMALL_MM = TEXT_SMALL_MM  # "×2", the drops, the wall codes
-SIDE_MM = TEXT_SMALL_MM
-HEAD = TITLE_H + SIDE_GAP + SIDE_MM + TITLE_GAP  # the heading above the room
-CODE_GAP = 1.2  # from the outer face of a wall to its code, sheet mm
-CODE_PAD = CODE_GAP + 2 * SMALL_MM  # room around the walls for the codes
-PAD_MM = 1.6  # side of a pad mark, sheet mm
 CLIP_R_MM = 0.9  # radius of a clip mark
 DROP_MM = 2.2  # side of a wall drop triangle
-GAP_MM = 0.8  # from a mark or an axis to its label
 BOARD_MM = 3.0  # the panel square
 LW_MARK = 25
 LW_ROW = 13
@@ -104,8 +114,6 @@ LEADER_RINGS = 60
 SHORT_RINGS = 12  # first a leader no longer than this many rings, off the other rows' axes
 LEADER_ANGLES = 24
 
-Op = Callable[[Paperspace, Vec], None]  # draws with the plate's top-left corner
-
 
 @dataclass(frozen=True)
 class OpeningShape:
@@ -122,7 +130,8 @@ class OpeningShape:
 class RoomPlate:
     """One room drawn for its sheet at 1:scale: size in sheet mm, draw from the top-left corner;
     led: the rows whose binding stands off the row on a leader; crowded: the labels put over
-    something for want of a free spot (object keys)."""
+    something for want of a free spot; skipped: the rows with a ruler value left out for want of
+    room (fixing_rulers.py; object keys)."""
 
     room: str
     width: float
@@ -131,6 +140,7 @@ class RoomPlate:
     draw: Op
     led: tuple[str, ...]
     crowded: tuple[str, ...]
+    skipped: tuple[str, ...] = ()
 
 
 def opening_shapes(plan: Plan, contours: dict[str, Contour]) -> list[OpeningShape]:
@@ -145,25 +155,38 @@ def opening_shapes(plan: Plan, contours: dict[str, Contour]) -> list[OpeningShap
 
 
 def plate_size(
-    view: CeilingView, scale: float, language: Language, part: RoomPart | None = None
+    view: CeilingView,
+    scale: float,
+    language: Language,
+    part: RoomPart | None = None,
+    band: Band = NO_BAND,
 ) -> tuple[float, float]:
     """The plate of a room (or of its part) at 1:scale: the room with its walls, the codes
-    around, the heading."""
+    around, the heading; band: the wall rulers left of it and below it (rough_band)."""
     x0, y0, x1, y1 = (part.clip if part is not None else view.clip).bounds
     title = _title(view, scale, language, part)
-    width = max((x1 - x0) / scale + 2 * CODE_PAD, text_width(title, TITLE_H))
-    return width, HEAD + 2 * CODE_PAD + (y1 - y0) / scale
+    width = max(band[0] + (x1 - x0) / scale + 2 * CODE_PAD, text_width(title, TITLE_H))
+    return width, HEAD + 2 * CODE_PAD + (y1 - y0) / scale + band[1]
+
+
+def rough_band(rough: RoughIn, room: str, language: Language) -> Band:
+    """The wall rulers of a room, sheet mm left of it and below it (fixing_rulers.ruler_band)."""
+    return ruler_band(rough.room_rows(room), rough.views[room], language)
 
 
 def room_split(
-    view: CeilingView, language: Language, width: float, height: float
+    view: CeilingView,
+    language: Language,
+    width: float,
+    height: float,
+    band: Band = NO_BAND,
 ) -> list[RoomPart]:
     """The room in parts that each fit width × height, sheet mm (decision 2026-12-20: a room too
     large for its sheet at 1:10 goes in fragments, fixing_parts.room_parts). At most MAX_PARTS:
     a room that would need more at 1:10 (a small sheet) is tried at 1:15, 1:20, 1:25; failing
     all, the room stays whole at the scale that fits."""
     # The clip of a part fits if its plate at the scale does (the heading is about as wide)
-    extra_w, extra_h = 2 * CODE_PAD, HEAD + 2 * CODE_PAD
+    extra_w, extra_h = band[0] + 2 * CODE_PAD, HEAD + 2 * CODE_PAD + band[1]
     for scale in SPLIT_SCALES:
 
         def fits(w: float, h: float, scale: float = scale) -> bool:
@@ -189,10 +212,11 @@ def fitting_plate(
     (SCALES); None if none does. sheets: the sheet number of each part, for the match lines
     (filled before the sheets are drawn)."""
     view = rough.views[room]
-    scale = fitting_scale(view, language, width, height, part)
+    band = rough_band(rough, room, language)
+    scale = fitting_scale(view, language, width, height, part, band)
     if scale is None:
         return None
-    w, h = plate_size(view, scale, language, part)
+    w, h = plate_size(view, scale, language, part, band)
     margin = max(0.0, min(MARGIN_MM, (width - w) / 2, (height - h) / 2))
     return room_plate(rough, room, openings, language, scale, margin, part, sheets)
 
@@ -203,95 +227,15 @@ def fitting_scale(
     width: float,
     height: float,
     part: RoomPart | None = None,
+    band: Band = NO_BAND,
 ) -> float | None:
-    """The largest scale (SCALES) at which the room's (part's) plate fits width × height."""
+    """The largest scale (SCALES) at which the room's (part's) plate fits width × height; band:
+    its wall rulers (rough_band)."""
     for scale in SCALES:
-        w, h = plate_size(view, scale, language, part)
+        w, h = plate_size(view, scale, language, part, band)
         if w <= width and h <= height:
             return scale
     return None
-
-
-class _Plate:
-    """Drawing operations of one plate in sheet mm from its top-left corner, with the object each
-    belongs to; the labels' areas taken so far."""
-
-    def __init__(self, view: CeilingView, part: RoomPart, scale: float, margin: float) -> None:
-        self.view, self.part, self.scale, self.margin = view, part, scale, margin
-        x0, _, _, y1 = part.clip.bounds
-        self.x0, self.y1 = x0, y1
-        self.ops: list[tuple[str | None, Op]] = []
-        self.key: str | None = None
-        self.labels: list[Polygon] = []  # the areas of the labels placed so far
-
-    def at(self, p: Vec) -> Vec:
-        """Model mm → sheet mm from the top-left corner of the plate."""
-        k = 1 / self.scale
-        m = self.margin
-        return Vec(m + CODE_PAD + (p.x - self.x0) * k, -HEAD - m - CODE_PAD - (self.y1 - p.y) * k)
-
-    def add(self, op: Op) -> None:
-        self.ops.append((self.key, op))
-
-    def poly(
-        self, pts: Sequence[Vec], layer: str, lw: int, color: int, close: bool = False
-    ) -> None:
-        attribs = {"layer": layer, "lineweight": lw, "true_color": color}
-        local = [p.as_tuple() for p in pts]
-
-        def op(psp: Paperspace, o: Vec) -> None:
-            psp.add_lwpolyline(
-                [(x + o.x, y + o.y) for x, y in local], close=close, dxfattribs=attribs
-            )
-
-        self.add(op)
-
-    def line(self, a: Vec, b: Vec, layer: str, lw: int, color: int | None = None) -> None:
-        attribs: dict[str, object] = {"layer": layer, "lineweight": lw}
-        if color is not None:
-            attribs["true_color"] = color
-
-        def op(psp: Paperspace, o: Vec) -> None:
-            psp.add_line((a + o).as_tuple(), (b + o).as_tuple(), dxfattribs=attribs)
-
-        self.add(op)
-
-    def circle(self, c: Vec, r: float, layer: str, color: int, lw: int = LW_MARK) -> None:
-        attribs = {"layer": layer, "true_color": color, "lineweight": lw}
-
-        def op(psp: Paperspace, o: Vec) -> None:
-            psp.add_circle((c + o).as_tuple(), r, dxfattribs=attribs)
-
-        self.add(op)
-
-    def fill(self, pts: Sequence[Vec], layer: str, color: int) -> None:
-        def op(psp: Paperspace, o: Vec) -> None:
-            _fill(psp, [(p.x + o.x, p.y + o.y) for p in pts], layer, color)
-
-        self.add(op)
-
-    def text(
-        self,
-        s: str,
-        c: Vec,
-        size: float,
-        color: int,
-        angle: float = 0.0,
-        align: TextEntityAlignment = TextEntityAlignment.MIDDLE_CENTER,
-        layer: str = R_MARK.name,
-    ) -> None:
-        def op(psp: Paperspace, o: Vec) -> None:
-            add_text(psp, s, c + o, size, layer, angle, align, color=color, scale=1.0)
-
-        self.add(op)
-
-    def draw(self, psp: Paperspace, top_left: Vec) -> None:
-        for key, op in self.ops:
-            if key is None:
-                op(psp, top_left)
-                continue
-            with tagged(psp, *key.split(":", 1)):
-                op(psp, top_left)
 
 
 def room_plate(
@@ -307,10 +251,12 @@ def room_plate(
     """One room (or its part, fixing_parts.RoomPart) of the rough-in at 1:scale: the room, its
     boxes and panel, its rows with their bindings and its wall drops; margin: free sheet mm around
     the room for bindings on leaders; sheets: the sheet number of each part (match lines). A row
-    on a part shows its spots there with its whole binding, from the room's own walls."""
+    on a part shows its spots there with its whole binding, from the room's own walls; the
+    rulers (fixing_rulers.py) on the coordinates layer with the binding."""
     view = rough.views[room]
     part = part if part is not None else whole(view)
-    plate = _Plate(view, part, scale, margin)
+    band = rough_band(rough, room, language)
+    plate = Plate(view, part, scale, margin, band)
     at = plate.at
     rows = [r for r in (_on_part(row, part) for row in rough.room_rows(room)) if r is not None]
     full = {r.key: r for r in rough.room_rows(room)}
@@ -318,7 +264,7 @@ def room_plate(
     drops = [
         d for d in rough.room_drops(room) if part.holds((d.at + d.inward * INTO_MM).as_tuple())
     ]
-    width, height = plate_size(view, scale, language, part)
+    width, height = plate_size(view, scale, language, part, band)
     width, height = width + 2 * margin, height + 2 * margin
     room_inner = Polygon([v.as_tuple() for v in view.outline]).buffer(0)
     inner = _sheet(room_inner.intersection(part.area), at)
@@ -349,6 +295,7 @@ def room_plate(
             crowded.append(d.key)
     for row in rows:
         crowded += _count_labels(plate, row, taken, inside)
+    skipped = wall_rulers(plate, rows, language, height, taken)
     # What labels keep off if they can: the other rows' axes
     axes = {
         row.key: [
@@ -383,8 +330,10 @@ def room_plate(
             continue
         _force_row(plate, row, s, taken)
         crowded.append(row.key)
+    skipped += chains(plate, rows, around, taken)
     plate.key = None
-    return RoomPlate(room, width, height, scale, plate.draw, tuple(led), tuple(crowded))
+    out = (tuple(led), tuple(crowded), tuple(dict.fromkeys(skipped)))
+    return RoomPlate(room, width, height, scale, plate.draw, *out)
 
 
 def _title(
@@ -434,7 +383,7 @@ def _on_part(row: FixingRow, part: RoomPart) -> FixingRow | None:
 
 
 def _cuts(
-    plate: _Plate,
+    plate: Plate,
     language: Language,
     sheets: Mapping[int, int] | None,
     taken: list[BaseGeometry],
@@ -459,7 +408,7 @@ def _cuts(
             side = side * -1.0
         probe = text("rough_cut", language, sheet="00")
         c = mid + side * (GAP_MM + SMALL_MM)
-        area = _rect(c, probe, SMALL_MM, angle)
+        area = label_rect(c, probe, SMALL_MM, angle)
 
         def note(
             psp: Paperspace, o: Vec, c: Vec = c, other: int = other, angle: float = angle
@@ -473,7 +422,7 @@ def _cuts(
         plate.labels.append(area)
 
 
-def _heading(plate: _Plate, view: CeilingView, scale: float, language: Language) -> None:
+def _heading(plate: Plate, view: CeilingView, scale: float, language: Language) -> None:
     title = _title(view, scale, language, plate.part)
     if view.left is not None and view.bottom is not None:
         side = text("rough_side", language, left=view.left, bottom=view.bottom)
@@ -486,7 +435,7 @@ def _heading(plate: _Plate, view: CeilingView, scale: float, language: Language)
 
 
 def _room(
-    plate: _Plate,
+    plate: Plate,
     view: CeilingView,
     openings: Sequence[OpeningShape],
     taken: list[BaseGeometry],
@@ -521,13 +470,13 @@ def _room(
         mid = Vec(mx, my)
         spot = at(mid + wall.outward * wall.thickness) + wall.outward * (CODE_GAP + SMALL_MM / 2)
         plate.text(wall.code, spot, SMALL_MM, SYMBOL_GREY)
-        area = _rect(spot, wall.code, SMALL_MM, 0.0)
+        area = label_rect(spot, wall.code, SMALL_MM, 0.0)
         taken.append(area)
         plate.labels.append(area)
     plate.key = None
 
 
-def _boxes(plate: _Plate, view: CeilingView, taken: list[BaseGeometry]) -> None:
+def _boxes(plate: Plate, view: CeilingView, taken: list[BaseGeometry]) -> None:
     """The junction boxes, white squares with "К3" as on the wiring sheet, and the panel."""
     half = BOX_SIZE_MM / 2
     for b in view.boxes:
@@ -561,7 +510,7 @@ def _boxes(plate: _Plate, view: CeilingView, taken: list[BaseGeometry]) -> None:
     plate.key = None
 
 
-def _draw_row(plate: _Plate, row: FixingRow, taken: list[BaseGeometry]) -> None:
+def _draw_row(plate: Plate, row: FixingRow, taken: list[BaseGeometry]) -> None:
     """The axis (dashed) and the marks: a pad a filled square, a clip a ring."""
     plate.key = row.key
     for a, b in row.guide:
@@ -570,7 +519,7 @@ def _draw_row(plate: _Plate, row: FixingRow, taken: list[BaseGeometry]) -> None:
         plate.key = row.spot_key(s)
         c = plate.at(s.at)
         if _is_clip(s):
-            plate.circle(c, CLIP_R_MM, R_FIX.name, WIRE_INK)
+            plate.circle(c, CLIP_R_MM, R_FIX.name, WIRE_INK, LW_MARK)
         else:
             h = PAD_MM / 2
             corners = [
@@ -594,7 +543,7 @@ def _is_clip(s: SpotMark) -> bool:
     return all(key.startswith(f"{CLIP}.") for key in s.keys)
 
 
-def _draw_drop(plate: _Plate, d: WallDrop, taken: list[BaseGeometry]) -> None:
+def _draw_drop(plate: Plate, d: WallDrop, taken: list[BaseGeometry]) -> None:
     """A filled triangle at the wall, its point on the wall face: the cable goes down there."""
     tip = plate.at(d.at)
     side = Vec(-d.inward.y, d.inward.x)
@@ -602,27 +551,6 @@ def _draw_drop(plate: _Plate, d: WallDrop, taken: list[BaseGeometry]) -> None:
     corners = [tip, base + side * (DROP_MM / 2), base - side * (DROP_MM / 2)]
     plate.fill(corners, R_FIX.name, WIRE_INK)
     taken.append(Polygon([p.as_tuple() for p in corners]).buffer(0.3))
-
-
-def _fill(
-    layout: BaseLayout, corners: Sequence[tuple[float, float]], layer: str, color: int
-) -> None:
-    """A solid shape."""
-    fill = layout.add_hatch(dxfattribs={"layer": layer, "true_color": color})
-    fill.set_solid_fill(rgb=RGB(*int2rgb(color)))
-    fill.paths.add_polyline_path(corners, is_closed=True)
-
-
-def _rect(c: Vec, s: str, size: float, angle: float) -> Polygon:
-    """The area of a label centred at c, sheet mm."""
-    w, h = text_width(s, size), size * 1.35
-    if abs(angle) % 180 > 45:
-        w, h = h, w
-    return box(c.x - w / 2, c.y - h / 2, c.x + w / 2, c.y + h / 2)
-
-
-def _fits(area: Polygon, keep_off: Sequence[BaseGeometry], room: BaseGeometry) -> bool:
-    return room.contains(area) and not any(area.intersects(t) for t in keep_off)
 
 
 def _along(row: FixingRow) -> Vec:
@@ -641,7 +569,7 @@ def _angle(along: Vec) -> float:
 
 
 def _bind_row(
-    plate: _Plate,
+    plate: Plate,
     row: FixingRow,
     s: str,
     keep_off: Sequence[BaseGeometry],
@@ -667,10 +595,10 @@ def _bind_row(
         for c0 in spots:
             for side in (1.0, -1.0):
                 c = c0 + across * (off * n * side)
-                area = _rect(c, s, LABEL_MM, angle)
-                if _fits(area, keep_off, room):
+                area = label_rect(c, s, LABEL_MM, angle)
+                if fits(area, keep_off, room):
                     plate.key = row.key
-                    plate.text(s, c, LABEL_MM, WIRE_INK, angle)
+                    _binding(plate, s, c, angle)
                     plate.key = None
                     taken.append(area)
                     plate.labels.append(area)
@@ -678,8 +606,21 @@ def _bind_row(
     return False
 
 
+def _binding(plate: Plate, s: str, c: Vec, angle: float) -> None:
+    """A row binding "Р3: Y 1450 от 1.B · …" in the area of the whole line centred at c: the row
+    number at its start on R-MARK (always shown), the coordinates to its end on R-COORD, the
+    layer the viewer switches off (2026-12-20)."""
+    name, _, body = s.partition(": ")
+    along = Vec(1.0, 0.0) if angle == 0.0 else Vec(0.0, 1.0)
+    half = along * (text_width(s, LABEL_MM) / 2)
+    left, right = TextEntityAlignment.MIDDLE_LEFT, TextEntityAlignment.MIDDLE_RIGHT
+    plate.text(name, c - half, LABEL_MM, WIRE_INK, angle, left, R_MARK.name)
+    if body:
+        plate.text(body, c + half, LABEL_MM, WIRE_INK, angle, right, R_COORD.name)
+
+
 def _lead_row(
-    plate: _Plate,
+    plate: Plate,
     row: FixingRow,
     s: str,
     keep_off: Sequence[BaseGeometry],
@@ -699,8 +640,8 @@ def _lead_row(
         for k in range(LEADER_ANGLES):
             t = 2 * math.pi * k / LEADER_ANGLES
             c = centre + Vec(math.cos(t), math.sin(t)) * r
-            area = _rect(c, s, LABEL_MM, 0.0)
-            if not _fits(area, keep_off, room):
+            area = label_rect(c, s, LABEL_MM, 0.0)
+            if not fits(area, keep_off, room):
                 continue
             target = min(marks, key=lambda m: Point(m.x, m.y).distance(area))
             edge = area.exterior.interpolate(area.exterior.project(Point(target.x, target.y)))
@@ -722,28 +663,28 @@ def _lead_row(
     plate.key = row.key
     if (stop - start).length() > GAP_MM:  # right by the row: no leader needed
         plate.line(start, stop, R_MARK.name, LW_LEADER, WIRE_INK)
-    plate.text(s, c, LABEL_MM, WIRE_INK)
+    _binding(plate, s, c, 0.0)
     plate.key = None
     taken.append(area)
     plate.labels.append(area)
     return True
 
 
-def _force_row(plate: _Plate, row: FixingRow, s: str, taken: list[BaseGeometry]) -> None:
+def _force_row(plate: Plate, row: FixingRow, s: str, taken: list[BaseGeometry]) -> None:
     """No free spot anywhere: beside the first spot all the same."""
     along = _along(row)
     angle = _angle(along)
     across = Vec(-along.y, along.x) if angle == 0.0 else Vec(-1.0, 0.0)
     c = plate.at(row.spots[0].at) + across * (GAP_MM + LABEL_MM)
     plate.key = row.key
-    plate.text(s, c, LABEL_MM, WIRE_INK, angle)
+    _binding(plate, s, c, angle)
     plate.key = None
-    taken.append(_rect(c, s, LABEL_MM, angle))
-    plate.labels.append(_rect(c, s, LABEL_MM, angle))
+    taken.append(label_rect(c, s, LABEL_MM, angle))
+    plate.labels.append(label_rect(c, s, LABEL_MM, angle))
 
 
 def _count_labels(
-    plate: _Plate, row: FixingRow, taken: list[BaseGeometry], room: BaseGeometry
+    plate: Plate, row: FixingRow, taken: list[BaseGeometry], room: BaseGeometry
 ) -> list[str]:
     """ "×2" by a spot where the number of pads (clips) side by side changes along the row."""
     along = _along(row)
@@ -761,7 +702,7 @@ def _count_labels(
 
 
 def _near(
-    plate: _Plate,
+    plate: Plate,
     s: str,
     at: Vec,
     toward: Vec,
@@ -778,27 +719,27 @@ def _near(
         for d in (toward, toward * -1.0, side, side * -1.0, (toward + side) * 0.7)
     ]
     for d in tries:
-        area = _rect(at + d, s, SMALL_MM, 0.0)
-        if _fits(area, taken, room):
+        area = label_rect(at + d, s, SMALL_MM, 0.0)
+        if fits(area, taken, room):
             plate.text(s, at + d, SMALL_MM, WIRE_INK)
             taken.append(area)
             plate.labels.append(area)
             return True
     c = at + toward * half
     plate.text(s, c, SMALL_MM, WIRE_INK)
-    taken.append(_rect(c, s, SMALL_MM, 0.0))
-    plate.labels.append(_rect(c, s, SMALL_MM, 0.0))
+    taken.append(label_rect(c, s, SMALL_MM, 0.0))
+    plate.labels.append(label_rect(c, s, SMALL_MM, 0.0))
     return False
 
 
 def fixings_legend(language: Language) -> list[tuple[float, float, LegendDraw]]:
-    """The legend of the sheet: a row axis, a pad, a clip, a wall drop, a box, drawn as on the
-    sheet (sheet mm)."""
+    """The legend of the sheet: a row axis, the rulers, a pad, a clip, a wall drop, a box, drawn
+    as on the sheet (sheet mm)."""
     mid_x = LEGEND_SAMPLE_MM / 2
 
     def square(psp: Paperspace, c: Vec, h: float, color: int) -> None:
         corners = [(c.x - h, c.y - h), (c.x + h, c.y - h), (c.x + h, c.y + h), (c.x - h, c.y + h)]
-        _fill(psp, corners, R_FIX.name, color)
+        fill_shape(psp, corners, R_FIX.name, color)
 
     def pad(psp: Paperspace, mid: Vec) -> None:
         square(psp, Vec(mid.x + mid_x, mid.y), PAD_MM / 2, WIRE_INK)
@@ -816,7 +757,7 @@ def fixings_legend(language: Language) -> list[tuple[float, float, LegendDraw]]:
             (tip.x - DROP_MM / 2, tip.y + DROP_MM),
             (tip.x + DROP_MM / 2, tip.y + DROP_MM),
         ]
-        _fill(psp, corners, R_FIX.name, WIRE_INK)
+        fill_shape(psp, corners, R_FIX.name, WIRE_INK)
 
     def row(psp: Paperspace, mid: Vec) -> None:
         attribs = {"layer": R_ROW.name, "lineweight": LW_ROW}
@@ -830,8 +771,19 @@ def fixings_legend(language: Language) -> list[tuple[float, float, LegendDraw]]:
         attribs = {"layer": W_BOX.name, "true_color": WIRE_INK, "lineweight": LW_BOX}
         psp.add_lwpolyline(corners, close=True, dxfattribs=attribs)
 
+    def ruler(psp: Paperspace, mid: Vec) -> None:
+        """A chain as along a row: the line, its ticks, a value."""
+        attribs = {"layer": R_COORD.name, "true_color": GREY, "lineweight": LW_THIN}
+        y = mid.y - 1.0
+        psp.add_line((mid.x, y), (mid.x + LEGEND_SAMPLE_MM, y), dxfattribs=attribs)
+        for x in (mid.x + 0.5, mid.x + LEGEND_SAMPLE_MM - 0.5):
+            psp.add_line((x - 0.5, y - 0.5), (x + 0.5, y + 0.5), dxfattribs=attribs)
+        c = Vec(mid.x + mid_x, y + 0.3 + SMALL_MM * 0.7)
+        add_text(psp, "600", c, SMALL_MM, R_COORD.name, color=WIRE_INK, scale=1.0)
+
     rows: list[LegendRow] = [
         (text("legend_row", language), row),
+        (text("legend_ruler", language), ruler),
         (text("legend_pad", language), pad),
         (text("legend_clip", language), clip),
         (text("legend_drop", language), drop),
