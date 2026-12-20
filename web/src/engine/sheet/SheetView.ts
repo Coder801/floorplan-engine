@@ -13,6 +13,7 @@ import type { Page } from "@/shared/types";
 import { clampStep, Glide, LAST_STEP, PinchSteps, RAIL_PX, stepBelow, WheelSteps, ZOOM_STEPS } from "@/shared/zoom";
 import { freeArea, place, type Corner } from "./fit";
 import { shiftOf, type Drawing } from "./drawing";
+import { candidates, HIT_TIERS_PX, type Hit } from "./hits";
 import { inBox } from "./paint";
 import { pinAt } from "./notes";
 import { Pinch } from "./pinch";
@@ -128,11 +129,11 @@ export class SheetView extends SheetCanvas {
     // values not measuring it are dimmed (laneFocus); hiding is the group eyes of the side panel
     // A box on a view (vbox:) is pinned the same way: it lights up, its hint shows the box scheme
     if (onView(o)) {
-      view.set({ selected: null, neighbors: null, pinned: view.get().pinned === o ? null : o, tip: null });
+      view.set({ selected: null, neighbors: null, pinned: view.get().pinned === o ? null : o, tip: null, pick: null });
       return;
     }
     const chain = this.index.chainOf(o);
-    view.set({ selected: chain, neighbors: this.index.neighborsOf(chain), pinned: o, tip: null });
+    view.set({ selected: chain, neighbors: this.index.neighborsOf(chain), pinned: o, tip: null, pick: null });
     if (focus) this.showKeys(chain);
   }
 
@@ -145,7 +146,7 @@ export class SheetView extends SheetCanvas {
   }
 
   clearSelection() {
-    view.set({ selected: null, neighbors: null, pinned: null });
+    view.set({ selected: null, neighbors: null, pinned: null, pick: null });
   }
 
   // Fit objects into the free part of the screen (left of the hint), smoothly; never zoom in
@@ -209,6 +210,7 @@ export class SheetView extends SheetCanvas {
     const c = this.canvas;
     this.on("wheel", (ev) => {
       ev.preventDefault();
+      if (view.get().pick?.held) view.set({ pick: null, hover: null });  // the drawing moves from under a held chooser
       const { x, y } = this.toSheet(ev);
       const dir = this.wheel.push(ev.deltaY, performance.now());
       if (dir) this.zoomStep(dir, x, y);
@@ -260,7 +262,10 @@ export class SheetView extends SheetCanvas {
       this.clearSelection();
     });
     this.on("pointercancel", (ev) => { this.pinch.up(ev); this.stop(); });
-    this.on("pointerleave", () => { this.hold(null, null); this.setHover(null); });
+    this.on("pointerleave", () => {
+      this.hold(null, null);
+      if (!view.get().pick?.held) this.setHover(null);  // a held chooser keeps its row lit
+    });
     // Double click zooms one step in at the click point; at the last step, the whole drawing
     this.on("dblclick", (ev) => this.zoomIn(this.toSheet(ev)));
   }
@@ -278,7 +283,17 @@ export class SheetView extends SheetCanvas {
     const { x, y, mx, my } = this.toSheet(ev);
     const pin = pinAt(this.pins, mx, my, this.scale);
     if (pin) { view.set({ noteOpen: pin }); return; }
-    if (!notePicking()) { this.select(this.memberNear(ev, this.objectAt(ev))); return; }
+    if (!notePicking()) {
+      // Several lines under the pointer: the chooser stays at the click, a row pins its line
+      const keys = this.objectsAt(ev);
+      const o = this.memberNear(ev, keys[0] ?? null);
+      if (o === keys[0] && keys.length > 1) {
+        view.set({ selected: null, neighbors: null, pinned: null, tip: null, hover: keys[0], pick: { keys, x, y, held: true } });
+        return;
+      }
+      this.select(o);
+      return;
+    }
     const key = this.memberNear(ev, this.noteTarget(ev));
     const model = this.drawing.base.model;
     if (!key || !model || !this.page.stage) { view.set({ noteDraft: null }); return; }
@@ -320,37 +335,39 @@ export class SheetView extends SheetCanvas {
     return null;
   }
 
-  // Object under the cursor: candidates by bounding box, then an exact path check; the smaller one wins
-  private objectAt(ev: MouseEvent): string | null {
+  // Objects under the cursor (hits.ts): candidates by bounding box, then an exact path check at
+  // growing tolerances; the smaller one wins, lines side by side come all, closest first. Nothing
+  // drawn there: the wall area or the floor
+  private objectsAt(ev: MouseEvent): string[] {
     const { x, y, mx, my } = this.toSheet(ev);
     const tol = 4 / this.scale;
     const { ctx } = this;
     const k = this.dpr * this.scale;
     ctx.setTransform(k, 0, 0, k, this.dpr * this.ox, this.dpr * this.oy);
-    let best: { o: string; area: number } | null = null;
+    const hits: Hit[] = [];
     const off = this.filtered();
-    for (const it of this.items) {
-      if (it.o && off.has(it.o)) continue;
-      if (this.hiddenIn(it.o)) continue;
+    this.items.forEach((it, order) => {
+      if (it.o && off.has(it.o)) return;
+      if (this.hiddenIn(it.o)) return;
       const [dx, dy] = this.offsetOf(it.o);  // a symbol of an open place: where it stands now
-      if (!this.shown(it.l) || !this.inView(it) || !this.index.interactive(it.o) || !inBox(it.box, mx - dx, my - dy, tol)) continue;
+      if (!this.shown(it.l) || !this.inView(it) || !this.index.interactive(it.o) || !inBox(it.box, mx - dx, my - dy, tol)) return;
       const area = (it.box[2] - it.box[0] + tol) * (it.box[3] - it.box[1] + tol);
-      if (best && area >= best.area) continue;
-      ctx.lineWidth = 2 * tol;
       const px = x * this.dpr - dx * k, py = y * this.dpr - dy * k;
       // A point symbol is hit anywhere in its box: the circle of a switch is hollow, and its middle
       // was a hole where the pointer found nothing
-      const hit = area < 25 || isSymbol(it) || (it.k === "f"
-        ? ctx.isPointInPath(it.path, px, py) || ctx.isPointInStroke(it.path, px, py)
-        : ctx.isPointInStroke(it.path, px, py));
-      if (hit) best = { o: it.o!, area };
-    }
-    if (best) return best.o;
+      let tier = area < 25 || isSymbol(it) || (it.k === "f" && ctx.isPointInPath(it.path, px, py)) ? 0 : -1;
+      for (let i = 0; tier < 0 && i < HIT_TIERS_PX.length; i++) {
+        ctx.lineWidth = 2 * HIT_TIERS_PX[i] / this.scale;
+        if (ctx.isPointInStroke(it.path, px, py)) tier = i;
+      }
+      if (tier >= 0) hits.push({ o: it.o, tier, area, order });
+    });
+    if (hits.length) return candidates(hits);
     const area = this.shown("A-WALL") ? this.index.areaAt(mx, my) : null;
-    if (this.index.interactive(area)) return area;
+    if (this.index.interactive(area)) return [area];
     // Nothing drawn under the cursor: the floor of the room or zone (plan sheet)
     const floor = this.index.floorAt(mx, my);
-    return this.index.interactive(floor) ? floor : null;
+    return this.index.interactive(floor) ? [floor] : [];
   }
 
   private pick(ev: MouseEvent) {
@@ -372,12 +389,17 @@ export class SheetView extends SheetCanvas {
       this.canvas.style.cursor = pin ? "pointer" : "";
       if (pin) { this.hold(null, ev); this.setHover(null); return; }
     }
-    const o = this.memberNear(ev, this.objectAt(ev));
+    // A held chooser stays as it is: the pointer is on its way to a row
+    if (view.get().pick?.held) { this.canvas.style.cursor = ""; return; }
+    const keys = this.objectsAt(ev);
+    const o = this.memberNear(ev, keys[0] ?? null);
     this.hold(o, ev);
     this.setHover(o);
     if (!o || view.get().pinned) return;  // a pinned hint stays in place
     const { x, y } = this.toSheet(ev);
-    view.set({ tip: { key: o, x, y } });
+    // Several lines under the pointer: their list instead of the first one's hint; a click holds it
+    if (o === keys[0] && keys.length > 1) view.set({ tip: null, pick: { keys, x, y, held: false } });
+    else view.set({ tip: { key: o, x, y }, pick: null });
   }
 
   // What the pointer points at in the area of an open place (stacks.inPlace): a symbol of the
@@ -414,7 +436,7 @@ export class SheetView extends SheetCanvas {
 
   private setHover(o: string | null) {
     const s = view.get();
-    if (o === s.hover && (o || !s.tip)) return;
-    view.set({ hover: o, ...(o ? {} : { tip: null }) });
+    if (o === s.hover && (o || (!s.tip && !s.pick))) return;
+    view.set({ hover: o, ...(o ? {} : { tip: null, pick: null }) });
   }
 }

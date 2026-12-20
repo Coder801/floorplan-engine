@@ -680,6 +680,8 @@ export const ru = {
     back: "К стене", count: "Стен: {{n}}",
     open: "Открыть: {{title}}",
   },
+  pick: { title_one: "Здесь {{count}} линия", title_few: "Здесь {{count}} линии", title_many: "Здесь {{count}} линий", title_other: "Здесь {{count}} линии",
+    hint: "Нажмите, чтобы выбрать", more: "ещё {{n}}", aria: "Линии под курсором" },
   tip: { close: "Закрыть подсказку", openWall: "Развёртка стены", mm: "{{v}} мм", blockAria: "Блок: постов {{n}}, {{x}} мм от начала стены, {{y}} мм от пола",
     fixing: {
       title: "Как крепить", openWall: "Развёртка стены {{wall}}",

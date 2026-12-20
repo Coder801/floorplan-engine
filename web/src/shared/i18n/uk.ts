@@ -678,6 +678,8 @@ export const uk: Messages = {
     back: "До стіни", count: "Стін: {{n}}",
     open: "Відкрити: {{title}}",
   },
+  pick: { title_one: "Тут {{count}} лінія", title_few: "Тут {{count}} лінії", title_many: "Тут {{count}} ліній", title_other: "Тут {{count}} лінії",
+    hint: "Натисніть, щоб вибрати", more: "ще {{n}}", aria: "Лінії під курсором" },
   tip: { close: "Закрити підказку", openWall: "Розгортка стіни", mm: "{{v}} мм", blockAria: "Блок: постів {{n}}, {{x}} мм від початку стіни, {{y}} мм від підлоги",
     fixing: {
       title: "Як кріпити", openWall: "Розгортка стіни {{wall}}",
