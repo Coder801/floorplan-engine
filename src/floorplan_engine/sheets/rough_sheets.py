@@ -8,6 +8,7 @@ scale; the tab "05 Разметка — Кухня".
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from floorplan_engine.drawing.fixings import (
     SCALES,
@@ -16,8 +17,10 @@ from floorplan_engine.drawing.fixings import (
     fitting_scale,
     fixings_legend,
     opening_shapes,
+    room_split,
 )
 from floorplan_engine.electrical.fixing_layout import RoughIn, fixing_layout
+from floorplan_engine.electrical.fixing_parts import RoomPart
 from floorplan_engine.electrical.mounting import text as mounting_text
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.model.geometry import Contour
@@ -41,8 +44,9 @@ def fixings_specs(
         ),
     )
     legends = variant_panels(fixings_legend(lang))
-    return [
-        SheetSpec(
+    out = []
+    for room in rough.rooms:
+        spec = SheetSpec(
             "tab_fixings",
             "fixings_image",
             (),
@@ -53,8 +57,52 @@ def fixings_specs(
             image=_image(rough, room, lang),
             tab_note=rough.views[room].room_name,
         )
-        for room in rough.rooms
-    ]
+        out.append(replace(spec, split=_split(spec, rough, room, openings, lang)))
+    return out
+
+
+def _split(
+    spec: SheetSpec, rough: RoughIn, room: str, openings: list[OpeningShape], lang: Language
+) -> Callable[[float, float], list[SheetSpec]]:
+    """The room's sheets on the space of a sheet: itself if it fits at 1:10, else one sheet per
+    fragment (drawing/fixings.room_split), each knowing its neighbours' sheet numbers."""
+    view = rough.views[room]
+
+    def pages(width: float, height: float) -> list[SheetSpec]:
+        parts = room_split(view, lang, width, height)
+        if len(parts) == 1:
+            return [replace(spec, split=None)]
+        sheets: dict[int, int] = {}
+        out = []
+        for part in parts:
+
+            def body(w: float, h: float, part: RoomPart = part) -> Panel | None:
+                plate = fitting_plate(rough, room, openings, lang, w, h, part, sheets)
+                return None if plate is None else Panel(plate.width, plate.height, plate.draw)
+
+            def image(w: float, h: float, part: RoomPart = part) -> str:
+                scale = fitting_scale(view, lang, w, h, part) or SCALES[-1]
+                return mounting_text(
+                    "rough_part_image",
+                    lang,
+                    room=view.room_name,
+                    i=part.index,
+                    n=part.count,
+                    scale=f"{scale:g}",
+                )
+
+            def number(no: int, part: RoomPart = part) -> None:
+                sheets[part.index] = no
+
+            tab = mounting_text(
+                "rough_part_tab", lang, room=view.room_name, i=part.index, n=part.count
+            )
+            out.append(
+                replace(spec, body=body, image=image, tab_note=tab, split=None, on_number=number)
+            )
+        return out
+
+    return pages
 
 
 def _body(

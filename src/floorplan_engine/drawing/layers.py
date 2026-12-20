@@ -135,6 +135,7 @@ SURFACE_LINETYPE = "P_SURFACE_DASH"  # sewer along the wall above the floor (in 
 LOW_LINETYPE = "W_LOW_DASH"  # low-voltage cable on the wiring sheet (decision 2026-12-10)
 LED_WIRE_LINETYPE = "W_LED_DASHDOTDOT"  # 12 V line from an LED supply in the panel (2026-12-10)
 ROW_LINETYPE = "R_ROW_DASH"  # the axis of a row of fixings on the rough-in sheet (2026-12-20)
+CUT_LINETYPE = "R_CUT_DASHDOT"  # the cut line of a room fragment on the rough-in (2026-12-20)
 # Line type patterns, sheet mm: dash, -gap, ... (a dot is a short dash). Sheet mm, not model mm
 # (2026-12-10): a viewport scales a model line type by its scale (AutoCAD with $PSLTSCALE = 1
 # and the ezdxf drawing engine of the preview and the .epd alike), so a pattern given in model
@@ -147,6 +148,7 @@ LINETYPES: dict[str, tuple[str, tuple[float, ...]]] = {
     LOW_LINETYPE: ("Слаботочка - - - -", (2.0, -1.0)),
     LED_WIRE_LINETYPE: ("LED 12 В __ . . __ . .", (4.0, -1.0, 0.5, -1.0, 0.5, -1.0)),
     ROW_LINETYPE: ("Ось ряда креплений - - -", (1.5, -1.0)),
+    CUT_LINETYPE: ("Линия разрыва __ . __ . __", (8.0, -1.5, 0.5, -1.5)),
 }
 
 TEXT_DIM_MM = 1.8  # dimensions (GOST 2.304 minimum)
@@ -251,7 +253,9 @@ MOUNTING_LAYERS = (M_FIX, A_SHEET)
 R_ROW = LayerSpec("R-ROW", 8, "Разметка: оси рядов креплений", ROW_LINETYPE, rgb=0x8A9099)
 R_FIX = LayerSpec("R-FIX", 7, "Разметка: места креплений и спуски по стенам", rgb=WIRE_INK)
 R_MARK = LayerSpec("R-MARK", 7, "Разметка: ряды креплений и их привязка", rgb=WIRE_INK)
-ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK)
+# The cut line of a room fragment on its sheet, dash-dot (2026-12-20)
+R_CUT = LayerSpec("R-CUT", 7, "Разметка: линия разрыва помещения", CUT_LINETYPE)
+ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK, R_CUT)
 E_LINK = LayerSpec("E-LINK", 5, "Освещение: что чем включает выключатель", CABLE_LINETYPE)
 L_TEXT = LayerSpec("L-TEXT", 7, "Освещение: номера светильников и выключателей")
 LW_LINK = 18  # switch link line weight, 1/100 mm

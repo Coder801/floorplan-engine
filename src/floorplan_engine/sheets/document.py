@@ -240,6 +240,9 @@ def _project_document(
     with drawing_scale(scale):
         doc, specs = draw_stages(plan, contours, elec, prices, edits, water, furniture)
         specs = fit_specs(specs, paper)
+        for no, spec in enumerate(specs, 1):  # before drawing: match lines name other sheets
+            if spec.on_number is not None and not spec.continued:  # not its tables' sheet
+                spec.on_number(no)
         main_no = 1  # sheet whose tables continue
         for no, spec in enumerate(specs, 1):
             main_no = main_no if spec.continued else no
