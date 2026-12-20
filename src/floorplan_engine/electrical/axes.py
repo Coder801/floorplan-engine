@@ -29,7 +29,13 @@ docs/wiring-variants.md). Fewer lines on the ceiling instead of the shortest cab
 
 An open-plan room whose zones split its floor (rooms[].zones, model/zones.room_floors) has axes per
 zone, cut by the zone's outline (decision 2026-12-09: a box stands in the zone of its points):
-the drops, the box line, the door entries and the box spots of a zone are its own.
+the drops, the box line, the door entries and the box spots of a zone are its own. The zones are
+joined over their border, where no wall stands (decision 2026-12-20, join_zones): a lane line of one
+zone that reaches the border goes on into the next one up to its nearest lane, as a door entry.
+
+Ledges (decision 2026-12-20, route_bands.ledge: a short wall inside one room, solid) get lanes
+round them (round_ledges): along both faces and round the free end, so the cables of its two sides
+meet round its end and do not go through another room to stay on the lanes.
 
 Only walls along the plan axes make axes: a drop on a slanted wall has none and is reached off
 the lanes, at their cost.
@@ -38,9 +44,10 @@ the lanes, at their cost.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import shapely
+import shapely.ops
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.base import BaseGeometry
 
@@ -191,6 +198,123 @@ def _entries(
         end = min(spots, key=lambda v: (v - axis.start).length(), default=axis.end)
         out.append((axis.start, end))
     return tuple(out)
+
+
+def join_zones(g: RoomGeometry, zones: Sequence[RoomAxes]) -> tuple[RoomAxes, ...]:
+    """The zones of one open-plan room joined over their border, where no wall stands (decision
+    2026-12-20): a lane line of one zone that reaches the border goes on square into the next zone
+    up to its nearest lane line, as a door entry (_entries). So the cables of the panel in the
+    corridor go on along the corridor's lane into the living-room zone through the open passage,
+    instead of round through a wall or another room."""
+    if len(zones) < 2:
+        return tuple(zones)
+    whole = room_area(g)
+    out: list[RoomAxes] = []
+    for zone in zones:
+        edge = zone.area.boundary.difference(whole.boundary.buffer(1.0))
+        if edge.is_empty:
+            out.append(zone)
+            continue
+        own = zone.lines()
+        extra: list[tuple[Vec, Vec]] = []
+        for other in zones:
+            if other is zone:
+                continue
+            for s, e in other.lines():
+                for far, near in ((s, e), (e, s)):
+                    d = near - far
+                    if d.length() < 1e-6 or not _square(d):
+                        continue
+                    if edge.distance(Point(near.as_tuple())) > STEP:
+                        continue
+                    hit = shapely.ops.nearest_points(edge, Point(near.as_tuple()))[0]
+                    start = Vec(hit.x, hit.y)
+                    if _on_lane(start, own + extra):
+                        continue
+                    entry = _reach(zone.area, Drop(start, d * (1 / d.length())), own)
+                    if entry is not None:
+                        extra.append(entry)
+        if not extra:
+            out.append(zone)
+            continue
+        bands = [_clip(zone.area, _band(a, b)) for a, b in extra]
+        lanes = tuple(b for b in bands if b is not None and not b.is_empty)
+        out.append(replace(zone, doors=zone.doors + tuple(extra), lanes=zone.lanes + lanes))
+    return tuple(out)
+
+
+def round_ledges(
+    g: RoomGeometry, zones: Sequence[RoomAxes], solid: Sequence[Polygon]
+) -> tuple[RoomAxes, ...]:
+    """Lanes round the ledges of the room (decision 2026-12-20, route_bands.ledge): a strip along
+    each long face of a ledge, STRIP_OFFSET off it, on past its free end, and a line round that
+    end from one face strip to the other. So the cables of a ledge's two sides meet round its end
+    on lanes and do not go through another room to save the steps off them. Each line goes to the
+    zone it lies in most; its band is cut by the room, not the zone."""
+    if not zones:
+        return tuple(zones)
+    whole = room_area(g)
+    extra: dict[int, list[tuple[Vec, Vec]]] = {}
+    for p in solid:
+        if not p.intersects(whole.buffer(1.0)):
+            continue
+        for a, b in _round(p, whole):
+            line = LineString([a.as_tuple(), b.as_tuple()])
+            k = max(range(len(zones)), key=lambda i: line.intersection(zones[i].area).length)
+            extra.setdefault(k, []).append((a, b))
+    out: list[RoomAxes] = []
+    for i, zone in enumerate(zones):
+        lines = extra.get(i, [])
+        bands = [_clip(whole, _band(a, b)) for a, b in lines]
+        lanes = tuple(b for b in bands if b is not None and not b.is_empty)
+        out.append(replace(zone, doors=zone.doors + tuple(lines), lanes=zone.lanes + lanes))
+    return tuple(out)
+
+
+def _round(p: Polygon, whole: BaseGeometry) -> list[tuple[Vec, Vec]]:
+    """The lane lines round one ledge (round_ledges), cut by the room."""
+    x0, y0, x1, y1 = p.bounds
+    o = STRIP_OFFSET
+    if x1 - x0 >= y1 - y0:  # along x: faces below and above, ends left and right
+        faces = [((x0 - o, y), (x1 + o, y)) for y in (y0 - o, y1 + o)]
+        ends = [((x, y0 - o), (x, y1 + o)) for x in (x0 - o, x1 + o)]
+        tips = [(x0 - o, (y0 + y1) / 2), (x1 + o, (y0 + y1) / 2)]
+    else:
+        faces = [((x, y0 - o), (x, y1 + o)) for x in (x0 - o, x1 + o)]
+        ends = [((x0 - o, y), (x1 + o, y)) for y in (y0 - o, y1 + o)]
+        tips = [((x0 + x1) / 2, y0 - o), ((x0 + x1) / 2, y1 + o)]
+    free = [e for e, t in zip(ends, tips, strict=True) if whole.contains(Point(t))]
+    out: list[tuple[Vec, Vec]] = []
+    for a, b in [*faces, *free]:
+        cut = LineString([a, b]).intersection(whole)
+        pieces = [q for q in getattr(cut, "geoms", [cut]) if isinstance(q, LineString) and q.length]
+        if pieces:
+            q = max(pieces, key=lambda q: q.length)
+            out.append((Vec(*q.coords[0]), Vec(*q.coords[-1])))
+    return out
+
+
+def _on_lane(p: Vec, lines: Sequence[tuple[Vec, Vec]]) -> bool:
+    """A lane line passes within a grid step of p: no entry is needed there."""
+    spot = Point(p.as_tuple())
+    return any(
+        LineString([a.as_tuple(), b.as_tuple()]).distance(spot) <= STEP
+        for a, b in lines
+        if (a - b).length() > 1e-6
+    )
+
+
+def _reach(area: Polygon, drop: Drop, lines: Sequence[tuple[Vec, Vec]]) -> tuple[Vec, Vec] | None:
+    """From a spot on the room's outline square into it up to the nearest lane line (across the
+    room if it meets none); None if the ray has no length inside."""
+    axis = _axis(area, (drop,))
+    if axis is None:
+        return None
+    net = shapely.unary_union([LineString([a.as_tuple(), b.as_tuple()]) for a, b in lines])
+    hit = axis.line().intersection(net)
+    spots = [Vec(*c) for part in getattr(hit, "geoms", [hit]) for c in part.coords]
+    spots = [v for v in spots if (v - axis.start).length() > 1.0]
+    return axis.start, min(spots, key=lambda v: (v - axis.start).length(), default=axis.end)
 
 
 def snap_path(path: Sequence[Vec], axes: Mapping[str, Sequence[RoomAxes]]) -> tuple[Vec, ...]:

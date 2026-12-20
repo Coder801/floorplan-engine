@@ -6,6 +6,7 @@ drillable walls, the openings lower than the ceiling and the crossings of a rout
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 
 import shapely
@@ -22,6 +23,10 @@ from floorplan_engine.model.geometry import (
 from floorplan_engine.model.schema import Opening, OpeningType
 
 WALL_DRILL_MAX = 300.0  # mm: thicker non-bearing walls (shafts, pylons, boxes) are not drilled
+# mm: a wall inside one room no longer than this is a ledge the cables go round, not through
+# (decision 2026-12-20, ledge); the partition of an entrance hall (1900 in nahirna-16) is longer
+LEDGE_MAX = 1000.0
+LEDGE_PROBE = 50.0  # mm: probe step along a wall for its ledge pieces (_own_pieces)
 # A ready hole: the piece of a routed line across a band of a wall or an opening (crossings)
 Crossing = tuple[Vec, Vec]
 
@@ -111,7 +116,61 @@ def drillable_walls(geoms: Sequence[RoomGeometry]) -> list[Polygon]:
     ]
     between = wall_strips(geoms, drillable, openings)
     inside = wall_strips(geoms, drillable, openings, inner=True)
-    return _polygons(shapely.unary_union(between + inside)) if inside else between
+    bands = _polygons(shapely.unary_union(between + inside)) if inside else between
+    found = ledges(geoms)
+    if not found:
+        return bands
+    solid = shapely.unary_union(found).buffer(1.0)
+    return _polygons(shapely.unary_union([b.difference(solid) for b in bands]))
+
+
+def ledges(geoms: Sequence[RoomGeometry]) -> list[Polygon]:
+    """The ledges of the plan (ledge), through their thickness: solid, the cables go round them
+    (decision 2026-12-20; the lanes round them: axes.round_ledges)."""
+    return [p for p in _polygons(shapely.unary_union(_own_pieces(geoms))) if ledge(p)]
+
+
+def ledge(band: Polygon) -> bool:
+    """A ledge inside one room (decision 2026-12-20): a wall with the same room on both sides no
+    longer than LEDGE_MAX, such as the end of a bathroom wall sticking 600 into the kitchen-living
+    room. The room goes on past its free end, so the way round is at most a short piece longer:
+    cables go round it instead of through one hole full of them. It stays solid."""
+    rect = band.minimum_rotated_rectangle
+    if not isinstance(rect, Polygon):
+        return True
+    xy = list(rect.exterior.coords)
+    sides = [math.dist(xy[i], xy[i + 1]) for i in range(len(xy) - 1)]
+    return max(sides) <= LEDGE_MAX
+
+
+def _own_pieces(geoms: Sequence[RoomGeometry]) -> list[Polygon]:
+    """The pieces of walls, through their thickness, with the room itself beyond them, probed every
+    LEDGE_PROBE along each wall: a wall between rooms in its middle may still end in a ledge (the
+    corridor side of a bathroom wall that goes on 600 past the bathroom into the living room)."""
+    out: list[Polygon] = []
+    for g in geoms:
+        for seg in g.contour.segments:
+            if seg.partition:  # marked drillable on purpose (a plasterboard box): stays drillable
+                continue
+            n = max(1, math.ceil(seg.length / LEDGE_PROBE))
+            step = seg.length / n
+            for i in range(n):
+                at = seg.point_at((i + 0.5) * step) + seg.outward * (seg.thickness + 50.0)
+                beyond = [o for o in geoms if point_in_polygon(at, o.contour.vertices)]
+                if beyond and all(o is g for o in beyond):
+                    a, b = seg.point_at(i * step), seg.point_at((i + 1) * step)
+                    out_v = seg.outward * seg.thickness
+                    out.append(
+                        Polygon(
+                            [
+                                a.as_tuple(),
+                                b.as_tuple(),
+                                (b + out_v).as_tuple(),
+                                (a + out_v).as_tuple(),
+                            ]
+                        )
+                    )
+    return out
 
 
 def below_ceiling(op: Opening, ceiling: float) -> bool:

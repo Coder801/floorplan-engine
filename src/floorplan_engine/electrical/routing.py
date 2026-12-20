@@ -11,7 +11,10 @@ thicker than WALL_DRILL_MAX (or explicitly `partition: true`) may be drilled (dr
 So may a partition inside one room (decision 2026-11-24): a wall with the same room on both
 sides, such as the partition of an entrance hall that is part of the kitchen-living room, by the
 same rule; the box it ends at (thicker than WALL_DRILL_MAX, or with nothing of the flat behind)
-stays solid.
+stays solid. A short one, no longer than LEDGE_MAX (decision 2026-12-20, route_bands.ledge: the
+end of a bathroom wall sticking into the kitchen-living room), is a ledge and stays solid too: the
+room goes on past its free end, so the cables go round it rather than through one hole (on the
+lanes round it, axes.round_ledges). A wall marked `partition: true` is never a ledge.
 Its band plus CLEARANCE on each side is open, a pass across it costs about WALL_PASS_COST
 whatever the thickness (spread over the cells across the band); running along a wall inside its
 band costs several times the cable and is not worth it. Load-bearing walls, outer walls and thick

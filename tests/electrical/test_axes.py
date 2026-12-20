@@ -267,3 +267,56 @@ def test_chain_of_one_wall_runs_by_its_wall() -> None:
     axes = link("axes")
     assert max(v.x for v in axes.path) <= 2 * STEP + CLEARANCE  # by the left wall
     assert axes.path == link("right").path
+
+
+def test_zone_lanes_go_on_over_the_border() -> None:
+    """Decision 2026-12-20: a lane line of one zone that reaches the border with the next zone (no
+    wall there, x = 3000) goes on square into that zone up to its nearest lane, as from a door:
+    the hall's axes (y 1000, 2200) up to the living room's box line (x 4500), and back."""
+    plan, elec = _two_zones()
+    _, contours = validate_plan(plan)
+    hall, living = _context(plan, contours, elec).axes["r"]
+
+    def rounded(doors: tuple[tuple[Vec, Vec], ...]) -> set[tuple[int, int, int, int]]:
+        return {(round(a.x), round(a.y), round(b.x), round(b.y)) for a, b in doors}
+
+    assert rounded(living.doors) == {(3000, 1000, 4500, 1000), (3000, 2200, 4500, 2200)}
+    assert rounded(hall.doors) == {(3000, 800, 1500, 800), (3000, 2000, 1500, 2000)}
+
+
+def test_lanes_go_round_a_ledge() -> None:
+    """Decision 2026-12-20: a ledge (a wall inside one room no longer than LEDGE_MAX, here 600 at
+    x 2950…3050 from the bottom wall) gets lanes along both faces, STRIP_OFFSET off them, and one
+    round its free end; none past its end at the wall."""
+    from floorplan_engine.electrical.axes import STRIP_OFFSET, round_ledges
+    from floorplan_engine.electrical.route_bands import drillable_walls, ledges
+
+    stub = {"thickness": 100}
+    plan = make_plan(
+        [
+            {"length": 4000},
+            {"length": 6000},
+            {"length": 4000},
+            {"length": 2950},
+            {"length": 600, "turn": 270, **stub},
+            {"length": 100, "turn": 270, **stub},
+            {"length": 600, **stub},
+            {"length": 2950},
+        ]
+    )
+    _, contours = validate_plan(plan)
+    geoms = list(room_geometries(plan, contours))
+    solid = ledges(geoms)
+    assert [tuple(round(v) for v in p.bounds) for p in solid] == [(2950, 0, 3050, 600)]
+    assert drillable_walls(geoms) == []
+    ax = room_axes(geoms[0], [Drop(Vec(0, 2000), Vec(1, 0))])
+    assert ax is not None
+    (out,) = round_ledges(geoms[0], [ax], solid)
+    added = set(out.doors) - set(ax.doors)
+    o = STRIP_OFFSET
+    assert added == {
+        (Vec(2950 - o, 0), Vec(2950 - o, 600 + o)),
+        (Vec(3050 + o, 0), Vec(3050 + o, 600 + o)),
+        (Vec(2950 - o, 600 + o), Vec(3050 + o, 600 + o)),
+    }
+    assert len(out.lanes) == len(ax.lanes) + 3

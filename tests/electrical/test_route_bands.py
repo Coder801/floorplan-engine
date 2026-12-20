@@ -84,3 +84,57 @@ def test_partition_inside_one_room_is_drillable(thickness: int) -> None:
         return
     assert len(bands) == 1
     assert bands[0].bounds == pytest.approx((2950, 0, 3050, 1900))
+
+
+@pytest.mark.parametrize(("length", "drilled"), [(600, False), (1000, False), (1100, True)])
+def test_short_ledge_inside_one_room_is_not_drilled(length: int, drilled: bool) -> None:
+    """Decision 2026-12-20: a wall inside one room no longer than LEDGE_MAX (the end of a bathroom
+    wall sticking 600 into the kitchen-living room, vavilovykh-11) is gone round, not drilled; a
+    longer one is a partition (2026-11-24). Room 6000×4000, a 100-thick wall at x 2950…3050 from
+    the bottom outer wall."""
+    from floorplan_engine.electrical.route_bands import LEDGE_MAX
+    from floorplan_engine.model.geometry import room_geometries
+    from floorplan_engine.validation.plan import validate_plan
+
+    assert (length > LEDGE_MAX) is drilled
+    stub = {"thickness": 100}
+    plan = make_plan(
+        [
+            {"length": 4000},
+            {"length": 6000},
+            {"length": 4000},
+            {"length": 2950},
+            {"length": length, "turn": 270, **stub},
+            {"length": 100, "turn": 270, **stub},
+            {"length": length, **stub},
+            {"length": 2950},
+        ]
+    )
+    _, contours = validate_plan(plan)
+    bands = drillable_walls(list(room_geometries(plan, contours)))
+    assert len(bands) == int(drilled)
+
+
+def test_marked_partition_is_never_a_ledge() -> None:
+    """A short wall marked `partition: true` (a plasterboard box) stays drillable (2026-12-20)."""
+    from floorplan_engine.electrical.route_bands import ledges
+    from floorplan_engine.model.geometry import room_geometries
+    from floorplan_engine.validation.plan import validate_plan
+
+    stub = {"thickness": 100, "partition": True}
+    plan = make_plan(
+        [
+            {"length": 4000},
+            {"length": 6000},
+            {"length": 4000},
+            {"length": 2950},
+            {"length": 600, "turn": 270, **stub},
+            {"length": 100, "turn": 270, **stub},
+            {"length": 600, **stub},
+            {"length": 2950},
+        ]
+    )
+    _, contours = validate_plan(plan)
+    geoms = list(room_geometries(plan, contours))
+    assert ledges(geoms) == []
+    assert len(drillable_walls(geoms)) == 1
