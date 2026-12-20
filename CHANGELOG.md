@@ -1,3 +1,31 @@
+## v0.35.0 (2026-12-20)
+
+### Feat
+
+- **viewer**: choose a line where several lie under the cursor
+- **sheets**: split a room too large for 1:10 into rough-in fragments
+- **sheets**: one rough-in sheet per room with every row bound
+- **viewer**: show where to shoot a fixing in the pinned hint
+- **viewer**: add the rough-in sheet to the electrical menu
+- **electrical**: add the rough-in sheet with boxes and fixings
+- **viewer**: pick a cable from a stack and ask about the selected object
+- **viewer**: light the whole way up to the panel on click
+- **service**: answer checks, quick replies and LLM analysis cache
+- **deploy**: add flow risks check since the last tag
+- **electrical**: route cables round short ledges inside one room
+- **viewer**: add sketch first visit, setup chat and reset in the viewer
+- **service**: add setup reset and close work tasks without prices
+- **electrical,epd**: estimates show quantities while prices are off
+
+### Refactor
+
+- **api**: move the thread view out of viewer_threads.py
+- **sheets**: split stages.py into stage panels and elevation sheets
+- **drawing**: split labels and tables out of the wiring sheet
+- **electrical**: split point power and ratings out of loads
+- **electrical**: split core colours and box result types out of box_joints
+- **electrical**: split wiring_routes and wiring_links
+
 ## v0.34.0 (2026-12-18)
 
 ### Feat
