@@ -64,6 +64,13 @@ describe("views of the electrical tab", () => {
     expect([...ownLayers(d, plan, "sockets", false)!]).toEqual(["A-WALL", "E-SOCKET"]);  // other sheets: no wiring at all
   });
 
+  it("the rough-in sheet has boxes, no cables: the simple mode keeps them", () => {
+    const fixings = { stage: "fixings" } as Page;
+    const layers = new Set(["A-WALL", "W-BOX", "R-ROW", "R-FIX", "R-MARK"]);
+    const d = { own: new Map([[fixings, layers]]), items: [] } as unknown as Drawing;
+    expect(ownLayers(d, fixings, "sockets", false)).toBe(layers);
+  });
+
   it("a light link knows its points: a switch link its switch, a light set its lights", () => {
     expect(linkEnds("switch_link:sw1")).toEqual(["point:sw1"]);
     expect(linkEnds("light_set:a,b")).toEqual(["point:a", "point:b"]);

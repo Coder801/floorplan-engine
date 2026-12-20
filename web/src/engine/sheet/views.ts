@@ -58,7 +58,7 @@ export function ownLayers(d: Drawing, page: Page, view: ElectricalView, cables =
   const own = d.own.get(page);
   if (!own) return null;
   if (page.stage === "electrical") return viewLayers(own, new Set(d.items.map((i) => i.l)), view, cables);
-  if (cables) return own;
+  if (cables || page.stage === "fixings") return own;  // the rough-in sheet has boxes, no cables
   const hides = (l: string) => (page.stage === "wiring" ? l === WIRING_LABELS : WIRING.test(l));
   return new Set([...own].filter((l) => !hides(l)));
 }

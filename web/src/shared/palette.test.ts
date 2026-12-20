@@ -68,6 +68,13 @@ describe("sheetColor", () => {
     expect(sheetColor(socket, "wiring")).toBe("#7a8089");
   });
 
+  it("the rough-in sheet: fixing marks and row labels take the cable ink, the axes keep their grey", () => {
+    dark();
+    expect(sheetColor({ c: "#34465a", l: "R-FIX", k: "s" }, "fixings")).toBe("#b9c0c9");
+    expect(sheetColor({ c: "#34465a", l: "R-MARK", k: "f" }, "fixings")).toBe("#b9c0c9");
+    expect(sheetColor({ c: "#8a9099", l: "R-ROW", k: "s" }, "fixings")).toBe("#8a9099");
+  });
+
   it("a layer without a token keeps the sheet colour, as screenItemColor", () => {
     dark();
     expect(sheetColor({ c: "#000000", l: "A-WALL", k: "s" }, "wiring")).toBe("#d4d4d4");

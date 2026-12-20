@@ -61,7 +61,7 @@ describe("what is selected on a sheet", () => {
   const onStage = (stage: string) =>
     new PageIndex({ stage, objects: { "point:p": { title: "", rows: [] } } } as unknown as Page, other);
 
-  it.each(["electrical", "lighting", "wiring", "floor_heating"])("%s: electrics only, the building is a backdrop", (stage) => {
+  it.each(["electrical", "lighting", "wiring", "floor_heating", "fixings"])("%s: electrics only, the building is a backdrop", (stage) => {
     const index = onStage(stage);
     for (const o of ["wall:a.w1", "opening:d", "room:a", "dimension:a.w1"]) expect(index.interactive(o)).toBe(false);
     expect(index.interactive("point:p")).toBe(true);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sheetTabs, shownView, tabOf, tabViews, viewSheet } from "./tabs";
+import { pageSubject, sheetTabs, shownView, tabOf, tabViews, viewSheet } from "./tabs";
 import type { ManifestPage } from "./types";
 
 const page = (index: number, name: string, stage?: string): ManifestPage =>
@@ -83,5 +83,20 @@ describe("views of the Electrical tab", () => {
     expect(shownView("electrical", "sockets")).toBe("electrical");
     expect(shownView("lighting", "sockets")).toBe("lighting");
     expect(shownView("wiring", "light")).toBe("wiring");
+  });
+});
+
+describe("pageSubject", () => {
+  it("лист разметки по помещениям: у страницы — своё помещение", () => {
+    const names = ["05 Розмітка: коробки і кріплення — Кухня", "06 Розмітка: коробки і кріплення — Кабінет", "07 Розмітка: коробки і кріплення — Спальня"];
+    expect(names.map((_, i) => pageSubject(names, i))).toEqual(["Кухня", "Кабінет", "Спальня"]);
+  });
+
+  it("одна страница или одинаковые имена — без подписи; продолжение — своё слово", () => {
+    expect(pageSubject(["05 Розмітка"], 0)).toBeNull();
+    expect(pageSubject(["05 Розмітка", "06 Розмітка"], 1)).toBeNull();
+    expect(pageSubject(["07 Розгортки", "08 Розгортки (продовження)"], 0)).toBeNull();
+    expect(pageSubject(["07 Розгортки", "08 Розгортки (продовження)"], 1)).toBe("продовження");
+    expect(pageSubject(["05 A", "06 B"], 5)).toBeNull();
   });
 });
