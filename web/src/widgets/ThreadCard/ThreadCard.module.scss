@@ -51,3 +51,32 @@
 .reply { display: grid; gap: var(--space-2); }
 .options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .failure { margin-top: var(--space-1); }
+
+// The chat look (the notes panel), as ClientFeed: plain bubbles with stepped corners, no frames.
+// The caller on the right on the accent fill, other people on the left on a soft fill, the AI check
+// and the system in the middle on a raised fill; a run of one side sits close
+.chat {
+  display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: var(--space-1) 0; list-style: none;
+  max-height: min(60vh, 480px); @include scroll-box;
+}
+.line { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 85%; align-items: flex-start; }
+.line.run { margin-top: calc(var(--space-2) - var(--space-3)); }
+.line.mine { align-self: flex-end; align-items: flex-end; }
+.line.machine { align-self: center; max-width: 100%; width: 100%; align-items: stretch; }
+.name { @include type(small); color: var(--muted); padding: 0 2px; }
+.machine .name { text-align: center; }
+.bubble {
+  @include pixel-corners(2);
+  display: grid; gap: var(--space-1); width: fit-content; max-width: 100%; min-width: 0;
+  padding: var(--space-2) var(--space-3); background: var(--soft); color: var(--text);
+}
+.mine .bubble { background: var(--accent); color: var(--accent-text); }
+.machine .bubble { width: auto; clip-path: none; background: var(--raise); border: 1px dashed var(--line); }  // a frame: no stepped corners
+.bubble.accepted { box-shadow: inset 0 0 0 2px var(--ok); }  // inside: the stepped corners clip an outline
+.stamp { @include type(small); display: flex; flex-wrap: wrap; gap: 0 var(--space-2); color: var(--muted); padding: 0 2px; }
+.machine .stamp { justify-content: center; }
+// «Принять» under a bubble: a small link with a finger-sized target
+.take.take { @include type(small); min-height: 44px; margin-block: -10px; padding: 0 2px; }
+
+.dock { display: grid; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }

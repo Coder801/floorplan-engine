@@ -2,7 +2,8 @@
 // for this person (the studio — its decision), filters — this sheet or all, only open, only mine,
 // show closed (the pins too: store.notesClosed); a row — the pin number in the colour of the
 // author's side, what it is pinned on, the sheet, the state, «ждёт вас», the last words. The open
-// row (store.noteOpen: a pin click opens it too) is the thread card (widgets/ThreadCard) with
+// row (store.noteOpen: a pin click opens it too) is the thread card (widgets/ThreadCard) in the
+// chat look — bubbles and one growing input, as a messenger — with
 // «Показать на чертеже» — to the sheet and the pin (onShow) — and «элемента больше нет» when the
 // latest build no longer has it (anchor.present of the server).
 
@@ -93,7 +94,7 @@ export function Notes({ project: p, list, error, onReload, place, titleOf, onSho
                         </div>
                       )}
                       draft={drafts[draftKey(n.id)] ?? ""} onDraft={(text) => onDraft(draftKey(n.id), text)}
-                      onChanged={onReload} onOpen={(id) => view.set({ noteOpen: id })} />
+                      onChanged={onReload} onOpen={(id) => view.set({ noteOpen: id })} chat />
         </Row>
       ))}
     </>

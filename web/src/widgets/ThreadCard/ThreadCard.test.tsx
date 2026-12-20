@@ -37,7 +37,7 @@ describe("ThreadCard", () => {
     expect(screen.getByRole("cell", { name: "Кухня, у рабочей поверхности, 1100 мм от пола" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "отдельная линия: розетка (холодильник)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Кухня, точка k_sock_5" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Принять — поправит ИИ" })).toHaveLength(1);  // the client's words only
+    expect(screen.getAllByRole("button", { name: "Внести в проект" })).toHaveLength(1);  // the client's words only
     first.unmount();
 
     const base = requestThread({ ...REQUEST, status: "confirmed" });
@@ -45,7 +45,7 @@ describe("ThreadCard", () => {
     const calls = stubApi({ [`GET ${G}`]: agreed, [`POST ${G}/accept`]: { ...agreed, state: "checking" } });
     setup(agreed, STUDIO);
     const card = (await screen.findByText("подтверждена заказчиком")).closest("li")!;
-    await userEvent.click(within(card).getByRole("button", { name: "Принять — поправит ИИ" }));
+    await userEvent.click(within(card).getByRole("button", { name: "Внести в проект" }));
     await waitFor(() => expect(JSON.stringify(calls)).toContain("rm3"));
   });
 
@@ -54,7 +54,7 @@ describe("ThreadCard", () => {
     stubApi({ [`GET ${T}/r1`]: busy });
     setup(busy, STUDIO);
     expect(await screen.findByText(/Ассистент отвечает заказчику/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Принять — поправит ИИ" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Внести в проект" })).toBeNull();
   });
 
   it("the feed: people, the AI check with its reason and changes, the accepted answer", async () => {

@@ -5,6 +5,7 @@ import { view } from "@/shared/store";
 import { stubApi } from "@/shared/testApi";
 import { project } from "@/shared/testData";
 import { Notes } from "./index";
+import { note, noteMessage } from "@/shared/testData";
 import { NOTES, noteList } from "./mock";
 
 const titles: Record<string, string> = { "point:p1": "Розетка · Кухня", "wall:kitchen.w1": "Кухня — стена 1" };
@@ -82,9 +83,31 @@ describe("Notes", () => {
     });
     view.set({ noteOpen: "n1" });
     panel();
-    await user.click(await screen.findByRole("button", { name: "Принять — поправит ИИ" }));
+    await user.click(await screen.findByRole("button", { name: "Внести в проект" }));
     expect(sent.at(-1)).toMatchObject({ method: "POST", path: "/api/projects/p1/threads/n1/accept", body: { message_id: "nm1" } });
     expect(await screen.findByText("ИИ правит модель по заметке…")).toBeInTheDocument();
+  });
+
+  it("an open note reads as a chat: others on the left with a name, mine on the right; Enter sends", async () => {
+    const user = userEvent.setup();
+    const talk = note({ messages: [
+      noteMessage({ id: "a", author_label: "Иван", role: "client", text: "Сдвиньте розетку на 200 вправо", mine: false }),
+      noteMessage({ id: "b", author_label: "Олег", role: "designer", text: "А высоту оставить?", mine: true }),
+    ] });
+    const sent = stubApi({
+      "GET /api/projects/p1/threads/n1": { ...talk, previous: [] },
+      "POST /api/projects/p1/threads/n1/messages": talk,
+    });
+    view.set({ noteOpen: "n1" });
+    const { onDraft } = panel({ list: noteList([talk]), drafts: { "note:n1": "Да, 300" } });
+    const feed = await screen.findByRole("list", { name: "Обсуждение" });
+    const [theirs, mine] = within(feed).getAllByRole("listitem");
+    expect(theirs).toHaveTextContent("Иван · заказчик");
+    expect(mine).not.toHaveTextContent("Олег");
+    expect(mine.className).toMatch(/mine/);
+    await user.type(screen.getByRole("textbox", { name: "Сообщение" }), "{Enter}");
+    expect(sent.at(-1)).toMatchObject({ method: "POST", path: "/api/projects/p1/threads/n1/messages", body: { text: "Да, 300" } });
+    expect(onDraft).toHaveBeenLastCalledWith("note:n1", "");
   });
 
   it("loading, a failed read with retry, no notes yet", async () => {

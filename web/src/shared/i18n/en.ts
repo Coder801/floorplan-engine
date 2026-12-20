@@ -139,9 +139,9 @@ export const en: Messages = {
     applied: "The edit is already in the model — the drawing shows it after the redraw.",
     appliedAuthor: "The note was accepted — it shows on the drawing after the redraw.",
     checking: "The AI is editing the model by the note…", resolved: "The edit is on the drawing.", closed: "The studio closed the note.",
-    accept: "Accept — the AI edits", accepted: "accepted",
+    accept: "Add to the project", accepted: "accepted",
     replyHint: "The studio accepts the note, and the AI edits the drawing.",
-    replyHintStudio: "Accept the note or the author's reply — the AI edits the model; the drawing is redrawn with “Redraw the drawing”.",
+    replyHintStudio: "“Add to the project” under the note or the author's reply — the AI edits the model; the drawing is redrawn with “Redraw the drawing”.",
     readOnly: "View only: notes are left by the studio, the client and the installer.",
   },
   // The client's dialog with the assistant (widgets/ClientFeed, shared/feed.ts): feed.say — the

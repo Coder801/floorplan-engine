@@ -142,7 +142,7 @@ describe("Threads", () => {
     const row = await screen.findByRole("button", { name: /Сообщение от Иван/ });
     expect(screen.getByRole("tab", { name: /Заказчику/ })).toHaveAttribute("aria-selected", "true");
     await user.click(row);
-    expect(await screen.findByRole("button", { name: "Принять — поправит ИИ" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Внести в проект" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Закрыть тред" })).toBeInTheDocument();
   });
 

@@ -50,12 +50,11 @@ import { Button } from "@/ui/Button";
 import { IconButton } from "@/ui/IconButton";
 import { Tag } from "@/ui/Tag";
 import { Text } from "@/ui/Text";
-import { TextArea } from "@/ui/TextArea";
 import { TextField } from "@/ui/TextField";
+import { Grow, SendButton } from "@/widgets/ChatInput";
 import css from "./ClientFeed.module.scss";
 import { useFeedList } from "./useFeedList";
 
-const MAX = 2000;  // characters of a message
 // The assistant "types" before its next line, ms: none with reduced motion and in tests
 const TYPING_MS = REDUCED_MOTION || import.meta.env.MODE === "test" ? 0 : 600;
 
@@ -361,12 +360,7 @@ export function ClientFeed({
                 <Grow label={t(correcting ? "feed.fixMessage" : current && writable ? "feed.message" : "feed.generalMessage", { context })} value={draft} disabled={waiting}
                       onChange={(v) => onDraft(draftKey, v)} onEnter={send} />
               )}
-              <IconButton type="submit" variant="framed" size="lg" label={t("feed.send")} className={css.send}
-                          disabled={busy || waiting || !draft.trim()}>
-                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-                  <path d="M9 15V3M4 8l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
-                </svg>
-              </IconButton>
+              <SendButton label={t("feed.send")} disabled={busy || waiting || !draft.trim()} />
             </form>
           )}
         </div>
@@ -374,22 +368,6 @@ export function ClientFeed({
       {/* The very bottom (under the dock): scrolled to, the newest line stands right above the dock */}
       <div ref={end} />
     </div>
-  );
-}
-
-// The input: one line that grows with the text (up to a few lines); Enter sends, Shift+Enter — a new line
-function Grow({ label, value, disabled, onChange, onEnter }: { label: string; value: string; disabled: boolean; onChange: (v: string) => void; onEnter: () => void }) {
-  const ref = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-  return (
-    <TextArea ref={ref} className={css.grow} rows={1} maxLength={MAX} aria-label={label} placeholder={label} value={value} disabled={disabled}
-              onChange={(ev) => onChange(ev.target.value)}
-              onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); onEnter(); } }} />
   );
 }
 
