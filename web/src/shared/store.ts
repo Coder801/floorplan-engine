@@ -36,6 +36,10 @@ export interface WallLayers { electrical: boolean; water: boolean }
 // (engine/sheet/views.ts)
 export type ElectricalView = "sockets" | "low" | "light";
 
+// Cables lying one on another where the sheet was clicked: the list to pick one of them
+// (widgets/WirePick), at the click
+export interface WirePick { keys: string[]; x: number; y: number }
+
 export interface ViewState {
   hover: string | null;             // object under the cursor (sheet or 3D)
   lit: Set<string> | null;          // objects of the table row under the cursor
@@ -43,6 +47,7 @@ export interface ViewState {
   neighbors: Set<string> | null;    // the rest of the same QF group
   tip: Tip | null;                  // hint at the cursor
   pinned: string | null;            // pinned hint (on click), at the object
+  wirePick: WirePick | null;        // a click on several cables: which one to pick
   hidden: Set<string>;              // the sheet's own layers switched off, shared by all sheets
   extra: Set<string>;               // layers switched on from other sheets of the drawing (sheet/drawing.ts)
   show3d: boolean;                  // the wiring sheet in 3D
@@ -69,7 +74,7 @@ export interface ViewState {
 type Listener = () => void;
 
 let state: ViewState = {
-  hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null,
+  hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null, wirePick: null,
   hidden: new Set(), extra: new Set(), show3d: false, wallMode: "cut",
   filter3d: { groups: null, room: null }, themeTick: 0, goto: null, electricalView: "sockets", cables: true,
   wallLayers: { electrical: true, water: true },
@@ -98,14 +103,14 @@ export function useView<T>(pick: (s: ViewState) => T): T {
 // The note draft stays: its panel is closed only by «Отмена», «Закрыть» or Esc (NoteComposer)
 export function resetSelection(keep3d = false) {
   view.set({
-    hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null,
+    hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null, wirePick: null,
     ...(keep3d ? {} : { show3d: false, filter3d: { groups: null, room: null } }),
   });
 }
 
 // The notes mode on or off (widgets/NoteMode): a pinned hint and the selection go, they do not belong to it
 export function setNoteMode(on: boolean) {
-  view.set({ noteMode: on, noteDraft: null, pinned: null, selected: null, neighbors: null, tip: null, hover: null });
+  view.set({ noteMode: on, noteDraft: null, pinned: null, wirePick: null, selected: null, neighbors: null, tip: null, hover: null });
 }
 
 // A click on the drawing picks the anchor of a new note: the notes mode is on and no draft is

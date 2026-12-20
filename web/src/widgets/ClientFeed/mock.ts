@@ -134,8 +134,8 @@ export function clientThreadsApi(start = CLIENT_THREADS, opts?: { delay?: number
       answered.add(id);
       return turned(t);
     },
-    async general(key, text) {
-      const t = await api.general(key, text);
+    async general(key, text, about) {
+      const t = await api.general(key, text, about);
       answered.add(t.id);
       return turned(t);
     },

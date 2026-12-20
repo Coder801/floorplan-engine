@@ -26,6 +26,11 @@
 // Верно?» with «Да» (POST …/request/confirm) and «Исправить» under the bubble. «Исправить» turns the
 // input to the studio's message even while a question is being asked; that message makes the
 // assistant propose anew. Without the assistant on the server the chat is as before.
+// The object selected on the drawing (store.pinned: point:…, wire:…, lane:…, box:…, wall:…) goes
+// with a message to the assistant as about: a plain question about it («какая высота?») is answered
+// by code (docs/assistant-answers.md, «Ответ без ИИ»). A chip above the input says which object
+// («Вопрос о: Розетка у холодильника»), × drops it until another object is selected. Only while
+// the assistant answers and the input writes the general message; never in a question or note thread.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,12 +42,13 @@ import {
 } from "@/shared/feed";
 import type { Note } from "@/shared/notes";
 import { parseNumber, type QuestionsMemory } from "@/shared/questions";
-import { view } from "@/shared/store";
+import { useView, view } from "@/shared/store";
 import { rightsOf } from "@/shared/threadList";
 import { threadsApi, type Thread, type ThreadMessage, type ThreadsApi } from "@/shared/threads";
 import type { Project } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { IconButton } from "@/ui/IconButton";
+import { Tag } from "@/ui/Tag";
 import { Text } from "@/ui/Text";
 import { TextArea } from "@/ui/TextArea";
 import { TextField } from "@/ui/TextField";
@@ -130,12 +136,16 @@ export function ClientFeed({
   // assistant's request, «Написать своё» is the client's own message
   const [aside, setAside] = useState<"fix" | "own" | null>(null);
   const answers = p.can?.answer === true;
+  const pinned = useView((s) => s.pinned);
+  const [dropped, setDropped] = useState<string | null>(null);  // the selection × took off the message
 
   const items = list ? feedItems(list.threads, notes) : [];
   const d = dialog(items, answers ? session : {}, full);
   const currentId = d.current?.thread.id ?? null;
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // Another object selected: the dropped one may go with a message again when selected anew
+  useEffect(() => { setDropped((d) => (d === pinned ? d : null)); }, [pinned]);
   // The newest line in view
   const count = d.lines.length;
   useEffect(() => { if (!older) end.current?.scrollIntoView?.({ block: "end" }); }, [count, typing, currentId, older, d.thinking]);
@@ -158,6 +168,10 @@ export function ClientFeed({
     );
   }
   if (!list) return <Text tone="muted">{t("threads.loading")}</Text>;
+
+  const canWrite = p.can?.note === true;
+  // The selected object of the drawing for the assistant (about): a key with its kind, not dropped
+  const about = list.assistant?.on === true && canWrite && pinned?.includes(":") && pinned !== dropped ? pinned : null;
 
   function show(link: FeedLink) {
     if (link.kind === "note") onShowNote?.(link.note);
@@ -204,7 +218,8 @@ export function ClientFeed({
     if (text.trim()) void write(() => api.send(p.id, x.thread.id, text.trim()), clear, x);
   };
   const general = (text: string) => {
-    if (text.trim()) void write(() => api.general(p.id, text.trim()), GENERAL, null);
+    // about only when an object is selected: the body has no key without it
+    if (text.trim()) void write(() => (about ? api.general(p.id, text.trim(), about) : api.general(p.id, text.trim())), GENERAL, null);
   };
   const confirm = (thread: string, message: string) => {
     setAside(null);
@@ -220,7 +235,6 @@ export function ClientFeed({
     }
   };
 
-  const canWrite = p.can?.note === true;
   const cut = typing ? d.lines.findIndex((l) => l.id === typing) : -1;
   const shown = (cut >= 0 ? d.lines.slice(0, cut + 1) : d.lines).slice(older ? 0 : d.from)
     .filter((l) => answers || (l.id !== "greet" && l.id !== "later"))
@@ -248,6 +262,9 @@ export function ClientFeed({
     } else general(draft);
   };
   const input = (current && writable) || (!current && canWrite);
+  // The chip of the selected object: only above the input of the general message
+  const aboutShown = about !== null && !current && canWrite;
+  const aboutName = about && titleOf ? titleOf(about) : about;
   const itemOf = (id?: string) => items.find((x) => x.thread.id === id);
 
   // Pill chips above the input: what the client may answer with one tap
@@ -323,6 +340,14 @@ export function ClientFeed({
             </div>
           )}
           {failure && <Text size="small" tone="critical" role="alert">{failure}</Text>}
+          {aboutShown && (
+            <div className={css.about}>
+              <Tag tone="default" className={css.aboutTag} title={about}>
+                {aboutName && aboutName !== about ? t("feed.about", { name: aboutName }) : t("feed.aboutSelected")}
+              </Tag>
+              <IconButton variant="close" size="sm" label={t("feed.aboutClear")} onClick={() => setDropped(about)} />
+            </div>
+          )}
           {input && (
             <form className={css.input} onSubmit={(ev) => { ev.preventDefault(); send(); }}>
               {q?.kind === "value" && writable ? (

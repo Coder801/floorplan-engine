@@ -55,6 +55,7 @@ export class PageIndex {
   readonly areas: Record<string, XY[][]>;
   readonly floors: Record<string, XY[][]>;
   readonly groupOf = new Map<string, Set<string>>();
+  readonly groupName = new Map<string, string>();  // object → its QF group
   private readonly electric: boolean;
   private readonly elevations: boolean;
 
@@ -66,9 +67,9 @@ export class PageIndex {
     this.chains = page.chains || lines;
     this.areas = page.areas || {};
     this.floors = page.floors || {};
-    for (const keys of Object.values(page.groups || {})) {
+    for (const [group, keys] of Object.entries(page.groups || {})) {
       const all = new Set(keys);
-      for (const k of keys) this.groupOf.set(k, all);
+      for (const k of keys) { this.groupOf.set(k, all); this.groupName.set(k, group); }
     }
   }
 

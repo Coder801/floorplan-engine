@@ -180,6 +180,8 @@ export const ru = {
     value: "Ваш ответ, {{unit}}", options: "Варианты ответа", show: "Показать на чертеже",
     earlier: "Показать раньше: {{n}}", showEarlier: "Показать раньше",
     message: "Ваш ответ", generalMessage: "Сообщение студии", send: "Отправить",
+    // The object selected on the drawing goes with the message to the assistant (meta.about)
+    about: "Вопрос о: {{name}}", aboutSelected: "Вопрос о выбранном на чертеже", aboutClear: "Не привязывать вопрос к объекту",
     confirm: "Да", fix: "Исправить", cancelFix: "Не исправлять", fixMessage: "Что исправить?", confirmSay: "Да, верно.", confirmGroup: "Верно ли понял ассистент",
   },
   drawer: {
@@ -679,6 +681,7 @@ export const ru = {
     back: "К стене", count: "Стен: {{n}}",
     open: "Открыть: {{title}}",
   },
+  wirePick: { title: "Кабели в этом месте" },
   tip: { close: "Закрыть подсказку", openWall: "Развёртка стены", mm: "{{v}} мм", blockAria: "Блок: постов {{n}}, {{x}} мм от начала стены, {{y}} мм от пола",
     box: { aria: "Схема коробки {{label}}: кабелей из неё — {{n}}", noFeed: "откуда питание — не указано", m: "{{v}} м", open: "Открыть: {{name}}" },
     splice: { aria: "Схема подрозетника: соединений — {{n}}", open: "Показать линию: {{name}}", joints: "Соединения", in: "ввод",

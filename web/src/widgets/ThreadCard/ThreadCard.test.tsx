@@ -163,13 +163,21 @@ describe("ThreadCard", () => {
     expect(onOpen).toHaveBeenCalledWith("t4");
   });
 
-  it("a studio question answered by a form: its messages are not accepted", async () => {
-    const form = thread({ question: ask({ kind: "value", audience: "studio" }) });
+  it("a studio groups question is answered only by the form: its messages are not accepted", async () => {
+    const form = thread({ question: ask({ kind: "groups", audience: "studio" }) });
     stubApi({ [`GET ${T}/t1`]: form });
     setup(form, STUDIO);
     expect(await screen.findByRole("textbox", { name: "Сообщение" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Принять как ответ" })).toBeNull();
     expect(screen.getByRole("button", { name: "Закрыть тред" })).toBeInTheDocument();
+  });
+
+  it("a studio value question: the form stays, a message «1800 мм» may be accepted too (read by code)", async () => {
+    const value = thread({ question: ask({ kind: "value", audience: "studio" }) });
+    stubApi({ [`GET ${T}/t1`]: value });
+    setup(value, STUDIO);
+    expect(await screen.findByRole("textbox", { name: "Сообщение" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Принять как ответ" }).length).toBeGreaterThan(0);
   });
 
   it("a client choice: options fill the reply, the studio accepts the message", async () => {

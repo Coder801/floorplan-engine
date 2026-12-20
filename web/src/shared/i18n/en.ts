@@ -180,6 +180,7 @@ export const en: Messages = {
     value: "Your answer, {{unit}}", options: "Answer options", show: "Show on the drawing",
     earlier: "Show earlier: {{n}}", showEarlier: "Show earlier",
     message: "Your answer", generalMessage: "Message to the studio", send: "Send",
+    about: "About: {{name}}", aboutSelected: "About the object selected on the drawing", aboutClear: "Don’t tie the question to the object",
     confirm: "Yes", fix: "Correct it", cancelFix: "Leave as it is", fixMessage: "What should be corrected?", confirmSay: "Yes, that's right.", confirmGroup: "Did the assistant get it right",
   },
   drawer: {
@@ -677,6 +678,7 @@ export const en: Messages = {
     back: "Back to the wall", count: "Walls: {{n}}",
     open: "Open: {{title}}",
   },
+  wirePick: { title: "Cables at this spot" },
   tip: { close: "Close tooltip", openWall: "Wall elevation", mm: "{{v}} mm", blockAria: "Block: {{n}} posts, {{x}} mm from the wall start, {{y}} mm from the floor",
     box: { aria: "Box {{label}} scheme: {{n}} cables out", noFeed: "feed not given", m: "{{v}} m", open: "Open: {{name}}" },
     splice: { aria: "Flush box scheme: {{n}} joints", open: "Show the line: {{name}}", joints: "Joints", in: "feed",

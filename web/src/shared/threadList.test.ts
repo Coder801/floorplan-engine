@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  acceptable, acceptedIn, answeredByForm, audienceOf, firstTab, lastWords, rightsOf, tabCounts, threadOrder,
+  acceptable, acceptedIn, answeredByForm, audienceOf, byAssistant, firstTab, formOnly, lastWords, rightsOf, tabCounts, threadOrder,
 } from "./threadList";
 import type { Thread, ThreadMessage } from "./threads";
 
@@ -66,9 +66,12 @@ describe("права в треде", () => {
     expect(rightsOf({ ...n, state: "applied" }, { ...STUDIO, note: true })).toEqual({ write: false, accept: false, close: false });
   });
 
-  it("принять нельзя только у вопроса студии с формой; у заказчика и монтажника — любой вид", () => {
+  it("принять нельзя только у вопроса студии с группами; число и выбор студии — можно, у заказчика и монтажника — любой вид", () => {
     const q = thread().question!;
-    expect(rightsOf(thread({ question: { ...q, kind: "value", audience: "studio" } }), STUDIO)).toEqual({ write: true, accept: false, close: true });
+    expect(rightsOf(thread({ question: { ...q, kind: "groups", audience: "studio" } }), STUDIO)).toEqual({ write: true, accept: false, close: true });
+    expect(rightsOf(thread({ question: { ...q, kind: "value", audience: "studio" } }), STUDIO)).toEqual({ write: true, accept: true, close: true });
+    expect(rightsOf(thread({ question: { ...q, kind: "choice", audience: "studio" } }), STUDIO).accept).toBe(true);
+    expect(rightsOf(thread({ question: { ...q, kind: "groups", audience: "client" } }), STUDIO).accept).toBe(true);
     expect(rightsOf(thread({ question: { ...q, kind: "choice", audience: "client" } }), STUDIO).accept).toBe(true);
     expect(rightsOf(thread({ question: { ...q, kind: "value", audience: "installer" } }), STUDIO).accept).toBe(true);
     expect(rightsOf(thread({ question: { ...q, kind: "text", audience: "studio" } }), STUDIO).accept).toBe(true);
@@ -88,6 +91,23 @@ describe("права в треде", () => {
     expect(answeredByForm("value", "installer")).toBe(false);
     expect(answeredByForm("text", "studio")).toBe(false);
     expect(answeredByForm(undefined, "studio")).toBe(false);
+  });
+
+  it("ответ ассистента — заявка, «передал студии» и ответ кодом о выбранном объекте; проверка ИИ — нет", () => {
+    const ai = (meta: ThreadMessage["meta"]) => message({ author: "analyzer", meta });
+    expect(byAssistant(ai({ assistant: "answered", by: "code", about: "point:k_s1" }))).toBe(true);
+    expect(byAssistant(ai({ assistant: "forwarded" }))).toBe(true);
+    expect(byAssistant(ai({ verdict: "satisfied", by: "code" }))).toBe(false);
+    expect(byAssistant(message({ meta: { assistant: "answered" } }))).toBe(false);
+  });
+
+  it("только формой — группы щита у вопроса студии", () => {
+    expect(formOnly("groups", "studio")).toBe(true);
+    expect(formOnly("groups", undefined)).toBe(true);
+    expect(formOnly("groups", "client")).toBe(false);
+    expect(formOnly("value", "studio")).toBe(false);
+    expect(formOnly("choice", "studio")).toBe(false);
+    expect(formOnly(undefined, "studio")).toBe(false);
   });
 
   it("свёрнутая строка — последнее сообщение с текстом; цитата — принятое в прошлом треде", () => {

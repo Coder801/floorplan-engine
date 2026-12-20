@@ -134,13 +134,13 @@ export function fakeThreadsApi(start: ThreadDetail[] = THREADS, { delay = 300, c
       return out(d);
     },
     // A general thread: the caller's live one gets the message, else a new one
-    async general(_key, text) {
+    async general(_key, text, about) {
       await wait(delay);
       const live = [...all.values()].find((d) => d.kind === "general" && d.mine && d.state !== "closed" && d.state !== "resolved" && d.state !== "applied");
       if (live?.state === "checking") throw new Error("409: ваше сообщение студии на проверке: дождитесь её");
       const d = live ?? thread({ id: `g${n++}`, kind: "general", question: null, audience: "client", anchor: null, mine: true,
                                 created_at: new Date().toISOString(), messages: [], messages_count: 0 });
-      d.messages.push(message({ id: `m${n++}`, author_label: "Иван", role: "client", text, created_at: new Date().toISOString(), mine: true }));
+      d.messages.push(message({ id: `m${n++}`, author_label: "Иван", role: "client", text, created_at: new Date().toISOString(), mine: true, meta: about ? { about } : {} }));
       Object.assign(d, { state: "open", waiting_for: "studio", waiting_for_you: false });
       all.set(d.id, d);
       return out(d);

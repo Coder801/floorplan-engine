@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +35,7 @@ const HEIGHT = /на какой высоте от пола розетка/;
 const SINK = /Тумба под умывальник/;
 
 describe("ClientFeed", () => {
-  afterEach(() => view.set({ hover: null }));
+  afterEach(() => view.set({ hover: null, pinned: null }));
 
   it("opens with the recent lines and a greeting; older ones behind «Показать раньше»; the questions to come are not shown", async () => {
     const user = userEvent.setup();
@@ -184,6 +184,52 @@ describe("ClientFeed", () => {
     await user.type(screen.getByRole("textbox", { name: "Сообщение студии" }), "И ещё одно");
     await user.click(screen.getByRole("button", { name: "Отправить" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("ваше сообщение студии на проверке: дождитесь её");
+  });
+
+  it("the object selected on the drawing goes with a message to the assistant; × drops it; none while a question is asked", async () => {
+    const base = clientThreadsApi([...CLIENT_THREADS.filter((d) => !d.waiting_for_you), ...CLIENT_GENERAL], { delay: 0 });
+    const api: ThreadsApi = { ...base, list: async (key, kind) => ({ ...(await base.list(key, kind)), assistant: { on: true } }) };
+    const general = vi.spyOn(api, "general");
+    const user = userEvent.setup();
+    view.set({ pinned: "point:bed_s1" });
+    setup({ api, titleOf: (key) => (key === "point:bed_s1" ? "Розетка у кровати" : key) });
+    expect(await screen.findByText("Вопрос о: Розетка у кровати")).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Сообщение студии" }), "Какая высота?");
+    await user.click(screen.getByRole("button", { name: "Отправить" }));
+    expect(general).toHaveBeenLastCalledWith("p1", "Какая высота?", "point:bed_s1");
+    // No card title: the chip names no key
+    act(() => view.set({ pinned: "lane:w3@kitchen" }));
+    expect(await screen.findByText("Вопрос о выбранном на чертеже")).toBeInTheDocument();
+    // × drops the object: the message goes without it, until another one is selected
+    await user.click(screen.getByRole("button", { name: "Не привязывать вопрос к объекту" }));
+    expect(screen.queryByText("Вопрос о выбранном на чертеже")).toBeNull();
+    await user.type(screen.getByRole("textbox", { name: "Сообщение студии" }), "Почему так?");
+    await user.click(screen.getByRole("button", { name: "Отправить" }));
+    await waitFor(() => expect(general).toHaveBeenLastCalledWith("p1", "Почему так?"));
+    act(() => view.set({ pinned: "point:bed_s1" }));
+    expect(await screen.findByText("Вопрос о: Розетка у кровати")).toBeInTheDocument();
+    // Nothing selected — no chip
+    act(() => view.set({ pinned: null }));
+    expect(screen.queryByText(/^Вопрос о/)).toBeNull();
+  });
+
+  it("no assistant, or a question being asked: the selection does not go with the message", async () => {
+    view.set({ pinned: "point:bed_s1" });
+    const on = setup({ api: clientThreadsApi([...CLIENT_THREADS.filter((d) => !d.waiting_for_you), ...CLIENT_GENERAL], { delay: 0 }) });
+    expect(await screen.findByRole("textbox", { name: "Сообщение студии" })).toBeInTheDocument();
+    expect(screen.queryByText(/^Вопрос о/)).toBeNull();
+    on.unmount();
+    const base = clientThreadsApi(CLIENT_THREADS, { delay: 0 });
+    const api: ThreadsApi = { ...base, list: async (key, kind) => ({ ...(await base.list(key, kind)), assistant: { on: true } }) };
+    const send = vi.spyOn(api, "send");
+    const user = userEvent.setup();
+    setup({ api });
+    await user.click(await screen.findByRole("button", { name: "Начать" }));
+    expect(screen.getByText(HEIGHT)).toBeInTheDocument();
+    expect(screen.queryByText(/^Вопрос о/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Оставить 2200 мм" }));
+    expect(send).toHaveBeenCalledWith("p1", expect.any(String), "2200 мм");
+    expect(send.mock.calls[0]).toHaveLength(3);
   });
 
   it("the assistant understood a message: «Да» confirms the request", async () => {

@@ -48,15 +48,21 @@ export function firstTab(counts: TabCount[]): Audience {
 }
 
 // A question answered by a form (decision 5 of the plan): a value, a choice, groups of the panel
-// (code questions panel_…, heating_… are such) asked of the studio. Its thread is for discussion:
-// the server does not accept a message of it as the answer (409). A question to the client or the
+// (code questions panel_…, heating_… are such) asked of the studio. A question to the client or the
 // installer only clarifies, of any kind: answered by a message, accepted by the studio
 export const answeredByForm = (kind: Question["answer"] | undefined, audience: Question["audience"] | undefined): boolean =>
   kind !== undefined && kind !== "text" && (audience ?? "studio") === "studio";
 
+// A question answered only by the form: groups of the panel asked of the studio. The server does not
+// accept a message of it as the answer (409); a message under a studio value or choice question
+// may be accepted — a plain «1800 мм» or an option is read by code, the rest by the AI
+// (docs/question-threads.md, «Ответ без ИИ»)
+export const formOnly = (kind: Question["answer"] | undefined, audience: Question["audience"] | undefined): boolean =>
+  kind === "groups" && (audience ?? "studio") === "studio";
+
 // What a person may do in a thread (docs/service-api.md; decision 2026-11-28: a thread that is not
 // open only reads): write — with the right answer or review; accept a message as the answer — the
-// studio (review), not in a studio form question; close — the studio. All only in an open thread
+// studio (review), not in a studio groups question (formOnly); close — the studio. All only in an open thread
 export interface ThreadRights { write: boolean; accept: boolean; close: boolean }
 // A note and a general thread are written with the right note (docs/notes-mode.md), a question — with answer
 export function rightsOf(t: Pick<Thread, "state" | "question" | "kind">, can: { answer?: boolean; review?: boolean; note?: boolean } | undefined): ThreadRights {
@@ -65,7 +71,7 @@ export function rightsOf(t: Pick<Thread, "state" | "question" | "kind">, can: { 
   const writes = t.kind === "note" || t.kind === "general" ? can?.note === true : can?.answer === true;
   return {
     write: open && (review || writes),
-    accept: open && review && !answeredByForm(t.question?.kind, t.question?.audience),
+    accept: open && review && !formOnly(t.question?.kind, t.question?.audience),
     close: open && review,
   };
 }
@@ -76,8 +82,10 @@ export const acceptable = (m: ThreadMessage) => m.author === "user" && m.text.tr
 export const isThinking = (t: Pick<Thread, "assistant">) => t.assistant?.thinking === true;
 // Something happens to the thread without a person: the page asks for it again every POLL_MS
 export const isMoving = (t: Pick<Thread, "state" | "assistant">) => t.state === "checking" || isThinking(t);
-// A message of the chat assistant, not of the AI check of an accepted answer
-export const byAssistant = (m: ThreadMessage) => m.author === "analyzer" && (!!m.meta.request || m.meta.assistant === "forwarded");
+// A message of the chat assistant, not of the AI check of an accepted answer: a request, «передал
+// студии», or a plain question about the selected object answered by code (answered, by: code)
+export const byAssistant = (m: ThreadMessage) =>
+  m.author === "analyzer" && (!!m.meta.request || m.meta.assistant === "forwarded" || m.meta.assistant === "answered");
 // The thread's latest request — the only one the client may confirm
 export const latestRequest = (messages: ThreadMessage[]): ThreadMessage | null =>
   [...messages].reverse().find((m) => m.author === "analyzer" && m.meta.request) ?? null;

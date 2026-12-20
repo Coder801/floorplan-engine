@@ -257,6 +257,7 @@ export class SheetView extends SheetCanvas {
     // (an open note draft takes Esc itself: NoteComposer)
     this.on("keydown", (ev) => {
       if (ev.key !== "Escape" || view.get().noteDraft) return;
+      if (view.get().wirePick) { view.set({ wirePick: null }); return; }
       this.clearSelection();
     });
     this.on("pointercancel", (ev) => { this.pinch.up(ev); this.stop(); });
@@ -278,7 +279,14 @@ export class SheetView extends SheetCanvas {
     const { x, y, mx, my } = this.toSheet(ev);
     const pin = pinAt(this.pins, mx, my, this.scale);
     if (pin) { view.set({ noteOpen: pin }); return; }
-    if (!notePicking()) { this.select(this.memberNear(ev, this.objectAt(ev))); return; }
+    if (!notePicking()) {
+      const o = this.memberNear(ev, this.objectAt(ev));
+      const stack = this.stackAt(ev, o);
+      if (stack) { this.offerWires(stack, ev); return; }
+      if (view.get().wirePick) view.set({ wirePick: null });
+      this.select(o);
+      return;
+    }
     const key = this.memberNear(ev, this.noteTarget(ev));
     const model = this.drawing.base.model;
     if (!key || !model || !this.page.stage) { view.set({ noteDraft: null }); return; }
@@ -322,12 +330,30 @@ export class SheetView extends SheetCanvas {
 
   // Object under the cursor: candidates by bounding box, then an exact path check; the smaller one wins
   private objectAt(ev: MouseEvent): string | null {
+    const { mx, my } = this.toSheet(ev);
+    const best = { o: null as string | null, area: Infinity };  // the smaller one wins
+    this.hits(ev, (o, area) => {
+      if (area < best.area) { best.o = o; best.area = area; }
+      return best.area;
+    });
+    if (best.o) return best.o;
+    const area = this.shown("A-WALL") ? this.index.areaAt(mx, my) : null;
+    if (this.index.interactive(area)) return area;
+    // Nothing drawn under the cursor: the floor of the room or zone (plan sheet)
+    const floor = this.index.floorAt(mx, my);
+    return this.index.interactive(floor) ? floor : null;
+  }
+
+  // Selectable objects under the cursor: candidates by bounding box, then an exact path check.
+  // found gets each hit with the area of its box and returns the area a candidate must be smaller
+  // than to be checked at all (Infinity: every one)
+  private hits(ev: MouseEvent, found: (o: string, area: number) => number) {
     const { x, y, mx, my } = this.toSheet(ev);
     const tol = 4 / this.scale;
     const { ctx } = this;
     const k = this.dpr * this.scale;
     ctx.setTransform(k, 0, 0, k, this.dpr * this.ox, this.dpr * this.oy);
-    let best: { o: string; area: number } | null = null;
+    let below = Infinity;
     const off = this.filtered();
     for (const it of this.items) {
       if (it.o && off.has(it.o)) continue;
@@ -335,7 +361,7 @@ export class SheetView extends SheetCanvas {
       const [dx, dy] = this.offsetOf(it.o);  // a symbol of an open place: where it stands now
       if (!this.shown(it.l) || !this.inView(it) || !this.index.interactive(it.o) || !inBox(it.box, mx - dx, my - dy, tol)) continue;
       const area = (it.box[2] - it.box[0] + tol) * (it.box[3] - it.box[1] + tol);
-      if (best && area >= best.area) continue;
+      if (area >= below) continue;
       ctx.lineWidth = 2 * tol;
       const px = x * this.dpr - dx * k, py = y * this.dpr - dy * k;
       // A point symbol is hit anywhere in its box: the circle of a switch is hollow, and its middle
@@ -343,14 +369,30 @@ export class SheetView extends SheetCanvas {
       const hit = area < 25 || isSymbol(it) || (it.k === "f"
         ? ctx.isPointInPath(it.path, px, py) || ctx.isPointInStroke(it.path, px, py)
         : ctx.isPointInStroke(it.path, px, py));
-      if (hit) best = { o: it.o!, area };
+      if (hit) below = found(it.o!, area);
     }
-    if (best) return best.o;
-    const area = this.shown("A-WALL") ? this.index.areaAt(mx, my) : null;
-    if (this.index.interactive(area)) return area;
-    // Nothing drawn under the cursor: the floor of the room or zone (plan sheet)
-    const floor = this.index.floorAt(mx, my);
-    return this.index.interactive(floor) ? floor : null;
+  }
+
+  // Cables under the cursor, each once, in drawing order: several of them lie one on another
+  // along a shared stretch (stacks on one pad), and the pointer alone cannot tell which is meant
+  private wiresAt(ev: MouseEvent): string[] {
+    const keys = new Set<string>();
+    this.hits(ev, (o) => { if (o.startsWith("wire:")) keys.add(o); return Infinity; });
+    return [...keys];
+  }
+
+  // A click on several cables: the list to pick one (widgets/WirePick), where the click was. Not
+  // on hover: on the way to the list the pointer passes other cables and the list would jump
+  private offerWires(keys: string[], ev: MouseEvent) {
+    const { x, y } = this.toSheet(ev);
+    view.set({ wirePick: { keys, x, y }, tip: null, hover: null });
+  }
+
+  // Several cables under the cursor and nothing smaller (a point, a box) over them
+  private stackAt(ev: MouseEvent, o: string | null): string[] | null {
+    if (o && !o.startsWith("wire:")) return null;
+    const keys = this.wiresAt(ev);
+    return keys.length > 1 ? keys : null;
   }
 
   private pick(ev: MouseEvent) {
@@ -375,7 +417,8 @@ export class SheetView extends SheetCanvas {
     const o = this.memberNear(ev, this.objectAt(ev));
     this.hold(o, ev);
     this.setHover(o);
-    if (!o || view.get().pinned) return;  // a pinned hint stays in place
+    // A pinned hint stays in place; the open list of cables takes the place of the hint
+    if (!o || view.get().pinned || view.get().wirePick) return;
     const { x, y } = this.toSheet(ev);
     view.set({ tip: { key: o, x, y } });
   }

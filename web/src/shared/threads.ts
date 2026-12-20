@@ -20,9 +20,13 @@ export interface MessageMeta {
   quote?: string;
   previous_thread_id?: string;
   // The chat assistant (docs/ai-agents.md, agent 1): of the client's message — pending (not answered
-  // yet), done, confirm (their «Да»); of the assistant's — forwarded (sent to the studio as it is)
-  assistant?: "pending" | "done" | "confirm" | "forwarded";
+  // yet), done, confirm (their «Да»); of the assistant's — forwarded (sent to the studio as it is),
+  // answered (a plain question about the selected object answered by code, docs/assistant-answers.md)
+  assistant?: "pending" | "done" | "confirm" | "forwarded" | "answered";
   request?: ChangeRequest;  // the assistant's message: what it understood
+  by?: "code";              // answered by code without the model (an accepted answer, a note, a plain question)
+  about?: string;           // a general thread: the drawing object the message is about (point:…, wire:…)
+  reply_to?: string;        // the assistant's answer: the id of the client's message
 }
 
 export type ChangeAction = "add" | "remove" | "move" | "change" | "separate_circuit" | "connect";
@@ -162,12 +166,15 @@ export interface ThreadsApi {
   // kind: question (the default) or general — the messages to the studio without a question
   list: (key: string, kind?: "question" | "general") => Promise<ThreadList>;
   get: (key: string, id: string) => Promise<ThreadDetail>;
-  send: (key: string, id: string, text: string) => Promise<Thread>;
+  // about — a general thread only: the key of the object selected on the drawing (meta.about; in a
+  // question or note thread the server answers 422)
+  send: (key: string, id: string, text: string, about?: string) => Promise<Thread>;
   accept: (key: string, id: string, messageId: string) => Promise<Thread>;
   close: (key: string, id: string, comment?: string) => Promise<Thread>;
   // A message to the studio without a question or an anchor (right note): a new general thread, or
-  // the person's live one with the message added; 409 while it is checked
-  general: (key: string, text: string) => Promise<Thread>;
+  // the person's live one with the message added; 409 while it is checked. about — the object
+  // selected on the drawing: a plain question about it («какая высота?») the assistant answers by code
+  general: (key: string, text: string, about?: string) => Promise<Thread>;
   // The client's «Да» to the assistant's latest proposed request; 409 — no longer the latest
   confirm: (key: string, id: string, messageId: string) => Promise<Thread>;
 }
@@ -175,9 +182,9 @@ export interface ThreadsApi {
 export const threadsApi: ThreadsApi = {
   list: (key, kind) => call<ThreadList>(kind && kind !== "question" ? `${threads(key)}?kind=${kind}` : threads(key)),
   get: (key, id) => call<ThreadDetail>(one(key, id)),
-  send: (key, id, text) => call<Thread>(`${one(key, id)}/messages`, post({ text })),
+  send: (key, id, text, about) => call<Thread>(`${one(key, id)}/messages`, post(about ? { text, about } : { text })),
   accept: (key, id, messageId) => call<Thread>(`${one(key, id)}/accept`, post({ message_id: messageId })),
   close: (key, id, comment) => call<Thread>(`${one(key, id)}/close`, post(comment ? { comment } : undefined)),
-  general: (key, text) => call<Thread>(threads(key), post({ text })),
+  general: (key, text, about) => call<Thread>(threads(key), post(about ? { text, about } : { text })),
   confirm: (key, id, messageId) => call<Thread>(`${one(key, id)}/request/confirm`, post({ message_id: messageId })),
 };

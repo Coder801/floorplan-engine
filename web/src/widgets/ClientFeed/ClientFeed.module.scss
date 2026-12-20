@@ -79,6 +79,10 @@
 }
 .primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 
+// The object the message is about (the selection on the drawing): a tag with × above the input
+.about { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1); align-items: center; justify-items: start; }
+.about .aboutTag { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }
 .grow textarea { resize: none; min-height: 44px; max-height: 128px; overflow-y: auto; }
 .number { position: relative; }

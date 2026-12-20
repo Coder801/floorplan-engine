@@ -32,6 +32,18 @@ describe("API тредов", () => {
     ]);
   });
 
+  it("общий тред: about — выбранный объект, только когда он есть", async () => {
+    const sent = stubApi({ [`POST ${T}`]: row, [`POST ${T}/g1/messages`]: row });
+    await threadsApi.general("kv 42", "какая высота?", "point:k_s1");
+    await threadsApi.general("kv 42", "можно перенести?");
+    await threadsApi.send("kv 42", "g1", "а кабель?", "wire:w3");
+    expect(sent.map((s) => [s.path.slice(T.length), s.body])).toEqual([
+      ["", { text: "какая высота?", about: "point:k_s1" }],
+      ["", { text: "можно перенести?" }],
+      ["/g1/messages", { text: "а кабель?", about: "wire:w3" }],
+    ]);
+  });
+
   it("202 с тредом — принято", async () => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ ...row, state: "checking" }), { status: 202 }));
     await expect(threadsApi.accept("kv 42", "t1", "m1")).resolves.toMatchObject({ state: "checking" });
