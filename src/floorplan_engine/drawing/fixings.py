@@ -27,8 +27,8 @@ Objects (ids.py): a row "frow:<room>.<plane>.Р3" (axis and binding), each spot
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 
 from ezdxf.colors import RGB, int2rgb
 from ezdxf.enums import TextEntityAlignment
@@ -45,6 +45,7 @@ from floorplan_engine.drawing.layers import (
     BOX_TEXT_MM,
     E_BOARD,
     E_ELEV,
+    R_CUT,
     R_FIX,
     R_MARK,
     R_ROW,
@@ -66,6 +67,7 @@ from floorplan_engine.drawing.wire_style import LW_BOX, SYMBOL_GREY
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM
 from floorplan_engine.electrical.ceilings import CeilingView
 from floorplan_engine.electrical.fixing_layout import FixingRow, RoughIn, SpotMark, WallDrop
+from floorplan_engine.electrical.fixing_parts import RoomPart, room_parts, whole
 from floorplan_engine.electrical.mounting import text
 from floorplan_engine.electrical.mounting_fixings import CLIP
 from floorplan_engine.model.geometry import Contour, Vec, room_geometries
@@ -91,6 +93,11 @@ LW_LEADER = 13
 ROOM_INSET = 0.6  # labels keep this far inside the room's inner outline, sheet mm
 # Scales of a room sheet, largest first (GOST 2.302): the room as large as the sheet allows
 SCALES = (5.0, 10.0, 15.0, 20.0, 25.0, 50.0)
+# A room that does not fit its sheet at 1:10 goes in fragments, at most MAX_PARTS (room_split)
+SPLIT_SCALES = (10.0, 15.0, 20.0, 25.0)
+MAX_PARTS = 3
+INTO_MM = 100.0  # model mm into the room from a drop: the side of the wall it is drawn on
+LW_CUT = 50  # the cut line of a fragment
 MARGIN_MM = 60.0  # free sheet around the room, where it fits: bindings on leaders
 LEADER_STEP = 4.0  # the search rings for a binding with a leader, sheet mm
 LEADER_RINGS = 60
@@ -137,13 +144,35 @@ def opening_shapes(plan: Plan, contours: dict[str, Contour]) -> list[OpeningShap
     return out
 
 
-def plate_size(view: CeilingView, scale: float, language: Language) -> tuple[float, float]:
-    """The plate of a room at 1:scale: the room with its walls, the codes around, the heading."""
-    x0, y0, x1, y1 = view.clip.bounds
-    width = max(
-        (x1 - x0) / scale + 2 * CODE_PAD, text_width(_title(view, scale, language), TITLE_H)
-    )
+def plate_size(
+    view: CeilingView, scale: float, language: Language, part: RoomPart | None = None
+) -> tuple[float, float]:
+    """The plate of a room (or of its part) at 1:scale: the room with its walls, the codes
+    around, the heading."""
+    x0, y0, x1, y1 = (part.clip if part is not None else view.clip).bounds
+    title = _title(view, scale, language, part)
+    width = max((x1 - x0) / scale + 2 * CODE_PAD, text_width(title, TITLE_H))
     return width, HEAD + 2 * CODE_PAD + (y1 - y0) / scale
+
+
+def room_split(
+    view: CeilingView, language: Language, width: float, height: float
+) -> list[RoomPart]:
+    """The room in parts that each fit width × height, sheet mm (decision 2026-12-20: a room too
+    large for its sheet at 1:10 goes in fragments, fixing_parts.room_parts). At most MAX_PARTS:
+    a room that would need more at 1:10 (a small sheet) is tried at 1:15, 1:20, 1:25; failing
+    all, the room stays whole at the scale that fits."""
+    # The clip of a part fits if its plate at the scale does (the heading is about as wide)
+    extra_w, extra_h = 2 * CODE_PAD, HEAD + 2 * CODE_PAD
+    for scale in SPLIT_SCALES:
+
+        def fits(w: float, h: float, scale: float = scale) -> bool:
+            return w / scale + extra_w <= width and h / scale + extra_h <= height
+
+        parts = room_parts(view, fits, MAX_PARTS)
+        if parts is not None:
+            return parts
+    return [whole(view)]
 
 
 def fitting_plate(
@@ -153,24 +182,31 @@ def fitting_plate(
     language: Language,
     width: float,
     height: float,
+    part: RoomPart | None = None,
+    sheets: Mapping[int, int] | None = None,
 ) -> RoomPlate | None:
-    """The room at the largest scale whose plate fits width × height, sheet mm (SCALES); None if
-    none does."""
+    """The room (or its part) at the largest scale whose plate fits width × height, sheet mm
+    (SCALES); None if none does. sheets: the sheet number of each part, for the match lines
+    (filled before the sheets are drawn)."""
     view = rough.views[room]
-    scale = fitting_scale(view, language, width, height)
+    scale = fitting_scale(view, language, width, height, part)
     if scale is None:
         return None
-    w, h = plate_size(view, scale, language)
+    w, h = plate_size(view, scale, language, part)
     margin = max(0.0, min(MARGIN_MM, (width - w) / 2, (height - h) / 2))
-    return room_plate(rough, room, openings, language, scale, margin)
+    return room_plate(rough, room, openings, language, scale, margin, part, sheets)
 
 
 def fitting_scale(
-    view: CeilingView, language: Language, width: float, height: float
+    view: CeilingView,
+    language: Language,
+    width: float,
+    height: float,
+    part: RoomPart | None = None,
 ) -> float | None:
-    """The largest scale (SCALES) at which the room's plate fits width × height, sheet mm."""
+    """The largest scale (SCALES) at which the room's (part's) plate fits width × height."""
     for scale in SCALES:
-        w, h = plate_size(view, scale, language)
+        w, h = plate_size(view, scale, language, part)
         if w <= width and h <= height:
             return scale
     return None
@@ -180,9 +216,9 @@ class _Plate:
     """Drawing operations of one plate in sheet mm from its top-left corner, with the object each
     belongs to; the labels' areas taken so far."""
 
-    def __init__(self, view: CeilingView, scale: float, margin: float = 0.0) -> None:
-        self.view, self.scale, self.margin = view, scale, margin
-        x0, _, _, y1 = view.clip.bounds
+    def __init__(self, view: CeilingView, part: RoomPart, scale: float, margin: float) -> None:
+        self.view, self.part, self.scale, self.margin = view, part, scale, margin
+        x0, _, _, y1 = part.clip.bounds
         self.x0, self.y1 = x0, y1
         self.ops: list[tuple[str | None, Op]] = []
         self.key: str | None = None
@@ -265,20 +301,30 @@ def room_plate(
     language: Language,
     scale: float,
     margin: float = 0.0,
+    part: RoomPart | None = None,
+    sheets: Mapping[int, int] | None = None,
 ) -> RoomPlate:
-    """One room of the rough-in at 1:scale: the room, its boxes and panel, its rows with their
-    bindings and its wall drops; margin: free sheet mm around the room for bindings on leaders."""
+    """One room (or its part, fixing_parts.RoomPart) of the rough-in at 1:scale: the room, its
+    boxes and panel, its rows with their bindings and its wall drops; margin: free sheet mm around
+    the room for bindings on leaders; sheets: the sheet number of each part (match lines). A row
+    on a part shows its spots there with its whole binding, from the room's own walls."""
     view = rough.views[room]
-    plate = _Plate(view, scale, margin)
+    part = part if part is not None else whole(view)
+    plate = _Plate(view, part, scale, margin)
     at = plate.at
-    rows = rough.room_rows(room)
-    drops = rough.room_drops(room)
-    width, height = plate_size(view, scale, language)
+    rows = [r for r in (_on_part(row, part) for row in rough.room_rows(room)) if r is not None]
+    full = {r.key: r for r in rough.room_rows(room)}
+    # A drop belongs to the part its mark goes into: the side of the wall inside the room
+    drops = [
+        d for d in rough.room_drops(room) if part.holds((d.at + d.inward * INTO_MM).as_tuple())
+    ]
+    width, height = plate_size(view, scale, language, part)
     width, height = width + 2 * margin, height + 2 * margin
-    inner = Polygon([at(v).as_tuple() for v in view.outline]).buffer(0)
+    room_inner = Polygon([v.as_tuple() for v in view.outline]).buffer(0)
+    inner = _sheet(room_inner.intersection(part.area), at)
     inside = inner.buffer(-ROOM_INSET)
     # A binding on a leader may also stand outside the room, beyond its walls, on the plate
-    walls = Polygon([at(Vec(x, y)).as_tuple() for x, y in view.clip.exterior.coords]).buffer(0)
+    walls = _sheet(part.clip, at)
     head = box(margin, -margin - HEAD, width - margin, -margin).buffer(GAP_MM * 2)
     beyond = box(0.0, -height, width, 0.0).difference(walls.buffer(CODE_PAD)).difference(head)
     around = inside.union(beyond)
@@ -287,6 +333,7 @@ def room_plate(
     _heading(plate, view, scale, language)
     _room(plate, view, openings, taken)
     _boxes(plate, view, taken)
+    _cuts(plate, language, sheets, taken, inside)
     for row in rows:
         _draw_row(plate, row, taken)
     for d in drops:
@@ -320,12 +367,12 @@ def room_plate(
         rest = []
         for row in left:
             keep_off = [*taken, *others(row)] if strict else taken
-            if not _bind_row(plate, row, row.binding(language), keep_off, inside, taken):
+            if not _bind_row(plate, row, full[row.key].binding(language), keep_off, inside, taken):
                 rest.append(row)
         left = rest
     led: list[str] = []
     for row in left:
-        s = row.binding(language)
+        s = full[row.key].binding(language)
         if (
             _lead_row(plate, row, s, [*taken, *others(row)], around, taken, rings=SHORT_RINGS)
             or _lead_row(plate, row, s, taken, around, taken)
@@ -340,9 +387,11 @@ def room_plate(
     return RoomPlate(room, width, height, scale, plate.draw, tuple(led), tuple(crowded))
 
 
-def _title(view: CeilingView, scale: float, language: Language) -> str:
+def _title(
+    view: CeilingView, scale: float, language: Language, part: RoomPart | None = None
+) -> str:
     size = view.size
-    return text(
+    out = text(
         "rough_view",
         language,
         room=view.room_name,
@@ -350,10 +399,82 @@ def _title(view: CeilingView, scale: float, language: Language) -> str:
         h=f"{size.y:.0f}",
         scale=f"{scale:g}",
     )
+    if part is not None and part.count > 1:
+        out += text("rough_part", language, i=part.index, n=part.count)
+    return out
+
+
+def _sheet(geom: BaseGeometry, at: Callable[[Vec], Vec]) -> BaseGeometry:
+    """A model polygon (or several) on the sheet."""
+    polys = [geom] if isinstance(geom, Polygon) else list(getattr(geom, "geoms", []))
+    out: BaseGeometry = Polygon()
+    for g in polys:
+        if isinstance(g, Polygon) and not g.is_empty:
+            ring = [at(Vec(x, y)).as_tuple() for x, y in g.exterior.coords]
+            out = out.union(Polygon(ring).buffer(0))
+    return out
+
+
+def _on_part(row: FixingRow, part: RoomPart) -> FixingRow | None:
+    """The row as far as it lies on the part: its spots there and its axis cut by the part; None
+    if none of its spots is there."""
+    spots = tuple(s for s in row.spots if part.holds(s.at.as_tuple()))
+    if not spots:
+        return None
+    if part.count == 1:
+        return row
+    guide: list[tuple[Vec, Vec]] = []
+    for a, b in row.guide:
+        cut = LineString([a.as_tuple(), b.as_tuple()]).intersection(part.area)
+        for piece in getattr(cut, "geoms", [cut]):
+            if isinstance(piece, LineString) and piece.length > 1.0:
+                (x0, y0), (x1, y1) = piece.coords[0], piece.coords[-1]
+                guide.append((Vec(x0, y0), Vec(x1, y1)))
+    return replace(row, spots=spots, guide=tuple(guide))
+
+
+def _cuts(
+    plate: _Plate,
+    language: Language,
+    sheets: Mapping[int, int] | None,
+    taken: list[BaseGeometry],
+    room: BaseGeometry,
+) -> None:
+    """The cut lines of a part, dash-dot and thick, each with its match-line mark along it on this
+    part's side: "лінія розриву — продовження на арк. 6" (the sheet number is filled when the
+    sheet is drawn, sheets)."""
+    plate.key = None
+    centre = plate.at(Vec(*plate.part.area.centroid.coords[0]))
+    for line, other in plate.part.cuts:
+        pts = [plate.at(Vec(x, y)) for x, y in line.coords]
+        a, b = pts[0], pts[-1]
+        plate.line(a, b, R_CUT.name, LW_CUT, DARK)
+        along = (b - a) * (1 / max((b - a).length(), 1e-9))
+        angle = _angle(along)
+        if angle == 90.0:
+            along = Vec(0.0, 1.0)
+        side = Vec(-along.y, along.x)
+        mid = (a + b) * 0.5
+        if (centre - mid).dot(side) < 0:
+            side = side * -1.0
+        probe = text("rough_cut", language, sheet="00")
+        c = mid + side * (GAP_MM + SMALL_MM)
+        area = _rect(c, probe, SMALL_MM, angle)
+
+        def note(
+            psp: Paperspace, o: Vec, c: Vec = c, other: int = other, angle: float = angle
+        ) -> None:
+            sheet = (sheets or {}).get(other)
+            s = text("rough_cut", language, sheet=sheet if sheet is not None else "—")
+            add_text(psp, s, c + o, SMALL_MM, R_MARK.name, angle, color=DARK, scale=1.0)
+
+        plate.add(note)
+        taken.append(area)
+        plate.labels.append(area)
 
 
 def _heading(plate: _Plate, view: CeilingView, scale: float, language: Language) -> None:
-    title = _title(view, scale, language)
+    title = _title(view, scale, language, plate.part)
     if view.left is not None and view.bottom is not None:
         side = text("rough_side", language, left=view.left, bottom=view.bottom)
     else:
@@ -372,25 +493,32 @@ def _room(
 ) -> None:
     """The walls light, the inner outline thick, the openings in the walls, the wall codes."""
     at = plate.at
+    part = plate.part
     plate.key = f"room:{view.room}"
-    plate.poly([at(Vec(x, y)) for x, y in view.clip.exterior.coords], E_ELEV.name, LW_THIN, LIGHT)
-    plate.poly([at(v) for v in view.outline], E_ELEV.name, LW_OUTLINE, DARK, close=True)
+    plate.poly([at(Vec(x, y)) for x, y in part.clip.exterior.coords], E_ELEV.name, LW_THIN, LIGHT)
+    outline = LineString([v.as_tuple() for v in (*view.outline, view.outline[0])])
+    for piece in _pieces(outline.intersection(part.area) if part.count > 1 else outline):
+        plate.poly([at(Vec(x, y)) for x, y in piece.coords], E_ELEV.name, LW_OUTLINE, DARK)
     for op in openings:
-        if op.gap.intersection(view.clip).area < op.gap.area / 2:
-            continue  # an opening of a neighbour's wall that only touches this room
+        if op.gap.intersection(part.clip).area < op.gap.area / 2:
+            continue  # an opening of a neighbour's wall that only touches this room (part)
         plate.key = f"opening:{op.id}"
         ring = [at(Vec(x, y)) for x, y in op.gap.exterior.coords]
         plate.fill(ring, A_DOOR.name, 0xFFFFFF)
         layer = A_WIND.name if op.kind is OpeningType.WINDOW else A_DOOR.name
         plate.poly(ring, layer, LW_THIN, GREY)
         # A door's leaf and swing only where it opens into this room: off the plate otherwise
-        if op.swing is not None and view.clip.contains(op.swing.interpolate(0.5, normalized=True)):
+        if op.swing is not None and part.clip.contains(op.swing.interpolate(0.5, normalized=True)):
             pts = [at(Vec(x, y)) for x, y in op.swing.coords]
             plate.poly(pts, A_DOOR.name, LW_THIN, GREY)
             taken.append(LineString([p.as_tuple() for p in pts]).buffer(0.2))
     for wall in view.walls:
+        seen = LineString([wall.start.as_tuple(), wall.end.as_tuple()]).intersection(part.area)
+        if seen.length < 1.0:
+            continue
         plate.key = f"wall:{wall.id}"
-        mid = (wall.start + wall.end) * 0.5
+        (mx, my) = seen.interpolate(0.5, normalized=True).coords[0]
+        mid = Vec(mx, my)
         spot = at(mid + wall.outward * wall.thickness) + wall.outward * (CODE_GAP + SMALL_MM / 2)
         plate.text(wall.code, spot, SMALL_MM, SYMBOL_GREY)
         area = _rect(spot, wall.code, SMALL_MM, 0.0)
@@ -403,6 +531,8 @@ def _boxes(plate: _Plate, view: CeilingView, taken: list[BaseGeometry]) -> None:
     """The junction boxes, white squares with "К3" as on the wiring sheet, and the panel."""
     half = BOX_SIZE_MM / 2
     for b in view.boxes:
+        if not plate.part.holds(b.at.as_tuple()):
+            continue
         plate.key = f"box:{b.id}"
         c = plate.at(b.at)
         corners = [
@@ -416,7 +546,7 @@ def _boxes(plate: _Plate, view: CeilingView, taken: list[BaseGeometry]) -> None:
         plate.text(b.label, c, BOX_TEXT_MM, WIRE_INK, layer=W_BOX.name)
         taken.append(box(c.x - half, c.y - half, c.x + half, c.y + half).buffer(0.3))
     for end in view.ends:
-        if end.kind != "board":
+        if end.kind != "board" or not plate.part.holds(end.at.as_tuple()):
             continue
         plate.key = "board:board"
         c, h = plate.at(end.at), BOARD_MM / 2
@@ -452,6 +582,12 @@ def _draw_row(plate: _Plate, row: FixingRow, taken: list[BaseGeometry]) -> None:
             plate.fill(corners, R_FIX.name, WIRE_INK)
         taken.append(Point(c.x, c.y).buffer(PAD_MM * 0.9))
     plate.key = None
+
+
+def _pieces(geom: BaseGeometry) -> list[LineString]:
+    if isinstance(geom, LineString):
+        return [] if geom.is_empty else [geom]
+    return [g for part in getattr(geom, "geoms", []) for g in _pieces(part)]
 
 
 def _is_clip(s: SpotMark) -> bool:

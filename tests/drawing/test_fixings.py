@@ -16,11 +16,14 @@ from floorplan_engine.drawing.fixings import (
     opening_shapes,
     plate_size,
     room_plate,
+    room_split,
 )
 from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.drawing.layers import new_document, text_width
 from floorplan_engine.electrical.fixing_layout import fixing_layout
+from floorplan_engine.electrical.fixing_parts import room_parts
 from floorplan_engine.model.geometry import Vec
+from tests.electrical.conftest import l_room
 from tests.electrical.test_fixing_layout import _room
 
 
@@ -108,3 +111,43 @@ def test_objects_are_counted_once_per_spot() -> None:
 def test_legend_has_pad_clip_drop_row_and_box() -> None:
     variants = fixings_legend("uk")
     assert variants and all(w > 0 and h > 0 for w, h, _ in variants)
+
+
+def test_a_part_shows_its_rows_with_the_whole_binding_and_the_match_line() -> None:
+    """A fragment of a room (fixing_parts): its share of each row with the row's whole binding
+    from the room's walls, its drops, the cut line on R-CUT and the match-line note naming the
+    neighbour's sheet."""
+    plan, contours, _, rough = l_room()
+    openings = opening_shapes(plan, contours)
+    view = rough.views["r"]
+    parts = room_parts(view, lambda w, h: w <= 5000 and h <= 5000)
+    assert parts is not None and len(parts) == 2
+    sheets = {1: 7, 2: 8}
+    seen: set[str] = set()
+    drops: set[str] = set()
+    for part in parts:
+        plate = room_plate(rough, "r", openings, "ru", 10.0, part=part, sheets=sheets)
+        psp = new_document().layouts.new(f"p{part.index}")
+        plate.draw(psp, Vec(0.0, 0.0))
+        texts = [e.dxf.text for e in psp if isinstance(e, Text)]
+        keys = {f"{k}:{i}" for e in psp if (tag := object_id(e)) is not None for k, i in [tag]}
+        rows = [r for r in rough.rows if r.key in keys]
+        assert rows and all(texts.count(r.binding("ru")) == 1 for r in rows)
+        seen |= {r.key for r in rows}
+        drops |= {d.key for d in rough.drops if d.key in keys}
+        other = sheets[3 - part.index]
+        assert f"линия разрыва — продолжение на л. {other}" in texts
+        assert any(e.dxf.layer == "R-CUT" for e in psp)
+        assert any(f"часть {part.index} из 2" in t for t in texts)
+        assert not plate.crowded
+    # every row and drop of the room is on some part; a row across the cut is on both
+    assert seen == {r.key for r in rough.rows}
+    assert drops == {d.key for d in rough.drops}
+
+
+def test_room_split_keeps_a_room_that_fits_at_1_10_whole() -> None:
+    _, _, _, rough = l_room()
+    view = rough.views["r"]
+    assert len(room_split(view, "ru", 2000, 2000)) == 1
+    assert len(room_split(view, "ru", 500, 500)) == 2
+    assert len(room_split(view, "ru", 30, 30)) == 1  # nothing fits: whole, never endless cuts

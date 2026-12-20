@@ -274,6 +274,27 @@ TEXT: dict[str, dict[str, str]] = {
         "uk": "вигляд згори · X і Y — від крайніх точок приміщення",
         "en": "seen from above · X and Y from the room's outermost points",
     },
+    # A room in fragments (2026-12-20, fixing_parts.py): the part, the match line, the tab
+    "rough_part": {
+        "ru": " · часть {i} из {n}",
+        "uk": " · частина {i} з {n}",
+        "en": " · part {i} of {n}",
+    },
+    "rough_part_image": {
+        "ru": "Разметка: {room}, часть {i} из {n} М 1:{scale}",
+        "uk": "Розмітка: {room}, частина {i} з {n} М 1:{scale}",
+        "en": "Rough-in: {room}, part {i} of {n} 1:{scale}",
+    },
+    "rough_part_tab": {
+        "ru": "{room}, часть {i} из {n}",
+        "uk": "{room}, частина {i} з {n}",
+        "en": "{room}, part {i} of {n}",
+    },
+    "rough_cut": {
+        "ru": "линия разрыва — продолжение на л. {sheet}",
+        "uk": "лінія розриву — продовження на арк. {sheet}",
+        "en": "match line — continued on sheet {sheet}",
+    },
     "rough_rows": {"ru": "Ряды креплений", "uk": "Ряди кріплень", "en": "Fixing rows"},
     "rough_row": {"ru": "Ряд", "uk": "Ряд", "en": "Row"},
     "rough_room": {"ru": "Помещение", "uk": "Приміщення", "en": "Room"},
