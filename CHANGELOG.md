@@ -1,3 +1,10 @@
+## v0.37.0 (2026-12-20)
+
+### Feat
+
+- **viewer**: show note threads as a chat with the note accept button
+- **core**: reset setup also drops the panel backup from the model
+
 ## v0.36.0 (2026-12-20)
 
 ### Feat
