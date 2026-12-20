@@ -8,6 +8,10 @@ There are no release branches.
                                                     # fast-forward; branch is deleted (--keep: not)
   uv run python scripts/flow.py release [--dry-run] # develop → main fast-forward, cz bump
                                                     # (version, CHANGELOG, tag), develop ← main
+  uv run python scripts/flow.py risks [--since <тег>] [--docker]
+                                                    # риски выкладки с прошлого тега: npm,
+                                                    # миграции, переменные, формат .epd,
+                                                    # пересборка, проекты в коммитах
   uv run python scripts/flow.py ship [--increment patch] [--dry-run] [--yes]
                                                     # всё после /commit: вливание, проверки,
                                                     # релиз, бэкап сервера при миграциях, пуш,
@@ -182,6 +186,92 @@ def new_migrations(cwd: Path, since: str | None) -> list[str]:
     return [line for line in out.splitlines() if line.endswith(".py")]
 
 
+SHEET_CODE = tuple(
+    f"src/floorplan_engine/{d}/" for d in ("electrical", "plumbing", "drawing", "sheets", "epd")
+)
+FORMAT_FILE = "src/floorplan_engine/epd/artifact.py"
+ENV_RE = re.compile(r"^\+\s*#?\s*([A-Z][A-Z0-9_]+)=")
+
+
+def changed_files(cwd: Path, since: str | None, *paths: str) -> list[str]:
+    """Files changed on develop since the tag (all tracked ones before the first release)."""
+    if since is None:
+        return git("ls-files", "--", *paths, cwd=cwd).splitlines()
+    return git("diff", "--name-only", since, DEVELOP, "--", *paths, cwd=cwd).splitlines()
+
+
+def project_names(cwd: Path) -> list[str]:
+    root = cwd / "projects"
+    if not root.is_dir():
+        return []
+    return sorted(p.name for p in root.iterdir() if (p / "room.yaml").is_file())
+
+
+def deploy_risks(cwd: Path, since: str | None, docker: bool = False) -> list[str]:
+    """Deploy risks since the tag, the list the releaser agent used to look up by hand
+    (docs/automation-plan.md, step 3); an empty list — none."""
+    risks: list[str] = []
+    for app in ("web", "admin"):
+        if changed_files(cwd, since, f"{app}/package.json", f"{app}/package-lock.json"):
+            risk = f"{app}/package*.json изменён: в образе npm 10 строже локального"
+            if docker:
+                r = subprocess.run(
+                    ["docker", "build", "--target", app, "."],
+                    cwd=cwd,
+                    capture_output=True,
+                    text=True,
+                )
+                risk += (
+                    " — docker build ok"
+                    if r.returncode == 0
+                    else " — docker build УПАЛ: релиза нет"
+                )
+            else:
+                risk += f" — проверьте: docker build --target {app} ."
+            risks.append(risk)
+    if found := new_migrations(cwd, since):
+        risks.append(
+            f"миграции: {', '.join(Path(f).name for f in found)} — до пуша: "
+            "uv run python scripts/server.py backup"
+        )
+    if since is not None:
+        diff = git("diff", since, DEVELOP, "--", ".env.example", cwd=cwd)
+        if names := sorted({m.group(1) for ln in diff.splitlines() if (m := ENV_RE.match(ln))}):
+            risks.append(
+                f"новые переменные в .env.example: {', '.join(names)} — задать в Railway руками"
+            )
+        fmt = git("diff", since, DEVELOP, "--", FORMAT_FILE, cwd=cwd)
+        if any(ln.startswith("+FORMAT_VERSION") for ln in fmt.splitlines()):
+            risks.append("FORMAT_VERSION изменён: старые сборки на сервере устарели до пересборки")
+    if changed_files(cwd, since, *SHEET_CODE):
+        stale = [
+            name
+            for name in project_names(cwd)
+            if since is not None and not changed_files(cwd, since, f"projects/{name}/out/")
+        ]
+        risk = "код листов изменён: после выкладки uv run python scripts/server.py rebuild --wait"
+        if stale:
+            risk += f"; out/ в git не пересобран с {since}: {', '.join(stale)}"
+        risks.append(risk)
+    if since is not None and (names := project_names(cwd)):
+        log = git("log", "--format=%h %s", f"{since}..{DEVELOP}", cwd=cwd).splitlines()
+        named = [ln for ln in log if any(re.search(rf"\b{re.escape(n)}\b", ln) for n in names)]
+        if named:
+            risks.append(
+                "коммиты называют проект клиента (попадут в CHANGELOG — переписать до релиза): "
+                + "; ".join(named)
+            )
+    return risks
+
+
+def print_risks(cwd: Path, since: str | None, docker: bool = False) -> list[str]:
+    risks = deploy_risks(cwd, since, docker)
+    print(f"flow: риски выкладки с {since or 'начала'}: " + ("нет" if not risks else ""))
+    for risk in risks:
+        print(f"  - {risk}")
+    return risks
+
+
 def run_script(name: str, *args: str, cwd: Path) -> int:
     """Another script of scripts/ in this environment (server.py, local.py); its exit code."""
     script = Path(__file__).with_name(name)
@@ -215,6 +305,7 @@ def ship(
     steps += ["локальная копия"] if local else []
     if dry_run:
         print("flow: " + " → ".join(steps))
+        print_risks(cwd, since)
         if not feature_branch:
             release(cwd, dry_run=True, increment=increment)
             if backup and (found := new_migrations(cwd, since)):
@@ -256,6 +347,11 @@ def main(argv: list[str] | None = None) -> int:
         choices=("patch", "minor"),
         help="задать шаг версии, а не считать по коммитам",
     )
+    p = sub.add_parser("risks", help="риски выкладки с прошлого тега")
+    p.add_argument("--since", help="тег или коммит; по умолчанию — последний тег main")
+    p.add_argument(
+        "--docker", action="store_true", help="собрать образы web/admin, если npm менялся"
+    )
     p = sub.add_parser("ship", help="всё после /commit: вливание, проверки, релиз, пуш, пересборка")
     p.add_argument("--dry-run", action="store_true", help="только показать план и версию")
     p.add_argument("--increment", choices=("patch", "minor"), help="шаг версии")
@@ -271,6 +367,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"ветка {feature(args.name, cwd)}: правки здесь, дальше — /commit")
         elif args.command == "integrate":
             print(f"{integrate(cwd, keep=args.keep)} → {DEVELOP}; пуш: git push origin {DEVELOP}")
+        elif args.command == "risks":
+            print_risks(cwd, args.since or last_tag(cwd), args.docker)
         elif args.command == "ship":
             ship(
                 cwd,

@@ -49,25 +49,19 @@ A failed check means no release.
 
 ## 3. Deploy risks since the last tag
 
-`git describe --tags --abbrev=0` gives the last tag; look at `git diff --stat <tag>..develop` and
-`git log --oneline <tag>..develop`. Do not investigate further than the list below; each hit goes
-into "Before / after the push" in the summary:
+Run the script; it does the lookup that used to be done here by hand (docs/automation-plan.md,
+step 3), do not repeat it:
 
-- `web/package*.json` or `admin/package*.json` changed: the image has npm 10, stricter than local
-  npm (the 0.4.2 deploy failed on `npm ci`). If `docker info` works, run
-  `docker build --target web .` and `docker build --target admin .`; a failure means no release.
-  If Docker is not running, say the build was not checked.
-- new files in `migrations/versions/`: name them; `deploy/start.sh` applies them on start when
-  login is on (`SHTROBA_AUTH=on`), nothing to run by hand. **Before the push** the human takes a
-  backup: `uv run python scripts/server.py backup` (a migration runs on the live database at
-  start and has no way back without it). Put this command first in the summary's command list.
-- new variables in `.env.example` (`git diff <tag>..develop -- .env.example`): name them; they are
-  set in Railway by hand, the code must work without them.
-- `FORMAT_VERSION` changed (`epd/artifact.py`): old builds on the server are stale until rebuilt.
-- code under `src/floorplan_engine/` that builds sheets changed (`electrical/`, `plumbing/`,
-  `drawing/`, `sheets/`, `epd/`): projects on the server need `scripts/server.py rebuild --wait`
-  after the deploy. Also name the `projects/*/out/` folders not touched since the tag: their seed
-  in git is from the old code.
+```bash
+uv run python scripts/flow.py risks [--docker]
+```
+
+Pass `--docker` if `docker info` works: then a changed `web/` or `admin/` `package*.json` is
+checked with `docker build --target web|admin .` (the image has npm 10, stricter than local); "УПАЛ"
+means no release. Each line of its output goes into "Before / after the push" in the summary, as
+is. A line about migrations means the human takes a backup **before the push**: put
+`uv run python scripts/server.py backup` first in the summary's command list. A line about commits
+naming a client project means no release (see step 4).
 
 ## 4. Release
 

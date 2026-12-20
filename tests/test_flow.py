@@ -252,3 +252,34 @@ def test_ship_refuses_changes_and_a_no_answer(
         flow.ship(repo)
     assert run(repo, "tag") == ""
     assert run(origin, "for-each-ref") == ""
+
+
+def _put(repo: Path, name: str, text: str) -> None:
+    path = repo / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    run(repo, "add", name)
+
+
+def test_deploy_risks_since_the_tag(repo: Path) -> None:
+    _put(repo, ".env.example", "DATABASE_URL=\n")
+    _put(repo, "src/floorplan_engine/epd/artifact.py", "FORMAT_VERSION = 1\n")
+    _put(repo, "projects/kv42/room.yaml", "units: mm\n")
+    _put(repo, "projects/kv42/out/report.md", "old\n")
+    run(repo, "commit", "-q", "-m", "chore: base")
+    run(repo, "tag", "v0.1.0")
+    assert flow.deploy_risks(repo, "v0.1.0") == []
+
+    _put(repo, "web/package.json", "{}\n")
+    _put(repo, "migrations/versions/0042_x.py", "\n")
+    _put(repo, ".env.example", "DATABASE_URL=\nSHTROBA_NEW=\n# SHTROBA_OPT=1\n")
+    _put(repo, "src/floorplan_engine/epd/artifact.py", "FORMAT_VERSION = 2\n")
+    run(repo, "commit", "-q", "-m", "fix(kv42): wall length")
+    risks = flow.deploy_risks(repo, "v0.1.0")
+    text = "\n".join(risks)
+    assert "web/package*.json" in text and "admin/" not in text
+    assert "0042_x.py" in text and "server.py backup" in text
+    assert "SHTROBA_NEW, SHTROBA_OPT" in text and "DATABASE_URL" not in text
+    assert "FORMAT_VERSION" in text
+    assert "rebuild --wait" in text and "не пересобран с v0.1.0: kv42" in text
+    assert "fix(kv42): wall length" in text
