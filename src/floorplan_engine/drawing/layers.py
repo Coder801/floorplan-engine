@@ -251,7 +251,7 @@ MOUNTING_LAYERS = (M_FIX, A_SHEET)
 R_ROW = LayerSpec("R-ROW", 8, "Разметка: оси рядов креплений", ROW_LINETYPE, rgb=0x8A9099)
 R_FIX = LayerSpec("R-FIX", 7, "Разметка: места креплений и спуски по стенам", rgb=WIRE_INK)
 R_MARK = LayerSpec("R-MARK", 7, "Разметка: ряды креплений и их привязка", rgb=WIRE_INK)
-ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK, A_SHEET)
+ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK)
 E_LINK = LayerSpec("E-LINK", 5, "Освещение: что чем включает выключатель", CABLE_LINETYPE)
 L_TEXT = LayerSpec("L-TEXT", 7, "Освещение: номера светильников и выключателей")
 LW_LINK = 18  # switch link line weight, 1/100 mm

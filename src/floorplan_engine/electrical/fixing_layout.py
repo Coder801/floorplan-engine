@@ -29,7 +29,14 @@ from shapely.geometry import LineString, Point, Polygon
 from floorplan_engine.electrical.ceilings import CeilingView, ceiling_views
 from floorplan_engine.electrical.elevations import wall_elevations
 from floorplan_engine.electrical.mounting import fixing_name, text
-from floorplan_engine.electrical.mounting_fixings import CLAMP, CLIP, PlanFixing, plan_fixings
+from floorplan_engine.electrical.mounting_fixings import (
+    CLAMP,
+    CLIP,
+    PlanFixing,
+    fixing_key,
+    fixing_order,
+    plan_fixings,
+)
 from floorplan_engine.electrical.mounting_norms import PRACTICE, MountingNorms, Surface
 from floorplan_engine.electrical.wiring_model import Route, Wiring
 from floorplan_engine.model.geometry import Contour, Vec, room_geometries
@@ -108,7 +115,13 @@ class FixingRow:
             parts.append(text("row_step", language, step=f"{self.step:.0f}"))
             parts.append(f"×{len(self.spots)}")
         body = " · ".join(parts)
-        return f"{self.label}: {body}" if label else body
+        return f"{self.name(language)}: {body}" if label else body
+
+    def name(self, language: Language) -> str:
+        """ "Р3"; a floor row (in the screed) "Р3 (пол)": the rows of a room share one sheet."""
+        if self.plane == "floor":
+            return f"{self.label} ({text('row_floor', language)})"
+        return self.label
 
 
 @dataclass(frozen=True)
@@ -130,6 +143,7 @@ class WallDrop:
     runs: tuple[str, ...]
     at: Vec
     inward: Vec
+    clips: tuple[str, ...] = ()  # in conduit: the clip items by Ø, "conduit_clip.20"
 
     @property
     def total(self) -> int:
@@ -142,8 +156,19 @@ class WallDrop:
 
     @property
     def item(self) -> str:
-        """Estimate item of its fixings: a dowel clamp or a clip (Ø in the estimate)."""
-        return CLIP if self.conduit else CLAMP
+        """Estimate item of its fixings: a dowel clamp, or the clip by Ø ("conduit_clip" if the
+        conduits here differ)."""
+        if not self.conduit:
+            return CLAMP
+        return self.clips[0] if len(self.clips) == 1 else CLIP
+
+    @property
+    def mark(self) -> str:
+        """The drop on the sheet: the number of its fixings, in conduit with the Ø: "6 · Ø20"."""
+        if not self.conduit or not self.clips:
+            return str(self.total)
+        sizes = "/".join(k.partition(".")[2] for k in self.clips)
+        return f"{self.total} · Ø{sizes}"
 
 
 @dataclass(frozen=True)
@@ -161,13 +186,26 @@ class RefWall:
 
 @dataclass(frozen=True)
 class RoughIn:
-    """Everything on the rough-in sheet: the rows, the wall drops and the walls they are bound
-    to."""
+    """Everything on the rough-in sheets: the rows, the wall drops and the walls they are bound
+    to; views: the plane view of each room with fixings or boxes (the ceiling, else the floor:
+    its outline, walls, boxes), in plan room order — one sheet each."""
 
     rows: tuple[FixingRow, ...]
     drops: tuple[WallDrop, ...]
     walls: tuple[RefWall, ...]
     outlines: Mapping[str, tuple[Vec, ...]] = field(default_factory=dict)  # room → inner outline
+    views: Mapping[str, CeilingView] = field(default_factory=dict)
+
+    @property
+    def rooms(self) -> tuple[str, ...]:
+        """The rooms with a sheet, in plan order."""
+        return tuple(self.views)
+
+    def room_rows(self, room: str) -> tuple[FixingRow, ...]:
+        return tuple(r for r in self.rows if r.room == room)
+
+    def room_drops(self, room: str) -> tuple[WallDrop, ...]:
+        return tuple(d for d in self.drops if d.room == room)
 
 
 def _wall(code: str | None, language: Language) -> str:
@@ -226,7 +264,12 @@ def fixing_layout(
                 )
     drops = wall_drops(plan, contours, elec, wiring)
     outlines = {v.room: v.outline for v in views}
-    return RoughIn(tuple(rows), tuple(drops), tuple(walls.values()), outlines)
+    busy = {r.room for r in rows} | {d.room for d in drops}
+    sheets: dict[str, CeilingView] = {}
+    for view in views:  # the ceiling first: plan order, ceiling before floor
+        if view.room not in sheets and (view.room in busy or view.boxes):
+            sheets[view.room] = view
+    return RoughIn(tuple(rows), tuple(drops), tuple(walls.values()), outlines, sheets)
 
 
 def plane_in(view: CeilingView, elec: Electrical) -> bool:
@@ -323,6 +366,7 @@ def wall_drops(
     """The fixings along the walls by drop, as on the wall elevations: one drop per spot along a
     wall, its fixings by height."""
     geoms = {g.room.id: g for g in room_geometries(plan, contours)}
+    by_id = {r.id: r for r in wiring.runs}
     out: list[WallDrop] = []
     for e in wall_elevations(plan, contours, elec, wiring):
         if not e.fixings:
@@ -336,6 +380,12 @@ def wall_drops(
         for x, heights in sorted(by_x.items()):
             here = [f for f in e.fixings if f.x == x]
             runs = tuple(dict.fromkeys(r for f in here for r in f.runs))
+            conduit = any(f.conduit for f in here)
+            clips = (
+                tuple(fixing_order(fixing_key(by_id[r], True, "wall") for r in runs if r in by_id))
+                if conduit
+                else ()
+            )
             out.append(
                 WallDrop(
                     e.room,
@@ -345,10 +395,11 @@ def wall_drops(
                     x,
                     tuple(sorted(heights, reverse=True)),
                     max(f.count for f in here),
-                    any(f.conduit for f in here),
+                    conduit,
                     runs,
                     seg.start + seg.direction * x,
                     seg.inward,
+                    clips,
                 )
             )
     return out

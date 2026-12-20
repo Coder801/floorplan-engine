@@ -56,9 +56,6 @@ def test_every_model_entity_has_project_id(tmp_path: Path) -> None:
         "box",
         "wire",
         "wire_len",
-        "frow",
-        "fix",
-        "clamp",
     }
     pairs = {oid for oid in ids if oid}
     assert {("wall", "r.w1"), ("opening", "d1"), ("room", "r"), ("box", "box_1")} <= pairs

@@ -211,8 +211,12 @@ TEXT: dict[str, dict[str, str]] = {
         "ru": "{room} — {plane}, {w} × {h} мм, М 1:{scale}",
         "uk": "{room} — {plane}, {w} × {h} мм, М 1:{scale}",
     },
-    "plane_ceiling": {"ru": "потолок", "uk": "стеля"},
-    "plane_floor": {"ru": "пол (в стяжке)", "uk": "підлога (у стяжці)"},
+    "plane_ceiling": {"ru": "потолок", "uk": "стеля", "en": "ceiling"},
+    "plane_floor": {
+        "ru": "пол (в стяжке)",
+        "uk": "підлога (у стяжці)",
+        "en": "floor (in the screed)",
+    },
     "view_side": {
         "ru": "вид сверху · размеры от стен {left} (слева) и {bottom} (снизу)",
         "uk": "вигляд згори · розміри від стін {left} (ліворуч) і {bottom} (знизу)",
@@ -228,27 +232,58 @@ TEXT: dict[str, dict[str, str]] = {
     "wall": {"ru": "Стены", "uk": "Стіни"},
     "floor": {"ru": "Пол", "uk": "Підлога"},
     "total": {"ru": "Всего", "uk": "Усього"},
-    "pad": {"ru": "Площадка, кабель", "uk": "Площадка, кабель"},
-    "clamp": {"ru": "Дюбель-хомут, кабель", "uk": "Дюбель-хомут, кабель"},
-    "clip": {"ru": "Клипса, гофра {n} мм", "uk": "Кліпса, гофра {n} мм"},
-    # The rough-in sheet (decision 2026-12-20, fixing_layout.py)
-    "row_step": {"ru": "шаг {step}", "uk": "крок {step}"},
-    "row_from": {"ru": "от {wall}", "uk": "від {wall}"},
-    "row_from_edge": {"ru": "от края", "uk": "від краю"},
+    "pad": {"ru": "Площадка, кабель", "uk": "Площадка, кабель", "en": "Pad, cable"},
+    "clamp": {
+        "ru": "Дюбель-хомут, кабель",
+        "uk": "Дюбель-хомут, кабель",
+        "en": "Dowel clamp, cable",
+    },
+    "clip": {
+        "ru": "Клипса, гофра {n} мм",
+        "uk": "Кліпса, гофра {n} мм",
+        "en": "Clip, conduit {n} mm",
+    },
+    # The rough-in sheets, one per room (decisions 2026-12-20, fixing_layout.py); "en" is ready
+    # for when the core speaks English (model.texts.Language is ru / uk for now)
+    "row_step": {"ru": "шаг {step}", "uk": "крок {step}", "en": "step {step}"},
+    "row_from": {"ru": "от {wall}", "uk": "від {wall}", "en": "from {wall}"},
+    "row_from_edge": {"ru": "от края", "uk": "від краю", "en": "from the edge"},
+    "row_floor": {"ru": "пол", "uk": "підлога", "en": "floor"},
     "rough_title": {
         "ru": "Разметка: коробки и крепления",
         "uk": "Розмітка: коробки і кріплення",
+        "en": "Rough-in: boxes and fixings",
     },
-    "rough_rows": {"ru": "Ряды креплений", "uk": "Ряди кріплень"},
-    "rough_row": {"ru": "Ряд", "uk": "Ряд"},
-    "rough_room": {"ru": "Помещение", "uk": "Приміщення"},
-    "rough_binding": {"ru": "Привязка", "uk": "Прив'язка"},
-    "rough_spots": {"ru": "Мест", "uk": "Місць"},
-    "rough_items": {"ru": "Креплений", "uk": "Кріплень"},
-    "rough_drops": {"ru": "Спуски по стенам", "uk": "Спуски по стінах"},
-    "rough_wall": {"ru": "Стена", "uk": "Стіна"},
-    "rough_drop_x": {"ru": "От начала, мм", "uk": "Від початку, мм"},
-    "rough_heights": {"ru": "Высоты, мм", "uk": "Висоти, мм"},
+    "rough_image": {
+        "ru": "Разметка: {room} М 1:{scale}",
+        "uk": "Розмітка: {room} М 1:{scale}",
+        "en": "Rough-in: {room} 1:{scale}",
+    },
+    "rough_view": {
+        "ru": "{room} — разметка, {w} × {h} мм, М 1:{scale}",
+        "uk": "{room} — розмітка, {w} × {h} мм, М 1:{scale}",
+        "en": "{room} — rough-in, {w} × {h} mm, 1:{scale}",
+    },
+    "rough_side": {
+        "ru": "вид сверху · X — от стены {left}, Y — от стены {bottom}",
+        "uk": "вигляд згори · X — від стіни {left}, Y — від стіни {bottom}",
+        "en": "seen from above · X from wall {left}, Y from wall {bottom}",
+    },
+    "rough_side_corner": {
+        "ru": "вид сверху · X и Y — от крайних точек помещения",
+        "uk": "вигляд згори · X і Y — від крайніх точок приміщення",
+        "en": "seen from above · X and Y from the room's outermost points",
+    },
+    "rough_rows": {"ru": "Ряды креплений", "uk": "Ряди кріплень", "en": "Fixing rows"},
+    "rough_row": {"ru": "Ряд", "uk": "Ряд", "en": "Row"},
+    "rough_room": {"ru": "Помещение", "uk": "Приміщення", "en": "Room"},
+    "rough_binding": {"ru": "Привязка", "uk": "Прив'язка", "en": "Binding"},
+    "rough_spots": {"ru": "Мест", "uk": "Місць", "en": "Spots"},
+    "rough_items": {"ru": "Креплений", "uk": "Кріплень", "en": "Fixings"},
+    "rough_drops": {"ru": "Спуски по стенам", "uk": "Спуски по стінах", "en": "Wall drops"},
+    "rough_wall": {"ru": "Стена", "uk": "Стіна", "en": "Wall"},
+    "rough_drop_x": {"ru": "От начала, мм", "uk": "Від початку, мм", "en": "From start, mm"},
+    "rough_heights": {"ru": "Высоты, мм", "uk": "Висоти, мм", "en": "Heights, mm"},
     "rough_order": {
         "ru": "Порядок: отметить и закрепить распаечные коробки и все крепления по этому листу, "
         "затем тянуть кабель. Ряд «Р3» — места креплений на одной оси: ось — от стены (Y — от "
@@ -259,24 +294,37 @@ TEXT: dict[str, dict[str, str]] = {
         "(Y — від нижньої, X — від лівої стіни приміщення, як на виглядах стель), перше "
         "кріплення — від іншої стіни, далі з кроком; «×2» — дві площадки (кліпси) поруч "
         "поперек осі.",
+        "en": "Order: mark out and fix the junction boxes and every fixing by this sheet, then "
+        'pull the cable. Row "Р3" — fixing spots on one axis: the axis from a wall (Y from '
+        "the bottom, X from the left wall of the room, as on the ceiling views), the first "
+        'fixing from the other wall, then at the step; "×2" — two pads (clips) side by side '
+        "across the axis.",
     },
     "legend_pad": {
         "ru": "Площадка под пистолет со стяжкой: стопка плоских кабелей",
         "uk": "Площадка під пістолет зі стяжкою: стос плоских кабелів",
+        "en": "Gun pad with a tie: a stack of flat cables",
     },
-    "legend_clip": {"ru": "Клипса на гофру", "uk": "Кліпса на гофру"},
+    "legend_clip": {"ru": "Клипса на гофру", "uk": "Кліпса на гофру", "en": "Conduit clip"},
     "legend_drop": {
-        "ru": "Спуск по стене: число — дюбель-хомуты (клипсы), высоты — на развёртке",
-        "uk": "Спуск по стіні: число — дюбель-хомути (кліпси), висоти — на розгортці",
+        "ru": "Спуск по стене: число — дюбель-хомуты (клипсы, Ø гофры), высоты — на развёртке",
+        "uk": "Спуск по стіні: число — дюбель-хомути (кліпси, Ø гофри), висоти — на розгортці",
+        "en": "Wall drop: the number of dowel clamps (clips, conduit Ø), heights on the elevation",
     },
     "legend_row": {
         "ru": "Ось ряда креплений, привязка: «Р3: Y 1450 от 1.B · X 300 от 1.A · шаг 500 · ×8»",
         "uk": "Вісь ряду кріплень, прив'язка: «Р3: Y 1450 від 1.B · X 300 від 1.A · крок 500 · ×8»",
+        "en": 'Fixing row axis, binding: "Р3: Y 1450 from 1.B · X 300 from 1.A · step 500 · ×8"',
     },
-    "legend_box": {"ru": "Распаечная коробка", "uk": "Розподільча коробка"},
+    "legend_box": {
+        "ru": "Распаечная коробка",
+        "uk": "Розподільча коробка",
+        "en": "Junction box",
+    },
     "rough_csv": {
         "ru": "Координаты каждого крепления — в файле fixings.csv и в подсказке просмотра.",
         "uk": "Координати кожного кріплення — у файлі fixings.csv і в підказці перегляду.",
+        "en": "Every fixing's coordinates are in fixings.csv and in the viewer hint.",
     },
     "reserve": {
         "ru": "В объёме — на {pct} % больше: запас на осечки.",
