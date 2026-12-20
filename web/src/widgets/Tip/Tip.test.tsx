@@ -6,6 +6,7 @@ import { resetSelection, view } from "@/shared/store";
 import { page } from "@/shared/testData";
 import { boxData } from "@/widgets/BoxScheme/mock";
 import { routeCards } from "@/widgets/CableRoute/mock";
+import { drop, spot } from "@/widgets/FixingBinding/mock";
 import { hallSwitch } from "@/widgets/SpliceScheme/mock";
 import { Tip } from "./index";
 
@@ -17,6 +18,8 @@ const index = new PageIndex(page({
     "box:b2": { title: "Коробка К2", rows: [["Типоразмер", "100×100"]] },
     "point:p3": { title: "Вимикач", rows: [] },
     "point:sw": { title: "Вимикач · № 59", rows: [["З'єднання", "Wago 3×413, глиб. ≥60"]], splice: hallSwitch() },
+    "fix:k.ceiling.Р3.2": { title: "Кріплення Р3.2 — Кухня, стеля", rows: [["Де", "X 800 від 1.A, Y 1450 від 1.B"]], fixing: spot() },
+    "clamp:k.w3.1200": { title: "Спуск по стіні 1.C — Кухня", rows: [], fixing: drop() },
     "wire:w1": { title: "Линия QF4", rows: [["Кабель", "3×2,5"], ["Длина", "12 м"]], brief: { title: "Линия QF4", rows: [["Откуда", "щит"]] } },
   },
 }));
@@ -52,6 +55,21 @@ describe("Tip", () => {
     act(() => view.set({ pinned: "point:s1" }));
     await userEvent.keyboard("{Escape}");
     expect(view.get().pinned).toBeNull();
+  });
+
+  it("rough-in: hovered — the card of the build, pinned — also where to shoot; a wall drop opens its wall", async () => {
+    view.set({ tip: { key: "fix:k.ceiling.Р3.2", x: 0, y: 0 } });
+    const { unmount } = render(<Tip index={index} />);
+    expect(screen.getByText("X 800 від 1.A, Y 1450 від 1.B")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Как крепить" })).toBeNull();
+    act(() => view.set({ pinned: "fix:k.ceiling.Р3.2", tip: null }));
+    expect(screen.getByText("Площадок: 2, кабелей на них: 3 + 2")).toBeInTheDocument();
+    unmount();
+    const onWall = vi.fn();
+    view.set({ pinned: "clamp:k.w3.1200" });
+    render(<Tip index={index} onWall={onWall} />);
+    await userEvent.click(screen.getByRole("button", { name: "Развёртка стены 1.C" }));
+    expect(onWall).toHaveBeenCalledWith("elevation:kitchen.w3");
   });
 
   it("pinned box: the scheme of its cables, a row opens its target; hovered — only the card", async () => {

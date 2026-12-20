@@ -160,6 +160,40 @@ export interface ObjectCard {
   box?: BoxData;       // junction box (box:<id>): its cables; absent in older builds
   splice?: SpliceData; // point (point:<id>) whose flush box joins wires; absent in older builds
   brief?: ObjectCard;  // wiring line or box: the short card of the simple interface mode
+  fixing?: FixingData; // row, spot or wall drop of the rough-in sheet (stage "fixings"); absent in older builds
+}
+
+// Binding of a fixing on the rough-in sheet (key fixing, docs/epd-format.md, decision 2026-12-20),
+// model mm. A row (frow:) and a spot (fix:) are on the ceiling or the floor: the row axis is
+// offset from a wall across the row, the first spot from a wall along it; x and y are counted
+// from the walls x_from (left) and y_from (bottom), null — from the room's edge. axis: "h" (along
+// X) or "v" (along Y); the format names them "x" | "y"; null — a slanted piece. A spot adds its
+// place and what stands there. A wall drop (clamp:, surface "wall") holds the clamps or clips by
+// height on one wall
+export interface FixingData {
+  room: string;
+  surface: "ceiling" | "floor" | "wall";
+  // a row and a spot
+  row?: string;              // "Р3"
+  axis?: string | null;
+  offset?: number;
+  first?: number;
+  step?: number | null;      // null — a row of one spot
+  count?: number;            // a row: spots; a wall drop: fixings at each height
+  x_from?: string | null;
+  y_from?: string | null;
+  // a spot
+  spot?: string;             // "Р3.2"
+  x?: number;                // a spot: from x_from; a wall drop: from the start of the wall
+  y?: number;
+  items?: string[];          // estimate item of each fixing: cable_pad, conduit_clip.20…
+  lines?: string[];          // ids of the lines held here
+  stacks?: string[][];       // the lines on each pad (bare cable)
+  // a wall drop
+  wall?: string;             // wall code "1.A"
+  elevation?: string;        // elevation:<room>.<wall>
+  heights?: number[];        // from the floor, top down
+  item?: string;             // dowel_clamp or conduit_clip
 }
 
 export interface TableRow {
