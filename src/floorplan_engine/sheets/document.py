@@ -9,6 +9,7 @@ Paper size, orientation and scale are shared by the whole set (choose_paper_and_
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from datetime import date
 
@@ -43,6 +44,7 @@ from floorplan_engine.sheets.layout import (
     Panel,
     Paper,
     SheetSpec,
+    body_space,
     fill,
     fit_body,
     fit_specs,
@@ -76,9 +78,13 @@ SHEET_SLUGS = {
 }
 
 
+TAB_NOTE = " — "  # between the tab name and its note: "05 Разметка — Кухня"
+LAYOUT_FORBIDDEN = re.compile(r'[<>/\\":;?*|=`]')  # not allowed in a DXF layout name
+
+
 def sheet_slug(tab: str) -> str | None:
     """Sheet topic (plan / electrical / wiring) by the tab name "NN Name" in any language."""
-    title = tab.partition(" ")[2]
+    title = tab.partition(" ")[2].partition(TAB_NOTE)[0]
     for suffix in TEXTS["sheet_continued"].values():
         title = title.removesuffix(f" {suffix}")
     return next((slug for key, slug in SHEET_SLUGS.items() if title in TEXTS[key].values()), None)
@@ -238,7 +244,11 @@ def _project_document(
         for no, spec in enumerate(specs, 1):
             main_no = main_no if spec.continued else no
             tab = f"{no:02d} {tr(spec.tab_key, plan.language)}"
+            if spec.tab_note:
+                tab += TAB_NOTE + LAYOUT_FORBIDDEN.sub(" ", spec.tab_note).strip()
             stamp = plan_stamp(plan, spec.image_key, no, len(specs), today)
+            if spec.image is not None:
+                stamp = replace(stamp, image=spec.image(*body_space(spec, paper)))
             if spec.continued:
                 tab += f" {tr('sheet_continued', plan.language)}"
                 if spec.paged:  # elevation continuation keeps the same name

@@ -62,7 +62,7 @@ STAGE_OBJECTS: dict[str, frozenset[str]] = {
     "lighting": frozenset({"point", "led_strip"}),
     "wiring": frozenset({"wire", "box", "board"}),
     # Rough-in (decision 2026-12-20): the rows, their spots, the wall drops, the boxes
-    "fixings": frozenset({"frow", "fix", "clamp", "box", "board"}),
+    "fixings": frozenset({"frow", "fix", "clamp", "box", "board", "opening"}),
     "panel": frozenset({"device", "board"}),
     # walls, ceilings, ceiling scale values, the lines on a ceiling (decision 2026-11-17), the
     # boxes on a ceiling (2026-11-18)

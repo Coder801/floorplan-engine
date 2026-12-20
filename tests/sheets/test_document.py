@@ -85,3 +85,34 @@ def test_wiring_sheet_is_graphite_with_grey_symbols_and_dashes_in_sheet_mm() -> 
     # weights by kind: lighting 0,25, sockets 0,30, low voltage 0,18
     weights = {it["l"]: it["w"] for it in cables if it["o"].startswith("wire:")}
     assert weights == {"W-CABLE-LIGHT": 0.25, "W-CABLE-SOCKET-RCD": 0.3, "W-CABLE-LOW": 0.18}
+
+
+def test_a_tab_note_keeps_the_sheet_topic() -> None:
+    """A rough-in sheet per room (2026-12-20): "05 Разметка — Кухня" is still the fixings
+    topic and its PNG is NN-fixings."""
+    from floorplan_engine.sheets.document import LAYOUT_FORBIDDEN, sheet_png_name, sheet_slug
+
+    assert sheet_slug("05 Разметка — Кухня") == "fixings"
+    assert sheet_slug("06 Розмітка — Зал + коридор") == "fixings"
+    assert sheet_png_name("07 Розмітка — Санвузол") == "07-fixings.png"
+    assert sheet_slug("02 Электрика") == "electrical"
+    assert LAYOUT_FORBIDDEN.sub(" ", 'С/у "1": душ') == "С у  1   душ"
+
+
+def test_a_sheet_per_room_for_the_rough_in() -> None:
+    """Each room with fixings or boxes has its own rough-in sheet; the title block names the
+    room and the scale it is drawn at."""
+    plan = make_plan(RECT, [DOOR])
+    _, contours = validate_plan(plan)
+    doc = build_project_document(plan, contours, base_elec())
+    names = [layout.name for layout in sheet_layouts(doc)]
+    rough = [n for n in names if " — " in n]
+    assert rough and all(n.split(" ", 1)[1].startswith("Разметка — ") for n in rough)
+    first = names.index(rough[0])
+    assert "Проводка" in names[first - 1]
+    for name in rough:
+        texts = " ".join(
+            e.dxf.text for e in doc.layouts.get(name) if e.dxftype() in ("TEXT", "ATTRIB")
+        )
+        room = name.split(" — ", 1)[1]
+        assert room in texts and re.search(r"М 1:\d+", texts)

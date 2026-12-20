@@ -29,20 +29,33 @@ TEXT: dict[str, dict[str, str]] = {
     "spot": {
         "ru": "Крепление {label} — {room}, {plane}",
         "uk": "Кріплення {label} — {room}, {plane}",
+        "en": "Fixing {label} — {room}, {plane}",
     },
-    "row": {"ru": "Ряд {label} — {room}, {plane}", "uk": "Ряд {label} — {room}, {plane}"},
-    "drop": {"ru": "Спуск по стене {wall} — {room}", "uk": "Спуск по стіні {wall} — {room}"},
-    "where": {"ru": "Где", "uk": "Де"},
-    "where_xy": {"ru": "X {x} {fx}, Y {y} {fy}", "uk": "X {x} {fx}, Y {y} {fy}"},
-    "binding": {"ru": "Привязка ряда", "uk": "Прив'язка ряду"},
-    "items": {"ru": "Крепления", "uk": "Кріплення"},
-    "pad": {"ru": "Площадка {n}", "uk": "Площадка {n}"},
-    "lines": {"ru": "Линии", "uk": "Лінії"},
-    "spots": {"ru": "Мест", "uk": "Місць"},
-    "total": {"ru": "Креплений", "uk": "Кріплень"},
-    "offset": {"ru": "От начала стены", "uk": "Від початку стіни"},
-    "heights": {"ru": "Высоты от пола", "uk": "Висоти від підлоги"},
-    "each": {"ru": "На каждой высоте", "uk": "На кожній висоті"},
+    "row": {
+        "ru": "Ряд {label} — {room}, {plane}",
+        "uk": "Ряд {label} — {room}, {plane}",
+        "en": "Row {label} — {room}, {plane}",
+    },
+    "drop": {
+        "ru": "Спуск по стене {wall} — {room}",
+        "uk": "Спуск по стіні {wall} — {room}",
+        "en": "Wall drop {wall} — {room}",
+    },
+    "where": {"ru": "Где", "uk": "Де", "en": "Where"},
+    "where_xy": {
+        "ru": "X {x} {fx}, Y {y} {fy}",
+        "uk": "X {x} {fx}, Y {y} {fy}",
+        "en": "X {x} {fx}, Y {y} {fy}",
+    },
+    "binding": {"ru": "Привязка ряда", "uk": "Прив'язка ряду", "en": "Row binding"},
+    "items": {"ru": "Крепления", "uk": "Кріплення", "en": "Fixings"},
+    "pad": {"ru": "Площадка {n}", "uk": "Площадка {n}", "en": "Pad {n}"},
+    "lines": {"ru": "Линии", "uk": "Лінії", "en": "Lines"},
+    "spots": {"ru": "Мест", "uk": "Місць", "en": "Spots"},
+    "total": {"ru": "Креплений", "uk": "Кріплень", "en": "Fixings"},
+    "offset": {"ru": "От начала стены", "uk": "Від початку стіни", "en": "From the wall start"},
+    "heights": {"ru": "Высоты от пола", "uk": "Висоти від підлоги", "en": "Heights from floor"},
+    "each": {"ru": "На каждой высоте", "uk": "На кожній висоті", "en": "At each height"},
 }
 
 
@@ -175,7 +188,7 @@ def fixing_tables(rough: RoughIn, language: Language) -> list[SideTable]:
     rows = tuple(
         SideRow(
             (
-                row.label,
+                row.name(language),
                 row.room_name,
                 row.binding(language, label=False),
                 str(sum(s.count for s in row.spots)),
@@ -206,7 +219,7 @@ def fixing_tables(rough: RoughIn, language: Language) -> list[SideTable]:
                     d.room_name,
                     f"{d.x:.0f}",
                     ", ".join(f"{h:.0f}" for h in d.heights),
-                    str(d.total),
+                    d.mark,
                 ),
                 keys=(d.key,),
             )

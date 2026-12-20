@@ -128,6 +128,10 @@ class SheetSpec:
     # override, the other sheets keep the layer colour (the grey point symbols of the wiring
     # sheet, 2026-12-10)
     tints: tuple[tuple[str, int], ...] = ()
+    # The title block name for the space the diagram gets (width, height of fit_body), instead of
+    # image_key: a rough-in sheet names its room and the scale it is drawn at (2026-12-20)
+    image: Callable[[float, float], str] | None = None
+    tab_note: str = ""  # after the tab name: "05 Разметка — Кухня"
 
 
 @dataclass(frozen=True)
@@ -297,9 +301,14 @@ def fit_body(spec: SheetSpec, paper: Paper) -> Panel | bool:
     """
     if spec.body is None:
         return True
-    x0, y0, x1, y1 = plan_region(spec, paper)
-    body = spec.body(x1 - x0 - 2 * PADDING, y1 - y0 - 2 * PADDING)
+    body = spec.body(*body_space(spec, paper))
     return body if body is not None else False
+
+
+def body_space(spec: SheetSpec, paper: Paper) -> tuple[float, float]:
+    """The space a sheet diagram gets: the plan section without margins, sheet mm."""
+    x0, y0, x1, y1 = plan_region(spec, paper)
+    return x1 - x0 - 2 * PADDING, y1 - y0 - 2 * PADDING
 
 
 def plan_region(spec: SheetSpec, paper: Paper) -> Region:

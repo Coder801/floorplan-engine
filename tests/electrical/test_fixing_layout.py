@@ -129,7 +129,7 @@ def test_wall_drops_are_dowel_clamps_or_clips(conduit: str, item: str) -> None:
     drop is at the wall face on the plan, its heights from the top."""
     plan, contours, elec, wiring = _room(conduit)
     rough = fixing_layout(plan, contours, elec, wiring)
-    assert rough.drops and all(d.item == item for d in rough.drops)
+    assert rough.drops and all(d.item.startswith(item) for d in rough.drops)
     for d in rough.drops:
         assert d.heights == tuple(sorted(d.heights, reverse=True)) and d.count >= 1
         assert d.total == d.count * len(d.heights)
@@ -137,8 +137,35 @@ def test_wall_drops_are_dowel_clamps_or_clips(conduit: str, item: str) -> None:
         assert d.runs
     if conduit == "none":
         assert clamp_total(rough.drops) == sum(d.total for d in rough.drops) > 0
+        assert all(d.mark == str(d.total) and not d.clips for d in rough.drops)
     else:
         assert clamp_total(rough.drops) == 0
+        # The clip by the conduit Ø, signed on the sheet: "4 · Ø20"
+        for d in rough.drops:
+            assert d.clips and all(k.startswith(f"{CLIP}.") for k in d.clips)
+            sizes = "/".join(k.partition(".")[2] for k in d.clips)
+            assert d.mark == f"{d.total} · Ø{sizes}"
+            if len(d.clips) == 1:
+                assert d.item == d.clips[0]
+
+
+def test_a_sheet_per_room_with_fixings_or_boxes() -> None:
+    """One rough-in sheet per room (decision 2026-12-20): the room's plane view, its rows and
+    drops."""
+    plan, contours, elec, wiring = _room()
+    rough = fixing_layout(plan, contours, elec, wiring)
+    assert rough.rooms == ("r",)
+    assert rough.views["r"].plane == "ceiling"
+    assert rough.room_rows("r") == rough.rows and rough.room_drops("r") == rough.drops
+    assert rough.room_rows("nowhere") == ()
+
+
+def test_a_floor_row_says_so() -> None:
+    """Ceiling and floor rows of a room share its sheet: a floor row is "Р3 (пол)"."""
+    row = FixingRow(**{**_row("h", 2).__dict__, "plane": "floor"})
+    assert row.binding("ru").startswith("Р3 (пол): Y 1450")
+    assert row.name("uk") == "Р3 (підлога)"
+    assert _row("h", 2).name("ru") == "Р3"
 
 
 def test_csv_has_a_line_per_spot_and_item_and_per_drop_height() -> None:

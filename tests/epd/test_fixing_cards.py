@@ -44,7 +44,9 @@ def test_conduit_clip_spots_list_lines_and_drops_name_the_clip() -> None:
     spot = rough.rows[0].spots[0]
     assert "Лінії" in dict(cards[rough.rows[0].spot_key(spot)].rows)
     drop = cards[rough.drops[0].key]
-    assert "Кліпса на гофру" in dict(drop.rows)["Кріплення"]
+    # The clip by its conduit Ø (2026-12-20), as the estimate counts it
+    assert "Кліпса, гофра 20 мм" in dict(drop.rows)["Кріплення"]
+    assert drop.fixing is not None and drop.fixing["item"] == "conduit_clip.20"
 
 
 def test_side_tables_rows_then_drops() -> None:

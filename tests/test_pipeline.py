@@ -516,3 +516,10 @@ def test_build_writes_the_fixings_csv_and_the_rough_in_page(project: Path) -> No
     assert stages[stages.index("wiring") + 1] == "fixings"
     rough = pages[stages.index("fixings")]
     assert any(k.startswith("fix:") for k in rough["objects"]) and rough["tables"]
+    # A sheet per room: the page names its room, shows the room, its tables only its rows
+    rooms = [p for p in pages if p.get("stage") == "fixings"]
+    assert all(" — " in p["name"] and p.get("view") for p in rooms)
+    for page in rooms:
+        drawn = {it["o"] for it in page["items"] if "o" in it}
+        keys = {k for t in page["tables"] for r in t["rows"] for k in r.get("keys", [])}
+        assert keys and {k for k in keys if k.startswith("frow:")} <= drawn
