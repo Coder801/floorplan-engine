@@ -4,35 +4,36 @@ point,balcony,w2,0,0.50,1,narrow,ceiling,power,balcony_led_output_1
 point,balcony,w2,200,1.60,2,wide,ceiling,power,balcony_socket_1 balcony_switch_1
 point,balcony,w2,498,2.40,1,narrow,ceiling,power,balcony_socket_2
 point,balcony,w4,1190,2.40,2,wide,ceiling,power,balcony_switch_2 balcony_socket_3
-point,bathroom,w3,418,1.80,2,wide,ceiling,power,bathroom_socket_3 bathroom_socket_2
+point,bathroom,w3,347,1.80,2,wide,ceiling,power,bathroom_socket_2 bathroom_socket_3
 point,bathroom,w5,714,1.60,2,wide,ceiling,power,bathroom_socket_1 bathroom_switch_1
 point,bathroom,w5,1100,0.90,1,narrow,ceiling,power,bathroom_led_output_1
 point,bedroom,w1b,528,2.40,1,narrow,ceiling,low,bedroom_data_1
 point,bedroom,w1b,172,2.40,1,narrow,ceiling,power,bedroom_socket_4
 point,bedroom,w1b,886,1.60,2,wide,ceiling,power,bedroom_socket_3 bedroom_switch_3
 point,bedroom,w1c,29,1.05,1,narrow,ceiling,power,bedroom_led_output_1
-point,bedroom,w2,1336,2.00,1,narrow,ceiling,power,bedroom_socket_1
-point,bedroom,w2,1548,2.00,3,wide,ceiling,power,bedroom_switch_1
-point,bedroom,w2,3336,2.15,2,wide,ceiling,power,bedroom_sconce_2 bedroom_pass_switch_2
-point,bedroom,w2,3548,2.00,1,narrow,ceiling,power,bedroom_socket_2
-point,bedroom,w4,1798,2.40,2,wide,ceiling,power,bedroom_switch_4 bedroom_socket_5
+point,bedroom,w2,1300,2.00,1,narrow,ceiling,power,bedroom_socket_1
+point,bedroom,w2,1584,2.00,4,wide,ceiling,power,bedroom_cross_switch_1 bedroom_switch_1
+point,bedroom,w2,3300,2.00,4,wide,ceiling,power,bedroom_pass_switch_2 bedroom_switch_5
+point,bedroom,w2,3584,2.00,1,narrow,ceiling,power,bedroom_socket_2
+point,bedroom,w4,1762,2.40,3,wide,ceiling,power,bedroom_switch_4 bedroom_socket_5
 point,living,w1,1576,1.60,2,wide,ceiling,power,living_socket_2 living_switch_1
 point,living,w1,1740,0.50,1,narrow,ceiling,power,living_led_output_1
-point,living,w1,2236,2.60,1,narrow,ceiling,power,living_socket_1
+point,living,w1,2164,2.60,1,narrow,ceiling,power,living_socket_1
 point,living,w10,336,0.50,1,narrow,ceiling,power,living_socket_14
 point,living,w10,2586,2.40,1,narrow,ceiling,power,living_socket_9
 point,living,w10,3209,1.60,2,wide,ceiling,power,living_socket_8 living_switch_2
 point,living,w10,3948,2.60,3,wide,ceiling,power,living_socket_7 living_socket_5 living_socket_6
-point,living,w10,4760,2.60,1,narrow,ceiling,power,living_socket_4
-point,living,w10,5216,1.60,1,narrow,ceiling,power,living_socket_3
+point,living,w10,4830,2.60,1,narrow,ceiling,power,living_socket_4
+point,living,w10,5074,1.60,1,narrow,ceiling,power,living_socket_3
 point,living,w4,896,1.80,2,wide,ceiling,power,living_floor_reg_2 living_switch_6
 point,living,w5,231,2.40,3,wide,ceiling,power,living_socket_13 living_floor_reg_1 living_switch_4
 point,living,w6,236,1.80,1,narrow,ceiling,power,living_switch_5
 point,living,w8,2635,1.30,3,wide,ceiling,low,living_data_1
 point,living,w8,1754,2.00,1,narrow,ceiling,power,living_socket_11
 point,living,w8,2351,1.30,1,narrow,ceiling,power,living_socket_12
-point,living,w8a,480,2.40,2,wide,ceiling,power,living_socket_10 living_switch_3
-point,bedroom,w2,1548,0.15,1,narrow,ceiling,power,bedroom_switch_1 bedroom_sconce_1
+point,living,w8a,480,2.40,3,wide,ceiling,power,living_socket_10 living_switch_3
+point,bedroom,w2,1584,0.20,1,narrow,ceiling,power,bedroom_switch_1 bedroom_sconce_1
+point,bedroom,w2,3300,0.20,1,narrow,ceiling,power,bedroom_switch_5 bedroom_sconce_2
 board,living,w4,2174,1.00,1,narrow,ceiling,low,
 board,living,w4,2174,1.00,4,wide,ceiling,power,
 board,living,w4,2174,1.00,4,wide,ceiling,power,

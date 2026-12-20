@@ -72,7 +72,7 @@ import shapely
 
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import board_anchor, point_anchor
-from floorplan_engine.electrical.axes import Drop, RoomAxes, room_axes
+from floorplan_engine.electrical.axes import Drop, RoomAxes, join_zones, room_axes, round_ledges
 from floorplan_engine.electrical.box_joints import set_notes
 from floorplan_engine.electrical.box_spots import clear_boxes, moved_boxes, sized
 from floorplan_engine.electrical.boxes import anchor_end
@@ -95,7 +95,12 @@ from floorplan_engine.electrical.loads import LOW_TYPES, heavy_groups
 from floorplan_engine.electrical.low_links import led_link, led_sections, low_feeds, low_link
 from floorplan_engine.electrical.master import CONTROL_ID, CONTROL_MARK, master_point
 from floorplan_engine.electrical.mounting_conduits import with_stacks
-from floorplan_engine.electrical.route_bands import ceiling_passes, drillable_walls, free_area
+from floorplan_engine.electrical.route_bands import (
+    ceiling_passes,
+    drillable_walls,
+    free_area,
+    ledges,
+)
 from floorplan_engine.electrical.sleeves import with_sleeves
 from floorplan_engine.electrical.wet_rooms import wet_exits, wet_note
 from floorplan_engine.electrical.wiring_context import Context, Link, group_route, rise
@@ -215,6 +220,7 @@ def with_axes(ctx: Context, elec: Electrical) -> Context:
             if a.inward is not None:
                 drops.setdefault(board.room, []).append((board.wall, Drop(a.pos, a.inward)))
     axes: dict[str, tuple[RoomAxes, ...]] = {}
+    solid = ledges(list(ctx.geoms.values()))
     for room in sorted(drops):
         g = ctx.geoms.get(room)
         if g is None:
@@ -228,7 +234,7 @@ def with_axes(ctx: Context, elec: Electrical) -> Context:
                           f.walls)
                 for f in floors
             ]  # fmt: skip
-        mine = tuple(ax for ax in found if ax is not None)
+        mine = round_ledges(g, join_zones(g, [ax for ax in found if ax is not None]), solid)
         if mine:
             axes[room] = mine
     return replace(ctx, axes=axes)
