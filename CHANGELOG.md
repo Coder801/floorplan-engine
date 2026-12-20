@@ -1,3 +1,10 @@
+## v0.36.0 (2026-12-20)
+
+### Feat
+
+- **viewer**: add a coordinates layer group to the rough-in layers
+- **drawing,docs**: add coordinate layer and rulers to the rough-in sheet
+
 ## v0.35.0 (2026-12-20)
 
 ### Feat
