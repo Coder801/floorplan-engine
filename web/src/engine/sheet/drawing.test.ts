@@ -72,7 +72,7 @@ describe("buildDrawing", () => {
 describe("DRAWING_STAGES", () => {
   it("тёплый пол и сантехника — листы общего чертежа, щит и развёртки — свои", () => {
     expect(["plan", "electrical", "wiring", "plumbing", "floor_heating"].every((st) => DRAWING_STAGES.has(st))).toBe(true);
-    expect(["panel", "elevations", "points"].some((st) => DRAWING_STAGES.has(st))).toBe(false);
+    expect(["panel", "elevations", "points", "fixings"].some((st) => DRAWING_STAGES.has(st))).toBe(false);
   });
 });
 
@@ -129,6 +129,8 @@ describe("layerGroup", () => {
     expect(layerGroup("E-FLOORHEAT-TEXT")).toBe("labels");
     expect(layerGroup("F-FURN")).toBe("furniture");
     expect(["0", "M-FIX"].map(layerGroup)).toEqual(["other", "other"]);
+    // The rough-in sheet: axes and spots are fixings, the row bindings are labels
+    expect(["R-ROW", "R-FIX", "R-MARK"].map(layerGroup)).toEqual(["fixings", "fixings", "labels"]);
   });
 });
 

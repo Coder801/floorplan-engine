@@ -93,6 +93,7 @@ def wiring_items(
         rising[(first.source, first.route)] += 1
     for c in wiring.drops:
         if c.wall and c.kind != "channel" and c.span is None:  # a span: between two boxes
+            ends = set(c.targets) | ({c.kind} if c.kind in ("board", "media") else set())
             walls[(c.room, c.wall)].fixings += _drop_fixings(
                 c.offset,
                 _vertical(c),
@@ -100,6 +101,7 @@ def wiring_items(
                 ceiling,
                 _fixing_count(c, rising),
                 c.conduit or _in_conduit(c.route, elec.conduit_level),
+                tuple(r.id for r in wiring.runs if r.route == c.route and _ends_at(r, ends, c)),
             )
     _cable_items(walls, wiring, elec, box_at, ceiling)
     for c in wiring.chases:
@@ -149,14 +151,15 @@ def _box_items(
         y = box.rise_mm if box.route == "floor" else ceiling - box.rise_mm
         wall = walls[(box.room, seg.id)]
         wall.boxes.append(BoxView(box.id, box.label, x, y, _box_side(box.size)))
-        lines = sum(1 for r in wiring.runs if box.id in (r.source, r.target))
+        lines = tuple(r.id for r in wiring.runs if box.id in (r.source, r.target))
         wall.fixings += _drop_fixings(
             x,
             box.rise_mm,
             box.route,
             ceiling,
-            max(lines, 1),
+            max(len(lines), 1),
             _in_conduit(box.route, elec.conduit_level),
+            lines,
         )
         box_at[box.id] = (box.room, seg.id, x, y)
         if (box.room, box.route) in box_chases:
@@ -227,24 +230,48 @@ def _vertical(c: Chase) -> float:
 
 
 def _drop_fixings(
-    x: float, length: float, route: Route, ceiling: float, count: int, in_conduit: bool
+    x: float,
+    length: float,
+    route: Route,
+    ceiling: float,
+    count: int,
+    in_conduit: bool,
+    runs: tuple[str, ...] = (),
 ) -> list[FixingView]:
-    """Fixings on a drop of `length` mm at x holding `count` cables: counted from the route plane
-    (ceiling down, floor up) with the wall step (conduit or bare) and offset of the norms
-    (mounting_fixings.spots)."""
+    """Fixings on a drop of `length` mm at x holding `count` cables (the lines runs): counted from
+    the route plane (ceiling down, floor up) with the wall step (conduit or bare) and offset of
+    the norms (mounting_fixings.spots)."""
     step, offset = PRACTICE.step("wall", in_conduit), PRACTICE.offset
     return [
-        FixingView(round(x, 1), round(d if route == "floor" else ceiling - d, 1), count)
+        FixingView(
+            round(x, 1), round(d if route == "floor" else ceiling - d, 1), count, in_conduit, runs
+        )
         for d in spots(length, step, offset)
     ]
 
 
+def _ends_at(r: Run, ends: set[str], c: Chase) -> bool:
+    """The line goes down (up) the drop: it ends at one of its points, or starts at the panel or
+    cabinet of a drop there."""
+    if c.kind in ("board", "media"):
+        return r.source == c.kind and r.rise_start_mm > 0
+    return (r.target in ends and r.rise_end_mm > 0) or (r.source in ends and r.rise_start_mm > 0)
+
+
 def merged_fixings(fixings: Sequence[FixingView]) -> tuple[FixingView, ...]:
-    """One fixing per spot: two drops meeting at a spot count the larger number of cables."""
-    best: dict[tuple[float, float], int] = {}
+    """One fixing per spot: two drops meeting at a spot count the larger number of cables (and
+    hold the lines of both)."""
+    best: dict[tuple[float, float], FixingView] = {}
     for f in fixings:
-        best[(f.x, f.y)] = max(best.get((f.x, f.y), 0), f.count)
-    return tuple(FixingView(x, y, n) for (x, y), n in sorted(best.items()))
+        had = best.get((f.x, f.y))
+        if had is None:
+            best[(f.x, f.y)] = f
+            continue
+        runs = tuple(dict.fromkeys((*had.runs, *f.runs)))
+        best[(f.x, f.y)] = replace(
+            had, count=max(had.count, f.count), conduit=had.conduit or f.conduit, runs=runs
+        )
+    return tuple(best[k] for k in sorted(best))
 
 
 def _line_end(

@@ -9,12 +9,14 @@ the axis (decision 2026-11-18, _tie): the later line to the left, so they do not
 Stacks on the pads (decision 2026-12-14, docs/mounting.md): bare flat power cables (Run.stack)
 lie flat one on another, up to STACK_MAX on one pad. A stack is one lane: in the order of the
 lanes above (the order the cables leave the bundle), each stackable cable goes into the lane of
-the cables just before it across the bundle if they are all stackable and fewer than STACK_MAX
-of them lie there anywhere along it, else into the next lane (lane_numbers, _laned). The
-order is taken from the end where the route with the least number lies, so a stack keeps its
-cables through a turn. So neighbours lie together, a cable that may not stack (in conduit,
-heavy, low voltage, no sizes) takes a lane of its own and breaks the stack, and a fourth cable
-starts the next stack beside, at the same fixing spot. A Bundle piece lists its stacks
+the cables just before it across the bundle if they are all stackable and with it there are no
+more than stack_size of them anywhere along it, else into the next lane (lane_numbers, _laned):
+as few pads as STACK_MAX allows, the cables split evenly between them (decision 2026-12-20: 5
+cables are 3 + 2, not 4 + 1). The order is taken from the end where the route with the least
+number lies, so a stack keeps its cables through a turn. So neighbours lie together, a cable
+that may not stack (in conduit, heavy, low voltage, no sizes) takes a lane of its own and breaks
+the stack, and the cables past a full stack start the next one beside, at the same fixing
+spot. A Bundle piece lists its stacks
 (stacks): the cables of a lane there.
 Shared conduits (decision 2026-12-15): on a plane laid in conduit the cables of one conduit take
 one lane the same way; which cables share one is decided once for the whole route
@@ -45,7 +47,7 @@ from floorplan_engine.model.scale import sheet
 _TOL = 1.0  # model mm: points on one line
 LANE_MM = 0.7  # cable lane step on the sheet (decision 2026-10-24)
 BAND_MM = 14.0  # a bundle is no wider than this on the sheet: a big bundle gets a smaller step
-STACK_MAX = 3  # flat cables lying one on another on one pad (decision 2026-12-14)
+STACK_MAX = 4  # flat cables lying one on another on one pad (2026-12-14: 3, 2026-12-20: 4)
 WALL_CLEAR_MM = 0.4  # from the outermost bundle line to a wall on the sheet
 _SAMPLES = (0.1, 0.3, 0.5, 0.7, 0.9)  # where to measure room to walls, fractions
 
@@ -371,8 +373,10 @@ def _laned(
     Routes that lie together share a lane. In conduit, those of one conduit (groups, decision
     2026-12-15, _conduit_lanes). Bare, stacks (decision 2026-12-14): a piece goes into the lane
     of the pieces before it that it overlaps if it and they are all of routes in stack and with
-    its cables there are at most STACK_MAX at any spot (stack: route → its cables, a line of
-    several cables counts each, decision 2026-12-18). The pieces are then taken from the end of the
+    its cables there are at most stack_size at any spot (stack: route → its cables, a line of
+    several cables counts each, decision 2026-12-18): stack_size of the most cables of its run of
+    stackable neighbours (_stack_runs) lying side by side along it, so they share the pads
+    evenly (decision 2026-12-20). The pieces are then taken from the end of the
     order where the route with the least number lies (the first and the last piece compared):
     the end does not depend on the direction of the axis, so a stack keeps its cables through a
     turn."""
@@ -380,6 +384,7 @@ def _laned(
         return lanes
     flip = any(s.run in stack for s in order) and order[-1].run < order[0].run
     seq = list(reversed(order)) if flip else list(order)
+    runs = _stack_runs(seq, stack)
     lane_of: dict[tuple[int, int], int] = {}
     for n, s in enumerate(seq):
         over = [t for t in seq[:n] if min(s.hi, t.hi) - max(s.lo, t.lo) > _TOL]
@@ -391,13 +396,39 @@ def _laned(
         stacked = (
             s.run in stack
             and all(t.run in stack and t.run != s.run for t in mates)
-            and _depth(mates, s.lo, s.hi, stack) + stack[s.run] <= STACK_MAX
+            and _depth(mates, s.lo, s.hi, stack) + stack[s.run]
+            <= stack_size(_depth(runs[n], s.lo, s.hi, stack))
         )
         lane_of[(s.run, s.index)] = top if stacked else top + 1
     if flip:  # back from − to +
         last = max(lane_of.values())
         lane_of = {key: last - n for key, n in lane_of.items()}
     return lane_of
+
+
+def stack_size(cables: int) -> int:
+    """The most cables per pad where `cables` stackable cables lie side by side (decision
+    2026-12-20): as few pads as STACK_MAX allows, the cables split between them evenly, not
+    greedily: 5 → 3 + 2 (not 4 + 1), 6 → 3 + 3, 7 → 4 + 3, 9 → 3 + 3 + 3."""
+    if cables <= STACK_MAX:
+        return STACK_MAX
+    return math.ceil(cables / math.ceil(cables / STACK_MAX))
+
+
+def _stack_runs(seq: Sequence[Segment], stack: Mapping[int, int]) -> list[list[Segment]]:
+    """For each piece of seq, the run of stackable pieces next to each other in the order that it
+    belongs to (a cable that may not stack breaks the run): its cables share the pads evenly
+    (stack_size)."""
+    out: list[list[Segment]] = []
+    current: list[Segment] = []
+    for s in seq:
+        if s.run in stack:
+            current.append(s)
+            out.append(current)
+        else:
+            current = []
+            out.append([])
+    return out
 
 
 def _conduit_lanes(order: Sequence[Segment], groups: Mapping[int, int]) -> dict[Key, int] | None:

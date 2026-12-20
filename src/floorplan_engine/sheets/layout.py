@@ -128,6 +128,14 @@ class SheetSpec:
     # override, the other sheets keep the layer colour (the grey point symbols of the wiring
     # sheet, 2026-12-10)
     tints: tuple[tuple[str, int], ...] = ()
+    # The title block name for the space the diagram gets (width, height of fit_body), instead of
+    # image_key: a rough-in sheet names its room and the scale it is drawn at (2026-12-20)
+    image: Callable[[float, float], str] | None = None
+    tab_note: str = ""  # after the tab name: "05 Разметка — Кухня"
+    # The sheet in several for the space its diagram gets (width, height): a room in fragments
+    # (rough-in, 2026-12-20); fit_specs puts them in its place
+    split: Callable[[float, float], list[SheetSpec]] | None = None
+    on_number: Callable[[int], None] | None = None  # told its sheet number before drawing
 
 
 @dataclass(frozen=True)
@@ -283,6 +291,8 @@ def fit_bottom(
 
 
 def panels_fit(spec: SheetSpec, paper: Paper) -> bool:
+    if spec.split is not None:
+        return all(panels_fit(s, paper) for s in spec.split(*body_space(spec, paper)))
     if spec.paged:  # page by page: each block only needs to fit its own page
         x0, y0, x1, y1 = plan_region(replace(spec, wide=True), paper)
         return paginate(spec.spill, x1 - x0 - 2 * PADDING, y1 - y0 - 2 * PADDING) is not None
@@ -297,9 +307,14 @@ def fit_body(spec: SheetSpec, paper: Paper) -> Panel | bool:
     """
     if spec.body is None:
         return True
-    x0, y0, x1, y1 = plan_region(spec, paper)
-    body = spec.body(x1 - x0 - 2 * PADDING, y1 - y0 - 2 * PADDING)
+    body = spec.body(*body_space(spec, paper))
     return body if body is not None else False
+
+
+def body_space(spec: SheetSpec, paper: Paper) -> tuple[float, float]:
+    """The space a sheet diagram gets: the plan section without margins, sheet mm."""
+    x0, y0, x1, y1 = plan_region(spec, paper)
+    return x1 - x0 - 2 * PADDING, y1 - y0 - 2 * PADDING
 
 
 def plan_region(spec: SheetSpec, paper: Paper) -> Region:
@@ -439,6 +454,9 @@ def fit_specs(specs: Sequence[SheetSpec], paper: Paper) -> list[SheetSpec]:
     narrowest variant, first)."""
     out: list[SheetSpec] = []
     for spec in specs:
+        if spec.split is not None:  # several sheets in its place (a room in fragments)
+            out += fit_specs(spec.split(*body_space(spec, paper)), paper)
+            continue
         if spec.paged:  # elevations: the first page is the sheet itself, the rest are continuations
             first, *rest = _continued(spec, spec.spill, paper)
             out += [replace(first, continued=False), *rest]

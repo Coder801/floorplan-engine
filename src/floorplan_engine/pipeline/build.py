@@ -10,12 +10,13 @@ from typing import Any
 from ezdxf.document import Drawing
 from ezdxf.filemanagement import readfile
 
-from floorplan_engine.drawing.wiring_tables import write_chases, write_journal
+from floorplan_engine.drawing.wiring_tables import write_chases, write_fixings, write_journal
 from floorplan_engine.electrical.ceilings import ceiling_data
 from floorplan_engine.electrical.colors import group_colors
 from floorplan_engine.electrical.elevations import elevation_data
 from floorplan_engine.electrical.estimate import Estimate
 from floorplan_engine.electrical.estimate.files import ESTIMATE_CSV, ESTIMATE_MD, ESTIMATE_XLSX
+from floorplan_engine.electrical.fixing_layout import fixing_layout
 from floorplan_engine.electrical.panel import build_panel, write_loads
 from floorplan_engine.electrical.panel_parts import BoardPanel
 from floorplan_engine.electrical.price_list import PriceSource
@@ -27,6 +28,7 @@ from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.electrical.work_scope import WORK_SCOPE_MD
 from floorplan_engine.epd.artifact import export_artifact
 from floorplan_engine.epd.electrical_cards import wire_titles
+from floorplan_engine.epd.fixing_cards import fixing_cards, fixing_tables
 from floorplan_engine.epd.heating_scene import heating_scene
 from floorplan_engine.epd.highlights import (
     light_chains,
@@ -61,6 +63,7 @@ from floorplan_engine.pipeline.estimates import write_estimate, write_plumbing_e
 from floorplan_engine.pipeline.files import (
     ARTIFACT_FILE,
     CHASES_FILE,
+    FIXINGS_FILE,
     LOADS_FILE,
     OUT_DIR,
     PLUMBING_ESTIMATE_FILES,
@@ -100,6 +103,7 @@ class BuildResult:
     artifact: Path | None = None
     journal: Path | None = None  # cable log of wiring through boxes (CSV)
     chases: Path | None = None  # chase schedule (CSV)
+    fixings: Path | None = None  # fixings of the rough-in sheet with their places (CSV)
     loads: Path | None = None  # panel load list (CSV)
     stickers: Path | None = None  # panel stickers (PDF)
     estimate: list[Path] = field(default_factory=list)  # estimate: md, csv, xlsx, as on the sheet
@@ -182,15 +186,19 @@ def _wiring_step(run: _Build, saved: Drawing) -> _Wiring:
                 )
                 found.scene = scene
     journal, chases = run.out / WIRING_JOURNAL_FILE, run.out / CHASES_FILE
+    fixings = run.out / FIXINGS_FILE
     wiring = found.wiring
     if wiring is None:
         journal.unlink(missing_ok=True)
         chases.unlink(missing_ok=True)
+        fixings.unlink(missing_ok=True)
         return found
     assert run.elec is not None
     titles = wire_titles(run.plan, run.elec, wiring)
     result.journal = write_journal(wiring, journal, titles)
     result.chases = write_chases(wiring, chases)
+    rough = fixing_layout(run.plan, report.contours, run.elec, wiring)
+    result.fixings = write_fixings(rough, fixings)
     if wiring.edit_notes:
         run.warn([Issue(WIRING_FILE, p, m, Severity.WARNING) for p, m in wiring.edit_notes])
     if wiring.box_notes:  # a box left on lines that pass by (decision 2026-11-17)
@@ -320,6 +328,11 @@ def _export(
     if wiring is not None and elec is not None:
         quantities = estimate_wiring(plan, contours, elec, run.report.wiring_edits)
     tables = side_tables(plan, contours, elec, wiring, prices, quantities)
+    if wiring is not None and elec is not None:
+        # The rough-in sheet (decision 2026-12-20): cards of its rows, spots and drops, its tables
+        rough = fixing_layout(plan, contours, elec, wiring)
+        objects |= fixing_cards(rough, wiring, plan.language)
+        tables["fixings"] = fixing_tables(rough, plan.language)
     if pipes is not None:
         tables |= plumbing_tables(plan, *pipes, prices)
         if scene is not None:

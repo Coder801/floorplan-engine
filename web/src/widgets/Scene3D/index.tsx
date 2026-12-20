@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { layerShown } from "@/engine/sheet/drawing";
+import { isRoute } from "@/engine/sheet/hits";
 import { objectVisible } from "@/engine/sheet/views";
 import { boxLines } from "@/engine/three/boxes";
 import { HEAT_LAYER, heatingFeed } from "@/engine/three/heating";
@@ -93,7 +94,7 @@ export function Scene3D(props: Props) {
           // A click off objects clears the selection; the end of a camera rotation is not a click
           const d = down.current;
           if (e.type === "click" && d && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) <= 4) {
-            view.set({ selected: null, neighbors: null, pinned: null });
+            view.set({ selected: null, neighbors: null, pinned: null, pick: null });
           }
         }}
       >
@@ -369,15 +370,26 @@ function World({ scene, index, own, layerOf, links, apiRef, onZoom, onHome }: Pr
   );
 }
 
-// Hover shows a hint and highlight; click selects the line; double click focuses on it
+// Hover shows a hint and highlight; click selects the line; double click focuses on it.
+// Several lines under the pointer (a cable, then the ones behind or beside it within the ray
+// threshold): their chooser instead of the hint, front first; a click holds it (widgets/PickList)
 function objectEvents(key: string, index: PageIndex, focus: (keys: Set<string>) => void) {
-  const tipAt = (e: ThreeEvent<PointerEvent>) => {
+  const at = (e: ThreeEvent<PointerEvent | MouseEvent>) => {
     const r = (e.nativeEvent.target as HTMLElement).getBoundingClientRect();
-    return { key, x: e.nativeEvent.clientX - r.left, y: e.nativeEvent.clientY - r.top };
+    return { x: e.nativeEvent.clientX - r.left, y: e.nativeEvent.clientY - r.top };
+  };
+  const routes = (e: ThreeEvent<PointerEvent | MouseEvent>): string[] => {
+    if (!isRoute(key)) return [key];
+    const out = [key];
+    for (const i of e.intersections) {
+      const k: unknown = i.object.userData.key;
+      if (typeof k === "string" && isRoute(k) && !out.includes(k)) out.push(k);
+    }
+    return out;
   };
   const select = () => {
     const chain = index.chainOf(key);
-    view.set({ selected: chain, neighbors: index.neighborsOf(chain), pinned: key, tip: null });
+    view.set({ selected: chain, neighbors: index.neighborsOf(chain), pinned: key, tip: null, pick: null });
     return chain;
   };
   return {
@@ -385,15 +397,20 @@ function objectEvents(key: string, index: PageIndex, focus: (keys: Set<string>) 
       e.stopPropagation();
       if (e.buttons) return;
       const st = view.get();
-      view.set({ hover: key, tip: st.pinned ? st.tip : tipAt(e) });
+      if (st.pick?.held) return;  // the pointer is on its way to a row of the held chooser
+      if (st.pinned) view.set({ hover: key, pick: null });
+      else view.set({ hover: key, tip: { key, ...at(e) }, pick: null });
     },
     onPointerOut: () => {
-      if (view.get().hover === key) view.set({ hover: null, tip: null });
+      const st = view.get();
+      if (st.hover === key && !st.pick?.held) view.set({ hover: null, tip: null, pick: null });
     },
     onClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
       if (e.delta > 4) return;  // the end of a camera rotation is not a click
-      select();
+      const keys = routes(e);
+      if (keys.length > 1) view.set({ selected: null, neighbors: null, pinned: null, tip: null, hover: key, pick: { keys, ...at(e), held: true } });
+      else select();
     },
     onDoubleClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();

@@ -28,6 +28,7 @@ import { wallOf } from "@/shared/notes";
 import { RESERVE_KEY, type QuestionsMemory } from "@/shared/questions";
 import { RELEASES } from "@/shared/changelog";
 import { revisionsShown } from "@/shared/revisions";
+import { pageSubject } from "@/shared/tabs";
 import { BRAND, STAGE, watchBuild } from "@/shared/version";
 import { Button } from "@/ui/Button";
 import { ButtonGroup, GroupButton } from "@/ui/ButtonGroup";
@@ -274,6 +275,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
     }
   };
   usePageKeys(turn);
+  const pagerTitle = tab && !tab.views && at >= 0
+    ? pageSubject(tab.pages.map((i) => pages.find((pg) => pg.index === i)?.name ?? ""), at) : null;
 
   const openQs = unresolved(project);
   const tabBar = useUnderline<HTMLElement>(`${info ? "info" : estimate ? "estimate" : workTab ? "work" : section?.key ?? "-"}|${navSections.length}|${t("overview.tab")}|${!!openEstimate}|${!!project?.work}|${!!sketch}`);
@@ -533,7 +536,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
         ) : tab && !tab.views && tab.pages.length > 1 && page && (
           <ButtonGroup className={css.pager} label={t("app.sheetPages")}>
             <GroupButton aria-label={t("app.prevPage")} title="PageUp" disabled={at <= 0} onClick={() => turn(-1)}>‹</GroupButton>
-            <span className="mono">{at + 1} / {tab.pages.length}</span>
+            {/* A page per room (the rough-in sheet): its room before the number */}
+            <span className="mono">{pagerTitle ? `${pagerTitle} · ` : ""}{at + 1} / {tab.pages.length}</span>
             <GroupButton aria-label={t("app.nextPage")} title="PageDown" disabled={at >= tab.pages.length - 1}
                     onClick={() => turn(1)}>›</GroupButton>
           </ButtonGroup>

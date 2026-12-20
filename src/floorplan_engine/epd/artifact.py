@@ -30,7 +30,7 @@ import re
 import zipfile
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +71,9 @@ FORMAT_NAME = "floorplan-engine/epd"
 FORMAT_VERSION = 1
 # Sheet topics of the wall elevations: electrical and plumbing (decision 2026-11-18)
 WALL_STAGES = ("elevations", "plumbing_elevations")
+# Sheet topics with a sheet per room (the rough-in, 2026-12-20): a page keeps the side table
+# rows of its own objects
+ROOM_STAGES = ("fixings",)
 SHEET_ONLY_TAGS = frozenset({"notes"})  # tagged in the DXF, not objects in the .epd
 MANIFEST = "manifest.json"
 # Fixed zip entry date, for byte-identical output
@@ -215,7 +218,7 @@ def record_page(doc: Drawing, layout: Paperspace) -> dict[str, Any]:
     }
     stage = sheet_slug(layout.name)
     view = view_rect(layout, height)
-    if view is None and stage in ("panel", *WALL_STAGES):  # a diagram on the sheet: by its objects
+    if view is None and stage in ("panel", *WALL_STAGES, *ROOM_STAGES):  # a diagram: by its objects
         view = objects_rect(recorder.items)
     if view is not None:
         page["view"] = view
@@ -240,6 +243,16 @@ def legend_items(
             del item["o"]
             by_key.setdefault(key, []).append(dict(item))
     return [{"key": e.key, "text": e.text, "items": by_key.get(e.key, [])} for e in entries]
+
+
+def drawn_rows(tables: Sequence[SideTable], drawn: set[str]) -> list[SideTable]:
+    """The tables with only the rows of objects drawn on the page; a table left empty goes."""
+    out: list[SideTable] = []
+    for table in tables:
+        rows = tuple(r for r in table.rows if drawn.intersection(r.keys))
+        if rows:
+            out.append(replace(table, rows=rows))
+    return out
 
 
 def _viewports(layout: Paperspace) -> Iterable[Any]:
@@ -398,7 +411,11 @@ def export_artifact(
                     }
                 page["objects"] = page_objects(keys, objects, plan.language)
             if tables and stage in tables:
-                page["tables"] = [t.as_dict() for t in tables[stage]]
+                stage_tables = tables[stage]
+                if stage in ROOM_STAGES:  # a sheet per room: only the rows of its objects
+                    drawn = {item["o"] for item in page["items"] if "o" in item}
+                    stage_tables = drawn_rows(stage_tables, drawn)
+                page["tables"] = [t.as_dict() for t in stage_tables]
             if tables and stage == "wiring" and tables.get("estimate"):
                 page["estimate"] = tables["estimate"][0].as_dict()  # "Estimate" tab
             if tables and stage == "plumbing" and tables.get("plumbing_estimate"):

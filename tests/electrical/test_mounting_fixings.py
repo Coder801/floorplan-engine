@@ -56,9 +56,10 @@ def _straight(rid: str, stack: bool) -> Run:
     return Run(rid, rid, "3x1.5", False, "board", rid, path, 3000.0, 0.0, 0.0, 0.0, stack=stack)
 
 
-def test_a_pad_per_stack_of_three() -> None:
-    """Decision 2026-12-14: bare flat cables lie up to three on one pad; the fourth and fifth
-    on a second pad beside, a heavy line (no stack) on a pad of its own, at the same spot."""
+def test_a_pad_per_stack_split_evenly() -> None:
+    """Decisions 2026-12-14 and 2026-12-20: bare flat cables lie up to four on one pad, five are
+    split evenly, 3 + 2, on two pads side by side; a heavy line (no stack) on a pad of its own, at
+    the same spot."""
     runs = (*(_straight(f"s{k}", True) for k in range(5)), _straight("oven", False))
     wiring = Wiring(2700.0, False, (), runs)
     spots_ = plan_fixings(wiring, "none")
@@ -72,3 +73,13 @@ def test_a_pad_per_stack_of_three() -> None:
     assert fixing_counts(single, "none")[(PAD, "ceiling")] == 6 * len(spots_)
     # In conduit nothing stacks: a clip per conduit, as before
     assert all(not f.stacks for f in plan_fixings(wiring, "ceiling"))
+
+
+def test_pads_share_the_cables_evenly() -> None:
+    """Decision 2026-12-20: up to four on a pad, more split evenly: nine flat cables on three pads
+    of three, not 4 + 4 + 1; every spot of the stretch is one row."""
+    runs = tuple(_straight(f"s{k}", True) for k in range(9))
+    spots_ = plan_fixings(Wiring(2700.0, False, (), runs), "none")
+    assert spots_ and all(sorted(len(st) for st in f.stacks) == [3, 3, 3] for f in spots_)
+    assert len({f.row for f in spots_}) == 1
+    assert all(f.ends == (Vec(0, 0), Vec(3000, 0)) for f in spots_)

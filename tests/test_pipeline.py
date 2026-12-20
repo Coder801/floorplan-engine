@@ -500,3 +500,26 @@ def test_prices_off_leaves_quantities_only(
         texts = md + (out / "work-scope.md").read_text("utf-8")
         assert not re.search(r"\b[Цц]ен[аыу]?\b|грн|[Ии]того", texts)
         assert not any(isinstance(c, str) and c.startswith("=") for c in cells)
+
+
+def test_build_writes_the_fixings_csv_and_the_rough_in_page(project: Path) -> None:
+    """Decision 2026-12-20: the rough-in sheet comes right after the wiring, its fixings go to
+    out/fixings.csv and to the page's cards."""
+    result = build_project(project)
+    assert result.fixings is not None and result.fixings.name == "fixings.csv"
+    lines = result.fixings.read_text("utf-8").splitlines()
+    assert lines[0].startswith("room,surface,row,spot,wall") and len(lines) > 1
+    with zipfile.ZipFile(project / "out" / "project.epd") as zf:
+        names = [p["file"] for p in json.loads(zf.read("manifest.json"))["pages"]]
+        pages = [json.loads(zf.read(n)) for n in names]
+    stages = [p.get("stage") for p in pages]
+    assert stages[stages.index("wiring") + 1] == "fixings"
+    rough = pages[stages.index("fixings")]
+    assert any(k.startswith("fix:") for k in rough["objects"]) and rough["tables"]
+    # A sheet per room: the page names its room, shows the room, its tables only its rows
+    rooms = [p for p in pages if p.get("stage") == "fixings"]
+    assert all(" — " in p["name"] and p.get("view") for p in rooms)
+    for page in rooms:
+        drawn = {it["o"] for it in page["items"] if "o" in it}
+        keys = {k for t in page["tables"] for r in t["rows"] for k in r.get("keys", [])}
+        assert keys and {k for k in keys if k.startswith("frow:")} <= drawn

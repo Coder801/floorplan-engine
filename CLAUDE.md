@@ -100,7 +100,8 @@ Slash-команды: `/plan`, `/electrical`, `/check`, `/review`, `/commit`, `/
    2026-12-20, `docs/automation-plan.md`): скрипт собирает проект и проверяет кодом раскладку
    листов и правила монтажа, пересобирает проект в локальной базе и печатает короткий итог.
    PNG листов (`--png` или `render-artifact`, `out/artifact/NN-<лист>.png`: `01-plan`,
-   `02-electrical`, `03-lighting`, `04-wiring`, `NN-plumbing`, `NN-floor_heating`, `NN-points`,
+   `02-electrical`, `03-lighting`, `04-wiring`, `NN-fixings` (разметка: коробки и
+   крепления, по листу на помещение), `NN-plumbing`, `NN-floor_heating`, `NN-points`,
    `NN-elevations`, `NN-plumbing_elevations`) открывай (Read), только если скрипт нашёл
    проблему, правка меняет вид листа (новая модель из источников, геометрия, подписи, раскладка)
    или пользователь просит, — и только нужные листы. Тогда проверь: замкнут ли контур, на месте

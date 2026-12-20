@@ -72,12 +72,15 @@ class ChaseView:
 @dataclass(frozen=True)
 class FixingView:
     """Fixing on a cable drop along the wall (mounting.py): spot x, height y, mm; count is how
-    many clips or pads stand there in one line (one per cable of the drop, decision 2026-11-12;
-    in conduit one per conduit)."""
+    many clips or dowel clamps stand there in one line (one per cable of the drop, decision
+    2026-11-12; in conduit one per conduit). conduit: clips on conduit, else dowel clamps on bare
+    cable (decision 2026-12-20); runs: the lines of the drop, for the rough-in sheet."""
 
     x: float
     y: float
     count: int = 1
+    conduit: bool = False
+    runs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

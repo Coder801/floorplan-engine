@@ -7,7 +7,8 @@
 // the mark on the symbol is about). The simple interface mode shows the short card of a line or a
 // box: where it runs, without group, cable and lengths. A pinned line, point or box that the box
 // cards of the page reach gets "Route from the panel": the dialog of BoxWires with the route from
-// the panel to it (CableRoute), the boxes on the way and their forks
+// the panel to it (CableRoute), the boxes on the way and their forks. A pinned row, spot or wall
+// drop of the rough-in sheet shows where to shoot it (FixingBinding), a wall drop opens its wall
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +20,7 @@ import { IconButton } from "@/ui/IconButton";
 import { BoxScheme } from "@/widgets/BoxScheme";
 import { BoxWires } from "@/widgets/BoxWires";
 import { cableRoute } from "@/widgets/CableRoute/route";
+import { FixingBinding } from "@/widgets/FixingBinding";
 import { PointBlock } from "@/widgets/PointBlock";
 import { SpliceScheme } from "@/widgets/SpliceScheme";
 import css from "./Tip.module.scss";
@@ -63,7 +65,7 @@ export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Pro
   const full = index.card(key);
   const card = cables ? full : briefCard(key, full);
   const { block } = card;
-  const { box, splice } = full;  // the simple mode shows them too, without cables and lengths
+  const { box, splice, fixing } = full;  // the simple mode shows them too, without cables and lengths
   const openable = canOpen ?? ((o: string) => index.interactive(o));
   const cards = index.objects ?? undefined;
   const route = pinned && cards && /^(wire|point|box):/.test(pinned) ? cableRoute(cards, pinned) : null;
@@ -86,6 +88,7 @@ export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Pro
         <SpliceScheme key={key} splice={splice} colors={colors} brief={!cables} onOpen={open} canOpen={openable} />
       )}
       {pinned && block && <PointBlock block={block} />}
+      {pinned && fixing && <FixingBinding fixing={fixing} onWall={onWall} />}
       {pinned && box && <BoxScheme box={box} colors={colors} brief={!cables} onOpen={open} canOpen={openable} cards={cards} />}
       {route && (
         <Button size="sm" block className={css.wall} onClick={() => setRouted(pinned)}>{t("tip.route.open")}</Button>

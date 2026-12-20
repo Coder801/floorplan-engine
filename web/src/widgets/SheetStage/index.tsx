@@ -28,9 +28,9 @@ import { ZoomRail } from "@/ui/ZoomRail";
 import { Filter3D } from "@/widgets/Filter3D";
 import { Legend } from "@/widgets/Legend";
 import { NoteMode } from "@/widgets/NoteMode";
+import { PickList } from "@/widgets/PickList";
 import type { Scene3DApi } from "@/widgets/Scene3D";
 import { Tip } from "@/widgets/Tip";
-import { WirePick } from "@/widgets/WirePick";
 
 // 3D (three.js) is a separate file, loaded the first time it is turned on
 const Scene3D = lazy(() => import("@/widgets/Scene3D").then((m) => ({ default: m.Scene3D })));
@@ -157,7 +157,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
         </Suspense>
       )}
       <Tip index={index} onWall={onWall} colors={colors} canOpen={canOpen} hoverSplice={page.stage === "wiring"} />
-      {!in3d && <WirePick index={index} colors={colors} />}
+      <PickList index={index} page={page} colors={colors} onPick={(k) => sheet.current?.select(k)} />
       {!in3d && legend.length > 0 && (
         <Legend entries={legend.filter((e) => !own || legendShown(e, own))} language={language} stage={page.stage} onBox={onLegend} />
       )}

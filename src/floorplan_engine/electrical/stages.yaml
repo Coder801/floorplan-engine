@@ -43,7 +43,7 @@ stages:
     title: { ru: "Прокладка кабеля и кабельные проходки", uk: "Прокладання кабелю і кабельні проходи" }
     # кабельные проходки — здесь (решение 2026-11-28): пена в гильзе — после протяжки кабелей
     lines: [work.cable, work.conduit, work.cable_pass, cable, conduit, conduit_joint,
-            conduit_clip, cable_pad, sleeve, firestop_foam]
+            conduit_clip, cable_pad, dowel_clamp, sleeve, firestop_foam]
     photo: required  # трассы до штукатурки: то, что потом в стене
     after: [chases]
 
