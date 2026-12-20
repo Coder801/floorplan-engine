@@ -8,8 +8,10 @@ import zipfile
 from pathlib import Path
 
 from floorplan_engine.drawing.tables import Column, Table
+from floorplan_engine.electrical.fixing_layout import fixing_layout
 from floorplan_engine.electrical.panel import build_panel
 from floorplan_engine.epd.artifact import export_artifact
+from floorplan_engine.epd.fixing_cards import fixing_cards, fixing_tables
 from floorplan_engine.epd.objects import describe_objects
 from floorplan_engine.epd.side import (
     STAGE_OBJECTS,
@@ -152,16 +154,16 @@ def test_legend_entries_only_symbol_and_meaning() -> None:
 def test_epd_page_has_view_stage_tables_and_theme_objects(tmp_path: Path) -> None:
     plan, contours, elec, wiring = _model()
     doc = build_project_document(plan, contours, elec)
+    # The rough-in sheet's cards and tables, as pipeline/build.py adds them (2026-12-20)
+    rough = fixing_layout(plan, contours, elec, wiring)
+    objects = describe_objects(plan, contours, elec, wiring) | fixing_cards(rough, wiring, "ru")
+    tables = side_tables(plan, contours, elec, wiring)
+    tables["fixings"] = fixing_tables(rough, "ru")
     path = export_artifact(
-        doc,
-        plan,
-        tmp_path / "p.epd",
-        describe_objects(plan, contours, elec, wiring),
-        side_tables(plan, contours, elec, wiring),
-        legends=side_legends(elec, plan.language),
+        doc, plan, tmp_path / "p.epd", objects, tables, legends=side_legends(elec, plan.language)
     )
     with zipfile.ZipFile(path) as zf:
-        pages = [json.loads(zf.read(f"pages/0{k}.json")) for k in (1, 2, 3, 4)]
+        pages = [json.loads(zf.read(f"pages/0{k}.json")) for k in (1, 2, 3, 4, 5)]
     # Electrical page legend: caption and icon primitives from the sheet; on the sheet these
     # primitives are no longer objects
     legend = {e["key"]: e for e in pages[1]["legend"]}
@@ -172,7 +174,7 @@ def test_epd_page_has_view_stage_tables_and_theme_objects(tmp_path: Path) -> Non
         for e in legend.values()
     )
     assert not any(it.get("o", "").startswith("legend:") for it in pages[1]["items"])
-    assert [p["stage"] for p in pages] == ["plan", "electrical", "wiring", "panel"]
+    assert [p["stage"] for p in pages] == ["plan", "electrical", "wiring", "fixings", "panel"]
     for page in pages:
         x0, y0, x1, y1 = page["view"]
         assert 0 < x0 < x1 < page["size"][0] and 0 < y0 < y1 < page["size"][1]
@@ -181,8 +183,14 @@ def test_epd_page_has_view_stage_tables_and_theme_objects(tmp_path: Path) -> Non
         assert page["tables"]
     assert not any(k.startswith("point:") for k in pages[2]["objects"])  # wiring: no points
     assert any(k.startswith("box:") for k in pages[2]["objects"])
-    assert "device:QS1" in pages[3]["objects"] and "model" not in pages[3]
-    assert "panel" not in pages[3]  # no panel data: sheet primitives only
+    # Rough-in: the rows, their spots and the boxes, no cables
+    fixings = pages[3]
+    drawn = {it.get("o", "").partition(":")[0] for it in fixings["items"]}
+    assert {"frow", "fix", "box"} <= drawn and "wire" not in drawn
+    assert any(k.startswith("fix:") and "fixing" in v for k, v in fixings["objects"].items())
+    assert fixings["tables"][0]["rows"][0]["keys"][0].startswith("frow:")
+    assert "device:QS1" in pages[4]["objects"] and "model" not in pages[4]
+    assert "panel" not in pages[4]  # no panel data: sheet primitives only
     assert pages[2]["estimate"]["rows"]  # estimate on the wiring page
     with zipfile.ZipFile(path) as zf:
         names = [p["file"] for p in json.loads(zf.read("manifest.json"))["pages"]]

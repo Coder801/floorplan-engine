@@ -31,6 +31,7 @@ from floorplan_engine.electrical.mounting_conduits import (
     source_conduits,
 )
 from floorplan_engine.electrical.mounting_fixings import (
+    CLAMP,
     PAD,
     Fixing,
     fixing_counts,
@@ -108,7 +109,8 @@ def test_norms_profile_changes_the_spots() -> None:
 @pytest.mark.parametrize("conduit", ["none", "ceiling", "walls"])
 def test_estimate_counts_the_drawn_spots(conduit: str) -> None:
     """The estimate takes the same spots as the sheet, plus the reserve (decision 2026-11-11):
-    conduit gets clips by diameter, bare cable gets pads."""
+    conduit gets clips by diameter, bare cable gets pads on the ceiling and dowel clamps on the
+    wall drops (decision 2026-12-20)."""
     wiring, elec = _wiring()
     elec = elec.model_copy(update={"conduit": conduit})
     counts = fixing_counts(wiring, elec.conduit_level)
@@ -120,16 +122,19 @@ def test_estimate_counts_the_drawn_spots(conduit: str) -> None:
     q = quantities(wiring, elec)
     assert {k: v for k, v in q.items() if k in got} == got
     if elec.conduit_level == "none":
-        assert set(got) == {PAD}
+        assert set(got) == {PAD, CLAMP}
+        assert (PAD, "wall") not in counts and counts[(CLAMP, "wall")] > 0
+        assert (CLAMP, "ceiling") not in counts
     elif elec.conduit_level == "walls":
-        assert PAD not in got and all(k.startswith("conduit_clip.") for k in got)
-    else:  # ceiling in conduit, drops along the walls without it
-        assert PAD in got and any(k.startswith("conduit_clip.") for k in got)
+        assert not {PAD, CLAMP} & set(got) and all(k.startswith("conduit_clip.") for k in got)
+    else:  # ceiling in conduit, drops along the walls without it: dowel clamps
+        assert PAD not in got and CLAMP in got and any(k.startswith("conduit_clip.") for k in got)
 
 
-def test_summary_rows_clips_then_pads_with_totals() -> None:
+def test_summary_rows_clips_then_pads_then_clamps_with_totals() -> None:
     counts: dict[tuple[str, Surface], int] = {
-        ("cable_pad", "wall"): 4,
+        ("dowel_clamp", "wall"): 4,
+        ("cable_pad", "ceiling"): 5,
         ("conduit_clip.20", "ceiling"): 7,
         ("conduit_clip.16", "floor"): 2,
     }
@@ -138,8 +143,10 @@ def test_summary_rows_clips_then_pads_with_totals() -> None:
         "Клипса, гофра 16 мм",
         "Клипса, гофра 20 мм",
         "Площадка, кабель",
+        "Дюбель-хомут, кабель",
     ]
-    assert rows[1][1] == [7, 0, 0, 7] and rows[2][1] == [0, 4, 0, 4]
+    assert rows[1][1] == [7, 0, 0, 7] and rows[2][1] == [5, 0, 0, 5]
+    assert rows[3][1] == [0, 4, 0, 4]
 
 
 @pytest.mark.parametrize("lang", ["ru", "uk"])

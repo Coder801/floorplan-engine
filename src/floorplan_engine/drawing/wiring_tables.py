@@ -10,6 +10,7 @@ from pathlib import Path
 from floorplan_engine.drawing.wiring_labels import metres
 from floorplan_engine.electrical.bundles import STACK_MAX
 from floorplan_engine.electrical.chases import CHASE_CABLES, CHASE_SHARE
+from floorplan_engine.electrical.fixing_layout import CSV_HEADER, RoughIn, csv_rows
 from floorplan_engine.electrical.mounting_conduits import CONDUIT_CABLES, plane_fits, wiring_lanes
 from floorplan_engine.electrical.sleeves import sleeve_counts
 from floorplan_engine.electrical.wiring_model import CHASE_NARROW, Wiring
@@ -73,6 +74,17 @@ def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
     if wiring.skipped:
         notes.append(tr("wiring_skipped", language, n=len(wiring.skipped)))
     return notes
+
+
+def write_fixings(rough: RoughIn, path: Path) -> Path:
+    """The fixings of the rough-in sheet (decision 2026-12-20, fixing_layout.csv_rows): one line
+    per spot and item, plan spots by room and row, then the wall drops by height."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(CSV_HEADER)
+        w.writerows(csv_rows(rough.rows, rough.drops))
+    return path
 
 
 def write_chases(wiring: Wiring, path: Path) -> Path:

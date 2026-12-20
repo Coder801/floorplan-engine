@@ -245,6 +245,7 @@ def test_works_split_into_rough_and_finish() -> None:
         "crimp",
         "conduit_clip",
         "cable_pad",
+        "dowel_clamp",
         "board_enclosure",
         "dc_enclosure",
         "led_enclosure",
@@ -394,8 +395,13 @@ def test_gun_fixing_names_and_studio_prices() -> None:
     by_key = {ln.key: ln for ln in est.lines}
     clip = next(ln for k, ln in by_key.items() if k.startswith("conduit_clip."))
     assert "под монтажный пистолет" in clip.name and clip.price == 4  # the kind key prices it
-    assert by_key["cable_pad"].name.startswith("Площадка под монтажный пистолет")
-    assert by_key["cable_pad"].hint is not None
+    # Ceiling in conduit: the drops along the walls are bare, on dowel clamps (2026-12-20)
+    assert "cable_pad" not in by_key
+    assert by_key["dowel_clamp"].name == "Дюбель-хомут для кабеля"
+    assert by_key["dowel_clamp"].hint is not None
+    bare = build_estimate(wiring, elec.model_copy(update={"conduit": "none"}), studio_prices())
+    pad = next(ln for ln in bare.lines if ln.key == "cable_pad")
+    assert pad.name.startswith("Площадка под монтажный пистолет") and pad.hint is not None
     assert unknown_keys(PriceList.model_validate({"items": {"cable_fixing": 2}})) == []
 
 

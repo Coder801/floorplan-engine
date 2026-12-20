@@ -8,6 +8,7 @@ furniture) and electrical_cards.py (points, lines, boxes, boards, panel devices)
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from floorplan_engine.model.texts import Language
 
@@ -117,6 +118,9 @@ class ObjectInfo:
     box: dict[str, object] | None = None
     # Flush box of a chain point: its joints (box_card.splice_card, decision 2026-11-25)
     splice: dict[str, object] | None = None
+    # A fixing row, spot or wall drop of the rough-in sheet: its binding as data (fixing_cards,
+    # decision 2026-12-20)
+    fixing: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, object]:
         out: dict[str, object] = {"title": self.title, "rows": [list(r) for r in self.rows]}
@@ -126,6 +130,8 @@ class ObjectInfo:
             out["box"] = self.box
         if self.splice is not None:
             out["splice"] = self.splice
+        if self.fixing is not None:
+            out["fixing"] = self.fixing
         if self.brief is not None:
             out["brief"] = self.brief.as_dict()
         return out

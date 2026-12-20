@@ -16,6 +16,7 @@ from floorplan_engine.electrical.bundles import (
     plane_lanes,
     segments,
     side,
+    stack_size,
 )
 from floorplan_engine.electrical.mounting_conduits import one_conduit
 from floorplan_engine.electrical.wiring_model import Run
@@ -81,21 +82,45 @@ def _five_from_the_panel() -> list[list[Vec]]:
     ]
 
 
-def test_stack_up_to_three_and_the_next_beside() -> None:
-    """Decision 2026-12-14: stackable cables lie up to STACK_MAX in one lane (one pad), in the
-    order they leave the bundle; a fourth starts the next stack beside, at the same spot."""
+def test_stack_up_to_four_split_evenly_beside() -> None:
+    """Decisions 2026-12-14 and 2026-12-20: stackable cables lie up to STACK_MAX in one lane (one
+    pad), in the order they leave the bundle; five cables need two pads and split evenly, 3 + 2
+    (not 4 + 1), the next stack beside, at the same spot."""
     paths = _five_from_the_panel()
     segs = segments(paths)
     numbers = lane_numbers(segs, paths, dict.fromkeys(range(5), 1))
     pieces = bundles(segs, {}, numbers)
     first = min(pieces, key=lambda b: b.lo)  # all five
-    assert len(first.runs) == 5 and sorted(len(s) for s in first.stacks) == [2, STACK_MAX]
+    assert STACK_MAX == 4
+    assert len(first.runs) == 5 and sorted(len(s) for s in first.stacks) == [2, 3]
     # Neighbours across the bundle stack, the full stack from the end of the least route
     assert set(first.stacks) == {(0, 1, 2), (3, 4)}
     # Where cables have left, the rest stay in their stacks: never more than STACK_MAX per lane
     assert all(len(s) <= STACK_MAX for b in pieces for s in b.stacks)
     # Deterministic
     assert lane_numbers(segs, paths, dict.fromkeys(range(5), 1)) == numbers
+
+
+def test_stack_size_splits_evenly() -> None:
+    """As few pads as STACK_MAX allows, the cables shared evenly: the most per pad."""
+    assert [stack_size(n) for n in (1, 4, 5, 6, 7, 8, 9, 12, 13)] == [4, 4, 3, 3, 4, 4, 3, 4, 4]
+
+
+def _many_from_the_panel(n: int) -> list[list[Vec]]:
+    """n cables along one line, leaving it upward one by one."""
+    return [[Vec(0, 0), Vec(1000.0 * k, 0), Vec(1000.0 * k, 1000)] for k in range(1, n + 1)]
+
+
+def test_stacks_at_the_start_of_the_line_are_even() -> None:
+    """Where all the cables lie side by side: 4 on one pad, 6 → 3 + 3, 7 → 4 + 3, 9 → 3 + 3 + 3;
+    farther on, as cables leave, a stack never grows past what it had."""
+    for n, sizes in ((4, [4]), (6, [3, 3]), (7, [3, 4]), (9, [3, 3, 3])):
+        paths = _many_from_the_panel(n)
+        segs = segments(paths)
+        pieces = bundles(segs, {}, lane_numbers(segs, paths, dict.fromkeys(range(n), 1)))
+        first = min(pieces, key=lambda b: b.lo)
+        assert sorted(len(s) for s in first.stacks) == sorted(sizes), n
+        assert all(len(s) <= STACK_MAX for b in pieces for s in b.stacks)
 
 
 def test_a_line_of_two_cables_counts_twice_in_a_stack() -> None:

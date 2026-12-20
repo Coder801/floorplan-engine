@@ -66,6 +66,7 @@ SHEET_SLUGS = {
     "tab_electrical": "electrical",
     "tab_lighting": "lighting",
     "tab_wiring": "wiring",
+    "tab_fixings": "fixings",
     "tab_panel": "panel",
     "tab_plumbing": "plumbing",
     "tab_floor_heating": "floor_heating",

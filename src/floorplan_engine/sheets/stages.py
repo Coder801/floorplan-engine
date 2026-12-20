@@ -17,6 +17,7 @@ from floorplan_engine.drawing.electrical import (
     legend_rows,
     wiring_legend_rows,
 )
+from floorplan_engine.drawing.fixings import draw_fixings, fixings_legend
 from floorplan_engine.drawing.floor_heating import draw_floor_heating, heating_table
 from floorplan_engine.drawing.furniture import draw_furniture
 from floorplan_engine.drawing.general_notes import notes_variants
@@ -41,6 +42,8 @@ from floorplan_engine.drawing.layers import (
     FLOOR_HEATING_LAYERS,
     LIGHTING_LAYERS,
     PLUMBING_LAYERS,
+    ROUGH_LAYERS,
+    W_BOX,
     WIRING_LAYERS,
     new_document,
 )
@@ -60,9 +63,11 @@ from floorplan_engine.drawing.wiring_tables import wiring_notes
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
 from floorplan_engine.electrical.colors import group_colors
 from floorplan_engine.electrical.estimate import build_estimate
+from floorplan_engine.electrical.fixing_layout import fixing_layout
 from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEASED
 from floorplan_engine.electrical.floor_heating import heating_zones
 from floorplan_engine.electrical.general_notes import general_notes
+from floorplan_engine.electrical.mounting import text as mounting_text
 from floorplan_engine.electrical.panel import build_panel, line_classes
 from floorplan_engine.electrical.panel_parts import BoardPanel
 from floorplan_engine.electrical.pricing import Prices
@@ -118,7 +123,10 @@ WIRING_SHEET_LAYERS = (
 WIRING_TINTS = tuple(
     (spec.name, SYMBOL_GREY) for spec in (E_SOCKET, E_SWITCH, E_LIGHT, E_DATA, E_LED, E_BOARD)
 )
-# Mounting: the wiring sheet plus fixing strokes on the lines
+# Rough-in (decision 2026-12-20): walls, openings, the panel and the boxes, the fixing rows and
+# the wall drops; no cables
+ROUGH_SHEET_LAYERS = (A_WALL, A_DOOR, A_WIND, E_BOARD, W_BOX, *ROUGH_LAYERS)
+ROUGH_TINTS = ((E_BOARD.name, SYMBOL_GREY),)
 # Plumbing: walls, openings, pipes, fixtures, risers, obstacles; no electrical
 PLUMBING_SHEET_LAYERS = (A_WALL, A_DOOR, A_WIND, *PLUMBING_LAYERS)
 # Floor heating: walls, openings, furniture, zones, cable, sensor, controllers
@@ -208,6 +216,7 @@ def electrical_specs(
         draw_wiring(msp, wiring, elec, classes, point_labels)
         quantities = estimate_wiring(plan, contours, elec, edits)
         specs.append(wiring_spec(plan, wiring, elec, prices, quantities, board, notes("wiring")))
+        specs.append(fixings_spec(msp, plan, contours, elec, wiring))
     panel = panel_spec(plan, elec, board)
     if panel is not None:
         specs.append(panel)
@@ -262,6 +271,31 @@ def wiring_spec(
         legends=legend_columns(wiring_legend_rows(elec, plan.language)),
         notes=notes,
         tints=WIRING_TINTS,
+    )
+
+
+def fixings_spec(
+    msp: Modelspace,
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical,
+    wiring: Wiring,
+) -> SheetSpec:
+    """The rough-in sheet "Разметка: коробки и крепления" right after the wiring (decision
+    2026-12-20): the boxes, the fixing rows with their binding and the wall drops, no cables
+    (electrical/fixing_layout.py, drawing/fixings.py); the order of work and the legend."""
+    lang = plan.language
+    size = sheet(BOX_SIZE_MM)
+    boxes = [box_square(b.anchor, size) for b in wiring.boxes]
+    draw_fixings(msp, fixing_layout(plan, contours, elec, wiring), lang, wiring.free, boxes)
+    lines = [mounting_text("rough_order", lang), mounting_text("rough_csv", lang)]
+    return SheetSpec(
+        "tab_fixings",
+        "fixings_image",
+        ROUGH_SHEET_LAYERS,
+        notes=(notes_panel(lines, width=ELEV_NOTES_W),),
+        legends=variant_panels(fixings_legend(lang)),
+        tints=ROUGH_TINTS,
     )
 
 
