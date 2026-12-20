@@ -1,70 +1,71 @@
-﻿section;key;name;unit;qty;price;total
-material_rough;cable.2x4;Кабель ВВГнг 2×4;м;58,2;;
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;220,1;45,00;9904,50
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;356,4;70,00;24948,00
-material_rough;cable.3x6;Кабель ВВГнг 3×6;м;11,5;;
-material_rough;cable.4x1.5;Кабель ВВГнг 4×1,5;м;61;;
-material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;46,1;;
-material_rough;conduit.20;Гофротруба ПВХ Ø20;м;413,2;;
-material_rough;conduit.25;Гофротруба ПВХ Ø25;м;46,4;;
-material_rough;conduit.32;Гофротруба ПВХ Ø32;м;126,9;;
-material_rough;conduit_joint.20;Муфта з'єднувальна для гофри Ø20;шт;8;;
-material_rough;conduit_joint.25;Муфта з'єднувальна для гофри Ø25;шт;1;;
-material_rough;conduit_joint.32;Муфта з'єднувальна для гофри Ø32;шт;3;;
-material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,8;34,57;27,66
-material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,5;46,25;23,13
-material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,2;80,00;96,00
-material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1;434,00;434,00
-material_rough;socket_box;Підрозетник;шт;81;20,00;1620,00
-material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;627;;
-material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;70;;
-material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;257;;
-material_rough;board_enclosure;Корпус щита вбудований, 5 рядів, 60 мод.;шт;1;6000,00;6000,00
-material_rough;dc_enclosure;Корпус щита АКБ Hager Golf VS112PD, 12 мод.;шт;1;;
-material_rough;led_enclosure;Корпус щита блоків живлення LED Hager Golf VS212PD, 24 мод.;шт;1;;
-material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1;;
-material_finish;relay.63 А;Реле напруги, 63 А;шт;1;;
-material_finish;contactor.63 А 2P;Контактор модульний 63 А 2P;шт;1;;
-material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;6;;
-material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;4;;
-material_finish;breaker.C16;Автомат 1P C16;шт;13;;
-material_finish;rcd.63 А 30 мА;ПЗВ 2P 63 А 30 мА;шт;1;;
-material_finish;breaker.C32;Автомат 1P C32;шт;1;;
-material_finish;feed.C32 2P;Живлення інвертора (AC IN), C32 2P;шт;1;;
-material_finish;changeover.I-0-II;Обвідний перемикач: мережа / інвертор, I-0-II;шт;1;;
-material_finish;output.C32 2P;Вихід інвертора (AC OUT), C32 2P;шт;1;;
-material_finish;breaker.B6;Автомат 1P B6;шт;1;;
-material_finish;contactor.25 А 2P;Контактор модульний 25 А 2P;шт;1;;
-material_finish;breaker.C10;Автомат 1P C10;шт;6;;
-material_finish;dc_battery.250 А DC 2P;Автомат АКБ, 250 А DC 2P;шт;1;;
-material_finish;led_psu_din.100 Вт 12 В;Блок живлення LED на DIN-рейку 100 Вт 12 В;шт;5;;
-material_finish;busbar.1P;Шина гребінчаста 1P, 1 м;шт;1;;
-material_finish;busbar.2P;Шина гребінчаста 2P, 1 м;шт;1;;
-material_finish;socket;Розетка із заземленням;шт;56;;
-material_finish;switch1;Вимикач одноклавішний;шт;10;;
-material_finish;switch2;Вимикач двоклавішний;шт;3;;
-material_finish;pass_switch;Вимикач прохідний;шт;8;;
-material_finish;data;Розетка інтернет;шт;4;;
-material_finish;frame.1;Рамка 1-постова;шт;42;;
-material_finish;frame.2;Рамка 2-постова;шт;14;;
-material_finish;frame.3;Рамка 3-постова;шт;1;;
-material_finish;frame.4;Рамка 4-постова;шт;2;;
-material_finish;downlight;Світильник точковий;шт;29;;
-material_finish;pendant;Світильник підвісний;шт;2;;
-material_finish;sconce;Бра;шт;3;;
-material_finish;led_output;Вивід для підсвітки;шт;5;;
-material_finish;outlet;Вивід кабелю до техніки;шт;8;;
-material_finish;thermostat;Регулятор теплої підлоги;шт;4;;
-material_finish;led_strip;LED-підсвітка;м;4,42;;
-rough;work.cable;Прокладання кабелю;м;655,1;45,00;29479,50
-rough;work.conduit;Укладання кабелю в гофротрубу;м;655,1;;
-rough;work.chase;Штроба вузька, 1–2 кабелі;м;44,8;200,00;8960,00
-rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;53,5;300,00;16050,00
-rough;work.cable_pass;Кабельний прохід;шт;10;300,00;3000,00
-rough;work.socket_box;Свердління і встановлення підрозетника;шт;81;115,00;9315,00
-rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;18;75,00;1350,00
-rough;work.board_install;Встановлення щита;шт;2;2500,00;5000,00
-finish;work.board_module;Збирання щита;мод.;59;120,00;7080,00
-finish;work.panel_labels;Маркування апаратів щита наліпками;щит;1;;
-finish;work.mechanism;Встановлення механізмів;шт;81;;
-finish;work.led_psu_din;Встановлення і підключення блока живлення LED у щиті;шт;5;;
+﻿section;key;name;unit;qty
+material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;66,1
+material_rough;cable.2x4;Кабель ВВГнг 2×4;м;36,1
+material_rough;cable.2x6;Кабель ВВГнг 2×6;м;28,4
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;304,9
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;380,4
+material_rough;cable.3x6;Кабель ВВГнг 3×6;м;11,5
+material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;45,8
+material_rough;conduit.20;Гофротруба ПВХ Ø20;м;378,8
+material_rough;conduit.25;Гофротруба ПВХ Ø25;м;115,5
+material_rough;conduit.32;Гофротруба ПВХ Ø32;м;132,4
+material_rough;conduit_joint.20;Муфта з'єднувальна для гофри Ø20;шт;7
+material_rough;conduit_joint.25;Муфта з'єднувальна для гофри Ø25;шт;3
+material_rough;conduit_joint.32;Муфта з'єднувальна для гофри Ø32;шт;3
+material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;1,6
+material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,5
+material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,1
+material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1
+material_rough;socket_box;Підрозетник;шт;81
+material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;586
+material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;195
+material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;260
+material_rough;board_enclosure;Корпус щита Hager Golf VS418PD, 72 мод.;шт;1
+material_rough;dc_enclosure;Корпус щита АКБ Hager Golf VS112PD, 12 мод.;шт;1
+material_rough;led_enclosure;Корпус щита блоків живлення LED Hager Golf VS212PD, 24 мод.;шт;1
+material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1
+material_finish;relay.63 А;Реле напруги, 63 А;шт;1
+material_finish;contactor.63 А 2P;Контактор модульний 63 А 2P;шт;1
+material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;6
+material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;4
+material_finish;breaker.C16;Автомат 1P C16;шт;13
+material_finish;rcd.63 А 30 мА;ПЗВ 2P 63 А 30 мА;шт;1
+material_finish;breaker.C32;Автомат 1P C32;шт;1
+material_finish;feed.C32 2P;Живлення інвертора (AC IN), C32 2P;шт;1
+material_finish;changeover.I-0-II;Обвідний перемикач: мережа / інвертор, I-0-II;шт;1
+material_finish;output.C32 2P;Вихід інвертора (AC OUT), C32 2P;шт;1
+material_finish;breaker.B6;Автомат 1P B6;шт;1
+material_finish;contactor.25 А 2P;Контактор модульний 25 А 2P;шт;1
+material_finish;breaker.C10;Автомат 1P C10;шт;6
+material_finish;dc_battery.250 А DC 2P;Автомат АКБ, 250 А DC 2P;шт;1
+material_finish;led_psu_din.100 Вт 12 В;Блок живлення LED на DIN-рейку 100 Вт 12 В;шт;5
+material_finish;busbar.1P;Шина гребінчаста 1P, 1 м;шт;1
+material_finish;busbar.2P;Шина гребінчаста 2P, 1 м;шт;1
+material_finish;socket;Розетка із заземленням;шт;56
+material_finish;switch1;Вимикач одноклавішний;шт;10
+material_finish;switch2;Вимикач двоклавішний;шт;3
+material_finish;pass_switch;Вимикач прохідний;шт;8
+material_finish;data;Розетка інтернет;шт;4
+material_finish;frame.1;Рамка 1-постова;шт;42
+material_finish;frame.2;Рамка 2-постова;шт;14
+material_finish;frame.3;Рамка 3-постова;шт;1
+material_finish;frame.4;Рамка 4-постова;шт;2
+material_finish;downlight;Світильник точковий;шт;29
+material_finish;pendant;Світильник підвісний;шт;2
+material_finish;sconce;Бра;шт;3
+material_finish;led_output;Вивід для підсвітки;шт;5
+material_finish;outlet;Вивід кабелю до техніки;шт;8
+material_finish;thermostat;Регулятор теплої підлоги;шт;4
+material_finish;led_strip;LED-підсвітка;м;4,42
+rough;work.cable;Прокладання кабелю;м;759,4
+rough;work.conduit;Укладання кабелю в гофротрубу;м;701,9
+rough;work.chase;Штроба вузька, 1–2 кабелі;м;49,4
+rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;56
+rough;work.cable_pass;Кабельний прохід;шт;13
+rough;work.socket_box;Свердління і встановлення підрозетника;шт;81
+rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;18
+rough;work.board_install;Встановлення щита;шт;2
+finish;work.board_module;Збирання щита;мод.;59
+finish;work.panel_labels;Маркування апаратів щита наліпками;щит;1
+finish;work.mechanism;Встановлення механізмів;шт;81
+finish;work.led_psu_din;Встановлення і підключення блока живлення LED у щиті;шт;5
