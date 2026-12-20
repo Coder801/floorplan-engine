@@ -166,7 +166,7 @@ def test_line_chains_select_whole_line() -> None:
     assert chains[f"point:{direct.target}"] == [f"wire:{direct.id}", f"point:{direct.target}"]
 
 
-def test_line_chains_daisy_chain_is_one_line() -> None:
+def test_line_chains_daisy_chain_lights_way_up_only() -> None:
     from floorplan_engine.electrical.wiring_model import Run, Wiring
     from floorplan_engine.epd.highlights import line_chains
     from floorplan_engine.model.geometry import Vec
@@ -179,22 +179,44 @@ def test_line_chains_daisy_chain_is_one_line() -> None:
         (), (), (), None, frozenset(), (),
     )  # fmt: skip
     chains = line_chains(wiring)
-    whole = {"wire:w1", "wire:w2", "wire:w3", "point:a", "point:b", "point:c"}
-    assert all(set(chains[key]) == whole for key in whole)
+    assert set(chains["wire:w1"]) == {"wire:w1", "point:a"}
+    assert set(chains["point:b"]) == {"wire:w2", "point:b", "point:a", "wire:w1"}
+    assert set(chains["wire:w3"]) == {
+        "wire:w3", "point:c", "wire:w2", "point:b", "wire:w1", "point:a",
+    }  # fmt: skip
 
 
-def test_line_chains_feed_and_box_include_children() -> None:
+def test_line_chains_way_to_panel_without_branches() -> None:
+    from floorplan_engine.electrical.anchors import Anchor
+    from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
     from floorplan_engine.epd.highlights import line_chains
+    from floorplan_engine.model.geometry import Vec
 
-    _, _, _, wiring = _model()
+    def run(rid: str, source: str, target: str) -> Run:
+        return Run(rid, "QF1", "3x1.5", False, source, target, (Vec(0, 0), Vec(1, 0)), 1, 0, 0, 0)
+
+    def box(bid: str) -> JunctionBox:
+        return JunctionBox(bid, bid, "r", "QF1", Anchor(Vec(0, 0), None, None, 0.0))
+
+    # board → box_1 → box_2 → a → b → c, a → d (a branch of point a), box_1 → s (of box_1)
+    runs = (
+        run("w1", "board", "box_1"), run("w2", "box_1", "box_2"), run("w3", "box_2", "a"),
+        run("w4", "a", "b"), run("w5", "b", "c"), run("w6", "box_1", "s"), run("w7", "a", "d"),
+    )  # fmt: skip
+    wiring = Wiring(
+        2700, False, (box("box_1"), box("box_2")), runs, (), (), (), None, frozenset(), ()
+    )
     chains = line_chains(wiring)
-    box = wiring.boxes[0]
-    feed = next(r for r in wiring.runs if r.target == box.id)
-    kids = [r for r in wiring.runs if r.source == box.id]
-    assert kids
-    for chain in (chains[f"wire:{feed.id}"], chains[f"box:{box.id}"]):
-        assert f"wire:{feed.id}" in chain and f"box:{box.id}" in chain
-        assert all(f"wire:{k.id}" in chain and f"point:{k.target}" in chain for k in kids)
+    way = {"wire:w1", "box:box_1", "wire:w2", "box:box_2", "wire:w3", "point:a"}
+    for key in ("wire:w4", "point:b"):  # a click in the middle: up to the panel, nothing beyond
+        assert chains[key][0] == "wire:w4"
+        assert set(chains[key]) == way | {"wire:w4", "point:b"}
+    assert set(chains["wire:w3"]) == way  # neither the branch a → d nor the chain a → b
+    assert set(chains["wire:w6"]) == {"wire:w6", "point:s", "box:box_1", "wire:w1"}
+    assert set(chains["box:box_2"]) == way  # the box: way up and its own lines
+    assert set(chains["box:box_1"]) == {
+        "box:box_1", "wire:w1", "wire:w2", "box:box_2", "wire:w6", "point:s",
+    }  # fmt: skip
 
 
 def test_line_groups_hold_group_lines_boxes_points() -> None:

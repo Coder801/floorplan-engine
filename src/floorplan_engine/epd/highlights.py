@@ -19,7 +19,7 @@ from floorplan_engine.drawing.wiring import lay_out
 from floorplan_engine.electrical.boxes import BOX_CLEARANCE, box_wall
 from floorplan_engine.electrical.routing import opening_strip
 from floorplan_engine.electrical.switch_links import SwitchLink, switch_links
-from floorplan_engine.electrical.wiring_model import Run, Wiring, line_starts
+from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Contour, RoomGeometry, Vec, room_geometries
 from floorplan_engine.model.schema import Electrical, Opening, Plan
 from floorplan_engine.model.zones import plan_floors, room_floors
@@ -165,46 +165,48 @@ def light_chains(elec: Electrical) -> dict[str, list[str]]:
 
 
 def line_chains(wiring: Wiring) -> dict[str, list[str]]:
-    """What to highlight on click on the wiring sheet: object → its whole line.
-    A panel → box line and the box itself: the box and all its lines to the points;
-    a box → point line and the point: this branch, the box and the panel → box line;
-    a daisy chain: all its lines and points."""
-    feed = {r.target: r for r in wiring.runs if r.source == "board"}
-    children: dict[str, list[str]] = {}
-    for r in wiring.runs:
-        if r.source not in SOURCES:
-            children.setdefault(r.source, []).extend([f"wire:{r.id}", f"point:{r.target}"])
-    out: dict[str, list[str]] = {}
-
-    def whole_box(box: str) -> list[str]:
-        up = [f"wire:{feed[box].id}"] if box in feed else []
-        return [*up, f"box:{box}", *children.get(box, [])]
-
-    for b in wiring.boxes:
-        out[f"box:{b.id}"] = whole_box(b.id)
-    for r in wiring.runs:
-        if r.target.startswith("box_"):
-            chain = whole_box(r.target)
-        else:
-            chain = [f"wire:{r.id}"]
-            if r.source not in SOURCES:
-                chain.append(f"box:{r.source}")
-                if r.source in feed:
-                    chain.append(f"wire:{feed[r.source].id}")
-            chain.append(f"point:{r.target}")
-            out[f"point:{r.target}"] = chain
-        out[f"wire:{r.id}"] = chain
+    """What to highlight on click on the wiring sheet: object → its own line. A line or a point
+    lights the line to the point and the way up to the panel (or the cabinet) through every node it
+    passes: boxes, and points of a daisy chain. Other branches of those nodes and whatever the
+    point feeds further stay dim (2026-12-20: no branches across). A box lights the same way up
+    plus its own lines to the next nodes. The first key is the object's own line (a point gets the
+    card of the line to it)."""
     boxes = {b.id for b in wiring.boxes}
-    starts = line_starts(wiring.runs)
-    chained = {starts[r.source] for r in wiring.runs if r.source in starts} - boxes
-    loops: dict[str, list[Run]] = {}
+
+    def node(end: str) -> str:
+        return f"box:{end}" if end in boxes else f"point:{end}"
+
+    feed = {r.target: r for r in wiring.runs}
+    children: dict[str, list[Run]] = {}
     for r in wiring.runs:
-        if starts[r.target] in chained:
-            loops.setdefault(starts[r.target], []).append(r)
-    for runs in loops.values():
-        chain = [key for r in runs for key in (f"wire:{r.id}", f"point:{r.target}")]
-        for key in chain:
-            out[key] = chain
+        children.setdefault(r.source, []).append(r)
+
+    def up(end: str) -> list[str]:
+        keys = [node(end)]
+        seen = {end}
+        while end in feed:
+            r = feed[end]
+            keys.append(f"wire:{r.id}")
+            if r.source in SOURCES or r.source in seen:
+                break
+            end = r.source
+            seen.add(end)
+            keys.append(node(end))
+        return keys
+
+    def line(end: str) -> list[str]:
+        own = [f"wire:{feed[end].id}"] if end in feed else []
+        return list(dict.fromkeys([*own, *up(end)]))
+
+    out: dict[str, list[str]] = {}
+    for b in wiring.boxes:
+        kids = [k for r in children.get(b.id, []) for k in (f"wire:{r.id}", node(r.target))]
+        out[f"box:{b.id}"] = list(dict.fromkeys([node(b.id), *line(b.id), *kids]))
+    for r in wiring.runs:
+        chain = line(r.target)
+        out[f"wire:{r.id}"] = chain
+        if r.target not in boxes:
+            out[node(r.target)] = chain
     return out
 
 
