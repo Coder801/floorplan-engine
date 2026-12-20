@@ -9,6 +9,11 @@ is just the next message — its answer supersedes the request. The studio still
 Before a call the spend limits are checked (db/assistant_limits.py): over a limit the message waits
 for the studio as without the assistant, and the assistant says so once.
 
+A plain question about the object the client selected on a sheet (meta.about of the message:
+«какая высота?», «какой автомат?») is answered by the code from the latest build's cards
+(analysis/quick_replies.py, docs/automation-plan.md, step 7): no call, no usage row, the answer
+has `by: code`, and it is given over a limit of spend too (not when the assistant is off).
+
 Nothing here changes the model. One run per thread at a time on this server (TaskQueue keyed by
 the thread); messages left `pending` by a stop are queued again on start (recover). A message that
 came during a run stays pending and is answered by the next run.
@@ -18,7 +23,9 @@ from __future__ import annotations
 
 import logging
 import tempfile
+import threading
 import uuid
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -27,7 +34,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from floorplan_engine.pipeline import ARTIFACT_FILE
+from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.analysis import assistant as asst
+from floorplan_engine.service.analysis import quick_replies as qr
 from floorplan_engine.service.analysis.check_answer import Said
 from floorplan_engine.service.analysis.llm_backends import Backend
 from floorplan_engine.service.db import assistant_limits as al
@@ -36,6 +46,7 @@ from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db import threads as th
 from floorplan_engine.service.db.models import Project, QuestionThread, ThreadMessage
 from floorplan_engine.service.db.models.base import now
+from floorplan_engine.service.objects import ObjectStore
 from floorplan_engine.service.tasks import TaskQueue
 
 log = logging.getLogger(__name__)
@@ -45,6 +56,10 @@ PENDING, DONE = "pending", "done"
 REQUEST = "request"  # the meta key of the assistant's message: the change request
 REPLY_TO = "reply_to"
 FORWARDED = "forwarded"  # meta.assistant of an answer without a request: sent to the studio
+ANSWERED = "answered"  # meta.assistant of an answer by the code (quick_replies), with BY_CODE
+BY_CODE = {"by": "code"}  # as answer_check.BY_CODE: made without the AI
+ABOUT = "about"  # the meta key of a client's message: the object selected on a sheet
+CACHED_BUILDS = 16  # the cards of so many builds stay in memory: a .epd is megabytes of JSON
 CONFIRM = "confirm"  # meta.assistant of the client's «Да, верно»
 CONFIRMED_TEXT = "Да, верно."
 LISTENS_TO = "client"  # the side whose general threads the assistant reads
@@ -149,6 +164,45 @@ def answered(messages: list[ThreadMessage], upto: datetime) -> None:
             _set_request(m, status="superseded")
 
 
+def about_of(message: ThreadMessage) -> str:
+    """The object the client selected when writing the message (`point:s1`, `wire:wire_3`); ""
+    — none."""
+    raw = _meta(message).get(ABOUT)
+    return raw if isinstance(raw, str) else ""
+
+
+CardsOf = Callable[[Session, Project], qr.Cards | None]
+
+
+class BuildCards:
+    """The object cards of a project's latest build (quick_replies.epd_cards), cached by build;
+    None — no build with sheets, or its .epd is lost."""
+
+    def __init__(self, store: ObjectStore) -> None:
+        self.store = store
+        self._cards: OrderedDict[uuid.UUID, qr.Cards] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def __call__(self, db: Session, project: Project) -> qr.Cards | None:
+        build = ps.latest_build(db, project)
+        f = ps.build_file(db, build, ARTIFACT_FILE) if build is not None else None
+        if build is None or f is None:
+            return None
+        with self._lock:
+            found = self._cards.get(build.id)
+        if found is not None:
+            return found
+        try:
+            found = qr.epd_cards(self.store.get(f.object_key))
+        except FileNotFoundError:
+            return None
+        with self._lock:
+            self._cards[build.id] = found
+            while len(self._cards) > CACHED_BUILDS:
+                self._cards.popitem(last=False)
+        return found
+
+
 def _personal(project: Project) -> bool:
     """A «Мой ремонт» project: no studio, the operator («специалист») decides."""
     return project.studio.kind == "personal"
@@ -156,7 +210,9 @@ def _personal(project: Project) -> bool:
 
 class AssistantReplies:
     """The assistant's queue. make_backend gives a new conversation per run
-    (assistant.make_assistant_backend; a fake one in tests); workers=0 runs inside submit."""
+    (assistant.make_assistant_backend; a fake one in tests); workers=0 runs inside submit;
+    cards — the latest build's object cards for answers by the code (BuildCards; None — every
+    message goes to the model)."""
 
     def __init__(
         self,
@@ -164,8 +220,10 @@ class AssistantReplies:
         make_backend: Callable[[], Backend],
         workers: int = WORKERS,
         daily_usd: float = al.PLATFORM_DAY_USD,
+        cards: CardsOf | None = None,
     ) -> None:
         self.sessions = sessions
+        self.cards = cards
         self.daily_usd = daily_usd  # the whole server's spend per day
         self.make_backend = make_backend
         self._queue = TaskQueue(self._task, workers)
@@ -216,6 +274,9 @@ class AssistantReplies:
                 return False
             project = db.get_one(Project, thread.project_id)
             limit = al.reached(db, project, thread, self.daily_usd)
+            if limit != "off" and self._by_code(db, project, thread, messages, pending):
+                db.commit()
+                return True
             if limit is not None:
                 log.info("ассистент, тред %s: лимит %s", thread_id, limit)
                 self._over(db, thread, messages, limit, _personal(project))
@@ -260,6 +321,34 @@ class AssistantReplies:
         more = self._write(thread_id, outcome, upto, last_id, inp.brief, used)
         if more:
             self.submit(thread_id)
+        return True
+
+    def _by_code(
+        self,
+        db: Session,
+        project: Project,
+        thread: QuestionThread,
+        messages: list[ThreadMessage],
+        pending: list[ThreadMessage],
+    ) -> bool:
+        """One plain question about a selected object answered by the code (quick_replies);
+        False — the model answers: several messages waiting, a request waiting for «Да» (the
+        message may be about it), no object, no build, not a plain question."""
+        said = pending[-1]
+        about = about_of(said)
+        if self.cards is None or len(pending) != 1 or not about:
+            return False
+        earlier = latest_request(messages)
+        if earlier is not None and (request_of(earlier) or {}).get("status") == "proposed":
+            return False
+        cards = self.cards(db, project)
+        reply = qr.reply_by_code(said.text, about, cards) if cards is not None else None
+        if reply is None:
+            return False
+        answered(messages, said.created_at)
+        meta = {REPLY_TO: str(said.id), META: ANSWERED, ABOUT: about, **BY_CODE}
+        th.add_message(db, thread, th.ANALYZER, reply, meta)
+        log.info("ассистент, тред %s: ответ кодом о %s", thread.id, about)
         return True
 
     @staticmethod

@@ -329,11 +329,13 @@ def write_general(
     writer: th.Writer,
     text: str,
     version_id: uuid.UUID | None,
+    meta: dict[str, Any] | None = None,
 ) -> tuple[QuestionThread, bool]:
     """A message to the studio without a question or a place on the drawing: into the writer's
     open general thread, or a new one (True) with the side of their role when they have none
-    live. Under the check it takes no messages, as any thread (ThreadError). The project row is
-    locked: two messages at once go into one thread."""
+    live; meta — of the message (the object the client selected: assistant_chat.ABOUT). Under
+    the check it takes no messages, as any thread (ThreadError). The project row is locked: two
+    messages at once go into one thread."""
     if writer.user_id is None and writer.code_id is None:
         raise th.ThreadError("писать студии можно только после входа или по коду доступа")
     session.get(Project, project.id, with_for_update=True)
@@ -343,7 +345,7 @@ def write_general(
             raise th.ThreadError("ваше сообщение на проверке: дождитесь её конца")
         # A thread of the owner of «Мой ремонт» begun before they were the client in the chat
         thread.audience = side_of(writer.role, project)
-        th.add_message(session, thread, writer, text)
+        th.add_message(session, thread, writer, text, meta)
         return thread, False
     thread = QuestionThread(
         project_id=project.id,
@@ -356,7 +358,7 @@ def write_general(
     )
     session.add(thread)
     session.flush()
-    th.add_message(session, thread, writer, text)
+    th.add_message(session, thread, writer, text, meta)
     return thread, True
 
 

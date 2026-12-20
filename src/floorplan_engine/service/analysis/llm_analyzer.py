@@ -13,9 +13,15 @@ text answers and marks none resolved (an answer about another file would be lost
 only the errors of its own files and of the floor_heating section (step_errors).
 
 The model answers with an envelope (structured output): full texts of the model files, ids of
-handled text answers and a short summary. The core validates the YAML; validation errors go
+handled text answers and a short summary. Before the check, the code adds what a fixed rule
+sets when the source is silent (defaults: typical heights, the `typical_…` questions); not in a
+targeted step. The core validates the YAML; validation errors go
 back to the model in the same conversation, at most FIX_ATTEMPTS times. Every call is logged
 in the project's usage.jsonl: tokens, cost, duration.
+
+Each step gets only its sections of the rules (Step.system, prompt_sections). A step whose
+inputs are those of its last successful run makes no call (analysis_cache): the stored files are
+written back, or nothing is done when nothing changed since; `cache=False` always calls.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ import yaml
 from floorplan_engine.model.furniture import FURNITURE_FILE
 from floorplan_engine.model.intake import ANSWERS_FILE, INTAKE_FILE, Answers, TextAnswer
 from floorplan_engine.model.plumbing import PLUMBING_FILE
+from floorplan_engine.service.analysis import analysis_cache, defaults, prompt_sections
 from floorplan_engine.service.analysis.analyzer import (
     MODEL_FILES,
     AnalysisResult,
@@ -46,6 +53,7 @@ from floorplan_engine.service.analysis.llm_backends import (
     ApiBackend,
     Backend,
     ClaudeCodeBackend,
+    Prompted,
     Usage,
 )
 from floorplan_engine.service.analysis.sections import replace_section
@@ -56,21 +64,23 @@ from floorplan_engine.validation.validate import validate_project
 FLOOR_HEATING_KEY = "floor_heating"
 FIX_ATTEMPTS = 2
 USAGE_FILE = "usage.jsonl"
+# The summaries of the steps the cache answered (analysis_cache)
+UNCHANGED = "Модель не вызывалась: источники, ответы и модель те же, что после прошлого разбора."
+FROM_CACHE = "Из кеша (те же источники, ответы и модель, что в прошлый раз):"
 
 
 def _read(path: Path) -> str | None:
     return path.read_text(encoding="utf-8") if path.exists() else None
 
 
-def round_prompt(
-    project: Path, round_no: int, task: str = "", targeted: tuple[str, ...] = ()
-) -> str:
-    """Round context: step task, current model, text answers, validation errors.
+def step_context(project: Path, task: str = "", targeted: tuple[str, ...] = ()) -> str:
+    """The round prompt after «Раунд N.»: the step task, the current model, text answers and
+    validation errors. The cache key (analysis_cache) hashes it: no round number here.
 
     targeted: the files of a targeted step (`stages`). It gets no text answers (it writes only
     its own files, an answer it took would be lost) and only the errors of its own files and
     sections (step_errors): the rest it cannot fix."""
-    parts = [f"Раунд {round_no}."]
+    parts = []
     if task:
         parts.append(task)
     current = {name: _read(project / name) for name in MODEL_FILES}
@@ -193,6 +203,17 @@ class Step:
         """The answer must hold intake.yaml (not in a targeted step)."""
         return not self.targeted
 
+    @property
+    def key(self) -> str:
+        """The step in the analysis cache: by the files it writes."""
+        return ",".join(self.files)
+
+    def system(self, project: Path) -> str:
+        """The rules this step needs (prompt_sections): the sections of the files it writes."""
+        task = prompt_sections.TARGETED if self.targeted else prompt_sections.ANALYSIS
+        need = prompt_sections.Need(task, frozenset(self.files), prompt_sections.has_pdf(project))
+        return prompt_sections.system_prompt(need)
+
 
 PLAN_FILES = (INTAKE_FILE, ROOM_FILE)
 ELECTRICAL_FILES = (INTAKE_FILE, ELECTRICAL_FILE, PLUMBING_FILE, FURNITURE_FILE)
@@ -242,6 +263,8 @@ class LlmAnalyzer:
     make_electrical: Callable[[], Backend] | None = None
     # Targeted analysis: only these stages (STAGE_PARTS) over the finished model
     stages: tuple[str, ...] = ()
+    # Reuse the last result of a step with the same inputs (analysis_cache); False — always call
+    cache: bool = True
 
     def steps(self) -> list[Step]:
         if self.stages:
@@ -263,26 +286,68 @@ class LlmAnalyzer:
                 f"точечный разбор тёплого пола — по готовой электрике, а {ELECTRICAL_FILE} нет: "
                 "сначала полный разбор"
             )
+        entries = analysis_cache.load(project) if self.cache else {}
         cost, calls, summaries = 0.0, 0, []
+        finished: list[tuple[Step, str, str]] = []  # done or from the cache: step, backend, rules
         for step in self.steps():
             if step.files == ELECTRICAL_FILES and not (project / ROOM_FILE).exists():
                 break  # no plan: nothing to attach electrical to
-            step_cost, step_calls, summary = self._step(project, round_no, step)
+            backend = step.make_backend()
+            system = step.system(project)
+            if isinstance(backend, Prompted):
+                backend.system = system
+            who = analysis_cache.backend_id(backend)
+            context = step_context(project, step.task, step.files if step.targeted else ())
+            key = analysis_cache.step_key(project, who, system, context) if self.cache else ""
+            entry = entries.get(step.key)
+            if entry is not None and key == entry.key_out:
+                summaries += [] if UNCHANGED in summaries else [UNCHANGED]
+                finished.append((step, who, system))
+                continue
+            if entry is not None and key == entry.key_in:
+                for name, text in entry.files.items():
+                    (project / name).write_text(text, encoding="utf-8")
+                summaries.append(f"{FROM_CACHE} {entry.summary}".strip())
+                finished.append((step, who, system))
+                continue
+            step_cost, step_calls, summary, ok = self._step(
+                project, round_no, step, backend, f"Раунд {round_no}.\n\n{context}"
+            )
             cost, calls = cost + step_cost, calls + step_calls
             summaries.append(summary)
+            if self.cache:
+                if ok:
+                    after = _after(project, step)
+                    entries[step.key] = analysis_cache.Entry(key, "", after, summary)
+                    finished.append((step, who, system))
+                else:  # errors left: nothing to reuse
+                    entries.pop(step.key, None)
+                analysis_cache.save(project, entries)  # at once: a later step may fail
+        if finished:
+            # The state this analysis left: the next run with nothing changed makes no call
+            for step, who, system in finished:
+                context = step_context(project, step.task, step.files if step.targeted else ())
+                out = analysis_cache.step_key(project, who, system, context)
+                entries[step.key].key_out = out
+            analysis_cache.save(project, entries)
         return AnalysisResult(True, " ".join(summaries), cost_usd=cost, calls=calls)
 
     @staticmethod
-    def _step(project: Path, round_no: int, step: Step) -> tuple[float, int, str]:
-        backend = step.make_backend()
-        targeted = step.files if step.targeted else ()
-        reply = backend.start(project, round_prompt(project, round_no, step.task, targeted))
-        cost, calls = 0.0, 0
+    def _step(
+        project: Path, round_no: int, step: Step, backend: Backend, prompt: str
+    ) -> tuple[float, int, str, bool]:
+        """The model's calls of one step: the answer, then fixes of the validation errors.
+        Returns the cost, the calls, the summary and whether the step ended without errors."""
+        reply = backend.start(project, prompt)
+        cost, calls, ok = 0.0, 0, False
         for attempt in range(FIX_ATTEMPTS + 1):
             _log(project, round_no, backend.name, attempt, reply.usage)
             cost += reply.usage.cost_usd or 0.0
             calls += 1
             written = _apply(project, reply.envelope, step.files, step.targeted)
+            if not step.targeted:
+                # Typical heights and the standard assumption questions — by code (defaults)
+                defaults.fill_project(project, step.files)
             refused = [w[1:] for w in written if w.startswith("!")]
             if step.needs_intake and not (project / INTAKE_FILE).exists():
                 errors_text = f"нет {INTAKE_FILE} — верни его в files"
@@ -294,6 +359,7 @@ class LlmAnalyzer:
             else:
                 errors = _model_errors(project, step.files)
                 if not errors:
+                    ok = True
                     break
                 errors_text = "\n".join(f"- {e}" for e in errors)
             if attempt == FIX_ATTEMPTS:
@@ -303,7 +369,18 @@ class LlmAnalyzer:
                 "Проверка нашла ошибки. Исправь их и верни исправленные файлы целиком:\n"
                 + errors_text,
             )
-        return cost, calls, str(reply.envelope.get("summary", ""))
+        return cost, calls, str(reply.envelope.get("summary", "")), ok
+
+
+def _after(project: Path, step: Step) -> dict[str, str]:
+    """The files a step changed, as they are after it: its own (the floor_heating section — in
+    electrical.yaml) and answers.yaml with the text answers it resolved."""
+    names = [ELECTRICAL_FILE if f == FLOOR_HEATING_PART else f for f in step.files]
+    if not step.targeted:
+        names.append(ANSWERS_FILE)
+    return {
+        n: (project / n).read_text("utf-8") for n in dict.fromkeys(names) if (project / n).is_file()
+    }
 
 
 def make_analyzer(
@@ -312,11 +389,13 @@ def make_analyzer(
     effort: str = DEFAULT_EFFORT,
     electrical_model: str | None = None,
     stages: tuple[str, ...] = (),
+    cache: bool = True,
 ) -> Analyzer:
     """manual: an operator uploads the model; claude-code: subscription; api: key.
 
     electrical_model: this model writes electrical in a separate step (for example, Sonnet);
-    stages: a targeted analysis of only these stages (STAGE_PARTS) over the finished model."""
+    stages: a targeted analysis of only these stages (STAGE_PARTS) over the finished model;
+    cache: False — call the model even with the inputs of the last run (analysis_cache)."""
     unknown = [s for s in stages if s not in STAGE_PARTS]
     if unknown:
         raise ValueError(
@@ -338,4 +417,5 @@ def make_analyzer(
         lambda: make(model),
         (lambda: make(electrical_model or model)) if split else None,
         tuple(dict.fromkeys(stages)),
+        cache,
     )

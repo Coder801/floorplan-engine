@@ -137,7 +137,7 @@ def _viewer_app(root: Path) -> FastAPI:
     kind = os.environ.get(ANSWER_CHECK_ENV, "").strip().lower()
     if store is None or auth is None:
         return create_viewer(root, auth, store)
-    assistant = _assistant(auth)
+    assistant = _assistant(auth, store)
     if not kind:
         typer.echo(f"Проверка ответов ИИ выключена: нет {ANSWER_CHECK_ENV}", err=True)
         return create_viewer(root, auth, store, check_thread=None, assistant=assistant)
@@ -172,16 +172,17 @@ def _dollars(name: str, default: float) -> float:
     return value
 
 
-def _assistant(auth: Auth) -> AssistantReplies | None:
+def _assistant(auth: Auth, store: ObjectStore) -> AssistantReplies | None:
     """The chat assistant's queue (docs/ai-agents.md, agent 1) by SHTROBA_ASSISTANT (claude-code |
     api; the model — SHTROBA_ASSISTANT_MODEL, Haiku by default; the spend of the whole server per
-    day — SHTROBA_ASSISTANT_DAILY_USD); unset — off: the client's messages wait for the studio."""
+    day — SHTROBA_ASSISTANT_DAILY_USD); unset — off: the client's messages wait for the studio.
+    Plain questions about a selected object are answered from the builds in store, no call."""
     kind = os.environ.get(ASSISTANT_ENV, "").strip().lower()
     if not kind:
         typer.echo(f"Ассистент в чате выключен: нет {ASSISTANT_ENV}", err=True)
         return None
     from floorplan_engine.service.analysis.assistant import DEFAULT_MODEL, make_assistant_backend
-    from floorplan_engine.service.assistant_chat import AssistantReplies
+    from floorplan_engine.service.assistant_chat import AssistantReplies, BuildCards
     from floorplan_engine.service.db.assistant_limits import PLATFORM_DAY_USD
 
     model = os.environ.get(f"{ASSISTANT_ENV}_MODEL") or DEFAULT_MODEL
@@ -192,7 +193,7 @@ def _assistant(auth: Auth) -> AssistantReplies | None:
         typer.secho(f"{ASSISTANT_ENV}: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from exc
     typer.echo(f"Ассистент в чате: {kind}, {model}, не больше ${daily:g} в сутки", err=True)
-    return AssistantReplies(auth.sessions, backend, daily_usd=daily)
+    return AssistantReplies(auth.sessions, backend, daily_usd=daily, cards=BuildCards(store))
 
 
 def dev_viewer() -> FastAPI:

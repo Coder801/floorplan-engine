@@ -260,3 +260,17 @@ def test_each_task_has_its_section_of_the_rules() -> None:
     for task in (ca.TASK, ca.NOTE_TASK):
         assert f"\n# {task}\n" in PROMPT
         assert f"Задание начинается словами «{task}»" in PROMPT
+
+
+def test_each_task_gets_only_its_sections_of_the_rules() -> None:
+    """A plan question sees the plan's rules and the question rules, not electrical; a note sees
+    electrical and its own section, not the check's (prompt_sections)."""
+    check = ca.check_system(_input())
+    assert f"\n# {ca.TASK}\n" in check and f"\n# {ca.NOTE_TASK}\n" not in check
+    assert "\n# room.yaml — план\n" in check and "\n# intake.yaml" in check
+    assert "\n# electrical.yaml" not in check and len(check) < len(PROMPT)
+    assert "\n# electrical.yaml" in ca.check_system(_input(stage="lighting"))
+    note = ca.note_system()
+    assert f"\n# {ca.NOTE_TASK}\n" in note and f"\n# {ca.TASK}\n" not in note
+    assert "\n# electrical.yaml" in note and "\n# intake.yaml" not in note
+    assert f"якорь: {ca.NO_ANCHOR}" in note

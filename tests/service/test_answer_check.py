@@ -39,7 +39,8 @@ sources: []
 questions:
   - { id: q1, stage: plan, audience: client, text: "Толщина стен?", severity: major }
   - { id: q2, stage: electrical, audience: installer, text: "Где ввод?", severity: minor }
-  - { id: q3, stage: plan, target: rooms.r.walls.w2.length, text: "Длина w2?", answer: value }
+  - { id: q3, stage: plan, target: rooms.r.walls.w2.length, text: "Длина w2?", answer: value,
+      unit: mm }
 """
 
 
@@ -654,3 +655,130 @@ def test_a_general_thread_is_edited_as_a_note_without_an_anchor(
     prompt = w.fake.prompts[0]
     assert prompt.startswith("Правка по заметке.") and f"якорь: {ca.NO_ANCHOR}" in prompt
     assert "место нажатия" not in prompt and "розетку s1 на 1100 от пола" in prompt
+
+
+# --- Plain answers and notes without the AI (docs/automation-plan.md, steps 5 and 6) -----------
+
+
+def test_a_plain_number_is_put_in_by_the_code(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    """«4000 мм» to a studio value question: the form's way, no model call, no usage; the thread
+    resolved with the new version, a rebuild."""
+    w = World(sessions, tmp_path)
+    tid = w.accept("q3", "4000 мм", "owner")
+    w.check(tid)
+    assert w.fake.prompts == []  # the model is not asked
+    with sessions() as db:
+        thread = w.thread(db, tid)
+        versions = w.versions(db)
+        assert len(versions) == 2 and versions[-1].author == "analyzer"
+        assert (thread.state, thread.result_version_id) == ("resolved", versions[-1].id)
+        answers = yaml.safe_load(versions[-1].answers_yaml or "")
+        assert answers["answers"]["q3"] == 4000
+        assert answers["log"]["q3"]["by"] == "проверка кодом"
+        last = threads.messages(db, thread)[-1]
+        assert last.author == "analyzer" and "без ИИ" in last.text
+        assert last.meta == {
+            "verdict": "satisfied",
+            "changes": ["answers.yaml: rooms.r.walls.w2.length = 4000 mm"],
+            "by": "code",
+        }
+        assert db.scalar(select(func.count()).select_from(UsageRow)) == 0
+    assert w.rebuilt == [w.pid]
+
+
+def test_free_text_and_a_refused_number_go_to_the_ai(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    """Free text is the AI's, as before; a plain number the core refuses (the outline does not
+    close with w2 = 4200) is given to the AI too, the folder as it was."""
+    w = World(sessions, tmp_path)
+    w.fake.script = [satisfied(None)]
+    tid = w.accept("q3", "как на кухне, около четырёх метров", "owner")
+    w.check(tid)
+    assert len(w.fake.prompts) == 1 and "как на кухне" in w.fake.prompts[0]
+    with sessions() as db:
+        last = threads.messages(db, w.thread(db, tid))[-1]
+        assert last.meta == {"verdict": "satisfied", "changes": []}  # no `by: code`
+    w2 = World(sessions, tmp_path / "second", "kv2")
+    w2.fake.script = [UNSATISFIED]
+    tid2 = w2.accept("q3", "4200 мм", "owner")
+    w2.check(tid2)
+    assert len(w2.fake.prompts) == 1 and "4200 мм" in w2.fake.prompts[0]
+    assert "q3:" not in w2.fake.prompts[0].split("Текущая модель:")[0]
+    with sessions() as db:
+        assert w2.thread(db, tid2).state == "superseded"
+
+
+def test_a_plain_note_is_edited_by_the_code(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    """«высота 1100» on the point s1: electrical.yaml edited in place, the note applied without a
+    model call; «удалить» takes the point away."""
+    w = World(sessions, tmp_path)
+    tid = _note(w, "высота 1100")
+    w.check(tid)
+    assert w.fake.prompts == []
+    with sessions() as db:
+        thread = w.thread(db, tid)
+        versions = w.versions(db)
+        assert (thread.state, thread.result_version_id) == ("applied", versions[-1].id)
+        data = yaml.safe_load(versions[-1].electrical_yaml or "")
+        assert next(p for p in data["points"] if p["id"] == "s1")["height"] == 1100
+        last = threads.messages(db, thread)[-1]
+        assert last.meta == {
+            "verdict": "satisfied",
+            "changes": ["electrical.yaml: s1.height 300 → 1100"],
+            "by": "code",
+        }
+    tid = _note(w, "удалить")
+    w.check(tid)
+    assert w.fake.prompts == []
+    with sessions() as db:
+        data = yaml.safe_load(w.versions(db)[-1].electrical_yaml or "")
+        assert "s1" not in {p["id"] for p in data["points"]}
+    assert w.rebuilt == []
+
+
+def test_a_note_the_code_cannot_read_or_the_core_refuses_goes_to_the_ai(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    """«сдвинуть на 200 вправо» on the plan along the vertical wall w3 is not plain: the AI; a
+    plain shift the core refuses (off the wall's end) goes to the AI too, the folder as it was."""
+    w = World(sessions, tmp_path)
+    w.fake.script = [edited(_electrical(w, 1100))]
+    tid = _note(w, "сдвинуть на 200 вправо")
+    w.check(tid)
+    assert len(w.fake.prompts) == 1
+    w.fake.script = [edited(_electrical(w, 1100))]
+    tid = _note(w, "на 100 выше")
+    with sessions() as db:
+        # A pin on an elevation of w3: «вправо» along it; 5000 off the 3000 wall is an error
+        thread = w.thread(db, tid)
+        thread.anchor_at = {"wall": "r.w3", "x": 500, "y": 300}
+        messages = threads.messages(db, thread)
+        messages[0].text = "на 5000 вправо"
+        db.commit()
+    w.check(tid)
+    assert len(w.fake.prompts) == 2 and "на 5000 вправо" in w.fake.prompts[1]
+    assert "offset: 5500" not in w.fake.prompts[1]
+
+
+def test_the_check_model_gets_only_the_sections_it_needs(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    """A backend with a system prompt (the real ones) gets the check's rules for the question's
+    stage: a plan question — without electrical (check_answer.check_system)."""
+
+    @dataclass
+    class Prompted(Fake):
+        system: str = ""
+        model: str = "claude-opus-5-5"
+        effort: str = "medium"
+
+    w = World(sessions, tmp_path)
+    w.fake = Prompted([satisfied(None)])
+    w.check(w.accept("q1", "все стены 150 мм"))
+    system = w.fake.system
+    assert "\n# Проверка ответа\n" in system and "\n# electrical.yaml" not in system

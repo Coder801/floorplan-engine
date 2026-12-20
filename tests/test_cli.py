@@ -15,6 +15,7 @@ import floorplan_engine
 from floorplan_engine import cli
 from floorplan_engine.cli import app
 from floorplan_engine.drawing.symbols import SYMBOLS
+from floorplan_engine.service.objects import LocalObjectStore
 
 runner = CliRunner()
 
@@ -149,17 +150,19 @@ def test_trace_writes_the_svg_and_refuses_an_empty_filter(tmp_path: Path) -> Non
     [({}, 20.0), ({"SHTROBA_ASSISTANT_DAILY_USD": "2.5"}, 2.5)],
 )
 def test_assistant_from_the_environment(
-    env: dict[str, str], daily: float, monkeypatch: pytest.MonkeyPatch
+    env: dict[str, str], daily: float, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     auth: Any = SimpleNamespace(sessions=None)
     for name in ("SHTROBA_ASSISTANT", "SHTROBA_ASSISTANT_MODEL", "SHTROBA_ASSISTANT_DAILY_USD"):
         monkeypatch.delenv(name, raising=False)
-    assert cli._assistant(auth) is None
+    store = LocalObjectStore(tmp_path)
+    assert cli._assistant(auth, store) is None
     monkeypatch.setenv("SHTROBA_ASSISTANT", "api")
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    replies = cli._assistant(auth)
+    replies = cli._assistant(auth, store)
     assert replies is not None and replies.daily_usd == daily
+    assert replies.cards is not None  # plain questions about an object — from the builds
 
 
 @pytest.mark.parametrize(
@@ -172,10 +175,15 @@ def test_assistant_from_the_environment(
     ],
 )
 def test_assistant_does_not_start_without_a_working_limit(
-    name: str, value: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    name: str,
+    value: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
     monkeypatch.setenv("SHTROBA_ASSISTANT", "api")
     monkeypatch.setenv(name, value)
+    auth: Any = SimpleNamespace(sessions=None)
     with pytest.raises(typer.Exit):
-        cli._assistant(SimpleNamespace(sessions=None))  # type: ignore[arg-type]
+        cli._assistant(auth, LocalObjectStore(tmp_path))
     assert value in capsys.readouterr().err

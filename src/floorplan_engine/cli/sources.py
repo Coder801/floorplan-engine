@@ -35,6 +35,14 @@ def analyze(
             "пишет только furniture.yaml и раздел floor_heating в electrical.yaml",
         ),
     ] = None,
+    no_cache: Annotated[
+        bool,
+        typer.Option(
+            "--no-cache",
+            help="Вызвать модель, даже если источники, ответы, модель и правила те же, что при "
+            "прошлом удачном разборе (иначе берётся прошлый результат, analysis-cache.json)",
+        ),
+    ] = False,
 ) -> None:
     """LLM-анализ папки проекта: source/ → intake.yaml и YAML этапов (затем — build)."""
     from floorplan_engine.service.analysis.llm_analyzer import make_analyzer
@@ -42,7 +50,7 @@ def analyze(
 
     only = tuple(s.strip() for s in (stages or "").split(",") if s.strip())
     with exit_on(ValueError):
-        made = make_analyzer(analyzer, model, effort, electrical_model, only)
+        made = make_analyzer(analyzer, model, effort, electrical_model, only, not no_cache)
     with exit_on(AnalyzerError):
         result = made.analyze(project, round_no)
     typer.echo(result.message)

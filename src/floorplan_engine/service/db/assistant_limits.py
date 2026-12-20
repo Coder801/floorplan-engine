@@ -63,7 +63,7 @@ def spent(
 
 def answers_today(session: Session, thread: QuestionThread) -> int:
     """The assistant's answers today to the author of a general thread, in all their threads;
-    «лимит исчерпан» is not one (it made no call)."""
+    «лимит исчерпан» and an answer by the code (`by`: no call) are not ones."""
     author = (
         QuestionThread.author_user_id == thread.author_user_id
         if thread.author_user_id is not None
@@ -80,6 +80,7 @@ def answers_today(session: Session, thread: QuestionThread) -> int:
                 ThreadMessage.created_at >= day_start(),
                 ThreadMessage.meta.has_key("reply_to"),
                 ~ThreadMessage.meta.has_key("limit"),
+                ~ThreadMessage.meta.has_key("by"),
             )
         )
         or 0

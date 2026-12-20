@@ -27,7 +27,9 @@ The chat assistant (docs/ai-agents.md, agent 1; service/assistant_chat.py), when
 message in their general thread is marked pending and queued after the response; the thread has
 `assistant.thinking` meanwhile. POST …/request/confirm with {message_id} — the client's «Да» to
 the assistant's latest proposed request. A thread the assistant is still answering cannot be
-accepted (409).
+accepted (409). A message to a general thread may name the object the client selected on a sheet
+({text, about: "point:s1"}): the assistant answers a plain question about it by the code
+(analysis/quick_replies.py).
 
 The folder viewer (viewer.py without the database) has no threads.
 """
@@ -116,6 +118,17 @@ def message_id(data: dict[str, Any]) -> uuid.UUID:
     if mid is None:
         raise HTTPException(422, "message_id: нужен id сообщения")
     return mid
+
+
+def about_meta(data: dict[str, Any]) -> dict[str, Any]:
+    """{about} of a message: the key of the object selected on a sheet (`point:<id>`,
+    `wire:<id>`, `box:<id>`, `wall:<room>.<wall>`…), into the message's meta; none — {}."""
+    raw = data.get("about")
+    if raw is None or raw == "":
+        return {}
+    if not isinstance(raw, str) or len(raw) > nt.KEY_MAX or not raw.partition(":")[2]:
+        raise HTTPException(422, "about: нужен ключ объекта на листе (point:<id>, wire:<id>…)")
+    return {ac.ABOUT: raw}
 
 
 def project_threads(db: Session, project_id: uuid.UUID, kind: str) -> Sequence[QuestionThread]:
@@ -255,10 +268,12 @@ def install_thread_routes(
         response: Response,
         background: BackgroundTasks,
     ) -> dict[str, Any]:
-        """{text} — a message to the studio without a question or a place on the drawing (right
-        `note`): into the caller's open general thread (200), or a new one (201) when they have
-        none live. Their general thread under the check takes no messages — 409."""
+        """{text, about?} — a message to the studio without a question or a place on the drawing
+        (right `note`): into the caller's open general thread (200), or a new one (201) when they
+        have none live; about — the object selected on a sheet (about_meta). Their general thread
+        under the check takes no messages — 409."""
         text = body_text(data.get("text"), "text", required=True)
+        about = about_meta(data)
         with auth.db() as db:
             project, caller = entered(db, request, key)
             if not acc.can(caller.role or None, "note"):
@@ -266,7 +281,7 @@ def install_thread_routes(
             version = repo.latest_model(db, project.id)
             with conflict():
                 t, created = nt.write_general(
-                    db, project, caller.writer(), text, version.id if version else None
+                    db, project, caller.writer(), text, version.id if version else None, about
                 )
             if not created:
                 response.status_code = 200
@@ -302,8 +317,10 @@ def install_thread_routes(
         thread: a thread on check or over (resolved, superseded, closed; a note applied) is
         read-only (decision 2026-11-28). The person of a «Мой ремонт» project writing in a
         question thread or the chat — a notice to the operator, who accepts it
-        (api/notify.py)."""
+        (api/notify.py). about — the object selected on a sheet, only in a general thread
+        (about_meta)."""
         text = body_text(data.get("text"), "text", required=True)
+        about = about_meta(data)
         with auth.db() as db:
             project, caller = entered(db, request, key)
             t, question = thread_of(db, project, caller, thread_id, lock=True)
@@ -311,7 +328,9 @@ def install_thread_routes(
                 raise HTTPException(403, "нет прав писать в этот тред")
             if t.state != "open":
                 raise HTTPException(409, f"тред {READ_ONLY[t.state]}: писать в него нельзя")
-            th.add_message(db, t, caller.writer(), text)
+            if about and not nt.is_general(t):
+                raise HTTPException(422, "about: объект прикладывается только в общем треде")
+            th.add_message(db, t, caller.writer(), text, about)
             queued = heard(db, t, caller)
             tell_operator(project, t, question, caller, text, background)
             body = one(db, t, question, caller)

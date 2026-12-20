@@ -34,6 +34,9 @@ projects/*/prices.yaml
 projects/prices.core.yaml
 projects/*/prices.core.yaml
 
+# Кеш LLM-анализа (analyze): копия модели по хешу входов, у каждого — свой
+projects/*/analysis-cache.json
+
 # Claude Code agent worktrees
 .claude/worktrees/
 

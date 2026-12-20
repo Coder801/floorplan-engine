@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 import yaml
 
-from floorplan_engine.service.analysis import llm_analyzer
+from floorplan_engine.service.analysis import llm_analyzer, llm_backends
 from floorplan_engine.service.analysis.llm_analyzer import FIX_ATTEMPTS, USAGE_FILE, LlmAnalyzer
 from floorplan_engine.service.analysis.llm_backends import AnalyzerError, Reply, Usage
 from floorplan_engine.validation.validate import validate_project
@@ -16,6 +16,7 @@ from floorplan_engine.validation.validate import validate_project
 ROOM: dict[str, Any] = {
     "name": "Тест",
     "default_wall_thickness": 120,
+    "default_wall_material": "brick",  # in the source: no material question by code (defaults)
     "source": "photo",
     "rooms": [
         {
@@ -289,3 +290,141 @@ def test_targeted_floor_heating_needs_electrical(tmp_path: Path) -> None:
     with pytest.raises(AnalyzerError, match=r"electrical\.yaml нет"):
         analyzer.analyze(project, 2)
     assert not backend.prompts and not (project / "electrical.yaml").exists()
+
+
+@dataclass
+class PromptedFake(FakeBackend):
+    """A fake with the system prompt and the model of the real backends (llm_backends.Prompted)."""
+
+    system: str = ""
+    model: str = "claude-opus-5-5"
+    effort: str = "medium"
+
+
+def test_each_step_gets_only_its_sections_of_the_rules(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    plan, elec = PromptedFake([_envelope(ROOM)]), PromptedFake([_envelope(None)])
+    LlmAnalyzer(lambda: plan, lambda: elec, cache=False).analyze(project, 1)
+    assert "# room.yaml — план" in plan.system and "# electrical.yaml" not in plan.system
+    assert "# Черновой план по масштабу" in plan.system  # the source is a PDF
+    assert "# electrical.yaml — электрика" in elec.system
+    assert "# Проверка ответа" not in plan.system + elec.system
+
+
+def test_second_identical_run_makes_no_call(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    backend = FakeBackend([_envelope(ROOM)])
+    LlmAnalyzer(lambda: backend).analyze(project, 1)
+    assert (project / "analysis-cache.json").exists()
+    again = LlmAnalyzer(lambda: backend).analyze(project, 2)  # another round, the same inputs
+    assert again.done and again.calls == 0 and again.cost_usd == 0
+    assert again.message == llm_analyzer.UNCHANGED and len(backend.prompts) == 1
+
+
+def test_two_steps_are_cached_too(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    plan, elec = FakeBackend([_envelope(ROOM)]), FakeBackend([_envelope(None)])
+    LlmAnalyzer(lambda: plan, lambda: elec).analyze(project, 1)
+    result = LlmAnalyzer(lambda: plan, lambda: elec).analyze(project, 2)
+    assert result.calls == 0 and len(plan.prompts) == len(elec.prompts) == 1
+
+
+def test_the_same_inputs_again_take_the_stored_files(tmp_path: Path) -> None:
+    """The project is back where the last run started (the service retries, a folder restored):
+    the stored files of the step are written back, the answers too."""
+    project = _project(tmp_path)
+    (project / "room.yaml").write_text(yaml.safe_dump(ROOM, allow_unicode=True), "utf-8")
+    intake = {"questions": [{"id": "q1", "stage": "plan", "text": "?", "severity": "minor"}]}
+    (project / "intake.yaml").write_text(yaml.safe_dump(intake, allow_unicode=True), "utf-8")
+    before = {p.name: p.read_bytes() for p in project.glob("*.yaml")}
+    (project / "answers.yaml").write_text("answers:\n  q1: { text: обмера нет }\n", "utf-8")
+    before["answers.yaml"] = (project / "answers.yaml").read_bytes()
+    backend = FakeBackend([_envelope(ROOM, resolved=["q1"], intake=intake)])
+    LlmAnalyzer(lambda: backend).analyze(project, 2)
+    after = {p.name: p.read_bytes() for p in project.glob("*.yaml")}
+    for name, data in before.items():
+        (project / name).write_bytes(data)
+    result = LlmAnalyzer(lambda: backend).analyze(project, 2)
+    assert result.calls == 0 and result.message.startswith(llm_analyzer.FROM_CACHE)
+    assert "готово" in result.message
+    assert {p.name: p.read_bytes() for p in project.glob("*.yaml")} == after
+
+
+def test_a_changed_source_answer_or_prompt_calls_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = _project(tmp_path)
+    backend = FakeBackend([_envelope(ROOM)] * 4)
+    LlmAnalyzer(lambda: backend).analyze(project, 1)
+
+    (project / "source" / "plan.pdf").write_bytes(b"%PDF-1.5")  # one byte
+    assert LlmAnalyzer(lambda: backend).analyze(project, 2).calls == 1
+
+    (project / "answers.yaml").write_text("answers:\n  q9: 1800\n", "utf-8")
+    assert LlmAnalyzer(lambda: backend).analyze(project, 3).calls == 1
+
+    monkeypatch.setattr(llm_backends, "PROMPT", llm_backends.PROMPT + "Ещё правило.\n")
+    assert LlmAnalyzer(lambda: backend).analyze(project, 4).calls == 1
+    assert len(backend.prompts) == 4 and not backend.replies
+
+
+def test_another_model_or_no_cache_calls_the_model(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    opus = PromptedFake([_envelope(ROOM)])
+    LlmAnalyzer(lambda: opus).analyze(project, 1)
+    sonnet = PromptedFake([_envelope(ROOM)], model="claude-sonnet-5-5")
+    assert LlmAnalyzer(lambda: sonnet).analyze(project, 2).calls == 1
+    forced = FakeBackend([_envelope(ROOM)])
+    assert LlmAnalyzer(lambda: forced, cache=False).analyze(project, 3).calls == 1
+    made = llm_analyzer.make_analyzer("api", cache=False)
+    assert isinstance(made, LlmAnalyzer) and not made.cache
+
+
+def test_a_step_left_with_errors_is_not_cached(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    backend = FakeBackend([_envelope(BROKEN)] * (FIX_ATTEMPTS + 1) * 2)
+    LlmAnalyzer(lambda: backend).analyze(project, 1)
+    assert json.loads((project / "analysis-cache.json").read_text("utf-8"))["steps"] == {}
+    assert LlmAnalyzer(lambda: backend).analyze(project, 2).calls == FIX_ATTEMPTS + 1
+
+
+def test_targeted_step_is_cached(tmp_path: Path) -> None:
+    project = _targeted_project(tmp_path, f"points:\n{REG_LINE}floor_heating: []\n")
+    reply = {
+        "files": [{"name": "floor_heating.yaml", "content": GOOD_ZONE}],
+        "resolved": [],
+        "summary": "тёплый пол",
+    }
+    backend = FakeBackend([reply])
+    LlmAnalyzer(lambda: backend, stages=("floor_heating",)).analyze(project, 2)
+    result = LlmAnalyzer(lambda: backend, stages=("floor_heating",)).analyze(project, 3)
+    assert result.calls == 0 and len(backend.prompts) == 1
+
+
+def test_typical_heights_and_their_questions_are_added_by_code(tmp_path: Path) -> None:
+    """The model leaves out the heights the source does not give (automation-plan step 9): the
+    code puts the typical ones with `# допущение` and asks, before the core check."""
+    project = _project(tmp_path)
+    electrical = (
+        "points:\n"
+        "  - { id: r_socket_1, room: r, wall: w2, offset: 500, type: socket }  # лист 3\n"
+        "  - { id: r_switch_1, room: r, wall: w1, offset: 300, type: switch }\n"
+        "board: { room: r, wall: w4, offset: 200 }\n"
+    )
+    reply = _envelope(ROOM)
+    reply["files"].append({"name": "electrical.yaml", "content": electrical})
+    backend = FakeBackend([reply])
+    result = LlmAnalyzer(lambda: backend).analyze(project, 1)
+    assert result.calls == 1  # no validation round: the heights are there
+    text = (project / "electrical.yaml").read_text("utf-8")
+    assert "height: 300, type: socket }  # лист 3; допущение: типовая высота" in text
+    assert "height: 900, type: switch }  # допущение: типовая высота" in text
+    assert "height: 1700 }  # допущение: типовая высота" in text
+    questions = {
+        q["id"]: q
+        for q in yaml.safe_load((project / "intake.yaml").read_text("utf-8"))["questions"]
+    }
+    assert questions["typical_socket_height"]["target"] == "points.r_socket_1.height"
+    assert questions["typical_switch_height"]["assumption"] == 900
+    assert questions["typical_board_height"]["target"] == "board.height"
+    assert not validate_project(project).errors

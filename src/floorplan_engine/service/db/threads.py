@@ -184,14 +184,16 @@ def _finish(thread: QuestionThread, state: str, at: datetime | None = None) -> N
 
 def accept(session: Session, thread: QuestionThread, message: ThreadMessage) -> None:
     """The studio accepts a message as the answer: the thread waits for the check (checking).
-    A studio question with a value, a choice or panel groups is answered by the form (decision
-    2026-11-28, п. 5); a client or installer question of any kind only clarifies, so its answer
-    always goes through the accept and the AI check."""
+    Panel groups of a studio question are answered by the form only (decision 2026-11-28, п. 5);
+    a value or a choice of a studio question may be accepted from a message too (decision
+    2026-12-20): a plain one («1800 мм», an option) is put in by the code as the form would, the
+    rest goes to the AI (answer_check, quick_answers). A client or installer question of any
+    kind only clarifies, so its answer always goes through the accept and the check."""
     _state(thread, "open")
     if message.thread_id != thread.id:
         raise ThreadError("принять можно только сообщение этого треда")
     question = session.get(Question, thread.question_id) if thread.question_id else None
-    if question is not None and question.kind != "text" and question.audience == "studio":
+    if question is not None and question.kind == "groups" and question.audience == "studio":
         raise ThreadError(
             f"на вопрос {question.qid} отвечают формой ({question.kind}), а не сообщением"
         )

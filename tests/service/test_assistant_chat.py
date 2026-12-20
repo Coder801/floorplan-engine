@@ -1,9 +1,10 @@
 """The chat assistant in the database (service/assistant_chat.py) through the viewer API: a
 client's message in their general thread gets the assistant's answer with a change request, the
 client confirms it, a new message supersedes it, a failure forwards the message to the studio;
-the studio's and the installer's messages are not the assistant's; a thread the assistant is
-answering cannot be accepted; the edit by the AI sees the confirmed request. A fake backend runs
-inside the request (workers=0)."""
+the studio's and the installer's messages are not the assistant's; a plain question about a
+selected object is answered by the code (quick_replies), a free one by the model; a thread the
+assistant is answering cannot be accepted; the edit by the AI sees the confirmed request. A fake
+backend runs inside the request (workers=0)."""
 
 from __future__ import annotations
 
@@ -69,7 +70,9 @@ class World(Setup):
         self.answers: list[Any] = []
         self.told: list[Any] = []
         self.backend = FakeBackend(self.answers)
-        self.assistant = ac.AssistantReplies(auth.sessions, lambda: self.backend, workers=0)
+        self.assistant = ac.AssistantReplies(
+            auth.sessions, lambda: self.backend, workers=0, cards=ac.BuildCards(self.store)
+        )
         app = create_viewer(
             tmp_path / "market",
             auth,
@@ -81,8 +84,8 @@ class World(Setup):
         with auth.db() as db:  # off by default: the admin switches it on
             db.get_one(Project, uuid.UUID(self.pid)).assistant_on = True
 
-    def say(self, who: str, text: str) -> dict[str, Any]:
-        sent = self.act(who).post(self.url(), json={"text": text})
+    def say(self, who: str, text: str, about: str | None = None) -> dict[str, Any]:
+        sent = self.act(who).post(self.url(), json={"text": text, "about": about})
         assert sent.status_code in (200, 201), sent.text
         body: dict[str, Any] = sent.json()
         return body
@@ -179,6 +182,52 @@ def test_a_failure_forwards_to_the_studio(world: World) -> None:
     assert ac.REQUEST not in answer.meta
     thread = world.act("a").get(world.url(f"/{tid}")).json()
     assert thread["waiting_for"] == "studio"
+
+
+def test_a_plain_question_about_a_selected_point_is_answered_by_the_code(world: World) -> None:
+    """«Какая высота?» with the socket s1 selected: the answer from the build's card, no call, no
+    usage row, not counted in the person's answers of the day (docs/automation-plan.md, step 7)."""
+    tid = world.say("client", "Какая высота?", about="point:s1")["id"]
+    said, answer = world.messages(tid)
+    assert said.meta[ac.ABOUT] == "point:s1" and said.meta[ac.META] == ac.DONE
+    assert answer.author == "analyzer" and "высота — 300 мм от пола" in answer.text
+    assert answer.meta == {
+        ac.REPLY_TO: str(said.id),
+        ac.META: ac.ANSWERED,
+        ac.ABOUT: "point:s1",
+        "by": "code",
+    }
+    assert world.backend.prompts == []  # the model was not asked
+    with world.auth.db() as db:
+        assert db.scalars(select(Usage).where(Usage.kind == al.KIND)).all() == []
+        assert al.answers_today(db, db.get_one(QuestionThread, uuid.UUID(tid))) == 0
+    # Which breaker: the rating and the purpose from the panel card, without the id QF2
+    world.say("client", "Какой автомат?", about="point:s1")
+    group = world.messages(tid)[-1]
+    assert group.meta["by"] == "code" and "автомат C16" in group.text and "QF" not in group.text
+    assert world.backend.prompts == []
+
+
+def test_a_free_question_about_a_selected_point_goes_to_the_model(world: World) -> None:
+    world.answers.append({**ADD, "kind": "other", "summary": "", "changes": [], "reply": "Ок"})
+    tid = world.say("client", "Почему розетка так низко?", about="point:s1")["id"]
+    assert len(world.backend.prompts) == 1
+    answer = world.messages(tid)[-1]
+    assert answer.text == "Ок" and "by" not in answer.meta
+    # A plain question without a selected object — to the model as well
+    world.answers.append({**ADD, "kind": "other", "summary": "", "changes": [], "reply": "Ок"})
+    world.say("client", "Какая высота?")
+    assert len(world.backend.prompts) == 2
+
+
+def test_about_is_a_key_of_a_general_thread(world: World) -> None:
+    bad = world.act("client").post(world.url(), json={"text": "Что это?", "about": 5})
+    assert bad.status_code == 422 and "about" in bad.json()["detail"]
+    q1 = world.threads("client")["q1"]["id"]
+    wrong = world.act("client").post(
+        world.url(f"/{q1}/messages"), json={"text": "Что это?", "about": "point:s1"}
+    )
+    assert wrong.status_code == 422 and "общем треде" in wrong.json()["detail"]
 
 
 def test_only_the_client_side_is_heard(world: World) -> None:

@@ -19,6 +19,13 @@ goes into the queue. The check:
    message. The model changed during the check (someone answered) — the check is run again on the
    new model, at most STALE_RUNS times.
 
+Before the model is asked, the code tries the plain cases (docs/automation-plan.md, steps 5 and
+6): an accepted answer that is one number, an option or a yes to the assumption of a studio
+question with a target goes in as a form answer (quick_answers, pipeline.save_answer —
+answer_by_code); a note on a point that says «удалить», «сдвинуть на N мм вправо», «высота N» is
+edited by quick_notes (note_by_code). Then the same as a satisfied verdict, with `by: code` in the
+message meta and no model call, no `usage`; the core refusing it — the model is asked as before.
+
 One check per project at a time, across servers: a Postgres advisory lock of the project held for
 the run (AnswerChecks); the work is taken from the database, the project's checking threads one by
 one, oldest first; other projects run in parallel (tasks.TaskQueue). A thread left `checking` by a
@@ -50,10 +57,13 @@ from sqlalchemy import ColumnElement, Engine, func, literal, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from floorplan_engine.model.intake import ANSWERS_FILE, AnswerNote, TextAnswer
+from floorplan_engine.pipeline import save_answer
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.analysis import check_answer as ca
-from floorplan_engine.service.analysis.llm_backends import Backend, Reply
+from floorplan_engine.service.analysis import quick_answers as qa
+from floorplan_engine.service.analysis import quick_notes as qn
+from floorplan_engine.service.analysis.llm_backends import Backend, Prompted, Reply
 from floorplan_engine.service.assistant_chat import confirmed_requests
 from floorplan_engine.service.db import notes, questions, threads
 from floorplan_engine.service.db import repositories as repo
@@ -74,6 +84,9 @@ SWEEP_SECONDS = 60.0  # how often to look for threads left `checking` by a dead 
 # The class id of the checks' advisory locks (the two-int form): no other lock uses it
 LOCK_CLASS = 20261128
 ANALYZER_LABEL = "ИИ"
+# Who answered in the log of answers.yaml when the code read the accepted message (no AI)
+CODE_LABEL = "проверка кодом"
+BY_CODE = {"by": "code"}  # the meta of the thread message: the edit was made without the AI
 log = logging.getLogger(__name__)
 
 Rebuild = Callable[[Session, Project], object]
@@ -86,6 +99,7 @@ class _Outcome:
     verdict: ca.Verdict | None = None
     files: dict[str, str] = field(default_factory=dict)  # the model folder after the patch
     failure: str = ""
+    by_code: bool = False  # read by the code, no model call (quick_answers, quick_notes)
 
 
 def next_checking(session: Session, project_id: uuid.UUID) -> QuestionThread | None:
@@ -167,6 +181,51 @@ def _patch_note(folder: Path, inp: ca.NoteInput, verdict: ca.Verdict) -> list[st
     return _write(folder, verdict, inp.writable, "заметке") or _new_errors(folder, inp.errors)
 
 
+def asked(question: Question, assumption: Any) -> qa.Asked:
+    """What quick_answers needs of a question row."""
+    return qa.Asked(
+        kind=question.kind,
+        audience=question.audience,
+        target=question.target,
+        unit=question.unit,
+        options=[str(o) for o in question.options],
+        labels={str(k): str(v) for k, v in question.option_labels.items()},
+        assumption=assumption,
+    )
+
+
+def answer_by_code(folder: Path, inp: ca.CheckInput, question: qa.Asked) -> _Outcome | None:
+    """A plain accepted answer (a number, an option, a yes to the assumption) put in by the code
+    as a form answer (pipeline.save_answer: the same core check); None — not plain, or the core
+    refused it (the folder is as it was): the AI checks it."""
+    found = qa.form_answer(question, inp.accepted)
+    if found is None:
+        return None
+    note = AnswerNote(at=datetime.now(UTC).isoformat(timespec="seconds"), by=CODE_LABEL)
+    saved = save_answer(folder, inp.qid, found.raw, note)
+    if saved.issues:
+        shown = "; ".join(f"{i.path}: {i.message}" for i in saved.issues[:3])
+        log.info("проверка ответа %s: ответ кодом не прошёл проверку — ИИ (%s)", inp.qid, shown)
+        return None
+    verdict = ca.Verdict(True, found.reason, [found.change], {})
+    return _Outcome(verdict, sync.model_files(folder), by_code=True)
+
+
+def note_by_code(folder: Path, inp: ca.NoteInput) -> _Outcome | None:
+    """A plain note command (quick_notes) done by the code and checked by the core as an AI edit;
+    None — not plain, or the core found a new error (the folder is as it was): the AI edits."""
+    verdict = qn.note_edit(inp)
+    if verdict is None:
+        return None
+    original = {n: (folder / n).read_text("utf-8") for n in verdict.files if (folder / n).is_file()}
+    problems = _patch_note(folder, inp, verdict)
+    if problems:
+        _restore(folder, {n: original.get(n) for n in verdict.files})
+        log.info("заметка №%s: правка кодом не прошла проверку — ИИ (%s)", inp.number, problems[0])
+        return None
+    return _Outcome(verdict, sync.model_files(folder), by_code=True)
+
+
 def gather_note(session: Session, thread: QuestionThread, folder: Path) -> ca.NoteInput:
     """The input of a note's edit from the tables and the model folder."""
     messages = threads.messages(session, thread)
@@ -204,6 +263,7 @@ class _Task:
     patch: Callable[[Path, ca.Verdict], list[str]]
     not_applied: str  # the failure after the retry
     make_backend: Callable[[], Backend]
+    system: str  # the sections of the rules the task needs (check_answer.check_system)
 
 
 def _restore(folder: Path, original: dict[str, str | None]) -> None:
@@ -380,16 +440,19 @@ class AnswerChecks:
         with ps.workdir(db, self.store, project) as folder:
             inp = gather(db, thread, question, folder)
             db.commit()  # no transaction held while the model thinks
-            task = _Task(
-                ca.TASK,
-                inp.qid,
-                ca.check_prompt(inp),
-                ca.parse_verdict,
-                lambda f, v: _patch(f, inp, v),
-                "Ответ не перенесён: модель не прошла проверку",
-                self.make_backend,
-            )
-            outcome = self._ask(db, project, folder, task, thread)
+            outcome = answer_by_code(folder, inp, asked(question, inp.assumption))
+            if outcome is None:
+                task = _Task(
+                    ca.TASK,
+                    inp.qid,
+                    ca.check_prompt(inp),
+                    ca.parse_verdict,
+                    lambda f, v: _patch(f, inp, v),
+                    "Ответ не перенесён: модель не прошла проверку",
+                    self.make_backend,
+                    ca.check_system(inp),
+                )
+                outcome = self._ask(db, project, folder, task, thread)
         db.expire_all()  # the sessions keep objects on commit: read what others wrote meanwhile
         thread = db.get(QuestionThread, thread.id) or thread
         if thread.state != "checking":
@@ -408,6 +471,8 @@ class AnswerChecks:
         meta: dict[str, Any] = {"verdict": "satisfied" if verdict.satisfied else "unsatisfied"}
         if verdict.satisfied:
             meta["changes"] = verdict.changes
+        if outcome.by_code:
+            meta.update(BY_CODE)
         text = verdict.reason + "".join(f"\n— {c}" for c in verdict.changes)
         threads.add_message(db, thread, threads.ANALYZER, text.strip(), meta)
         if verdict.satisfied:
@@ -436,16 +501,19 @@ class AnswerChecks:
         with ps.workdir(db, self.store, project) as folder:
             inp = gather_note(db, thread, folder)
             db.commit()  # no transaction held while the model thinks
-            task = _Task(
-                ca.NOTE_TASK,
-                f"заметка №{inp.number}" if inp.anchored else "общее сообщение",
-                ca.note_prompt(inp),
-                ca.parse_note_verdict,
-                lambda f, v: _patch_note(f, inp, v),
-                "Правка не внесена: модель не прошла проверку",
-                self.make_note_backend,
-            )
-            outcome = self._ask(db, project, folder, task, thread)
+            outcome = note_by_code(folder, inp)
+            if outcome is None:
+                task = _Task(
+                    ca.NOTE_TASK,
+                    f"заметка №{inp.number}" if inp.anchored else "общее сообщение",
+                    ca.note_prompt(inp),
+                    ca.parse_note_verdict,
+                    lambda f, v: _patch_note(f, inp, v),
+                    "Правка не внесена: модель не прошла проверку",
+                    self.make_note_backend,
+                    ca.note_system(),
+                )
+                outcome = self._ask(db, project, folder, task, thread)
         db.expire_all()
         thread = db.get(QuestionThread, thread.id) or thread
         if thread.state != "checking":
@@ -463,6 +531,8 @@ class AnswerChecks:
         assert verdict is not None
         if verdict.satisfied:
             meta: dict[str, Any] = {"verdict": "satisfied", "changes": verdict.changes}
+            if outcome.by_code:
+                meta.update(BY_CODE)
             text = verdict.reason + "".join(f"\n— {c}" for c in verdict.changes)
             threads.add_message(db, thread, threads.ANALYZER, text.strip(), meta)
             version = repo.add_model_version(db, project.id, outcome.files, "analyzer")
@@ -494,6 +564,8 @@ class AnswerChecks:
         """The model's verdict that passed the core (with the folder's model files), or the
         failure. Usage of every call is committed at once."""
         backend = task.make_backend()
+        if isinstance(backend, Prompted):
+            backend.system = task.system
         original = {
             n: (folder / n).read_text("utf-8") if (folder / n).is_file() else None
             for n in (*ca.CHECK_FILES, ANSWERS_FILE)

@@ -5,7 +5,8 @@ does, patches the stage YAML by it. The rules are in analyzer_prompt.md, «Пр�
 No database here: the service (service/answer_check.py) gathers the input (CheckInput), this
 module makes the prompt, parses the envelope (parse_verdict) and makes the backends — the same
 ones as the analyzer (llm_backends: `claude -p` by subscription or the API by key), with their own
-JSON schema and without the sources. The core checks what comes back, as after a round.
+JSON schema, without the sources and with only the sections of the rules the task needs
+(check_system, note_system). The core checks what comes back, as after a round.
 
 The edit by a note on a sheet (docs/notes-mode.md, «Правка ИИ») is a second task of the same
 kind: the studio accepted a message of a note, the model changes electrical.yaml by it
@@ -27,6 +28,7 @@ import yaml
 
 from floorplan_engine.model.furniture import FURNITURE_FILE
 from floorplan_engine.model.plumbing import PLUMBING_FILE
+from floorplan_engine.service.analysis import prompt_sections as sections
 from floorplan_engine.service.analysis.llm_backends import (
     DEFAULT_EFFORT,
     DEFAULT_MODEL,
@@ -225,6 +227,18 @@ def who(m: Said) -> str:
         return "система"
     who = ", ".join(x for x in (m.label, m.role) if x)
     return who or "участник"
+
+
+def check_system(inp: CheckInput) -> str:
+    """The rules of a check (prompt_sections): the general ones, the sections of the files the
+    stage may change, intake.yaml (the follow-up question) and «Проверка ответа»."""
+    return sections.system_prompt(sections.Need(sections.CHECK, frozenset(inp.writable)))
+
+
+def note_system() -> str:
+    """The rules of an edit by a note: the general ones, room.yaml, electrical.yaml and «Правка
+    по заметке»."""
+    return sections.system_prompt(sections.Need(sections.NOTE, frozenset(NOTE_FILES)))
 
 
 def check_prompt(inp: CheckInput) -> str:

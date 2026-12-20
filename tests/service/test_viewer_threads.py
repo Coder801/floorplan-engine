@@ -194,17 +194,18 @@ def test_accept_needs_the_studio_and_starts_the_check(world: Setup) -> None:
     assert world.act("a").post(world.url(f"/{q1}/close"), json={}).status_code == 409
     busy = world.act("client").post(world.url(f"/{q1}/messages"), json={"text": "ещё"})
     assert busy.status_code == 409 and "на проверке" in busy.json()["detail"]
-    # A message of another thread; a question answered by the form
+    # A message of another thread; a studio value question takes a message as well (decision
+    # 2026-12-20: a plain number is put in by the code, the rest is checked by the AI)
     threads = world.threads("a")
     q3 = threads["q3"]["id"]
     other = world.act("a").post(world.url(f"/{q3}/accept"), json={"message_id": mid})
     assert other.status_code == 409 and "этого треда" in other.json()["detail"]
     q2 = threads["q2"]["id"]
-    note = world.act("a").post(world.url(f"/{q2}/messages"), json={"text": "120?"}).json()
-    form = world.act("a").post(
+    note = world.act("a").post(world.url(f"/{q2}/messages"), json={"text": "120"}).json()
+    value = world.act("a").post(
         world.url(f"/{q2}/accept"), json={"message_id": note["messages"][0]["id"]}
     )
-    assert form.status_code == 409 and "формой" in form.json()["detail"]
+    assert value.status_code == 202 and value.json()["state"] == "checking"
 
 
 def test_close_by_the_studio(world: Setup) -> None:

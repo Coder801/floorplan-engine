@@ -21,7 +21,7 @@ import tempfile
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 if TYPE_CHECKING:
     from anthropic.types.beta import BetaOutputConfigParam
@@ -136,6 +136,17 @@ class Backend(Protocol):
     def follow_up(self, project: Path, prompt: str) -> Reply:
         """Continuation of the same conversation: validation errors."""
         ...
+
+
+@runtime_checkable
+class Prompted(Protocol):
+    """A backend whose system prompt and model can be set and read: ClaudeCodeBackend and
+    ApiBackend. The analyzer and the answer check give it only the needed rules
+    (prompt_sections); the analysis cache keys on its model."""
+
+    system: str
+    model: str
+    effort: str
 
 
 def _is_pdf(path: Path) -> bool:

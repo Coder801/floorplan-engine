@@ -289,16 +289,23 @@ def test_migration_fills_threads_and_keeps_the_yaml(pg: Engine, tmp_path: Path) 
         assert build_digest(after[ANSWERS_FILE]) == build_digest(before[ANSWERS_FILE])
 
 
-def test_only_text_answers_are_accepted_and_the_check_resolves(db: Session, tmp_path: Path) -> None:
-    """A value question is answered by the form; a text answer written by the check (the accepted
-    message, resolved) is not repeated in the thread and does not resolve it past the check."""
+def test_accepted_answers_and_the_check_resolves(db: Session, tmp_path: Path) -> None:
+    """Panel groups of a studio question are answered by the form only; a value question takes an
+    accepted message too (decision 2026-12-20: the code reads a plain number); a text answer
+    written by the check (the accepted message, resolved) is not repeated in the thread and does
+    not resolve it past the check."""
     project, _ = _owner(db)
     base = _base(tmp_path)
     _version(db, project, base, None, "analyzer")
     q1 = _thread(db, project, "q1")
     message = threads.add_message(db, q1, threads.Writer(), "150")
+    row = questions.current(db, project.id)["q1"].row
+    row.kind = "groups"
     with pytest.raises(threads.ThreadError, match="отвечают формой"):
         threads.accept(db, q1, message)
+    row.kind = "value"
+    threads.accept(db, q1, message)
+    assert (q1.state, q1.accepted_message_id) == ("checking", message.id)
     q2 = _thread(db, project, "q2")
     answer = threads.add_message(db, q2, threads.Writer("user", None, CODE), "обмера нет")
     threads.accept(db, q2, answer)
