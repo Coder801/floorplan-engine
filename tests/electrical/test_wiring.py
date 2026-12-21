@@ -96,7 +96,9 @@ def test_cable_to_other_room_goes_through_door() -> None:
     elec = Electrical.model_validate(
         {
             "points": [
-                {"id": "l1", "room": "b", "type": "light", "ceiling": [1500, 1500], "group": "QF1"},
+                # Off the panel's line through the door (decision 2026-12-21: a line goes round
+                # a light of another line, Router over)
+                {"id": "l1", "room": "b", "type": "light", "ceiling": [1500, 2400], "group": "QF1"},
                 {
                     "id": "s1",
                     "room": "b",

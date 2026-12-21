@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from floorplan_engine.electrical.boxes import LINE_UP_REACH, LINE_UP_SHIFT, in_line, pick_in_line
+from floorplan_engine.electrical.boxes import (
+    LINE_UP_REACH,
+    LINE_UP_SHIFT,
+    box_apart,
+    in_line,
+    pick_in_line,
+)
 from floorplan_engine.model.geometry import Vec
 
 
@@ -32,3 +38,12 @@ def test_pick_in_line_shifts_a_little_never_far() -> None:
     spots_far = [((0.0,), best), ((1.0,), far)]
     assert pick_in_line(spots_far, rank([Vec(far.x, 0)])) == best
     assert pick_in_line([], rank([])) is None
+
+
+def test_boxes_are_not_diagonally_next_to_each_other() -> None:
+    """Decision 2026-12-22: BOX_SPACING along x or y; two boxes 100 mm apart on both axes are too
+    close (a cable out of one runs by the other), in a row 200 mm apart are not."""
+    assert not box_apart(Vec(2050, 2050), Vec(2150, 2150))
+    assert box_apart(Vec(2050, 2050), Vec(2250, 2050))
+    assert box_apart(Vec(2050, 2050), Vec(2150, 2250))
+    assert not box_apart(Vec(2050, 2050), Vec(2150, 2050))

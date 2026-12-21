@@ -184,7 +184,7 @@ class _Chain:
                 return (ctx.anchors[a.id].node - ctx.anchors[b.id].node).length()
             if a.id not in reach:
                 end = anchor_end(ctx.anchors[a.id])
-                reach[a.id] = ctx.flat_router(end, self.route)
+                reach[a.id] = ctx.flat_router(end, self.route, skip=a.id)
             return reach[a.id].cost(ctx.anchors[b.id].node)
 
         root = min([p for p in part if p.type in SWITCH_TYPES] or part, key=near)

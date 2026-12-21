@@ -1,24 +1,24 @@
 ﻿section;key;name;unit;qty
-material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;118,4
+material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;118,5
 material_rough;cable.2x2.5;Кабель ВВГнг 2×2,5;м;14,3
 material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;303,6
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;380,4
-material_rough;cable.3x6;Кабель ВВГнг 3×6;м;11,5
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;380,8
+material_rough;cable.3x6;Кабель ВВГнг 3×6;м;13,1
 material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;45,7
-material_rough;conduit.20;Гофротруба ПВХ Ø20;м;451,8
-material_rough;conduit.25;Гофротруба ПВХ Ø25;м;66
-material_rough;conduit.32;Гофротруба ПВХ Ø32;м;117,9
+material_rough;conduit.20;Гофротруба ПВХ Ø20;м;449,2
+material_rough;conduit.25;Гофротруба ПВХ Ø25;м;65,5
+material_rough;conduit.32;Гофротруба ПВХ Ø32;м;124,8
 material_rough;conduit_joint.20;Муфта з'єднувальна для гофри Ø20;шт;8
 material_rough;conduit_joint.25;Муфта з'єднувальна для гофри Ø25;шт;2
 material_rough;conduit_joint.32;Муфта з'єднувальна для гофри Ø32;шт;3
-material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;1,8
+material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;1
 material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,3
-material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,1
+material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,4
 material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1
 material_rough;socket_box;Підрозетник;шт;81
-material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;707
-material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;119
-material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;235
+material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;706
+material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;117
+material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;258
 material_rough;board_enclosure;Корпус щита 6×12, 72 мод.;шт;1
 material_rough;dc_enclosure;Корпус щита АКБ Hager Golf VS112PD, 12 мод.;шт;1
 material_rough;led_enclosure;Корпус щита блоків живлення LED Hager Golf VS212PD, 24 мод.;шт;1
@@ -59,11 +59,11 @@ material_finish;thermostat;Регулятор теплої підлоги;шт;4
 material_finish;led_strip.cob_24_10;LED-стрічка COB 24 В, 10 Вт/м;м;4,42
 material_finish;led_profile;Профіль алюмінієвий для LED-стрічки з розсіювачем;м;4,42
 material_finish;led_profile_cap;Заглушка профілю LED;шт;4
-rough;work.cable;Прокладання кабелю;м;758
-rough;work.conduit;Укладання кабелю в гофротрубу;м;700,7
+rough;work.cable;Прокладання кабелю;м;759,8
+rough;work.conduit;Укладання кабелю в гофротрубу;м;702,2
 rough;work.chase;Штроба вузька, 1–2 кабелі;м;49,4
 rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;56
-rough;work.cable_pass;Кабельний прохід;шт;13
+rough;work.cable_pass;Кабельний прохід;шт;11
 rough;work.socket_box;Свердління і встановлення підрозетника;шт;81
 rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;18
 rough;work.board_install;Встановлення щита;шт;2

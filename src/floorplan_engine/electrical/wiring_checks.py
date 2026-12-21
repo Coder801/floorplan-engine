@@ -42,7 +42,7 @@ line or box id. scripts/check_rules.py runs it on the projects.
   not to turn over at the other end of the route. The other hooks are warnings with the reason
   (hook_warnings): the approach to a wall point (the moved piece would run along the wall), a
   box lead, a lane line, power.
-- over (decision 2026-12-21): a ceiling route passes no closer than route_ties.FIXTURE_REACH to a
+- over (decision 2026-12-21): a ceiling route passes no closer than route_grid.OVER_REACH to a
   ceiling point that is not its own end (a light of another line: its cut-out or mounting plate
   sits there). A violation when the piece over it could go OVER_SHIFT aside, clear of walls by
   CLEARANCE and of the other ceiling points; else a warning with the reason (the wall, the other
@@ -58,7 +58,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -82,9 +82,15 @@ from floorplan_engine.electrical.route_bands import (
     drillable_walls,
     free_area,
 )
-from floorplan_engine.electrical.route_grid import APART, CLEARANCE, STEP, alongside, simplify
+from floorplan_engine.electrical.route_grid import (
+    APART,
+    CLEARANCE,
+    OVER_REACH,
+    STEP,
+    alongside,
+    simplify,
+)
 from floorplan_engine.electrical.route_search import PANEL_FREE, WALL_HOLE_SHARE
-from floorplan_engine.electrical.route_ties import FIXTURE_REACH
 from floorplan_engine.electrical.wet_rooms import wet_exits
 from floorplan_engine.electrical.wiring_context import rise_from
 from floorplan_engine.electrical.wiring_model import Run, Wiring
@@ -109,7 +115,7 @@ HEIGHT_TOL = 1.0  # mm between the rise of a line and the way from its plane to 
 JOG_MM = 100.0  # mm: a sideways step this short between two pieces going the same way is a jog
 HOOK_MM = STEP  # mm: an end piece this short coming back towards the route is a hook
 # mm: how far aside of a ceiling point the piece over it would go, one grid step (past
-# FIXTURE_REACH), and how far along the piece the moved stretch reaches each way
+# OVER_REACH), and how far along the piece the moved stretch reaches each way
 OVER_SHIFT = STEP
 OVER_SPAN = 2 * STEP
 
@@ -127,6 +133,7 @@ def wiring_violations(
 ) -> list[Violation]:
     """Every rule on the finished wiring, in RULES order."""
     geoms = room_geometries(plan, contours)
+    ceiling = _ceiling_ids(elec.points)
     return [
         *wall_violations(geoms, wiring),
         *hole_violations(geoms, wiring),
@@ -134,24 +141,25 @@ def wiring_violations(
         *wet_violations(geoms, wiring),
         *apart_violations(wiring, elec.shortest_path),
         *chase_violations(geoms, elec.points, wiring),
-        *(v for v in jog_findings(wiring) if not v.warning),
-        *(v for v in hook_findings(wiring) if not v.warning),
-        *(v for v in over_findings(_ceiling_ids(elec.points), wiring) if not v.warning),
+        *(v for v in jog_findings(wiring, ceiling) if not v.warning),
+        *(v for v in hook_findings(wiring, ceiling) if not v.warning),
+        *(v for v in over_findings(ceiling, wiring) if not v.warning),
     ]
 
 
-def jog_warnings(wiring: Wiring) -> list[Violation]:
+def jog_warnings(wiring: Wiring, ceiling: Collection[str] = ()) -> list[Violation]:
     """The jogs that are not violations (jog_findings): to be listed, not to fail a check."""
-    return [v for v in jog_findings(wiring) if v.warning]
+    return [v for v in jog_findings(wiring, ceiling) if v.warning]
 
 
 def shape_warnings(wiring: Wiring, points: Sequence[ElectricalPoint] = ()) -> list[Violation]:
     """The jogs and hooks of the routes and the lines over ceiling points that are not violations
     (jog_findings, hook_findings, over_findings): to be listed, not to fail a check."""
-    over = over_findings(_ceiling_ids(points), wiring)
+    ceiling = _ceiling_ids(points)
+    over = over_findings(ceiling, wiring)
     return [
-        *jog_warnings(wiring),
-        *(v for v in hook_findings(wiring) if v.warning),
+        *jog_warnings(wiring, ceiling),
+        *(v for v in hook_findings(wiring, ceiling) if v.warning),
         *(v for v in over if v.warning),
     ]
 
@@ -466,20 +474,23 @@ def _opening_hit(
     return None
 
 
-def jog_findings(wiring: Wiring) -> list[Violation]:
+def jog_findings(wiring: Wiring, ceiling: Collection[str] = ()) -> list[Violation]:
     """Every jog of the ceiling and floor routes (decision 2026-12-21): a violation when the build
     could have removed it, at an end by sliding it back (_held is None) or anywhere by putting
     the piece off the lanes that continues a lane piece onto the lane's line (_aligned), else a
-    warning with the reason."""
+    warning with the reason. ceiling: the ids of the ceiling points, which a moved piece does not
+    go over (decision 2026-12-21, as the build: wiring_routes.align_runs, route_grid._clear)."""
     if wiring.free is None:
         return []
     inner = wiring.free.buffer(-CLEARANCE, join_style="mitre").buffer(1.0)
     shapely.prepare(inner)
+    marks = ceiling_marks(ceiling, wiring)
     out: list[Violation] = []
     for r in wiring.runs:
         pts = simplify(r.path)
         if r.route not in ("ceiling", "floor") or len(pts) < 4:
             continue
+        spots = _spots(r, marks)
         for i in range(1, len(pts) - 2):
             a, b, c, d = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
             ab, jog, cd = b - a, c - b, d - c
@@ -488,7 +499,7 @@ def jog_findings(wiring: Wiring) -> list[Violation]:
             if ab.dot(cd) <= 0 or _axis(b, c) == _axis(a, b) or jog.length() > JOG_MM + 1e-6:
                 continue
             at = f"{jog.length():.0f} мм у {_at(Point(b.as_tuple()))}"
-            kept = _aligned(wiring, r, inner, pts, i)
+            kept = _aligned(wiring, r, inner, pts, i, spots)
             if kept is None:
                 out.append(
                     Violation(
@@ -500,9 +511,9 @@ def jog_findings(wiring: Wiring) -> list[Violation]:
                 )
                 continue
             if i + 2 == len(pts) - 1:  # right before the last piece: slid from the target
-                why = _held(wiring, r, inner, d, c, b, a)
+                why = _held(wiring, r, inner, (d, c, b, a), spots)
             elif i == 1:  # right after the first piece: slid from the source
-                why = _held(wiring, r, inner, a, b, c, d)
+                why = _held(wiring, r, inner, (a, b, c, d), spots)
             else:
                 why = f"в середине трассы, {kept}"
             if why is None:
@@ -519,12 +530,19 @@ def jog_findings(wiring: Wiring) -> list[Violation]:
     return out
 
 
-def _aligned(wiring: Wiring, r: Run, inner: BaseGeometry, pts: Sequence[Vec], i: int) -> str | None:
+def _aligned(
+    wiring: Wiring,
+    r: Run,
+    inner: BaseGeometry,
+    pts: Sequence[Vec],
+    i: int,
+    spots: Sequence[Point] = (),
+) -> str | None:
     """Why the step pts[i]–pts[i + 1] is not removed by putting the piece off the lanes that
     continues a lane piece onto the lane's line (axes.align_path, decision 2026-12-21); None
     when the build could have done it: a line along the room axes (Wiring.laned), the moved
     stretches clear of walls by CLEARANCE and not along an internet or TV line closer than APART
-    (wiring_routes.align_runs)."""
+    (wiring_routes.align_runs), not over a ceiling point of spots."""
     if r.id not in wiring.laned:
         return "линия не идёт по осям"
 
@@ -542,6 +560,8 @@ def _aligned(wiring: Wiring, r: Run, inner: BaseGeometry, pts: Sequence[Vec], i:
     new = moved_pieces(pts, i, step)
     if not all(inner.covers(_line(p)) for p in new):
         return f"участок вне осей не перенести на линию оси: стена ближе {CLEARANCE:.0f} мм"
+    if _over_spot(new, spots):
+        return "участок вне осей не перенести на линию оси: там светильник"
     comms = [o.path for o in wiring.runs if o.route == r.route and _comms(o)]
     if any(alongside(comms, a, b) for a, b in new):
         return f"участок вне осей не перенести на линию оси: слаботочная ближе {APART:.0f} мм"
@@ -549,13 +569,18 @@ def _aligned(wiring: Wiring, r: Run, inner: BaseGeometry, pts: Sequence[Vec], i:
 
 
 def _held(
-    wiring: Wiring, r: Run, inner: BaseGeometry, node: Vec, b: Vec, a: Vec, p1: Vec
+    wiring: Wiring,
+    r: Run,
+    inner: BaseGeometry,
+    jog: tuple[Vec, Vec, Vec, Vec],
+    spots: Sequence[Point] = (),
 ) -> str | None:
     """Why the jog b–a next to the end piece node–b cannot be slid back over the piece a–p1
     (route_grid.slide_jog, one grid step or the piece): the stretch lies on a lane line of the
     room axes (Wiring.lanes, kept there by the build, axes.on_lane) or is shared with another
     line of the plane, the moved piece comes closer than CLEARANCE to a wall, or a low-voltage
-    one beside power; None when nothing holds it."""
+    one beside power or over a ceiling point of spots; None when nothing holds it."""
+    _, b, a, p1 = jog
     back = p1 - a
     s = min(back.length(), STEP)
     j1 = a + back * (s / back.length())
@@ -569,6 +594,8 @@ def _held(
         return f"у конца, дальше общий участок с {', '.join(shared[:3])}"
     if not inner.covers(_line((j1, j2))) or not inner.covers(_line((j2, b))):
         return f"у конца, стена ближе {CLEARANCE:.0f} мм"
+    if _over_spot([(j1, j2), (j2, b)], spots):
+        return "у конца, рядом светильник"
     moved = _line((j2, b))
     if _comms(r) and any(
         _axis(c, d) == _axis(j2, b) and moved.distance(_line((c, d))) < APART - 1e-6
@@ -597,15 +624,17 @@ def _overlap(piece: tuple[Vec, Vec], path: Sequence[Vec]) -> float:
     return total
 
 
-def hook_findings(wiring: Wiring) -> list[Violation]:
+def hook_findings(wiring: Wiring, ceiling: Collection[str] = ()) -> list[Violation]:
     """Every hook at the ends of the ceiling and floor routes (decision 2026-12-21): the end piece
     of at most HOOK_MM comes back antiparallel to the piece before the turn. A violation when the
     build could have moved the piece between them onto the end point's line
-    (route_grid.slide_hook, _hook_held is None), else a warning with the reason."""
+    (route_grid.slide_hook, _hook_held is None), else a warning with the reason. ceiling: the
+    ids of the ceiling points, which the moved piece does not go over (decision 2026-12-21)."""
     if wiring.free is None:
         return []
     inner = wiring.free.buffer(-CLEARANCE, join_style="mitre").buffer(1.0)
     shapely.prepare(inner)
+    marks = ceiling_marks(ceiling, wiring)
     boxes = {b.id for b in wiring.boxes}
     out: list[Violation] = []
     for r in wiring.runs:
@@ -621,7 +650,7 @@ def hook_findings(wiring: Wiring) -> list[Violation]:
             if ab.dot(cd) >= 0 or cd.length() > HOOK_MM + 1e-6:
                 continue
             at = f"{cd.length():.0f} мм у {_at(Point(d.as_tuple()))}"
-            why = _hook_held(wiring, r, inner, seq, near in boxes, far in boxes)
+            why = _hook_held(wiring, r, inner, seq, near in boxes, far in boxes, _spots(r, marks))
             if why is None:
                 out.append(
                     Violation(
@@ -643,6 +672,7 @@ def _hook_held(
     seq: Sequence[Vec],
     box_near: bool,
     box_far: bool,
+    spots: Sequence[Point] = (),
 ) -> str | None:
     """Why the hook at the end seq[-1] cannot be taken off by moving the piece seq[-3]–seq[-2]
     onto the end point's line (route_grid.slide_hook); None when nothing holds it. box_near,
@@ -663,6 +693,8 @@ def _hook_held(
     moved = [(b2, d), *([(a, b2)] if past else [])]
     if not all(inner.covers(_line(p)) for p in moved):
         return f"стена ближе {CLEARANCE:.0f} мм (подход к точке на стене)"
+    if _over_spot(moved, spots):
+        return "участок перед ним прошёл бы над светильником"
     others = [o for o in wiring.runs if o.id != r.id and o.route == r.route]
     if _comms(r) and any(
         _axis(p, q) == _axis(b2, d) and _line((b2, d)).distance(_line((p, q))) < APART - 1e-6
@@ -692,6 +724,23 @@ def ceiling_marks(ceiling: Collection[str], wiring: Wiring) -> dict[str, Vec]:
     return out
 
 
+def _spots(r: Run, marks: Mapping[str, Vec]) -> list[Point]:
+    """The ceiling points a moved piece of r does not go over: all but its ends, on the ceiling
+    (as route_grid._foreign_spots: none within OVER_REACH of the route's ends)."""
+    if r.route != "ceiling" or not r.path:
+        return []
+    ends = (r.path[0], r.path[-1])
+    return [
+        Point(v.as_tuple())
+        for pid, v in sorted(marks.items())
+        if pid not in (r.source, r.target) and all((v - e).length() > OVER_REACH for e in ends)
+    ]
+
+
+def _over_spot(pieces: Sequence[tuple[Vec, Vec]], spots: Sequence[Point]) -> bool:
+    return any(_line(p).distance(s) < OVER_REACH for p in pieces for s in spots)
+
+
 def over_findings(ceiling: Collection[str], wiring: Wiring) -> list[Violation]:
     """Ceiling routes over a ceiling point that is not their own end (decision 2026-12-21),
     ceiling: the ids of the ceiling points. A violation when the piece over the point could go
@@ -715,7 +764,7 @@ def over_findings(ceiling: Collection[str], wiring: Wiring) -> list[Violation]:
             if pid in (r.source, r.target):
                 continue
             spot = Point(v.as_tuple())
-            if line.distance(spot) >= FIXTURE_REACH:
+            if line.distance(spot) >= OVER_REACH:
                 continue
             at = f"над {pid} {_at(spot)}"
             why = _over_held(r, v, inner, [m for k, m in marks.items() if k != pid])
@@ -755,7 +804,7 @@ def _over_held(r: Run, v: Vec, inner: BaseGeometry | None, others: Sequence[Vec]
         moved = _line((base - d * OVER_SPAN, base + d * OVER_SPAN))
         if inner is not None and not inner.covers(moved):
             held.append(f"стена ближе {CLEARANCE:.0f} мм")
-        elif any(moved.distance(Point(o.as_tuple())) < FIXTURE_REACH for o in others):
+        elif any(moved.distance(Point(o.as_tuple())) < OVER_REACH for o in others):
             held.append("рядом другие потолочные точки")
         else:
             return None

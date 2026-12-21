@@ -115,7 +115,9 @@ def box_spot(
     if ax is not None:  # beside the box line of its zone (decision 2026-12-18, axes.py)
         nodes = [t.node for t in targets]
         size = sheet(BOX_SIZE_MM)
-        return place_line_box(g, ax, nodes, taken, size, avoid, sheet(BOX_LINE_CLEAR_MM))
+        lights = ctx.over_points("ceiling")  # the lead not over a ceiling point (2026-12-21)
+        clear = sheet(BOX_LINE_CLEAR_MM)
+        return place_line_box(g, ax, nodes, taken, size, avoid, clear, lights)
     reach = branch_reach(g, targets, ctx.any_angle)
     if route == "floor":
         return place_box(g, ctx.from_source("board", "floor"), reach, taken, avoid)

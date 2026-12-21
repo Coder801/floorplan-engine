@@ -1,12 +1,12 @@
 ﻿section;key;name;unit;qty
 material_rough;cable.2x0.75;Кабель ВВГнг 2×0,75;м;0,3
-material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;97,1
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;321,8
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;408,9
+material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;99
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;324,5
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;401,7
 material_rough;cable.3x4;Кабель ВВГнг 3×4;м;17,9
 material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;12,8
-material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,5
-material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,9
+material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,6
+material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,6
 material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,4
 material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1
 material_rough;socket_box;Підрозетник;шт;73
@@ -15,7 +15,7 @@ material_rough;junction_box.100x100;Коробка розподільча 100×1
 material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;7
 material_rough;junction_box.190x140;Коробка розподільча 190×140;шт;1
 material_rough;crimp;Гільза і термоусадка (опресування);шт;68
-material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;670
+material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;644
 material_rough;dowel_clamp;Дюбель-хомут для кабелю;шт;438
 material_rough;board_enclosure;Корпус щита 5×12, 60 мод.;шт;1
 material_rough;rough_holder;Патрон E27 чорновий;шт;6
@@ -55,10 +55,10 @@ material_finish;led_profile_cap;Заглушка профілю LED;шт;10
 material_finish;led_psu.20 Вт 24 В;Блок живлення LED герметичний, біля стрічки 20 Вт 24 В;шт;4
 material_finish;led_psu.35 Вт 24 В;Блок живлення LED герметичний, біля стрічки 35 Вт 24 В;шт;1
 material_finish;led_psu.100 Вт 24 В;Блок живлення LED герметичний, біля стрічки 100 Вт 24 В;шт;3
-rough;work.cable;Прокладання кабелю;м;746,4
-rough;work.chase;Штроба вузька, 1–2 кабелі;м;93,1
-rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;27,6
-rough;work.cable_pass;Кабельний прохід;шт;17
+rough;work.cable;Прокладання кабелю;м;744,1
+rough;work.chase;Штроба вузька, 1–2 кабелі;м;92,5
+rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;28,2
+rough;work.cable_pass;Кабельний прохід;шт;16
 rough;work.socket_box;Свердління і встановлення підрозетника;шт;73
 rough;work.junction_box;Монтаж коробки з опресуванням;шт;17
 rough;work.board_install;Встановлення щита;шт;1

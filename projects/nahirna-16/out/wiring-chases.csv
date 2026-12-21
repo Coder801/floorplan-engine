@@ -12,7 +12,7 @@ point,bath2,w2,1320,0.15,1,narrow,ceiling,power,bath2_hood
 point,bath2,w3,164,2.35,2,narrow,ceiling,power,bath2_socket_iron bath2_switch_hood
 point,bath2,w3,1304,2.05,2,narrow,ceiling,power,bath2_switch_1
 point,bath2,w3,1914,2.65,1,narrow,ceiling,power,bath2_socket_3
-point,bath2,w4,199,2.65,1,narrow,ceiling,power,bath2_socket_4
+point,bath2,w4,341,2.65,1,narrow,ceiling,power,bath2_socket_4
 point,bedroom,w1,1466,2.05,1,narrow,ceiling,power,bedroom_switch_1
 point,bedroom,w2,307,2.20,2,narrow,ceiling,power,bedroom_ac bedroom_socket_1
 point,bedroom,w2,536,2.35,3,wide,ceiling,power,bedroom_sconce_1 bedroom_switch_2
@@ -35,8 +35,8 @@ point,living,w12,430,1.25,3,wide,ceiling,power,entry_sconce_2 entry_sconce_1
 point,living,w12,601,1.85,4,wide,ceiling,power,entry_pass_1 entry_switch_1
 point,living,w12,656,1.65,1,narrow,ceiling,power,entry_floor_reg
 point,living,w2,396,2.65,1,narrow,ceiling,power,hall_socket_1
-point,living,w3,260,1.75,4,wide,ceiling,power,kitchen_socket_1 kitchen_switch_1 kitchen_switch_2
-point,living,w3,331,2.35,1,narrow,ceiling,power,kitchen_socket_8
+point,living,w3,224,2.35,4,wide,ceiling,power,kitchen_socket_8 kitchen_socket_1 kitchen_switch_1
+point,living,w3,260,1.75,1,narrow,ceiling,power,kitchen_switch_2
 point,living,w3,630,2.25,1,narrow,ceiling,power,kitchen_hob
 point,living,w3,1294,2.65,1,narrow,ceiling,power,kitchen_socket_2
 point,living,w3,1934,2.85,2,narrow,ceiling,power,kitchen_socket_3 kitchen_led_1

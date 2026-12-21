@@ -187,19 +187,40 @@ class Context:
         lower than the ceiling on the ceiling only (decision 2026-11-23)."""
         return (*self.walls, *self.passes) if route == "ceiling" else tuple(self.walls)
 
+    def over_points(self, route: Route, skip: str = "") -> tuple[Vec, ...]:
+        """The ceiling points a route of the plane does not pass over (decision 2026-12-21,
+        Router over): on the ceiling, every ceiling point but skip (the route's source)."""
+        if route != "ceiling":
+            return ()
+        return tuple(
+            self.anchors[pid].node
+            for pid, p in sorted(self.points.items())
+            if p.ceiling is not None and pid != skip and pid in self.anchors
+        )
+
     def flat_router(
         self,
         end: End,
         route: Route,
         holes: Sequence[Crossing] = (),
         rooms: frozenset[str] = frozenset(),
+        skip: str = "",
     ) -> Router:
         """Router through the whole flat from the end on the plane: via openings and drillable
-        walls, with the ready holes of the plane; along the axes of the rooms given (lanes_in)."""
+        walls, with the ready holes of the plane; along the axes of the rooms given (lanes_in);
+        off the ceiling points but skip, the source's own (over_points)."""
         passes = self.passes if route == "ceiling" else ()
         lanes = self.lanes_in(route, rooms)
+        over = self.over_points(route, skip)
         return Router(
-            self.free, end, self.any_angle, self.walls, passes=passes, holes=holes, lanes=lanes
+            self.free,
+            end,
+            self.any_angle,
+            self.walls,
+            passes=passes,
+            holes=holes,
+            lanes=lanes,
+            over=over,
         )
 
     def from_source(self, source: str, route: Route, rooms: frozenset[str] = frozenset()) -> Router:

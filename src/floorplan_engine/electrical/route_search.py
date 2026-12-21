@@ -1,7 +1,8 @@
 """The search of a router (routing.Router): its inputs, the base grid of an area with the pass
 penalties of its bands (drillable walls, openings lower than the ceiling) and the cells off the
 room axes (Lanes, decision 2026-12-18), the ready holes, the cells beside power cables
-(apart_cells) and the memo of searches for one build (search_memo).
+(apart_cells), the cells over other ceiling points (Grid.over_cells, decision 2026-12-21) and the
+memo of searches for one build (search_memo).
 The rules behind the costs are in routing.py.
 """
 
@@ -15,11 +16,11 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 
 import shapely
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.route_bands import Crossing
-from floorplan_engine.electrical.route_grid import APART, CLEARANCE, STEP, Grid
+from floorplan_engine.electrical.route_grid import APART, CLEARANCE, OVER_REACH, STEP, Grid
 from floorplan_engine.model.geometry import Vec
 
 WALL_PASS_COST = 1000.0  # mm: one pass through a drillable wall weighs as this much cable
@@ -67,6 +68,22 @@ class Lanes:
         )
         return frozenset(k for k, a, b in zip(idx, inside, on, strict=True) if a and not b)
 
+    def beside_points(self, grid: Grid, points: Sequence[Vec]) -> frozenset[int]:
+        """Free cells within a grid step of a lane that runs over one of the points (decision
+        2026-12-21): such a lane is a step wider on each side, so a route along it goes round the
+        light on the next row of cells (Grid.over) without paying OFF_LANE_COST there."""
+        spots = [Point(p.as_tuple()).buffer(OVER_REACH) for p in points]
+        wide = [
+            lane.buffer(STEP + 1.0) for lane in self.lanes if any(lane.intersects(s) for s in spots)
+        ]
+        if not wide:
+            return frozenset()
+        idx = [k for k, ok in enumerate(grid.free) if ok]
+        xs = [grid.center(k).x for k in idx]
+        ys = [grid.center(k).y for k in idx]
+        hit = shapely.contains_xy(shapely.unary_union(wide), xs, ys)
+        return frozenset(k for k, h in zip(idx, hit, strict=True) if h)
+
 
 @dataclass(frozen=True)
 class SearchInputs:
@@ -83,6 +100,9 @@ class SearchInputs:
     own: tuple[Crossing, ...]
     weight: float = 1.0
     lanes: Lanes | None = None
+    # Ceiling points the route does not pass over (decision 2026-12-21, Grid.over): every one
+    # but the source's own; only at right angles
+    over: tuple[Vec, ...] = ()
 
     def key(self) -> tuple[object, ...]:
         return (
@@ -98,6 +118,7 @@ class SearchInputs:
             tuple((a.as_tuple(), b.as_tuple()) for a, b in self.own),
             self.weight,
             None if self.lanes is None else self.lanes.key(),
+            tuple(p.as_tuple() for p in self.over),
         )
 
     def grid_key(self) -> tuple[object, ...]:
@@ -167,6 +188,11 @@ def _searched(inputs: SearchInputs) -> Search:
                 grid.penalty[k] = HOLE_CELL_COST
     if inputs.beside:
         grid.apart = apart_cells(grid, inputs.beside, inputs.calm)
+    if inputs.over:
+        grid.over = grid.over_cells(inputs.over)
+        grid.over_points = inputs.over
+        if grid.off and inputs.lanes is not None:
+            grid.off = grid.off - inputs.lanes.beside_points(grid, inputs.over)
     start = grid.nearest_free(inputs.source.node, open_only=True)
     search = grid.search_any if inputs.any_angle else grid.search
     prev, dist = search(start, inputs.weight)

@@ -36,7 +36,15 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from floorplan_engine.electrical.route_grid import APART_COST, DIRS, STEP, TURN_COST, Grid
+from floorplan_engine.electrical.route_grid import (
+    APART_COST,
+    DIRS,
+    OVER_COST,
+    OVER_REACH,
+    STEP,
+    TURN_COST,
+    Grid,
+)
 from floorplan_engine.electrical.routing import Router
 from floorplan_engine.electrical.wiring_model import Route
 from floorplan_engine.model.geometry import Vec
@@ -48,7 +56,7 @@ OWN = -1  # a cell of a routed line of the same group on the same plane
 ALONG = OWN  # a step along a sharing line of another group of the same circuit (2026-12-10)
 OTHER = 10**6  # a cell of a routed line of another group, not shared with the own group
 FIXTURE = 10**12  # a cell over another point (a ceiling light, a box)
-FIXTURE_REACH = 0.75 * STEP  # mm: cells with the centre this close to a point lie over it
+FIXTURE_REACH = OVER_REACH  # mm: cells with the centre this close to a point lie over it
 
 Path = tuple[Vec, ...]
 
@@ -229,6 +237,8 @@ def _tight(
             c = dist[u] + straight + (TURN_COST if nd != d else 0.0)
             if grid.penalty is not None:
                 c += grid.penalty.get(cell, 0.0)
+            if cell in grid.over:
+                c += OVER_COST
             if grid.apart is not None:
                 beside = grid.apart[0 if dy == 0 else 1]
                 if cell in beside or back in beside:

@@ -59,11 +59,7 @@ def test_the_built_wiring_obeys_every_rule(path: str) -> None:
     contours, wiring = _built(plan, elec)
     assert wiring.runs and wiring.boxes
     assert bool(wiring.laned) == (path == "axes")
-    found = wiring_violations(plan, contours, elec, wiring)
-    # Along the axes the lines still run over the lights on a lane (decision 2026-12-21: the rule
-    # "over" first, the build avoiding them next); every other rule holds there too
-    skip = {"over"} if path == "axes" else set()
-    assert [v for v in found if v.rule not in skip] == []
+    assert wiring_violations(plan, contours, elec, wiring) == []
 
 
 @pytest.mark.parametrize("partition", [{"bearing": True}, {"thickness": 400}])

@@ -69,8 +69,8 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.boxes import (
-    BOX_SPACING,
     LINE_UP_REACH,
+    box_apart,
     box_square,
     in_line,
     pick_in_line,
@@ -78,8 +78,10 @@ from floorplan_engine.electrical.boxes import (
 from floorplan_engine.electrical.route_bands import room_area
 from floorplan_engine.electrical.route_grid import (
     CLEARANCE,
+    OVER_REACH,
     STEP,
     Grid,
+    foreign_spots,
     is_ortho,
     settle_ends,
     simplify,
@@ -346,13 +348,19 @@ def _reach(area: Polygon, drop: Drop, lines: Sequence[tuple[Vec, Vec]]) -> tuple
     return axis.start, min(spots, key=lambda v: (v - axis.start).length(), default=axis.end)
 
 
-def snap_path(path: Sequence[Vec], axes: Mapping[str, Sequence[RoomAxes]]) -> tuple[Vec, ...]:
+def snap_path(
+    path: Sequence[Vec],
+    axes: Mapping[str, Sequence[RoomAxes]],
+    avoid: Sequence[Point] = (),
+) -> tuple[Vec, ...]:
     """A route with its pieces along a lane put onto the lane's line (decision 2026-12-18): the
     searches of the panel, of a box and of a room run on grids of their own, a lane is a row of
     cells in each, up to half a step off its line; so the cables of one lane lie on one line and
     make one bundle. A piece is moved if it runs along a lane line closer than LANE_HALF and
     overlaps it by more than a step inside its room; the ends of the route stay where they are
-    (a piece at an end moves only if that end is on the line already)."""
+    (a piece at an end moves only if that end is on the line already). Nor does a piece that
+    would come closer than OVER_REACH to a point of avoid (decision 2026-12-21: a light of another
+    line on the lane line, the search went round it, route_grid.Grid.over)."""
     pts = list(path)
     last = len(pts) - 2
     for i in range(len(pts) - 1):
@@ -367,6 +375,10 @@ def snap_path(path: Sequence[Vec], axes: Mapping[str, Sequence[RoomAxes]]) -> tu
             continue
         if (i == 0 and abs(c - fixed) > 1.0) or (i == last and abs(c - fixed) > 1.0):
             continue
+        if avoid:
+            moved = LineString([(a.x, c), (b.x, c)] if horizontal else [(c, a.y), (c, b.y)])
+            if any(moved.distance(s) < OVER_REACH for s in avoid):
+                continue
         for k in (i, i + 1):
             pts[k] = Vec(pts[k].x, c) if horizontal else Vec(c, pts[k].y)
     return tuple(simplify(pts))
@@ -375,16 +387,16 @@ def snap_path(path: Sequence[Vec], axes: Mapping[str, Sequence[RoomAxes]]) -> tu
 def settle_path(
     path: Sequence[Vec], axes: Mapping[str, Sequence[RoomAxes]], grid: Grid
 ) -> tuple[Vec, ...]:
-    """A route along the room axes as laid (decision 2026-12-21): its lane pieces put onto the
-    lane lines (snap_path), then the hook at each end taken off and the jog slid back on the
-    route's search grid (route_grid.settle_ends: slide_hook, slide_jog) over the pieces off the
-    lane lines only (on_lane). What is not on an
-    axis is not kept on a grid column: the piece off the lanes leading to a point off the cell
-    centres runs on the point's own line, and the jog disappears when that piece is clear of
-    walls or goes to where it meets its lane; a piece on a lane line stays on it, so a point a
-    few cm off a lane approached along the lane keeps its step. The steps in the middle of the
-    route are put right later, when internet and TV are routed too (align_path)."""
-    snapped = snap_path(path, axes)
+    """A route along the room axes as laid (decision 2026-12-21): its lane pieces put onto the lane
+    lines (snap_path; not over another ceiling point of the search, Grid.over_points), then the hook
+    at each end taken off and the jog slid back on the route's search grid (route_grid.settle_ends:
+    slide_hook, slide_jog) over the pieces off the lane lines only (on_lane). What is not on an axis
+    is not kept on a grid column: the piece off the lanes leading to a point off the cell centres
+    runs on the point's own line, and the jog disappears when that piece is clear of walls or goes
+    to where it meets its lane; a piece on a lane line stays on it, so a point a few cm off a lane
+    approached along the lane keeps its step. The steps in the middle of the route are put right
+    later, when internet and TV are routed too (align_path)."""
+    snapped = snap_path(path, axes, foreign_spots(grid, path))
     if not is_ortho(snapped):
         return snapped
 
@@ -533,10 +545,13 @@ def place_line_box(
     depth: float,
     avoid: BaseGeometry | None = None,
     clear: float = 0.0,
+    points: Sequence[Vec] = (),
 ) -> Anchor | None:
     """A box spot beside the box line (decision 2026-12-18): a free cell BOX_ROWS steps from it
     (nearest row first), within the line's length, off every lane by clear (the box square), at
-    least BOX_SPACING from the boxes taken and off avoid; of equal rows the one nearest to the
+    least BOX_SPACING from the boxes taken and off avoid, its lead to the line (where all its
+    cables leave it, box_leads.axis_leads) not over one of the ceiling points (closer than
+    OVER_REACH, decision 2026-12-21); of equal rows the one nearest to the
     centre of the targets along the line, then nearest to that centre, then by x and y. A cell
     in line with a box of the zone taken near it is taken by a small shift (boxes.pick_in_line,
     decision 2026-12-21): in its row on the same side of the line first, else on one plan axis
@@ -559,9 +574,12 @@ def place_line_box(
         along = ax.along(p)
         if rows not in BOX_ROWS or not 0.0 <= along <= length:
             continue
-        if any(abs(p.x - t.x) + abs(p.y - t.y) < BOX_SPACING for t in taken):
+        if not all(box_apart(p, t) for t in taken):
             continue
         if box_square(Anchor(p, None, None, depth), depth).intersects(keep_off):
+            continue
+        lead = LineString([p.as_tuple(), ax.lead(p).as_tuple()])
+        if any(lead.distance(Point(q.x, q.y)) < OVER_REACH for q in points):
             continue
         key = (
             float(BOX_ROWS.index(rows)),

@@ -30,7 +30,14 @@ def _box_sides(w: Wiring) -> dict[str, set[tuple[float, float]]]:
 
 
 def test_box_with_few_cables_takes_them_from_one_side() -> None:
-    w = wiring_of(make_plan(RECT, [DOOR]), base_elec())
+    # l2 off the box line x=3000 (decision 2026-12-21: a cable along the line goes round a light
+    # of another line, so with l2 on it the cable to s3 keeps its own route)
+    elec = base_elec()
+    points = [
+        p.model_copy(update={"ceiling": (3200.0, 1500.0)}) if p.id == "l2" else p
+        for p in elec.points
+    ]
+    w = wiring_of(make_plan(RECT, [DOOR]), elec.model_copy(update={"points": points}))
     sides = _box_sides(w)
     assert sides  # the QF3 box: feed and two sockets
     assert all(len(s) == 1 for s in sides.values())

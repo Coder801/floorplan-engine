@@ -37,6 +37,12 @@ JOG_MAX = 2 * STEP  # mm: a sideways step at a route's end this short is slid ba
 # times longer, but does not go round through other rooms to avoid a short piece off them
 # (picked on two projects: 50 steps sent the panel's lines through third rooms)
 OFF_LANE_COST = 5 * STEP
+# mm: a step into a ceiling cell over another point (decision 2026-12-21: a light of another line,
+# its cut-out or mounting plate is there; wiring_checks.over_findings) costs this much more, as a
+# pass through a wall: a step aside with two turns is cheaper than a light passed over
+OVER_COST = 10 * STEP
+# mm: cells with the centre this close to a point lie over it (route_ties.FIXTURE_REACH too)
+OVER_REACH = 0.75 * STEP
 
 
 @dataclass
@@ -60,6 +66,11 @@ class Grid:
     # Cells of rooms with axes off the axes (decision 2026-12-18, axes.py): a step into one costs
     # OFF_LANE_COST more; the route ends are found as before (nearest_free)
     off: frozenset[int] = field(default_factory=frozenset)
+    # Cells over a ceiling point that is not the route's source (decision 2026-12-21, over_cells):
+    # a step into one costs OVER_COST more; the points themselves, so the pieces slid after the
+    # search (slide_jog, slide_hook) do not go back over them
+    over: frozenset[int] = field(default_factory=frozenset)
+    over_points: tuple[Vec, ...] = ()
 
     @classmethod
     def of(cls, area: BaseGeometry) -> Grid:
@@ -146,24 +157,45 @@ class Grid:
                 c = cost + (diagonal if dx and dy else straight)
                 if self.penalty is not None:
                     c += self.penalty.get(nxt, 0.0)
+                if nxt in self.over:
+                    c += OVER_COST
                 if c < dist.get(ns, float("inf")):
                     dist[ns] = c
                     prev[ns] = state
                     heapq.heappush(heap, (c, ns))
         return prev, dist
 
+    def over_cells(self, points: Sequence[Vec]) -> frozenset[int]:
+        """Free cells with the centre within OVER_REACH of one of the points along both axes: a
+        route along a row or a column of cell centres passing a point closer than OVER_REACH
+        across runs through one of them (the next centre along is at most half a step away)."""
+        out: set[int] = set()
+        for p in points:
+            ix0 = max(math.ceil((p.x - OVER_REACH - self.x0) / STEP), 0)
+            ix1 = min(math.floor((p.x + OVER_REACH - self.x0) / STEP), self.nx - 1)
+            iy0 = max(math.ceil((p.y - OVER_REACH - self.y0) / STEP), 0)
+            iy1 = min(math.floor((p.y + OVER_REACH - self.y0) / STEP), self.ny - 1)
+            for iy in range(iy0, iy1 + 1):
+                for ix in range(ix0, ix1 + 1):
+                    k = iy * self.nx + ix
+                    if self.free[k]:
+                        out.add(k)
+        return frozenset(out)
+
     def pull(self, cells: Sequence[Vec]) -> list[Vec]:
         """Pull the cell path tight: from each vertex go to the farthest one that a straight segment
-        can reach without leaving the band at least CLEARANCE from walls."""
+        can reach without leaving the band at least CLEARANCE from walls nor passing over a ceiling
+        point of the search (Grid.over_points, decision 2026-12-21) but those at the path's ends."""
         if self.inner is None or len(cells) <= 2:
             return list(cells)
+        spots = foreign_spots(self, cells)
         out = [cells[0]]
         i = 0
         while i < len(cells) - 1:
             j = len(cells) - 1
             while j > i + 1:
                 seg = shapely.LineString([cells[i].as_tuple(), cells[j].as_tuple()])
-                if self.inner.covers(seg):
+                if self.inner.covers(seg) and not any(seg.distance(s) < OVER_REACH for s in spots):
                     break
                 j -= 1
             out.append(cells[j])
@@ -200,6 +232,8 @@ class Grid:
                     c += self.penalty.get(nxt, 0.0)
                 if nxt in self.off:
                     c += OFF_LANE_COST
+                if nxt in self.over:
+                    c += OVER_COST
                 if self.apart is not None:
                     beside = self.apart[0 if dy == 0 else 1]
                     if nxt in beside or cell in beside:
@@ -360,6 +394,7 @@ def slide_jog(
         return list(path)
     if approach.dot(back) <= 0 or jog.length() > JOG_MAX + 1e-6:
         return list(path)
+    spots = foreign_spots(grid, path)
     span = back.length()
     u = back * (1 / span)
     tries = [span, *(k * STEP for k in range(math.floor((span - 1e-6) / STEP), 0, -1))]
@@ -368,7 +403,7 @@ def slide_jog(
         j2 = j1 - jog
         if fixed is not None and fixed(a, j1):
             continue
-        if _clear(grid, j1, j2) and _clear(grid, j2, b):
+        if _clear(grid, j1, j2, spots) and _clear(grid, j2, b, spots):
             return list(reversed(simplify([node, j2, j1, *pts[3:]])))
     return list(path)
 
@@ -392,6 +427,7 @@ def slide_hook(
     line of the room axes, axes.on_lane) holds the hook, so does a route whose other end would go
     back behind its point. The length shrinks by twice the end piece, the turns do not grow."""
     pts = list(reversed(path)) if at_start else list(path)
+    spots = foreign_spots(grid, path)
     while len(pts) >= 4:
         a, b, c, d = pts[-4], pts[-3], pts[-2], pts[-1]
         ab, bc, cd = b - a, c - b, d - c
@@ -407,7 +443,7 @@ def slide_hook(
         past = ab.length() < cd.length() - 1e-6  # the piece before turns over: past its start
         if past and len(pts) == 4:
             break
-        if not _clear(grid, b2, d) or (past and not _clear(grid, a, b2)):
+        if not _clear(grid, b2, d, spots) or (past and not _clear(grid, a, b2, spots)):
             break
         pts = simplify([*pts[:-3], b2, d])
     return list(reversed(pts)) if at_start else pts
@@ -431,13 +467,29 @@ def _axis(d: Vec) -> str | None:
     return None
 
 
-def _clear(grid: Grid, a: Vec, b: Vec) -> bool:
-    """A straight piece within the area at least CLEARANCE from walls and, for a low-voltage
-    route, not along a power cable closer than APART."""
+def foreign_spots(grid: Grid, path: Sequence[Vec]) -> list[shapely.Point]:
+    """The ceiling points of the search (Grid.over_points) but those at the route's ends."""
+    if not path:
+        return []
+    ends = (path[0], path[-1])
+    return [
+        shapely.Point(p.as_tuple())
+        for p in grid.over_points
+        if all((p - e).length() > OVER_REACH for e in ends)
+    ]
+
+
+def _clear(grid: Grid, a: Vec, b: Vec, spots: Sequence[shapely.Point] = ()) -> bool:
+    """A straight piece within the area at least CLEARANCE from walls, not over a ceiling point
+    of spots (closer than OVER_REACH) and, for a low-voltage route, not along a power cable
+    closer than APART."""
     if (b - a).length() <= 1e-6:
         return True
     assert grid.inner is not None
-    if not grid.inner.covers(shapely.LineString([a.as_tuple(), b.as_tuple()])):
+    line = shapely.LineString([a.as_tuple(), b.as_tuple()])
+    if not grid.inner.covers(line):
+        return False
+    if any(line.distance(s) < OVER_REACH for s in spots):
         return False
     if grid.apart is None:
         return True

@@ -9,6 +9,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 from floorplan_engine.electrical import box_spots as box_spots_module
 from floorplan_engine.electrical import boxes as boxes_module
+from floorplan_engine.electrical import wiring_context as wiring_context_module
 from floorplan_engine.electrical import wiring_routes as wiring_routes_module
 from floorplan_engine.electrical.boxes import BOX_CLEARANCE, BOX_SIZE_MM, box_square, box_wall
 from floorplan_engine.electrical.bundles import lane_paths
@@ -124,6 +125,20 @@ def _passing_run_elec() -> Electrical:
     )  # fmt: skip
 
 
+def _no_going_round(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nor the cost of a cell over a light of another line, nor the search again off a box a line
+    passed over (decision 2026-12-21, Router over, wiring_routes._off_boxes): the QF2 line runs
+    along the row of the lights and over the box between them again."""
+    monkeypatch.setattr(
+        wiring_routes_module,
+        "_off_boxes",
+        lambda router, ln, target, ties, path, boxes: (router, path),
+    )
+    monkeypatch.setattr(
+        wiring_context_module.Context, "over_points", lambda self, route, skip="": ()
+    )
+
+
 def _touching(wiring: Wiring) -> list[str]:
     """Boxes whose square touches a line of their plane that does not go into them (a light
     chain behind the box is its own line too, as in box_spots._box_reach)."""
@@ -150,6 +165,7 @@ def test_box_is_moved_off_a_line_that_passes_by(monkeypatch: pytest.MonkeyPatch)
     plan = make_plan(RECT, [DOOR])
     elec = _passing_run_elec()
     monkeypatch.setattr(wiring_routes_module, "_ties_of", lambda *a: None)
+    _no_going_round(monkeypatch)
     with monkeypatch.context() as m:
         m.setattr(box_spots_module, "BOX_CLEAR_ROUNDS", 0)
         before = wiring_of(plan, elec)
@@ -184,6 +200,7 @@ def test_box_without_a_free_spot_stays_with_a_warning(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(box_spots_module, "place_ceiling_box", nowhere)
     monkeypatch.setattr(wiring_routes_module, "_ties_of", lambda *a: None)  # line over the box
+    _no_going_round(monkeypatch)
     w = wiring_of(plan, _passing_run_elec())
     assert _touching(w) == ["box_1"]
     assert len(w.box_notes) == 1
@@ -422,3 +439,17 @@ def test_line_up_puts_a_diagonal_box_in_a_row_and_tries_another_spot(
     # Moved by hand: stays diagonal
     kept, _, _ = box_spots_module._line_up(cast(Any, None), [a, b], [], [], route, {"box:a"})
     assert [x.anchor.node for x in kept] == [a.anchor.node, b.anchor.node]
+
+
+def test_line_over_a_box_is_searched_again_round_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Decision 2026-12-21: the QF2 line laid over the QF1 box (no choice among equal routes, no
+    going round the lights) is searched again off that box (wiring_routes._off_boxes), so the
+    box keeps its spot by the rule and no line passes over it."""
+    plan = make_plan(RECT, [DOOR])
+    monkeypatch.setattr(wiring_routes_module, "_ties_of", lambda *a: None)
+    monkeypatch.setattr(
+        wiring_context_module.Context, "over_points", lambda self, route, skip="": ()
+    )
+    monkeypatch.setattr(box_spots_module, "BOX_CLEAR_ROUNDS", 0)
+    w = wiring_of(plan, _passing_run_elec())
+    assert _touching(w) == [] and w.box_notes == ()

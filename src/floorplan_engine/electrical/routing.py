@@ -112,7 +112,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import shapely
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical import trace
@@ -158,7 +158,9 @@ class Router:
     PANEL_FREE of calm (the panel); at any angle they are not looked at. weight is the cost of a
     millimetre of route (1; more for a 12 V LED line, weighted). lanes are the room axes of the
     ceiling (path "axes", decision 2026-12-18, axes.py): a cell of such a room off them costs
-    OFF_LANE_COST more; only at right angles."""
+    OFF_LANE_COST more; only at right angles. over are the ceiling points the route does not pass
+    over (decision 2026-12-21): a cell over one costs OVER_COST more, at any angle the pull does not
+    cut over one either."""
 
     def __init__(
         self,
@@ -173,8 +175,12 @@ class Router:
         own: Sequence[Crossing] = (),
         weight: float = 1.0,
         lanes: Lanes | None = None,
+        over: Sequence[Vec] = (),
     ) -> None:
         self.area = area
+        # Only the points in the area count: a search in one room does not change (nor run
+        # again, route_search.search_memo) when a light or a box elsewhere moves
+        self.over = tuple(p for p in over if area.covers(Point(p.x, p.y)))
         self.weight = weight
         self.lanes = None if any_angle else lanes
         self.walls = tuple(walls)
@@ -197,6 +203,7 @@ class Router:
             self.own,
             weight,
             self.lanes,
+            self.over,
         )
         self.grid, self.start, self.prev, self.dist = search(inputs)
 
@@ -223,6 +230,7 @@ class Router:
             self.own,
             self.weight,
             self.lanes,
+            self.over,
         )
 
     def with_holes(self, holes: Sequence[Crossing], own: Sequence[Crossing] = ()) -> Router:
@@ -243,6 +251,7 @@ class Router:
             own,
             self.weight,
             self.lanes,
+            self.over,
         )
 
     def rebased(self, source: End, beside: Sequence[Sequence[Vec]] = ()) -> Router:
@@ -262,6 +271,28 @@ class Router:
             self.own,
             self.weight,
             self.lanes,
+            self.over,
+        )
+
+    def with_over(self, over: Sequence[Vec]) -> Router:
+        """The same router kept off these points too (decision 2026-12-21: the ceiling boxes a
+        line passed over, wiring_routes._off_boxes); itself when it already is."""
+        extra = tuple(p for p in over if p not in self.over and self.area.covers(Point(p.x, p.y)))
+        if not extra:
+            return self
+        return Router(
+            self.area,
+            self.source,
+            self.any_angle,
+            self.walls,
+            self.beside,
+            self.calm,
+            self.passes,
+            self.holes,
+            self.own,
+            self.weight,
+            self.lanes,
+            (*self.over, *extra),
         )
 
     def weighted(self, weight: float) -> Router:
@@ -281,6 +312,7 @@ class Router:
             self.own,
             weight,
             self.lanes,
+            self.over,
         )
 
     def cost(self, node: Vec) -> float:

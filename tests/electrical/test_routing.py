@@ -321,3 +321,23 @@ def test_route_between_two_lights_off_the_grid_rows_is_straight() -> None:
     # At any angle the pull keeps the joins to the points: the same bracket, taken off too
     economy = Router(box(0, 0, 5000, 4000), End(Vec(1010, 2130), False), any_angle=True)
     assert economy.route(End(Vec(3260, 2130), False)) == _v((1010, 2130), (3260, 2130))
+
+
+@pytest.mark.parametrize("any_angle", [False, True])
+def test_route_goes_round_a_ceiling_point_of_another_line(any_angle: bool) -> None:
+    """Decision 2026-12-21: a cell over a point of over costs OVER_COST more, so a straight route
+    across a light of another line steps aside rather than over it; at any angle the pull does
+    not cut over it either. Points outside the router's area do not count."""
+    from shapely.geometry import LineString, Point
+
+    from floorplan_engine.electrical.route_grid import OVER_REACH
+
+    area = box(0, 0, 4000, 3000)
+    source, target = End(Vec(300, 1500), False), End(Vec(3700, 1500), False)
+    light = Vec(2000, 1500)
+    plain = Router(area, source, any_angle).route(target)
+    assert LineString([p.as_tuple() for p in plain]).distance(Point(light.as_tuple())) < 1.0
+    path = Router(area, source, any_angle, over=[light]).route(target)
+    assert LineString([p.as_tuple() for p in path]).distance(Point(light.as_tuple())) >= OVER_REACH
+    assert length(path) < length(plain) + 4 * STEP
+    assert Router(area, source, any_angle, over=[Vec(9000, 1500)]).over == ()

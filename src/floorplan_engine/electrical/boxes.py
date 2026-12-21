@@ -29,7 +29,10 @@ from floorplan_engine.model.scale import sheet
 
 BOX_STEP = 100.0  # mm: step for trying box spots along the wall
 BOX_CLEARANCE = 150.0  # mm: from a corner and from an opening to the box
-BOX_SPACING = 200.0  # mm: boxes of different groups in a room are at least this far apart
+# mm: boxes of different groups in a room are at least this far apart along x or y (box_apart):
+# in a row 200 mm apart, never diagonally next to each other (decision 2026-12-22: a cable out
+# of one ran by the other's square)
+BOX_SPACING = 200.0
 # mm (Manhattan): boxes of a room this close stand in a row, not diagonally (decision 2026-12-21)
 LINE_UP_REACH = 1200.0
 LINE_UP_SHIFT = 500.0  # mm (Manhattan): a box is put in a row by a shift this small at most
@@ -76,6 +79,12 @@ def _clear(a: Anchor, avoid: BaseGeometry | None) -> bool:
 
 def _manhattan(a: Vec, b: Vec) -> float:
     return abs(a.x - b.x) + abs(a.y - b.y)
+
+
+def box_apart(a: Vec, b: Vec) -> bool:
+    """Two box spots far enough apart: BOX_SPACING along x or along y (decision 2026-12-22), so
+    two boxes 100 mm apart on both axes, diagonally next to each other, are not."""
+    return max(abs(a.x - b.x), abs(a.y - b.y)) >= BOX_SPACING - 1e-6
 
 
 def in_line(p: Vec, others: Sequence[Vec]) -> bool:
@@ -152,7 +161,7 @@ def place_box(
     not on avoid."""
     best: tuple[float, Anchor] | None = None
     for cand in _box_candidates(g, sheet(BOX_SIZE_MM)):
-        if any(_manhattan(cand.node, t) < BOX_SPACING for t in taken):
+        if not all(box_apart(cand.node, t) for t in taken):
             continue
         if not _clear(cand, avoid):
             continue
@@ -194,7 +203,7 @@ def place_door_box(
         for cand in _wall_spots(g, wall, keep_off, sheet(BOX_SIZE_MM)):
             offset = (cand.pos - wall.start).dot(wall.direction)
             gap = gap_of(offset)
-            if gap > reach or any(_manhattan(cand.node, t) < BOX_SPACING for t in taken):
+            if gap > reach or not all(box_apart(cand.node, t) for t in taken):
                 continue
             if not _clear(cand, avoid):
                 continue
@@ -225,7 +234,7 @@ def place_ceiling_door_box(
     spots: list[tuple[tuple[float, float, float, float], Vec]] = []
     for p in Grid.of(room_area(g)).free_points():
         gap = span.distance(Point(p.x, p.y))
-        if gap > reach or any(_manhattan(p, t) < BOX_SPACING for t in taken):
+        if gap > reach or not all(box_apart(p, t) for t in taken):
             continue
         if not _clear(Anchor(p, None, None, depth), avoid):
             continue
@@ -344,8 +353,7 @@ def place_ceiling_box(
     spots = [
         (reach(p), p)
         for p in Grid.of(room_area(g)).free_points()
-        if all(_manhattan(p, t) >= BOX_SPACING for t in taken)
-        and _clear(Anchor(p, None, None, depth), avoid)
+        if all(box_apart(p, t) for t in taken) and _clear(Anchor(p, None, None, depth), avoid)
     ]
     if not spots:
         return None

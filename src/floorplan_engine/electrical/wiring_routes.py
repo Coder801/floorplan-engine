@@ -49,11 +49,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import shapely
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical import trace
@@ -63,7 +63,14 @@ from floorplan_engine.electrical.box_leads import Way, one_side, with_path
 from floorplan_engine.electrical.boxes import anchor_end
 from floorplan_engine.electrical.detours import turn_mm
 from floorplan_engine.electrical.route_bands import Crossing, crossings, room_area
-from floorplan_engine.electrical.route_grid import CLEARANCE, alongside, fit_path, is_ortho, length
+from floorplan_engine.electrical.route_grid import (
+    CLEARANCE,
+    OVER_REACH,
+    alongside,
+    fit_path,
+    is_ortho,
+    length,
+)
 from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE, End
 from floorplan_engine.electrical.route_ties import Laid, Ties
 from floorplan_engine.electrical.routing import Router
@@ -75,6 +82,10 @@ from floorplan_engine.model.schema import WireEdit
 # The route end beside an opening (a wall light), the wall offset of the drop, whether it goes
 # into a wall light at 45° (its own drop, detours.slant_offset)
 Drop = tuple[Anchor, float, bool]
+
+# Searches of a line kept off the ceiling boxes it passed over (_off_boxes): the new route may pass
+# another box, then it is searched again off that one too
+OFF_BOX_TRIES = 3
 
 
 def _comms(circuit: Circuit, led: bool) -> bool:
@@ -169,6 +180,7 @@ def route_runs(
     for r in beside or ():
         laid.add(r.route, _tie_group(r.group, r.led), r.path)
     fixtures = _fixtures(ctx, boxes)
+    ceiling_boxes = {b.id: b.anchor.node for b in boxes if b.on_ceiling and b.route == "ceiling"}
     rank = _source_rank(boxes, {ln.source for _, ln in todo})
 
     def order(item: tuple[int, Link]) -> tuple[float, int]:
@@ -204,6 +216,8 @@ def route_runs(
                 stage="main" if beside is None else "apart",
             ):
                 path = tuple(router.weighted(ln.weight).route(target, pick=ties))
+                if not ctx.any_angle:
+                    router, path = _off_boxes(router, ln, target, ties, path, ceiling_boxes)
             routers.note_holes(ln, path, router.bands)
             placed[k] = _Placed(len(laid.runs), ln, router, target, start, end)
             laid.add(ln.route, _tie_group(ln.group, ln.led), path, _lay(ln), _shares(ctx, ln))
@@ -224,8 +238,9 @@ def align_runs(ctx: Context, runs: Sequence[Run], edited: set[str]) -> list[Run]
     internet and TV are routed apart from power (apart): the moved piece and the stretch its
     neighbour grows by keep at least CLEARANCE from walls (the free area of the plan, as
     wiring_checks.jog_findings checks it) and do not come along an internet or TV line closer
-    than APART, which was laid apart from the power line where it was. A manual route
-    (wiring.yaml) stays as it is."""
+    than APART, which was laid apart from the power line where it was, nor over a ceiling point
+    other than its ends (decision 2026-12-21, Router over: the search went round it). A manual
+    route (wiring.yaml) stays as it is."""
     if not ctx.axes or ctx.any_angle:
         return list(runs)
     inner = ctx.free.buffer(-CLEARANCE, join_style="mitre").buffer(1.0)
@@ -237,10 +252,24 @@ def align_runs(ctx: Context, runs: Sequence[Run], edited: set[str]) -> list[Run]
             out.append(r)
             continue
         near = [c.path for c in runs if c.route == r.route and _comms(c.circuit, c.led)]
+        spots = [
+            Point(v.as_tuple())
+            for pid, v in sorted(_fixtures(ctx, ()).items())
+            if pid not in (r.source, r.target) and r.route == "ceiling"
+        ]
 
-        def clear(a: Vec, b: Vec, near: Sequence[Sequence[Vec]] = near) -> bool:
+        def clear(
+            a: Vec,
+            b: Vec,
+            near: Sequence[Sequence[Vec]] = near,
+            spots: Sequence[Point] = spots,
+        ) -> bool:
             piece = LineString([a.as_tuple(), b.as_tuple()])
-            return inner.covers(piece) and not alongside(near, a, b)
+            return (
+                inner.covers(piece)
+                and not alongside(near, a, b)
+                and all(piece.distance(s) >= OVER_REACH for s in spots)
+            )
 
         path = align_path(r.path, ctx.axes, clear)
         out.append(r if path == r.path else with_path(r, path))
@@ -313,6 +342,35 @@ def _same_holes(old: Sequence[Vec], new: Sequence[Vec], bands: Sequence[Polygon]
     return len(a) == len(b) and all(
         (_mid(p) - _mid(q)).length() <= 1.0 for p, q in zip(a, b, strict=True)
     )
+
+
+def _off_boxes(
+    router: Router,
+    ln: Link,
+    target: End,
+    ties: Ties | None,
+    path: tuple[Vec, ...],
+    boxes: Mapping[str, Vec],
+) -> tuple[Router, tuple[Vec, ...]]:
+    """A ceiling line that passed over a ceiling box of another line searched again off it
+    (decision 2026-12-21: a box cannot stand on cables that do not go into it), up to
+    OFF_BOX_TRIES times as the new route may pass another one; the router keeps off those boxes
+    only (Router.with_over), so the searches of the lines that pass no box stay as they were
+    (search_memo) when clear_boxes moves the boxes. The router the route was found by, and the
+    route."""
+    if ln.route != "ceiling":
+        return router, path
+    mine = (ln.source, ln.target)
+    others = [(b, v) for b, v in sorted(boxes.items()) if b not in mine]
+    for _ in range(OFF_BOX_TRIES):
+        line = LineString([v.as_tuple() for v in path])
+        hit = [v for _, v in others if line.distance(Point(v.as_tuple())) < OVER_REACH]
+        moved = router.with_over(hit)
+        if moved is router:
+            break
+        router = moved
+        path = tuple(router.weighted(ln.weight).route(target, pick=ties))
+    return router, path
 
 
 def _fixtures(ctx: Context, boxes: Sequence[JunctionBox]) -> dict[str, Vec]:
@@ -461,13 +519,14 @@ class _LineRouters:
             router = ctx.from_source(src, plane, laned)
         elif wide:
             end = anchor_end(box_anchors.get(src) or self.source_anchor(src))
-            router = ctx.flat_router(end, plane, rooms=laned)
+            router = ctx.flat_router(end, plane, rooms=laned, skip=src)
         elif src in box_anchors:
             router = Router(room_area(ctx.geoms[self.box_rooms[src]]), anchor_end(box_anchors[src]),
-                            ctx.any_angle, lanes=lanes)  # fmt: skip
+                            ctx.any_angle, lanes=lanes, over=ctx.over_points(plane))  # fmt: skip
         else:  # a daisy chain
             area = room_area(ctx.geoms[ctx.rooms[src]])
-            router = Router(area, anchor_end(self.source_anchor(src)), ctx.any_angle, lanes=lanes)
+            router = Router(area, anchor_end(self.source_anchor(src)), ctx.any_angle, lanes=lanes,
+                            over=ctx.over_points(plane, src))  # fmt: skip
         if self.beside is not None:
             # No APART within PANEL_FREE of the panel
             router = router.apart_from(self.beside_paths[plane], ctx.board_end.node)
