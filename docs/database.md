@@ -576,6 +576,8 @@ erDiagram
     text approved_note "как подтвердил заказчик (0014)"
     timestamp approved_at
     timestamp closed_at
+    string draft_digest "sha256 черновика, из которого сделан (0034)"
+    string plan_digest "sha256 плана, каким сделан (0034)"
   }
   WORK_TASK {
     uuid id PK
@@ -657,6 +659,12 @@ erDiagram
 действует за него: `work_plan.approved_on_behalf`/`approved_note`,
 `work_comment.on_behalf`/`on_behalf_note`. Удаление проекта (`project_store.delete_project`)
 снимает его строки каскадом и все файлы под `projects/<id>/`, фото задач тоже.
+
+Миграция `0034` (решение 2026-12-21, `docs/work-tasks.md`, «Черновик после пересборки»):
+`work_plan.draft_digest` и `plan_digest` — sha256 черновика, из которого сделан план, и самого
+плана в момент создания. Сборка последней версии (`project_store.build`) пересоздаёт план в
+`draft`, у которого отпечаток не менялся (`work.refresh_draft`), остальные неутверждённые
+помечает `outdated` в `GET /work`. У старых планов — `NULL`: никогда не пересоздаются.
 
 ### Закупка материалов (решение 2026-12-21, миграция `0033`)
 

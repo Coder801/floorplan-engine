@@ -657,7 +657,7 @@ work_manage; `in_progress → review`, `returned → review` — work_do, при
     "id": "…", "state": "approved", "currency": "грн", "model_version": 3,
     "created_at": "2026-11-11T10:00:00+00:00", "approved_at": "…", "approved_by": "Ольга",
     "approved_on_behalf": {"channel": "phone", "note": "звонок 12.11"},
-    "closed_at": null,
+    "closed_at": null, "outdated": false,
     "totals": {"work": 52000.0, "material": 91000.0, "total": 143000.0, "paid": 20000.0,
                "tasks": 9, "accepted": 2, "settled": 1, "unpriced": 0}
   },
@@ -704,6 +704,13 @@ work_manage; `in_progress → review`, `returned → review` — work_do, при
 - `assignees` — только для `work_manage` (люди студии проекта и приглашённые монтажники), у
   остальных пусто. `author` у кода доступа — «код: <подпись>».
 - `checked` — номера отмеченных пунктов `result` по возрастанию (`PATCH …/checks`), `[]` — ничего.
+- `outdated` у плана (решение 2026-12-21, всегда `bool`) — `true`: план `draft` или `proposed`
+  сделан не из черновика последней сборки (у плана до миграции `0034` — не из последней
+  сборки), а в последней сборке черновик есть. Просмотр студии показывает «План из старой сборки
+  — пересоздать»: `POST /work/plan/discard`, затем `POST /work/plan`. `false` — у `approved` и
+  `closed` всегда, и когда пересоздавать не из чего. План `draft`, который никто не правил,
+  сборка пересоздаёт сама (`docs/work-tasks.md`, «Черновик после пересборки»): у него id новый,
+  `outdated: false`.
 - `on_behalf` у записи ленты и `approved_on_behalf` у плана — `{channel: phone|telegram|other,
   note}`, если это сделала студия за заказчика («принято студией за заказчика — по звонку»),
   иначе `null`.
