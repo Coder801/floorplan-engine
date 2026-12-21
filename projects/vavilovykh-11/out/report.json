@@ -38,6 +38,17 @@
       ]
     },
     {
+      "stage": "lighting",
+      "status": "unsupported",
+      "builds": false,
+      "reason": "",
+      "weight": 2,
+      "questions": [
+        "switches_living",
+        "switches_balcony"
+      ]
+    },
+    {
       "stage": "plumbing",
       "status": "questions",
       "builds": true,
@@ -445,6 +456,32 @@
       "options": [],
       "option_labels": {},
       "severity": "major",
+      "state": "open"
+    },
+    {
+      "id": "switches_living",
+      "stage": "lighting",
+      "audience": "studio",
+      "text": "Зал-вітальня + коридор: яка клавіша що вмикає? Зараз (припущення): №2 Вимикач — №3; №10 Вимикач — №72; №12 Вимикач 2-клавішний — №3, 27–35; №18 Вимикач — №31, 33. Напишіть для кожного вимикача, які світильники на якій клавіші — від цього залежать коробки і жили між ними",
+      "also": [],
+      "object": "point:living_switch_1",
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "severity": "minor",
+      "state": "open"
+    },
+    {
+      "id": "switches_balcony",
+      "stage": "lighting",
+      "audience": "studio",
+      "text": "Балкон: яка клавіша що вмикає? Зараз (припущення): №56 Вимикач — №55; №61 Вимикач — №62, 63. Напишіть для кожного вимикача, які світильники на якій клавіші — від цього залежать коробки і жили між ними",
+      "also": [],
+      "object": "point:balcony_switch_1",
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "severity": "minor",
       "state": "open"
     },
     {

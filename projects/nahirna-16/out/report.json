@@ -28,6 +28,21 @@
       ]
     },
     {
+      "stage": "lighting",
+      "status": "unsupported",
+      "builds": false,
+      "reason": "",
+      "weight": 6,
+      "questions": [
+        "switches_bath",
+        "switches_bath2",
+        "switches_study",
+        "switches_living",
+        "switches_dining",
+        "switches_bedroom"
+      ]
+    },
+    {
       "stage": "plumbing",
       "status": "questions",
       "builds": true,
@@ -221,6 +236,84 @@
       "state": "open"
     },
     {
+      "id": "switches_bath",
+      "stage": "lighting",
+      "audience": "studio",
+      "text": "Санвузол: яка клавіша що вмикає? Зараз (припущення): №4 Вимикач 2-клавішний — №1, 5, 9, 10. Напишіть для кожного вимикача, які світильники на якій клавіші — від цього залежать коробки і жили між ними",
+      "also": [],
+      "object": "point:bath_switch_1",
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "severity": "minor",
+      "state": "open"
+    },
+    {
+      "id": "switches_bath2",
+      "stage": "lighting",
+      "audience": "studio",
+      "text": "Санвузол 2 (пральня): яка клавіша що вмикає? Зараз (припущення): №16 Вимикач 2-клавішний — №11, 19. Напишіть для кожного вимикача, які світильники на якій клавіші — від цього залежать коробки і жили між ними",
+      "also": [],
+      "object": "point:bath2_switch_1",
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "severity": "minor",
+      "state": "open"
+    },
+    {
+      "id": "switches_study",
+      "stage": "lighting",
+      "audience": "studio",
+      "text": "Кабінет: яка клавіша що вмикає? Зараз (припущення): №23 Вимикач — №21, 25–29; №24 Вимикач — №21, 25–29. Напишіть для кожного вимикача, які світильники на якій клавіші — від цього залежать коробки і жили між ними",
+      "also": [],
+      "object": "point:study_switch_2",
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "severity": "minor",
+      "state": "open"
+    },
+    {
+      "id": "switches_living",
+      "stage": "lighting",
+      "audience": "studio",
+      "text": "Кухня-вітальня, коридор, передпокій: яка клавіша що вмикає? Зараз (припущення): №32 Вимикач 2-клавішний — №30, 31, 60, 62, 63; №33 Вимикач — №30, 31, 60, 62, 63; №36 Вимикач 2-клавішний — №41, 69–74; №37 Вимикач — №41, 69–74; №55 Вимикач 2-клавішний — №53, 58, 59, 75–89; №57 Вимикач — №53, 58, 59, 75–89; №64 Вимикач 2-клавішний — №30, 31, 60, 62, 63; №66 Вимикач — №30, 31, 60, 62, 63. Напишіть для кожного вимикача, які світильники на якій клавіші — від цього залежать коробки і жили між ними",
+      "also": [],
+      "object": "point:hall_switch_1",
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "severity": "minor",
+      "state": "open"
+    },
+    {
+      "id": "switches_dining",
+      "stage": "lighting",
+      "audience": "studio",
+      "text": "Їдальня: яка клавіша що вмикає? Зараз (припущення): №94 Вимикач 2-клавішний — №92, 93, 96–100; №95 Вимикач — №92, 93, 96–100. Напишіть для кожного вимикача, які світильники на якій клавіші — від цього залежать коробки і жили між ними",
+      "also": [],
+      "object": "point:dining_switch_1",
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "severity": "minor",
+      "state": "open"
+    },
+    {
+      "id": "switches_bedroom",
+      "stage": "lighting",
+      "audience": "studio",
+      "text": "Спальня: яка клавіша що вмикає? Зараз (припущення): №101 Вимикач — №105, 108, 111–115; №104 Вимикач — №105, 108, 111–115; №107 Вимикач — №105, 108, 111–115. Напишіть для кожного вимикача, які світильники на якій клавіші — від цього залежать коробки і жили між ними",
+      "also": [],
+      "object": "point:bedroom_switch_1",
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "severity": "minor",
+      "state": "open"
+    },
+    {
       "id": "panel_backup",
       "stage": "panel",
       "audience": "studio",
@@ -374,6 +467,12 @@
       "path": "panel",
       "severity": "warning",
       "message": "Зарядная станция — только через силовую вилку-ввод и перекидной рубильник; кабель «вилка-вилка» в розетку запрещён: на штырях напряжение"
+    },
+    {
+      "file": "electrical.yaml",
+      "path": "panel",
+      "severity": "warning",
+      "message": "40 модулей не помещаются ни в один щит каталога с рейкой на 12 модулей — корпус по месту: нужен щит больше или два щита"
     },
     {
       "file": "plumbing.yaml",

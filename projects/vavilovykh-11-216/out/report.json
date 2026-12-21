@@ -495,6 +495,12 @@
       "path": "panel",
       "severity": "warning",
       "message": "LED: длина ленты не описана у bedroom_led_output_1, loggia_led_output_1, bath_led_output_1, bath_led_output_2 — принято 5 м на вывод, блок питания по ней; уточните ленту (led_strips) или мощность вывода (power)"
+    },
+    {
+      "file": "electrical.yaml",
+      "path": "panel",
+      "severity": "warning",
+      "message": "59 модулей не помещаются ни в один щит каталога с рейкой на 12 модулей — корпус по месту: нужен щит больше или два щита"
     }
   ]
 }
