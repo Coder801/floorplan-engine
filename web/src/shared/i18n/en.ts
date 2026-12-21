@@ -34,7 +34,7 @@ export const en: Messages = {
     "W-CABLE-LOW": "cables: comms", "W-CABLE-RCD": "cables with RCD/RCBO", "W-CABLE-NORCD": "cables without RCD/RCBO",
     "W-CABLE-CEILING": "ceiling cables",
     "W-CABLE-FLOOR": "floor cables", "W-TEXT": "wiring labels", "E-ELEV": "elevations: walls and points", "M-FIX": "fixings", "R-ROW": "fixing row axes", "R-FIX": "fixing spots and wall drops", "R-MARK": "fixing rows and binding", "R-COORD": "rough-in coordinates and rulers", "E-LINK": "light links",
-    "L-TEXT": "light numbers",
+    "L-TEXT": "light numbers", "L-LED": "LED feeds and supplies",
     "P-COLD": "cold water", "P-HOT": "hot water", "P-SEWER": "sewer", "P-FIXT": "fixtures",
     "P-RISER": "risers and manifolds", "P-OBST": "obstacles", "P-TEXT": "plumbing labels",
     "E-FLOORHEAT": "floor heating: cable", "E-FLOORHEAT-LEAD": "floor heating: cold lead", "E-FLOORHEAT-SENSOR": "floor heating: sensor and conduit", "E-FLOORHEAT-ZONE": "floor heating: no cable", "E-FLOORHEAT-TEXT": "floor heating labels",

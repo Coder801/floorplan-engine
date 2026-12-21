@@ -141,7 +141,7 @@ export function layerGroup(row: string): LayerGroup {
   if (row.startsWith("R-")) return "fixings";  // the rough-in sheet: row axes, fixing spots, wall drops
   if (row.startsWith("W-") || row === "E-LINK") return "cables";
   if (row.startsWith("E-FLOORHEAT")) return "heating";  // cable, cold lead, sensor, no-cable areas
-  if (row.startsWith("E-")) return "points";
+  if (row.startsWith("E-") || row === "L-LED") return "points";  // L-LED: strip feeds, supplies at the strip
   if (row.startsWith("P-")) return "plumbing";
   if (row.startsWith("A-")) return "building";
   if (row === "F-FURN") return "furniture";  // outlines and labels of furniture.yaml (plan, floor heating)
