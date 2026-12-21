@@ -17,10 +17,10 @@ wire_15,"QF1: Світильник точковий, Зал-вітальня →
 wire_16,"QF1: Світильник точковий, Зал-вітальня → Світильник точковий, Зал-вітальня",QF1,3x1.5,living_downlight_8,living_downlight_6,ceiling,1.20,0.00,0.60,1.80
 wire_17,"QF1: К2 → Світильник підвісний, Зал-вітальня",QF1,3x1.5,box_2,living_pendant_1,ceiling,0.65,0.00,0.80,1.45
 wire_18,"QF1: Світильник підвісний, Зал-вітальня → Світильник підвісний, Зал-вітальня",QF1,3x1.5,living_pendant_1,living_pendant_2,ceiling,0.78,0.00,0.60,1.38
-wire_19,QF2: ЩР → К3,QF2,3x1.5,board,box_3,ceiling,4.48,1.00,1.90,7.38
-wire_20,"QF2: К3 → Вимикач, Спальня",QF2,3x1.5,box_3,bedroom_switch_3,ceiling,0.42,1.60,0.40,2.42
-wire_21,"QF2: К3 → Вивід для підсвітки, Спальня",QF2,3x1.5,box_3,bedroom_led_output_1,ceiling,0.37,1.05,0.40,1.82
-wire_22,QF2: К3 → К4,QF2,3x1.5,box_3,box_4,ceiling,2.40,0.00,0.40,2.80
+wire_19,QF2: ЩР → К3,QF2,3x1.5,board,box_3,ceiling,4.58,1.00,1.90,7.48
+wire_20,"QF2: К3 → Вимикач, Спальня",QF2,3x1.5,box_3,bedroom_switch_3,ceiling,0.52,1.60,0.40,2.52
+wire_21,"QF2: К3 → Вивід для підсвітки, Спальня",QF2,3x1.5,box_3,bedroom_led_output_1,ceiling,0.29,1.05,0.40,1.74
+wire_22,QF2: К3 → К4,QF2,3x1.5,box_3,box_4,ceiling,2.50,0.00,0.40,2.90
 wire_23,"QF2: Вимикач, Спальня → Бра, Спальня",QF2,3x1.5,bedroom_switch_1,bedroom_sconce_1,ceiling,0.02,0.94,0.40,1.36
 wire_24,"QF2: Вимикач, Спальня → Бра, Спальня",QF2,3x1.5,bedroom_switch_5,bedroom_sconce_2,ceiling,0.02,0.94,0.40,1.36
 wire_25,"QF2: К4 → Вимикач, Спальня",QF2,3x1.5,box_4,bedroom_switch_1,ceiling,2.58,2.00,0.40,4.98
@@ -32,10 +32,10 @@ wire_30,"QF2: К4 → Світильник точковий, Спальня",QF2
 wire_31,"QF2: Світильник точковий, Спальня → Світильник точковий, Спальня",QF2,3x1.5,bedroom_downlight_3,bedroom_downlight_4,ceiling,1.20,0.00,0.60,1.80
 wire_32,"QF2: Світильник точковий, Спальня → Світильник точковий, Спальня",QF2,3x1.5,bedroom_downlight_4,bedroom_downlight_2,ceiling,1.64,0.00,0.60,2.24
 wire_33,"QF2: Світильник точковий, Спальня → Світильник точковий, Спальня",QF2,3x1.5,bedroom_downlight_2,bedroom_downlight_1,ceiling,1.20,0.00,0.60,1.80
-wire_34,QF3: ЩР → К5,QF3,3x1.5,board,box_5,ceiling,1.30,1.00,1.90,4.20
+wire_34,QF3: ЩР → К5,QF3,3x1.5,board,box_5,ceiling,1.10,1.00,1.90,4.00
 wire_35,"QF3: К5 → Вимикач, Санвузол",QF3,3x1.5,box_5,bathroom_switch_1,ceiling,2.07,1.60,0.40,4.07
 wire_36,"QF3: К5 → Вивід для підсвітки, Санвузол",QF3,3x1.5,box_5,bathroom_led_output_1,ceiling,2.43,0.90,0.40,3.73
-wire_37,"QF3: К5 → Світильник точковий, Санвузол",QF3,3x1.5,box_5,bathroom_downlight_3,ceiling,1.26,0.00,0.80,2.06
+wire_37,"QF3: К5 → Світильник точковий, Санвузол",QF3,3x1.5,box_5,bathroom_downlight_3,ceiling,1.06,0.00,0.80,1.86
 wire_38,"QF3: Світильник точковий, Санвузол → Світильник точковий, Санвузол",QF3,3x1.5,bathroom_downlight_3,bathroom_downlight_2,ceiling,0.77,0.00,0.60,1.37
 wire_39,"QF3: Світильник точковий, Санвузол → Світильник точковий, Санвузол",QF3,3x1.5,bathroom_downlight_2,bathroom_downlight_1,ceiling,0.77,0.00,0.60,1.37
 wire_40,"QF3: К5 → Вимикач, Коридор",QF3,3x1.5,box_5,living_switch_6,ceiling,1.10,1.80,0.40,3.30

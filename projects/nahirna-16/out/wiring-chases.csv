@@ -12,7 +12,7 @@ point,bath2,w2,1320,0.15,1,narrow,ceiling,power,bath2_hood
 point,bath2,w3,164,2.35,2,narrow,ceiling,power,bath2_socket_iron bath2_switch_hood
 point,bath2,w3,1304,2.05,2,narrow,ceiling,power,bath2_switch_1
 point,bath2,w3,1914,2.65,1,narrow,ceiling,power,bath2_socket_3
-point,bath2,w4,341,2.65,1,narrow,ceiling,power,bath2_socket_4
+point,bath2,w4,199,2.65,1,narrow,ceiling,power,bath2_socket_4
 point,bedroom,w1,1466,2.05,1,narrow,ceiling,power,bedroom_switch_1
 point,bedroom,w2,307,2.20,2,narrow,ceiling,power,bedroom_ac bedroom_socket_1
 point,bedroom,w2,536,2.35,3,wide,ceiling,power,bedroom_sconce_1 bedroom_switch_2
@@ -22,7 +22,7 @@ point,bedroom,w3,2924,2.45,1,narrow,ceiling,power,bedroom_socket_3
 point,bedroom,w4,150,2.70,1,narrow,ceiling,power,kitchen_ac
 point,bedroom,w4,2630,0.35,1,narrow,ceiling,power,bedroom_led_1
 point,dining,w2,381,2.65,1,narrow,ceiling,power,dining_socket_1
-point,dining,w3,804,2.45,1,narrow,ceiling,power,dining_socket_2
+point,dining,w3,876,2.45,1,narrow,ceiling,power,dining_socket_2
 point,dining,w4,790,1.27,1,narrow,ceiling,power,dining_sconce_1
 point,dining,w4,2240,1.27,2,narrow,ceiling,power,dining_sconce_2
 point,dining,w4,2859,2.05,3,wide,ceiling,power,dining_switch_1 dining_switch_2

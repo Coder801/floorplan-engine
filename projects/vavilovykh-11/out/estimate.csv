@@ -1,13 +1,13 @@
 ﻿section;key;name;unit;qty
 material_rough;cable.2x0.75;Кабель ВВГнг 2×0,75;м;3,9
 material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;45,6
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;151,6
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;151,4
 material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;237,1
 material_rough;cable.3x4;Кабель ВВГнг 3×4;м;13
 material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;31,5
-material_rough;conduit.20;Гофротруба ПВХ Ø20;м;312,5
-material_rough;conduit.25;Гофротруба ПВХ Ø25;м;40,5
-material_rough;conduit.32;Гофротруба ПВХ Ø32;м;35,9
+material_rough;conduit.20;Гофротруба ПВХ Ø20;м;312,3
+material_rough;conduit.25;Гофротруба ПВХ Ø25;м;41,1
+material_rough;conduit.32;Гофротруба ПВХ Ø32;м;35,5
 material_rough;conduit_joint.20;Муфта з'єднувальна для гофри Ø20;шт;6
 material_rough;conduit_joint.25;Муфта з'єднувальна для гофри Ø25;шт;1
 material_rough;conduit_joint.32;Муфта з'єднувальна для гофри Ø32;шт;1
@@ -21,9 +21,9 @@ material_rough;junction_box.100x100;Коробка розподільча 100×1
 material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;1
 material_rough;junction_box.190x140;Коробка розподільча 190×140;шт;1
 material_rough;crimp;Гільза і термоусадка (опресування);шт;50
-material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;500
-material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;74
-material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;77
+material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;502
+material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;76
+material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;76
 material_rough;board_enclosure;Корпус щита Hager Golf VS412PD, 48 мод.;шт;1
 material_rough;dc_enclosure;Корпус щита АКБ Hager Golf VS112PD, 12 мод.;шт;1
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1
@@ -59,8 +59,8 @@ material_finish;led_profile;Профіль алюмінієвий для LED-с�
 material_finish;led_profile_cap;Заглушка профілю LED;шт;12
 material_finish;led_psu.20 Вт 24 В;Блок живлення LED герметичний, біля стрічки 20 Вт 24 В;шт;3
 material_finish;led_psu.60 Вт 24 В;Блок живлення LED герметичний, біля стрічки 60 Вт 24 В;шт;1
-rough;work.cable;Прокладання кабелю;м;416,3
-rough;work.conduit;Укладання кабелю в гофротрубу;м;396,5
+rough;work.cable;Прокладання кабелю;м;416,1
+rough;work.conduit;Укладання кабелю в гофротрубу;м;396,3
 rough;work.chase;Штроба вузька, 1–2 кабелі;м;33,8
 rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;34,1
 rough;work.cable_pass;Кабельний прохід;шт;7
