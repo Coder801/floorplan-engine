@@ -1,3 +1,9 @@
+## v0.40.0 (2026-12-22)
+
+### Feat
+
+- **electrical**: route wiring round other lights and space boxes apart
+
 ## v0.39.0 (2026-12-21)
 
 ### Feat
