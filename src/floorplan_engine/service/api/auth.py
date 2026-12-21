@@ -86,6 +86,8 @@ GOOGLE_METADATA = "https://accounts.google.com/.well-known/openid-configuration"
 OPEN_PREFIXES = ("/api/auth/", "/api/invites/")
 OPEN_PATHS = ("/api/intake",)  # the upload without an account (api/uploads.py)
 PRICES_PATH = "/api/prices"  # studio price page (viewer.py): studio accounts only
+# Studio product catalog (api/purchase.py, decision 2026-12-21): the same people as the price page
+CATALOG_PATH = "/api/catalog"
 
 # Re-exported: callers and tests import the settings from here
 __all__ = [
@@ -298,7 +300,7 @@ class Auth:
                 request.state.studio_user = who.user.id
                 return None
             parts = path.split("/")  # ["", "api", "projects", name, …]
-            if path == PRICES_PATH:  # the price list of the caller's own studio
+            if path in (PRICES_PATH, CATALOG_PATH):  # the caller's own studio list
                 return self._prices(db, who, request)
             if len(parts) < 4 or parts[2] != "projects" or not parts[3]:
                 return None

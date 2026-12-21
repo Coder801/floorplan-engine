@@ -151,6 +151,21 @@ def enclosure_name(key: str, enclosure: Enclosure, language: Language) -> str:
     return f"{base} {enclosure.title}, {enclosure.modules} мод."
 
 
+def default_name(key: str, language: Language) -> str:
+    """Name of an item without a price-list name: the fixture name, or the LINES name with the
+    parameter (cable mark, box size, ⌀, wall material of a chase); "" — the item has no name of
+    its own (LED strip: strip_name names it by class)."""
+    base, param = split_key(key)
+    if base in FIXTURES:
+        return tr(FIXTURES[base], language)
+    _, _, ru, uk = LINES[base]
+    mark = cable_title(param) if base == "cable" else BOX_TITLES.get(param, param)
+    name = (ru if language == "ru" else uk).format(mark=mark, n=param)
+    if base in CHASE_KEYS and param:
+        name = f"{name}, {WALL_MATERIALS[WallMaterial(param)][language]}"
+    return name
+
+
 def build_estimate(
     wiring: Wiring,
     elec: Electrical,
@@ -180,7 +195,7 @@ def build_estimate(
 
     def line(key: str, qty: float, name: str | None = None) -> Line:
         base, param = split_key(key)
-        section, unit, ru, uk = LINES[base]
+        section, unit, _, _ = LINES[base]
         listed = section in LISTED_SECTIONS
         quote = Quote(None, None, False) if listed else derived_quote(prices, key)
         p, exact = quote.price, quote.exact
@@ -188,13 +203,8 @@ def build_estimate(
             name = exact.name
         elif p and p.name and name is None:
             name = p.name
-        elif name is None and base in FIXTURES:
-            name = tr(FIXTURES[base], language)
         elif name is None:
-            mark = cable_title(param) if base == "cable" else BOX_TITLES.get(param, param)
-            name = (ru if language == "ru" else uk).format(mark=mark, n=param)
-            if base in CHASE_KEYS and param:
-                name = f"{name}, {WALL_MATERIALS[WallMaterial(param)][language]}"
+            name = default_name(key, language)
         hint = HINTS.get(base, {}).get(language)
         if base in CHASE_KEYS and not param:
             hint = NO_MATERIAL[language]

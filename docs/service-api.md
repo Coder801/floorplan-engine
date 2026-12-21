@@ -211,13 +211,14 @@ GET  /projects/{id}                  ждать, пока state не analyzing /
 | `electrical` | электрика, тёплый пол входит в неё |
 | `plumbing` | сантехника |
 | `demolition` | монтаж и демонтаж — пока не реализован: галочка есть, на сборку и просмотр не влияет |
+| `work` | функция, а не раздел чертежа (решение 2026-12-21, `docs/purchasing.md`): монтаж по задачам и закупка. Выключена — в проекте `"work": false` (нет вкладки «Задачи»), все `/api/projects/{key}/work…` — `404` «задачи выключены для проекта». Миграция 0032 дописала `work` в уже сохранённые списки |
 
 Поле `services` везде — список включённых ключей в порядке каталога, без повторов. В базе
 `null` — все сервисы (проекты, заведённые до колонки, ничего не теряют); пустой список — ни
 одного.
 
 **Просмотр.** Карточка проекта в `GET /api/projects` и проект `GET /api/projects/{key}` отдают
-`"services": ["electrical", "plumbing", "demolition"]`. В режиме базы — из `project.services`,
+`"services": ["electrical", "plumbing", "demolition", "work"]`. В режиме базы — из `project.services`,
 у просмотра папок (базы нет) — всегда весь каталог.
 
 **Админка.** Только действующий суперпользователь, как весь `/api/admin/*`.
@@ -229,7 +230,7 @@ GET  /projects/{id}                  ждать, пока state не analyzing /
 
 Ключи в теле можно слать в любом порядке и с повторами — сохраняются в порядке каталога.
 Пустой список допустим. Неизвестный ключ — `409` с причиной «services: неизвестный сервис
-roof; допустимы: electrical, plumbing, demolition», проект не меняется. Нет поля `services` —
+roof; допустимы: electrical, plumbing, demolition, work», проект не меняется. Нет поля `services` —
 `422`, неизвестный проект — `404`. В журнал — `admin_project_services` с
 `payload: {"services": [...]}` (уже нормализованный список).
 
@@ -577,7 +578,8 @@ CLI: `floorplan-engine project revision <slug> [--label "…"] [--owner <email>]
 Решение 2026-11-11, `docs/work-tasks.md`. Это API просмотра (`floorplan-engine view`/`dev` со входом
 и базой, `service/api/work.py`, правила — `service/db/work.py`, `work_records.py`), а не API
 сервиса выше. Только в режиме базы: у просмотра папок задач нет, `GET /api/projects/{key}` там
-отдаёт `"work": false`, в режиме базы — `"work": true`. `key` — id проекта (или имя, как у
+отдаёт `"work": false`, в режиме базы — `"work": true`, если функция `work` включена
+(«Сервисы проекта»; выключена — `false`, адреса ниже — `404`). `key` — id проекта (или имя, как у
 остальных адресов просмотра).
 
 Деньги (решение 2026-11-28): `price`, `sum`, `amount`, итоги задач и плана — JSON-числа,
@@ -705,6 +707,48 @@ work_manage; `in_progress → review`, `returned → review` — work_do, при
 - `on_behalf` у записи ленты и `approved_on_behalf` у плана — `{channel: phone|telegram|other,
   note}`, если это сделала студия за заказчика («принято студией за заказчика — по звонку»),
   иначе `null`.
+
+## Просмотр: закупка материалов (`/api/projects/{key}/purchase`)
+
+Решение 2026-12-21, `docs/purchasing.md`; `service/api/purchase.py`, правила —
+`service/db/purchase.py`. Только в режиме базы и при включённой функции `work` («Сервисы
+проекта»), иначе `404` «задачи выключены для проекта». Пока только электрика. Ошибки — как у
+задач: `403` с причиной, `404`, `422` с путём поля.
+
+| Метод | Путь | Кто | Тело | Что |
+| --- | --- | --- | --- | --- |
+| GET | `/purchase` | view | — | `{domain, plan_state, currency, side, rows, extra}`; `side` — что может править вызывающий: `studio` \| `client` \| `installer` \| `null` |
+| PATCH | `/purchase/items/{key}` | по стороне | `{product?, buyer?, reserve?, status?, bought_qty?, bought_price?, note?}` | строка материала; ответ — строка. `product: null` — товар из каталога |
+| POST | `/purchase/to-catalog` | studio | `{key}` | свой товар и запас проекта → строка каталога студии, у проекта — снова каталог; ответ — строка |
+| POST | `/purchase/extra` | studio, client | `{title, qty, unit?, product?, buyer?, status?, bought_qty?, note?}` | доп. материал; у заказчика `buyer` всегда `client` |
+| PATCH / DELETE | `/purchase/extra/{id}` | studio; client — свой | как у строки, плюс `title`, `unit`, `qty` | |
+| GET | `/purchase.xlsx`, `/purchase.csv` | view | `?buyer=studio\|client` | список для магазина: товар, бренд, артикул, ед., к покупке, упаковок, осталось купить, кто покупает, магазин, ссылка; CSV — UTF-8 с BOM |
+
+Строка: `{key, title, unit, need, reserve, with_reserve, pack_qty, packs, to_buy, left, status,
+buyer, mixed, price, by_task: [{task_id, title, qty}], product, product_source:
+project|studio|core|none, bought_qty, bought_price, note}`. `left` — сколько ещё купить;
+`mixed` — у задач материала разный `materials_included` (покупатель тогда `client`). Доп.
+материал: `{id, title, unit, qty, status, buyer, product, product_source, bought_qty,
+bought_price, note}` — без запаса и упаковок.
+
+Стороны (`access`): `purchase_manage` — владелец и дизайнер студии, всё; `purchase_mark` —
+заказчик и код заказчика, только строки `buyer: client` — товар, `status` из `needed`,
+`ordered`, `bought`, `bought_qty`, `bought_price`, `note`; `purchase_site` — монтажник,
+`status: on_site` и `note`. Поле не своей стороны — `403 <поле>: это поле правит студия`.
+Товар: `title`, `brand`, `article`, `url` (только `http://` или `https://`), `shop`,
+`pack_label` — строки; `pack_qty` — целое больше 0; другое поле — `422 product.<поле>: нет
+такого поля товара`.
+
+### Каталог студии (`/api/catalog`)
+
+Те же люди, что у прайса (`PRICE_ROLES`, проверка в `auth.Auth.check`): владелец и дизайнер
+студии читают и правят, гость — только `GET`, монтажник — `403`.
+`GET` — `{core, editable, rows: [{key, names: {ru, uk}, unit, own, base}]}` (`names` — название
+материала, как в смете без прайса; `""` — у позиции нет своего названия): `own` — товар студии, `base` — главной
+студии (`null`, если нет); у главной студии `base` всегда `null`. `POST` — `{items: {ключ: товар
+с reserve | null}}`, `null` снимает строку студии; ключ — материал сметы с параметром
+(`cable.3x2.5`), иначе `422 items.<ключ>: нет такого материала в смете`; `reserve` — от 0 до
+0,5. Ответ — та же страница. Всё или ничего.
 
 ## Просмотр: отчёт для PDF сметы (`/api/projects/{key}/result`)
 

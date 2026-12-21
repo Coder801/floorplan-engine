@@ -7,8 +7,8 @@ holds only the object_key.
 
 The tables are split by subject: `accounts` (studios, users, login), `projects` (projects, access
 to one project, audit log, sources), `versions` (model versions and revisions, questions, threads
-and notes, builds, price lists, LLM usage), `work` (installation by tasks), `feedback`; all on one
-`Base` (`base`).
+and notes, builds, price lists, LLM usage), `work` (installation by tasks), `purchase` (material
+purchase), `feedback`; all on one `Base` (`base`).
 Import them from here: this package registers every table on `Base.metadata` (Alembic env).
 """
 
@@ -37,6 +37,7 @@ from floorplan_engine.service.db.models.projects import (
     Source,
     SupportGrant,
 )
+from floorplan_engine.service.db.models.purchase import PurchaseItem, StudioProduct
 from floorplan_engine.service.db.models.versions import (
     AnswerRevision,
     Build,
@@ -79,12 +80,14 @@ __all__ = [
     "PriceList",
     "Project",
     "ProjectMember",
+    "PurchaseItem",
     "Question",
     "QuestionRevision",
     "QuestionThread",
     "Revision",
     "Source",
     "Studio",
+    "StudioProduct",
     "StudioProfile",
     "SupportGrant",
     "Symbol",

@@ -49,6 +49,7 @@ from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.api.feedback import install_feedback_routes
+from floorplan_engine.service.api.purchase import install_purchase_routes
 from floorplan_engine.service.api.report import result_page, result_pdf, result_xlsx
 from floorplan_engine.service.api.viewer_common import (
     Side,
@@ -74,7 +75,7 @@ from floorplan_engine.service.db import intake_queue as iq
 from floorplan_engine.service.db import notes, plans
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import Build, ModelVersion, PriceList, Project, Source
-from floorplan_engine.service.db.services import normalize
+from floorplan_engine.service.db.services import WORK, enabled, normalize
 from floorplan_engine.service.objects import ObjectStore
 from floorplan_engine.validation.answers_file import build_digest
 from floorplan_engine.validation.issues import WIRING_FILE, Issue
@@ -261,7 +262,9 @@ def _read_routes(
                 ],
                 "model": [f for f in repo.MODEL_COLUMNS if f in model]
                 + ([PRICES_FILE] if own_prices else []),
-                "work": True,  # installation by tasks (api/work.py): only with the database
+                # Installation by tasks (api/work.py): only with the database and when the
+                # admin has not switched the function off (db/services.py, WORK)
+                "work": enabled(p.services, WORK),
                 # Notes on sheets whose edit waits for the redraw (docs/notes-mode.md), of the
                 # caller's side
                 "notes_applied": sum(
@@ -576,5 +579,6 @@ def install_db_routes(app: FastAPI, auth: Auth, store: ObjectStore, market_root:
     _read_routes(app, auth, store, project_of, allowed)
     _edit_routes(app, auth, store, project_of, allowed)
     install_work_routes(app, auth, store, project_of)
+    install_purchase_routes(app, auth, project_of)
     install_feedback_routes(app, auth, store)
     _price_routes(app, auth, market_root)

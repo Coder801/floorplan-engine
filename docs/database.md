@@ -33,6 +33,7 @@ uv run alembic revision --autogenerate -m "что изменилось"
 | `service/db/threads.py` | Треды вопросов (раздел «Вопросы и ответы», «Треды»): тред нового вопроса и ответы в него (`follow`), сообщения, принятие, закрытие, итог проверки, новый вопрос вместо нерешённого (`follow_up`), заполнение тредов вопросов без треда (`backfill`; миграция `0022` держит свою замороженную копию) |
 | `service/db/revisions.py` | Редакции проекта («Редакции» ниже): v1 первой версии модели сама (`fix_first` из `add_model_version`), фиксация (`fix`, `project_store.fix_revision` — со сборкой, если её нет), подпись (`relabel`), сборка, по которой открывается редакция (`build_of`), сборки, которые не удаляются (`kept_builds`) |
 | `service/db/notes.py` | Заметки на листах («Заметки на листах» ниже, `docs/notes-mode.md`): якорь и его проверка по `.epd` сборки (`parse_anchor`, `epd_anchors`, `check_anchor`), заведение с номером (`create`), правка ИИ (`apply` → `applied`, `ask` → вопрос автору), перерисовка (`resolve_applied` из `project_store.build`, `redraw_failed`) |
+| `service/db/purchase.py` | Закупка материалов (`docs/purchasing.md`): потребность из строк материалов электрических задач плана, товар слоями (`purchase_item.product` → `studio_product` студии → главной), запас и упаковки — ядро `electrical/purchase.py`, правки по стороне (`side_of`: студия, заказчик — свои строки, монтажник — «на объекте»), доп. материалы, каталог студии. Без commit |
 | `service/db/work.py`, `service/db/work_tasks.py`, `service/db/work_records.py` | Монтаж по задачам (`docs/work-tasks.md`): план из черновика `.epd`, его жизнь, статусы и права на них, действия студии за заказчика (`on_behalf`), галочки приёмки, строки, суммы (`totals`) — `work.py`; задачи: добавить, править, порядок, `after` без круга, объединить, перенести строки, удалить — `work_tasks.py`; фото в хранилище, комментарии, оплаты — `work_records.py`. Без commit, как `repositories.py` |
 | `migrations/` | Alembic: `env.py`, `versions/0001_initial.py` |
 
@@ -657,6 +658,57 @@ erDiagram
 `work_comment.on_behalf`/`on_behalf_note`. Удаление проекта (`project_store.delete_project`)
 снимает его строки каскадом и все файлы под `projects/<id>/`, фото задач тоже.
 
+### Закупка материалов (решение 2026-12-21, миграция `0033`)
+
+План и правила — `docs/purchasing.md`. Потребность не хранится: это строки `kind: material`
+электрических задач текущего плана (`fact_qty ?? plan_qty`), сведённые по ключу строки (без
+ключа — по `~название|ед.`). Хранится только то, что меняли люди.
+
+```mermaid
+erDiagram
+  STUDIO ||--o{ STUDIO_PRODUCT : catalog
+  PROJECT ||--o{ PURCHASE_ITEM : purchase
+  STUDIO_PRODUCT {
+    uuid id PK
+    uuid studio_id FK
+    string key "ключ материала с параметром: cable.3x2.5; уникален в студии"
+    text title
+    string brand
+    string article
+    text url "http(s)"
+    string shop
+    int pack_qty "в упаковке; null — поштучно"
+    string pack_label
+    float reserve "доля; null — группа ядра"
+  }
+  PURCHASE_ITEM {
+    uuid id PK
+    uuid project_id FK
+    string key "ключ строки задач; у доп. материала null; уникален в проекте"
+    bool extra
+    int position "порядок доп. материалов"
+    text title
+    string unit
+    float extra_qty "количество доп. материала"
+    jsonb product "свои поля товара проекта; {} — из каталога"
+    float reserve "null — из каталога"
+    string buyer "studio | client; null — по materials_included задач"
+    string status "needed | ordered | bought | on_site"
+    float bought_qty
+    numeric bought_price "numeric(12, 2)"
+    text note
+    uuid updated_by FK
+  }
+```
+
+Товар собирается поле за полем: каталог главной студии → каталог студии проекта → `product`
+проекта; запас — проект → студия → главная → группа `electrical/purchase.yaml`. Статус
+`needed`/`ordered` при `bought_qty ≥ к покупке` показывается как `bought`. Материал, который
+ушёл из потребности после правки плана, остаётся в списке с `need: 0`, если по нему что-то
+куплено или отмечено. Правки — в журнал: `purchase_edit`, `purchase_extra`,
+`purchase_extra_delete`, `purchase_to_catalog`. Удаление студии или проекта снимает их строки
+каскадом.
+
 ### Отзывы о сервисе (решение 2026-11-12, миграция `0015`)
 
 «Оставить отзыв» в просмотре: человек пишет о самом сервисе — ошибка, идея, другое; читает
@@ -928,7 +980,7 @@ POST /api/projects ──► queued ──project pull──► in_progress ─�
 | `service/db/admin/`, `service/api/admin.py` | Админка платформы: виды (`views.py`: студии с прайсом и профилем, пользователи, клиенты, проекты, журнал) и изменения (`changes.py`: участники, роли, приглашения, коды, поддержка, блокировка, сервисы проекта) по правилам `access`, выключатель и лимиты ассистента; API `/api/admin/*` — только действующий суперпользователь (иначе 403), нарушение правила — 409 с причиной |
 | `service/db/studio_access.py`, `service/api/studio_access.py` | «Команда и доступ» студии (решение 2026-11-28): кто управляет (`manager`: владелец или дизайнер фирмы), сотрудники и их роли, приглашения в студию и в проект со сроком, сроки участников (`set_term`), коды, отзыв; вид экрана (`view`); API `/api/studio/*` — только свои студия и проекты (чужой id — 404), нарушение правила — 409, срок не из 7/30/90 — 422 |
 | `service/api/mail.py` | Письмо с кодом на языке страницы: SMTP или лог (локально) |
-| `service/db/services.py` | Сервисы проекта (решение 2026-11-23): каталог `SERVICES` (`electrical`, `plumbing`, `demolition`), `normalize` — включённые в порядке каталога (`None` — все), `unknown` — ключи не из каталога; задачи плана работ по ним отбирает `work.service_tasks` |
+| `service/db/services.py` | Сервисы проекта (решение 2026-11-23): каталог `SERVICES` (`electrical`, `plumbing`, `demolition`, функция `work` — задачи и закупка, 2026-12-21), `normalize`, `enabled` — включённые в порядке каталога (`None` — все), `unknown` — ключи не из каталога; задачи плана работ по ним отбирает `work.service_tasks` |
 | `service/db/feedback.py`, `service/api/feedback.py` | Отзывы о сервисе: создание (`create`: вид, текст, контекст `clean_context`, фото, частота `check_rate`), список для админки с фильтрами и счётчиками (`listing`), отметка и заметка (`update`, в журнал); маршруты `POST /api/feedback` и `/api/admin/feedback…`, только в режиме базы; письмо о новом отзыве на `FEEDBACK_NOTIFY_EMAIL` |
 | `service/db/plans.py` | Тариф пространства (решение 2026-12-05): `PLANS`, `plan_of`, `is_free`, `can_export` (не `free` или суперпользователь), `can_invite` и `check_invite` (на `free` приглашений нет — `PlanRequired` → `403 plan_required`), `set_plan` — админка, в журнал `admin_studio_plan` |
 | `service/erasure.py` | Удаление личных данных: исходники проекта (`delete_sources`, админка) и своя учётка (`delete_account`, `confirmed`) — с файлами в хранилище, журнал `admin_sources_delete`, `account_delete` |
@@ -980,8 +1032,10 @@ POST /api/projects ──► queued ──project pull──► in_progress ─�
 **Сервисы проекта** (решение 2026-11-23, миграция `0018`): у проекта — список включённых
 сервисов `project.services` (jsonb): `electrical` (электрика, тёплый пол входит в неё),
 `plumbing` (сантехника), `demolition` (монтаж и демонтаж — пока не реализован: галочка есть,
-на сборку и просмотр не влияет). Каталог и порядок — `service/db/services.py` (`SERVICES`,
-`normalize`). `NULL` — все сервисы: проекты, заведённые до колонки, ничего не теряют; пустой
+на сборку и просмотр не влияет) и `work` — функция, а не раздел чертежа: монтаж по задачам и
+закупка (решение 2026-12-21, `docs/purchasing.md`; выключена — API задач `404`, в проекте
+`work: false`; миграция `0032` дописала `work` в уже сохранённые списки, чтобы задачи у них
+остались). Каталог и порядок — `service/db/services.py` (`SERVICES`, `normalize`, `enabled`). `NULL` — все сервисы: проекты, заведённые до колонки, ничего не теряют; пустой
 список — ни одного. Галочки ставит админ (`PUT /api/admin/projects/{id}/services`, в журнал —
 `admin_project_services`), просмотр получает `services` в карточке проекта и скрывает разделы
 выключенных; план работ берёт из черновика только задачи включённых сервисов (решение

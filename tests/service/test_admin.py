@@ -161,9 +161,9 @@ def test_project_services_from_admin(auth: Auth, tmp_path: Path) -> None:
     boss = _client(auth, tmp_path, _login(auth, "boss"))
     base = f"/api/admin/projects/{pid}"
 
-    assert boss.get(base).json()["services"] == ["electrical", "plumbing", "demolition"]
+    assert boss.get(base).json()["services"] == ["electrical", "plumbing", "demolition", "work"]
     assert boss.get("/api/admin/projects").json()[0]["services"] == [
-        "electrical", "plumbing", "demolition"
+        "electrical", "plumbing", "demolition", "work"
     ]  # fmt: skip
     r = boss.put(f"{base}/services", json={"services": ["plumbing", "electrical", "plumbing"]})
     assert r.status_code == 200 and r.json()["services"] == ["electrical", "plumbing"]

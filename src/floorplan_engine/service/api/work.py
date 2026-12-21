@@ -30,7 +30,7 @@ from floorplan_engine.pipeline import ARTIFACT_FILE
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.db import repositories as repo
-from floorplan_engine.service.db import work
+from floorplan_engine.service.db import services, work
 from floorplan_engine.service.db import work_records as records
 from floorplan_engine.service.db import work_tasks as tasks_
 from floorplan_engine.service.db.models import (
@@ -251,6 +251,9 @@ def install_work_routes(
         """The project, its current plan and the caller; a broken rule — its HTTP status."""
         with auth.db() as db:
             project = project_of(db, request, key)
+            # Tasks are a function of the project (decision 2026-12-21, db/services.py, WORK)
+            if not services.enabled(project.services, services.WORK):
+                raise HTTPException(404, "задачи выключены для проекта")
             role = getattr(request.state, "role", None)
             actor = work.actor_of(auth.principal(db, request), role)
             try:

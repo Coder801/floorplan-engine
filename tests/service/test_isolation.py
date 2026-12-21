@@ -37,7 +37,8 @@ PROJECT_PREFIX = re.compile(r"^/api/projects/\{(key|name)\}(/|$)")
 # login and invites are open, admin — superuser, studio — its owner and designer, prices — the
 # caller's studio, the list — visible_projects, an upload (POST /api/projects) — into the
 # caller's own «Мой ремонт» only, feedback — the project by its key in the form, the upload without
-# an account (POST /api/intake) — open, makes a new project and reads none)
+# an account (POST /api/intake) — open, makes a new project and reads none; the product catalog —
+# the caller's studio, like prices)
 OUTSIDE_A_PROJECT = {
     "/api/admin/",
     "/api/auth/",
@@ -45,6 +46,7 @@ OUTSIDE_A_PROJECT = {
     "/api/studio",
     "/api/studio/",
     "/api/prices",
+    "/api/catalog",
     "/api/projects",
     "/api/feedback",
     "/api/intake",
@@ -121,6 +123,10 @@ class Firm:
             "line_id": task["lines"][0]["id"],
             "photo_id": done["photos"][0]["id"],
             "payment_id": done["payments"][0]["id"],
+            # Purchase (api/purchase.py): a material key, an extra material, the export format
+            "item_key": "socket_box",
+            "item_id": "00000000-0000-0000-0000-000000000000",
+            "fmt": "xlsx",
             "number": "1",
             "index": "0",
             "rel": "project.epd",
@@ -232,7 +238,8 @@ def _foreign_ids_are_refused(firms: Firms) -> None:
     the project of the path."""
     before = firms.b.snapshot()
     ids = {**firms.b.ids, "key": firms.a.pid, "name": firms.a.pid}
-    own = {"key", "name", "number", "index", "rel", "filename", "action"}
+    # Not object ids: a material key and the export format name no row of another project
+    own = {"key", "name", "number", "index", "rel", "filename", "action", "item_key", "fmt"}
     owner = firms.a.act("owner")
     checked = 0
     for method, path in firms.routes:

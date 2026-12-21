@@ -89,7 +89,7 @@ def test_project_sheets_and_files_from_storage(
     client.cookies.set(COOKIE, tokens["a"])
     [card] = client.get("/api/projects").json()
     assert (card["id"], card["name"], card["stale"], card["preview"]) == (pid, "kv", False, True)
-    assert card["services"] == ["electrical", "plumbing", "demolition"]  # None in the row — all
+    assert card["services"] == ["electrical", "plumbing", "demolition", "work"]  # None — all
     p = client.get(f"/api/projects/{pid}").json()
     assert p["artifact"] and p["dxf"] == "project.dxf" and p["sources"] == ["plan.pdf"]
     assert p["model"] == ["room.yaml", "electrical.yaml"]
@@ -429,4 +429,6 @@ def test_services_of_the_project_in_the_card(
     client.cookies.set(COOKIE, tokens["a"])
     [card] = client.get("/api/projects").json()
     assert card["services"] == ["electrical", "plumbing"]
-    assert client.get(f"/api/projects/{pid}").json()["services"] == ["electrical", "plumbing"]
+    p = client.get(f"/api/projects/{pid}").json()
+    assert p["services"] == ["electrical", "plumbing"]
+    assert p["work"] is False  # tasks are a function: not ticked — no "Tasks" tab

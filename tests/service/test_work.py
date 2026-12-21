@@ -647,6 +647,25 @@ def test_api_without_a_draft(
     assert refused.status_code == 409 and "пересоберите" in refused.json()["detail"]
 
 
+def test_api_off_when_the_function_is_off(
+    api: tuple[Auth, LocalObjectStore, dict[str, Any]], tmp_path: Path
+) -> None:
+    """Tasks are a function of the project (db/services.py, WORK): not ticked — 404 everywhere,
+    and the card says work: false."""
+    auth, _, tokens = api
+    pid = tokens["id"]
+    owner = _client(api, tmp_path, "a")
+    assert owner.get(f"/api/projects/{pid}/work").status_code == 200
+    with auth.db() as db:
+        project = db.get(Project, uuid.UUID(pid))
+        assert project is not None
+        project.services = ["electrical", "plumbing"]
+    off = owner.get(f"/api/projects/{pid}/work")
+    assert off.status_code == 404 and "выключены" in off.json()["detail"]
+    assert owner.post(f"/api/projects/{pid}/work/plan").status_code == 404
+    assert owner.get(f"/api/projects/{pid}").json()["work"] is False
+
+
 def test_api_ticks_merge_and_acting_for_the_client(
     api: tuple[Auth, LocalObjectStore, dict[str, Any]], tmp_path: Path
 ) -> None:

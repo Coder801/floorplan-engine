@@ -53,6 +53,9 @@ Action = Literal[
     "work_do",
     "work_accept",
     "work_manage",
+    "purchase_manage",
+    "purchase_mark",
+    "purchase_site",
 ]
 
 CAN: dict[Action, frozenset[str]] = {
@@ -97,6 +100,12 @@ CAN: dict[Action, frozenset[str]] = {
     "work_do": frozenset({"owner", "designer", "installer", "superuser"}),
     "work_accept": frozenset({"owner", "designer", "client", "client_code", "superuser"}),
     "work_manage": frozenset({"owner", "designer", "superuser"}),
+    # Material purchase (docs/purchasing.md, decision 2026-12-21): the studio keeps the whole
+    # list; the client marks what they buy (rows with buyer client) and adds their own extras;
+    # the installer confirms what is on site. A view code only views
+    "purchase_manage": frozenset({"owner", "designer", "superuser"}),
+    "purchase_mark": frozenset({"client", "client_code"}),
+    "purchase_site": frozenset({"installer"}),
 }
 STUDIO_ROLES = frozenset({"owner", "designer", "installer"})
 # The client side (decision 2026-11-11): sees and answers only the questions asked of the client

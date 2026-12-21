@@ -35,7 +35,7 @@ def test_schema_has_all_tables() -> None:
         "build", "build_file", "price_list", "usage", "oauth_account", "user_session",
         "project_member", "invite", "support_grant", "audit_event", "email_code", "login_ticket",
         "access_code", "work_plan", "work_task", "work_line", "work_photo", "work_comment",
-        "work_payment", "feedback",
+        "work_payment", "feedback", "studio_product", "purchase_item",
     }  # fmt: skip
     assert set(Base.metadata.tables) == expected
 
@@ -182,3 +182,24 @@ def test_money_is_rounded_on_write(db: Session, tmp_path: Path) -> None:
     sync.put_price_list(db, {"studio_id": world.project.studio_id}, "items:\n  a: 76.505\n")
     db.commit()
     assert db.scalar(select(PriceList.items)) == {"a": 76.51}
+
+
+def test_migration_0032_keeps_tasks_of_saved_services(pg: Engine, tmp_path: Path) -> None:
+    """Tasks became a function of the project (decision 2026-12-21): 0032 appends `work` to the
+    services the admin had saved, so their tasks stay on; NULL (all) is left as it is;
+    downgrade takes the key out."""
+    with Session(pg) as db:
+        world = World(db, tmp_path)
+        world.project.services = ["electrical"]
+        db.commit()
+        pid = world.project.id
+    conftest.migrate(pg, "0031", down=True)
+    try:
+        with pg.connect() as conn:
+            got = conn.scalar(text("SELECT services FROM project WHERE id = :i"), {"i": pid})
+        assert got == ["electrical"]
+    finally:
+        conftest.migrate(pg, "head")
+    with pg.connect() as conn:
+        got = conn.scalar(text("SELECT services FROM project WHERE id = :i"), {"i": pid})
+    assert got == ["electrical", "work"]
