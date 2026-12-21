@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buyParts, byShop, byTask, catalogItems, clientFirst, downloadBuyer, parseQty, parseReserve, partial, productBody, productDraft,
+  buyParts, byShop, byTask, catalogItems, downloadBuyer, parseQty, parseReserve, partial, productBody, productDraft,
   reservePercent, rightsOf,
 } from "./purchase";
 import type { PurchaseRow } from "./types";
@@ -64,11 +64,6 @@ describe("закупка: числа и списки", () => {
   it("по магазинам — без магазина в конце", () => {
     const groups = byShop([row({ key: "a" }), row({ key: "b", product: { shop: "Епіцентр" } }), row({ key: "c", product: { shop: "Епіцентр" } })]);
     expect(groups.map((g) => [g.title, g.rows.length])).toEqual([["Епіцентр", 2], [null, 1]]);
-  });
-
-  it("в простом режиме — сначала строки заказчика, порядок внутри сохраняется", () => {
-    const list = [row({ key: "a" }), row({ key: "b", buyer: "client" }), row({ key: "c" }), row({ key: "d", buyer: "client" })];
-    expect(clientFirst(list).map((r) => r.key)).toEqual(["b", "d", "a", "c"]);
   });
 
   it("выгрузка: заказчику — свои строки, остальным — по фильтру", () => {

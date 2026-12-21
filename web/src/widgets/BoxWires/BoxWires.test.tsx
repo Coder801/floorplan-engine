@@ -85,12 +85,12 @@ describe("BoxWires", () => {
     expect(screen.getByRole("dialog", { name: "Маршрут: ЩР → К2" })).toBeInTheDocument();
   });
 
-  it("opens on a route; the simple mode drops cables and lengths", () => {
-    render(<BoxWires start={{ kind: "route", key: "point:p10" }} cards={routeCards()} brief onClose={() => {}} />);
+  it("opens on a route: the cables with their lengths and the total", () => {
+    render(<BoxWires start={{ kind: "route", key: "point:p10" }} cards={routeCards()} onClose={() => {}} />);
     const route = screen.getByRole("list", { name: "Маршрут кабеля от ЩР до Розетка, Балкон" });
     expect(within(route).getByText("№10 Розетка, Балкон")).toBeInTheDocument();
-    expect(within(route).queryByText(/3×1,5/)).toBeNull();
-    expect(screen.queryByText(/Кабеля по маршруту/)).toBeNull();
+    expect(within(route).getAllByText(/3×1,5/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Кабеля по маршруту/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
   });
 });

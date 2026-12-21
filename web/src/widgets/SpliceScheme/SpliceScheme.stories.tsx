@@ -1,6 +1,6 @@
 // Flush box scheme as in the pinned hint (320 px card): a switch with the switched wire off its
 // terminals (only switches of lights in a chain have joints, decision 2026-11-25), a pass switch with only neutral and earth joined, crimp
-// sleeves, no feed, the simple interface mode, dark and English. Rows are buttons: a click logs
+// sleeves, no feed, dark and English. Rows are buttons: a click logs
 // the line in Actions
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SpliceScheme } from ".";
@@ -23,8 +23,6 @@ export const PassSwitch: Story = { args: { splice: passSwitch() } };
 export const Crimp: Story = { args: { splice: crimped() } };
 
 export const NoFeed: Story = { args: { splice: hallSwitch({ in: null }) } };
-
-export const Simple: Story = { args: { splice: hallSwitch(), brief: true } };
 
 export const Dark: Story = { globals: { theme: "dark" } };
 

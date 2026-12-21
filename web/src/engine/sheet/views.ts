@@ -38,29 +38,23 @@ export function systemOf(l: string): System | null {
 const SCOPED = new Set(["electrical", "lighting", "wiring"]);
 export const scoped = (page: Page) => SCOPED.has(page.stage || "");
 
-// Wiring layers: cables, boxes, their labels (W-…). The simple interface mode (shared/mode.ts)
-// shows the points without them: where things are, not how they are wired. The wiring sheet
-// itself keeps the lines and boxes there, without labels (cable marks, box numbers)
+// Wiring layers: cables, boxes, their labels (W-…); the sketch shows the points without them
 const WIRING = /^W-/;
-const WIRING_LABELS = "W-TEXT";
 
 // Layers of the sheet in this view: without the other systems, with the lines of its own
-// (without any lines when cables is false)
-export function viewLayers(own: Set<string>, all: Iterable<string>, view: ElectricalView, cables = true): Set<string> {
-  const out = new Set([...own].filter((l) => !HIDES[view].includes(l) && (cables || !WIRING.test(l))));
-  if (cables) for (const l of all) if (CABLES[view].test(l)) out.add(l);
+export function viewLayers(own: Set<string>, all: Iterable<string>, view: ElectricalView): Set<string> {
+  const out = new Set([...own].filter((l) => !HIDES[view].includes(l)));
+  for (const l of all) if (CABLES[view].test(l)) out.add(l);
   return out;
 }
 
 // Layers of a sheet of the drawing: the electrical sheet by its view, the wiring sheet with every
 // system (its lines are switched off one layer at a time in "Layers"), the rest as they are
-export function ownLayers(d: Drawing, page: Page, view: ElectricalView, cables = true): Set<string> | null {
+export function ownLayers(d: Drawing, page: Page, view: ElectricalView): Set<string> | null {
   const own = d.own.get(page);
   if (!own) return null;
-  if (page.stage === "electrical") return viewLayers(own, new Set(d.items.map((i) => i.l)), view, cables);
-  if (cables || page.stage === "fixings") return own;  // the rough-in sheet has boxes, no cables
-  const hides = (l: string) => (page.stage === "wiring" ? l === WIRING_LABELS : WIRING.test(l));
-  return new Set([...own].filter((l) => !hides(l)));
+  if (page.stage === "electrical") return viewLayers(own, new Set(d.items.map((i) => i.l)), view);
+  return own;
 }
 
 // The preliminary sketch of the first visit (pages/Sketch): every point and the panel on the flat,

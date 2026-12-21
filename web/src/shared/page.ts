@@ -117,13 +117,6 @@ export class PageIndex {
   }
 }
 
-// The card of the simple interface mode: a wiring line or box gets its short card (where it runs,
-// without group, cable and lengths); a build made before it, only the title
-export function briefCard(key: string, card: ObjectCard): ObjectCard {
-  if (card.brief) return card.brief;
-  return /^(wire|box|vbox):/.test(key) ? { title: card.title, rows: [] } : card;
-}
-
 // Group colours from the "Groups" tables of the sheets (rows with group and colour), the same
 // colours as the wiring lines: for schemes outside the canvas (BoxScheme)
 export function groupColors(pages: Page[]): Record<string, string> {

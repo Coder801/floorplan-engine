@@ -6,8 +6,8 @@
 .revisions { position: relative; min-width: 0; }
 .button { white-space: nowrap; }
 
-// A row: the name in the icon column, the label (and in the engineering mode who and the model
-// version) in the middle, the date on the right
+// A row: the name in the icon column, the label and who fixed it with the model version in the
+// middle, the date on the right
 .name { @include type(small); font-family: $mono; font-weight: 600; min-width: 24px; }
 .entry { display: grid; gap: 0; padding: var(--space-1) 0; }
 .label { overflow: hidden; text-overflow: ellipsis; }

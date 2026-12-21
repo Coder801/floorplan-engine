@@ -81,14 +81,11 @@ describe("Threads", () => {
     expect(screen.queryByText(/Ассистент/)).toBeNull();
   });
 
-  it("question ids only in the engineering interface", async () => {
+  it("the studio sees question ids", async () => {
     stubApi({ [`GET ${T}`]: listOf(THREADS) });
-    const { unmount } = setup(STUDIO);
+    setup(STUDIO);
     const first = await screen.findByRole("button", { name: /Где будет телевизор в гостиной/ });
     expect(first.textContent).toMatch(/ · q\d+/);
-    unmount();
-    setup(STUDIO, { ids: false });
-    expect((await screen.findByRole("button", { name: /Где будет телевизор в гостиной/ })).textContent).not.toMatch(/ · q\d+/);
   });
 
   it("the question panel adds its form above the feed of an opened thread", async () => {

@@ -1,5 +1,5 @@
 // The revisions next to the project name: the current state not fixed yet (the studio can fix it —
-// the modal stays 2 s), a fixed one, an older revision open, the engineering details; dark and Ukrainian
+// the modal stays 2 s), a fixed one, an older revision open; dark and Ukrainian
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { revision, revisionList } from "@/shared/testData";
@@ -32,7 +32,6 @@ export const Fixed: Story = {
   args: { list: { ...list, fixed: true, revisions: list.revisions.map((r) => ({ ...r, current: r.number === 3 })) } },
 };
 export const OlderOpen: Story = { args: { shown: 1 } };
-export const Engineering: Story = { args: { details: true } };
 export const Refused: Story = { args: { onFix: async () => { throw new Error("409: версия модели 14 уже зафиксирована как v3"); } } };
 export const Client: Story = { args: { list: { ...list, can_fix: false }, onFix: undefined } };
 export const Dark: Story = { globals: { theme: "dark" } };

@@ -9,7 +9,7 @@ import { SidePanel, hasLayers } from "./index";
 
 beforeEach(() => {
   resetSelection();
-  view.set({ hidden: new Set(), extra: new Set(), cables: true, filter3d: { groups: null, room: null } });
+  view.set({ hidden: new Set(), extra: new Set(), filter3d: { groups: null, room: null } });
 });
 
 const groups: SideTable = {
@@ -73,16 +73,12 @@ describe("SidePanel", () => {
     return vi.waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent("Розетки кухни"));
   });
 
-  it("says when there is no sheet or no tables; the simple mode has a short note for wiring", () => {
+  it("says when there is no sheet or no tables", () => {
     const { unmount } = panel({ page: null, drawing: null });
     expect(screen.getByText("Лист не открыт")).toBeInTheDocument();
     unmount();
-    const second = panel({ page: page() });
+    panel({ page: page() });
     expect(screen.getByText("У этого листа таблиц нет")).toBeInTheDocument();
-    second.unmount();
-    view.set({ cables: false });
-    panel({ page: page({ stage: "wiring", tables: [groups] }) });
-    expect(screen.getByText(/Линии показывают, где пойдёт кабель/)).toBeInTheDocument();
   });
 
   it("the layers tab switches the sheet's own layers off and adds others", async () => {

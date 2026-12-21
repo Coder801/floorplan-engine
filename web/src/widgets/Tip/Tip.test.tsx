@@ -24,7 +24,7 @@ const index = new PageIndex(page({
   },
 }));
 
-beforeEach(() => { resetSelection(); view.set({ cables: true }); });
+beforeEach(() => { resetSelection(); });
 
 describe("Tip", () => {
   it("follows the cursor with the card of the object under it", () => {
@@ -34,13 +34,6 @@ describe("Tip", () => {
     expect(screen.getByText("Линия QF4")).toBeInTheDocument();
     expect(screen.getByText("3×2,5")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("the simple mode shows the short card of a line", () => {
-    view.set({ cables: false, tip: { key: "wire:w1", x: 0, y: 0 } });
-    render(<Tip index={index} />);
-    expect(screen.getByText("щит")).toBeInTheDocument();
-    expect(screen.queryByText("3×2,5")).toBeNull();
   });
 
   it("pinned: the socket frame and a way to its wall; × and Esc unpin", async () => {
@@ -85,13 +78,6 @@ describe("Tip", () => {
     await userEvent.click(screen.getByRole("button", { name: /Вимикач, Коридор/ }));
     expect(view.get().pinned).toBe("point:p3");
     expect(view.get().selected).toEqual(new Set(["point:p3"]));
-  });
-
-  it("the simple mode: the box scheme without cables and lengths", () => {
-    view.set({ cables: false, pinned: "box:b1" });
-    render(<Tip index={index} />);
-    expect(screen.getByText("Вимикач, Коридор")).toBeInTheDocument();
-    expect(screen.queryByText(/3×1,5/)).toBeNull();
   });
 
   it("a point with joints: the flush box scheme pinned, at the cursor only where asked", async () => {

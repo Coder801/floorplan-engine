@@ -2,13 +2,12 @@
 // from the source on the left and the cables out of it fanning to the right, one row each — point
 // number (or a box mark), where it goes, cable and length; a cable of another group shows its
 // group. Lines take the group colours of the sheet. A row under the cursor lights its cable and
-// target on the sheet (store.lit), a click opens the target (the next box, the point). The simple
-// interface mode shows only where the cables go: no group, cable or length. Not to scale: the
-// route is on the sheet. Under the fan — the core joints (key wires, wires.ts): a row per sleeve
+// target on the sheet (store.lit), a click opens the target (the next box, the point). Not to scale:
+// the route is on the sheet. Under the fan — the core joints (key wires, wires.ts): a row per sleeve
 // with its role and the ends by core colour and point number (a row under the cursor lights its
 // cables), the spare cores to insulate and the warnings of the build; "Details" opens the
 // illustration (BoxWires; with the cards of the page a cable there shows its route from the
-// panel). The simple mode keeps only the count, the warnings and "Details"
+// panel)
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,7 +20,7 @@ import { BoxWires } from "@/widgets/BoxWires";
 import { CableBadge } from "@/widgets/CableBadge";
 import { CableLine } from "@/widgets/CableLine";
 import { useCableLight } from "@/widgets/CableLine/light";
-import { BOX, BOX_L, FAN_MID, fanLayout, IN_X, ROW, ROW_BRIEF, W } from "./fan";
+import { BOX, BOX_L, FAN_MID, fanLayout, IN_X, ROW, W } from "./fan";
 import { readWires, spareCables, type WireEnd, type WireList } from "./wires";
 import { endText, markText, nodeText, warningText } from "./words";
 import css from "./BoxScheme.module.scss";
@@ -29,18 +28,16 @@ import css from "./BoxScheme.module.scss";
 interface Props {
   box: BoxData;
   colors?: Record<string, string>;   // group → colour (shared/page.ts, groupColors)
-  brief?: boolean;                   // the simple interface mode
   onOpen?: (key: string) => void;    // open the target object (pin its hint)
   canOpen?: (key: string) => boolean;
   cards?: Record<string, ObjectCard>;  // the cards of the page: the routes in "Details"
 }
 
-export function BoxScheme({ box, colors = {}, brief = false, onOpen, canOpen, cards }: Props) {
+export function BoxScheme({ box, colors = {}, onOpen, canOpen, cards }: Props) {
   const { t, i18n } = useTranslation();
   const { light, on } = useCableLight();
 
-  const row = brief ? ROW_BRIEF : ROW;
-  const { h, cy, ys } = fanLayout(box.out.length, row);
+  const { h, cy, ys } = fanLayout(box.out.length, ROW);
   const base = box.in?.group ?? box.out[0]?.group ?? null;
   const metres = (v: number) => t("tip.box.m", { v: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(v) });
   const meta = (c: BoxCable) => [c.group !== base ? c.group : null, cableMark(c.mark), metres(c.length_m)].filter(Boolean).join(" · ");
@@ -56,13 +53,13 @@ export function BoxScheme({ box, colors = {}, brief = false, onOpen, canOpen, ca
   const wires = readWires(box);
   const feed = box.in;
   const source = feed && (
-    <CableLine source brief={brief} name={feed.from} lit={on(feed.key, feed.from_key)} onLight={lighter(feed, feed.from_key)}
-               meta={brief ? null : [feed.group, cableMark(feed.mark), metres(feed.length_m)].join(" · ")}
+    <CableLine source name={feed.from} lit={on(feed.key, feed.from_key)} onLight={lighter(feed, feed.from_key)}
+               meta={[feed.group, cableMark(feed.mark), metres(feed.length_m)].join(" · ")}
                open={open(feed.from_key)} label={t("tip.box.open", { name: feed.from })} />
   );
 
   return (
-    <div className={cx(css.scheme, brief && css.brief)} role="group"
+    <div className={css.scheme} role="group"
          aria-label={t("tip.box.aria", { label: box.label, n: box.out.length })}>
       {source || <span className={css.none}>{t("tip.box.noFeed")}</span>}
       <div className={css.fan} style={{ height: h }}>
@@ -81,14 +78,14 @@ export function BoxScheme({ box, colors = {}, brief = false, onOpen, canOpen, ca
         <ul className={css.outs}>
           {box.out.map((c) => (
             <li key={c.key}>
-              <CableLine brief={brief} name={c.to} meta={brief ? null : meta(c)} badge={<CableBadge branch={c} color={color(c.group)} />}
+              <CableLine name={c.to} meta={meta(c)} badge={<CableBadge branch={c} color={color(c.group)} />}
                          lit={on(c.key, c.to_key)} onLight={lighter(c, c.to_key)}
                          open={open(c.to_key)} label={t("tip.box.open", { name: c.to })} />
             </li>
           ))}
         </ul>
       </div>
-      {wires && <Joints box={box} list={wires} colors={colors} brief={brief} light={light} cards={cards} />}
+      {wires && <Joints box={box} list={wires} colors={colors} light={light} cards={cards} />}
     </div>
   );
 }
@@ -102,13 +99,12 @@ interface JointsProps {
   box: BoxData;
   list: WireList;
   colors: Record<string, string>;
-  brief: boolean;
   light: (keys: string[] | null) => void;
   cards?: Record<string, ObjectCard>;
 }
 
 // The core joints of the box: a row per sleeve, the spare cores, the warnings and "Details"
-function Joints({ box, list, colors, brief, light, cards }: JointsProps) {
+function Joints({ box, list, colors, light, cards }: JointsProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const color = (g: string) => colors[g] ?? null;
@@ -128,41 +124,39 @@ function Joints({ box, list, colors, brief, light, cards }: JointsProps) {
   return (
     <div className={css.joints}>
       <Text size="caps" tone="muted">{t("tip.wires.title")}</Text>
-      {brief ? <Text size="small" tone="muted">{t("tip.wires.count", { n: list.nodes.length })}</Text> : (
-        <ul className={css.nodes}>
-          {list.nodes.map((n) => (
-            <li key={n.id} className={css.node} onPointerEnter={() => light(n.cables)} onPointerLeave={() => light(null)}>
-              <abbr className={cx(css.role, ROLE_CLASS[n.role])} title={t(`tip.wires.role.${n.role}`)}>{n.role}</abbr>
-              <span className={css.parts}>
-                {n.role !== "L" && n.role !== "N" && n.role !== "PE" && (
-                  <span className={css.what}>
-                    {nodeText(t, n)}
-                    {n.assumed && <abbr className={css.assumed} title={t("tip.wires.assumed")}>*</abbr>}
-                  </span>
-                )}
-                {n.ends.map(end)}
-              </span>
-            </li>
-          ))}
-          {list.spare.length > 0 && (
-            <li className={css.node} title={t("tip.wires.spareHint")}
-                onPointerEnter={() => light(spare)} onPointerLeave={() => light(null)}>
-              <span className={css.cap} aria-hidden="true" />
-              <span className={css.parts}>
-                <span className={css.what}>{t("tip.wires.spare")}</span>
-                {list.spare.map(end)}
-              </span>
-            </li>
-          )}
-        </ul>
-      )}
+      <ul className={css.nodes}>
+        {list.nodes.map((n) => (
+          <li key={n.id} className={css.node} onPointerEnter={() => light(n.cables)} onPointerLeave={() => light(null)}>
+            <abbr className={cx(css.role, ROLE_CLASS[n.role])} title={t(`tip.wires.role.${n.role}`)}>{n.role}</abbr>
+            <span className={css.parts}>
+              {n.role !== "L" && n.role !== "N" && n.role !== "PE" && (
+                <span className={css.what}>
+                  {nodeText(t, n)}
+                  {n.assumed && <abbr className={css.assumed} title={t("tip.wires.assumed")}>*</abbr>}
+                </span>
+              )}
+              {n.ends.map(end)}
+            </span>
+          </li>
+        ))}
+        {list.spare.length > 0 && (
+          <li className={css.node} title={t("tip.wires.spareHint")}
+              onPointerEnter={() => light(spare)} onPointerLeave={() => light(null)}>
+            <span className={css.cap} aria-hidden="true" />
+            <span className={css.parts}>
+              <span className={css.what}>{t("tip.wires.spare")}</span>
+              {list.spare.map(end)}
+            </span>
+          </li>
+        )}
+      </ul>
       {list.warnings.length > 0 && (
         <ul className={css.warnings}>
           {list.warnings.map((w, i) => <li key={i}><Text as="span" size="small" tone="major">{warningText(t, w)}</Text></li>)}
         </ul>
       )}
       <Button size="sm" onClick={() => setOpen(true)}>{t("tip.wires.more")}</Button>
-      {open && <BoxWires start={{ kind: "box", box }} colors={colors} cards={cards} brief={brief} onClose={() => setOpen(false)} />}
+      {open && <BoxWires start={{ kind: "box", box }} colors={colors} cards={cards} onClose={() => setOpen(false)} />}
     </div>
   );
 }

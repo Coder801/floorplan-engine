@@ -159,7 +159,7 @@ export interface ObjectCard {
   block?: PointBlock;  // absent in builds made before it appeared
   box?: BoxData;       // junction box (box:<id>): its cables; absent in older builds
   splice?: SpliceData; // point (point:<id>) whose flush box joins wires; absent in older builds
-  brief?: ObjectCard;  // wiring line or box: the short card of the simple interface mode
+  brief?: ObjectCard;  // wiring line or box: the short card, its title names the row of the stack chooser (PickList)
   fixing?: FixingData; // row, spot or wall drop of the rough-in sheet (stage "fixings"); absent in older builds
 }
 

@@ -12,7 +12,7 @@ const account = (over: Partial<Account> = {}): Account =>
   ({ name: "Иван", plan: "pro", space: "Ампер", visitor: false, logout: vi.fn(), ...over });
 
 function open(over: Partial<Parameters<typeof Settings>[0]> = {}) {
-  const props = { account: account(), theme: "system" as const, onTheme: vi.fn(), mode: "simple" as const, onMode: vi.fn(), ...over };
+  const props = { account: account(), theme: "system" as const, onTheme: vi.fn(), ...over };
   render(<Settings {...props} />);
   return props;
 }
@@ -46,13 +46,11 @@ describe("Settings", () => {
     expect(screen.getByText("По коду")).toBeInTheDocument();
   });
 
-  it("switches the mode and the theme", async () => {
+  it("switches the theme; there is no interface mode (decision 2026-12-21)", async () => {
     const user = userEvent.setup();
     const props = open();
     await user.click(screen.getByRole("button", { name: "Настройки" }));
-    expect(screen.getByRole("radio", { name: "Простой" })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: "Инженерный" }));
-    expect(props.onMode).toHaveBeenCalledWith("engineering");
+    expect(screen.queryByText("Вид интерфейса")).toBeNull();
     await user.click(screen.getByRole("radio", { name: "Тёмная" }));
     expect(props.onTheme).toHaveBeenCalledWith("dark");
   });

@@ -46,7 +46,6 @@ interface Props {
   variant?: { label: string; onOpen: () => void } | null;
   summary?: React.ReactNode;    // "Overview" and "Tasks" tabs: their own content instead of tables and layers
   summaryTitle?: string;        // the strip title for summary ("Overview" by default)
-  layers?: boolean;             // the "Layers" tab (the simple interface mode has only tables)
   children?: React.ReactNode;  // the header slide-out panel, on top of the side panel
 }
 
@@ -57,10 +56,10 @@ const VARIANT_STAGES = new Set(["electrical", "lighting", "wiring"]);
 export const hasLayers = (page: Page | null) =>
   !!page && !page.panel && page.items.some((it) => !SHEET_ONLY.has(it.l));
 
-export function SidePanel({ tab, onTab, page, drawing, wall, wallHas, ceiling, estimate, onWiring, variant, summary, summaryTitle, layers = true, children }: Props) {
+export function SidePanel({ tab, onTab, page, drawing, wall, wallHas, ceiling, estimate, onWiring, variant, summary, summaryTitle, children }: Props) {
   const { t } = useTranslation();
   const all: readonly SideTab[] = ceiling ? CEILING_TABS : SIDE_TABS;
-  const tabs: SideTab[] = wall || estimate || summary ? [] : all.filter((k) => k !== "layers" || (layers && hasLayers(page)));
+  const tabs: SideTab[] = wall || estimate || summary ? [] : all.filter((k) => k !== "layers" || hasLayers(page));
   const shown = tabs.includes(tab) ? tab : all[0];
   const [open, setOpen] = useState(false);  // narrow screen: the drawer is expanded
   return (
@@ -102,7 +101,6 @@ export function SidePanel({ tab, onTab, page, drawing, wall, wallHas, ceiling, e
 function Tables({ page, drawing }: { page: Page | null; drawing: Drawing | null }) {
   const { t } = useTranslation();
   const electricalView = useView((s) => s.electricalView);
-  const cables = useView((s) => s.cables);
   const hover = useView((s) => s.hover);
   const filter = useView((s) => s.filter3d);
   const selected = useView((s) => s.selected);
@@ -119,11 +117,9 @@ function Tables({ page, drawing }: { page: Page | null; drawing: Drawing | null 
   }, [selected]);
 
   if (!page) return <div className="muted">{t("side.noSheet")}</div>;
-  // The simple interface mode: the routes without the group table (breakers, cables, kW)
-  if (!cables && page.stage === "wiring") return <p className="muted">{t("side.wiringBrief")}</p>;
   // The electrical views: rows of the objects shown; the wiring view shows every line, its table is full
   const tables = page.stage === "electrical" && drawing
-    ? viewTables(page.tables || [], ownLayers(drawing, page, electricalView, cables), objectLayers(drawing))
+    ? viewTables(page.tables || [], ownLayers(drawing, page, electricalView), objectLayers(drawing))
     : page.tables || [];
   if (!tables.length) return <div className="muted">{t("side.noTables")}</div>;
   // The eye of a group: every group of the sheet counts, also one with no table row

@@ -11,7 +11,7 @@ import { addPurchaseExtra, purchaseFile } from "@/shared/api";
 import { cx } from "@/shared/cx";
 import { locale } from "@/shared/i18n";
 import {
-  BUYER_FILTERS, GROUPINGS, buyParts, byBuyer, canAddExtra, clientFirst, downloadBuyer, extraLeft, groupsOf, parseQty, partial,
+  BUYER_FILTERS, GROUPINGS, buyParts, byBuyer, canAddExtra, downloadBuyer, extraLeft, groupsOf, parseQty, partial,
   purchaseEmpty, rightsOf, type BuyerFilter, type PurchaseGrouping,
 } from "@/shared/purchase";
 import type { Product, PurchaseExtra, PurchaseRow, PurchaseStatus } from "@/shared/types";
@@ -32,13 +32,12 @@ import css from "./PurchaseStage.module.scss";
 interface Props {
   projectKey: string;
   control: PurchaseControl;
-  simple?: boolean;               // the simple interface mode: the client's rows first
   taskOrder?: readonly string[];  // task ids in plan order, for "by task"
 }
 
 const TONE: Record<PurchaseStatus, "muted" | "major" | "ok" | "accent"> = { needed: "muted", ordered: "major", bought: "ok", on_site: "accent" };
 
-export function PurchaseStage({ projectKey, control, simple = false, taskOrder = [] }: Props) {
+export function PurchaseStage({ projectKey, control, taskOrder = [] }: Props) {
   const { t } = useTranslation();
   const { state, error, busy, run } = control;
   const [filter, setFilter] = useState<BuyerFilter>("all");
@@ -48,14 +47,8 @@ export function PurchaseStage({ projectKey, control, simple = false, taskOrder =
   const [extraDraft, setExtraDraft] = useState({ title: "", qty: "", unit: "" });
 
   const side = state?.side ?? null;
-  const rows = useMemo(() => {
-    const list = byBuyer(state?.rows ?? [], filter);
-    return simple ? clientFirst(list) : list;
-  }, [state, filter, simple]);
-  const extras = useMemo(() => {
-    const list = byBuyer(state?.extra ?? [], filter);
-    return simple ? clientFirst(list) : list;
-  }, [state, filter, simple]);
+  const rows = useMemo(() => byBuyer(state?.rows ?? [], filter), [state, filter]);
+  const extras = useMemo(() => byBuyer(state?.extra ?? [], filter), [state, filter]);
   const groups = useMemo(() => groupsOf(rows, grouping, taskOrder), [rows, grouping, taskOrder]);
 
   if (!state) {

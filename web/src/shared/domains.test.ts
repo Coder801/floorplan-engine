@@ -111,8 +111,6 @@ describe("withComingSoon", () => {
   it("нет листа — пункт всё равно есть; у сантехники ничего не добавляется", () => {
     expect(withComingSoon([panel], "electrical", soon).map((it) => it.key)).toEqual(["tab:5", "soon:floor_heating"]);
     expect(withComingSoon([panel], "plumbing", soon)).toEqual([panel]);
-    // The simple interface: no greyed-out item, and a built held-back sheet goes too
-    expect(withComingSoon([panel, { key: "tab:6", stage: "floor_heating" }], "electrical", soon, false)).toEqual([panel]);
   });
 
   it("отложенный лист узнаётся по теме", () => {

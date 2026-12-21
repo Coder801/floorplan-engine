@@ -49,11 +49,9 @@ describe("Questions", () => {
     expect(onAnswer).toHaveBeenCalledWith("q1", 2750.5);
   });
 
-  it("the question id is for the engineering interface only", () => {
-    const { rerender } = setup(withQuestions([question()]));
+  it("the studio sees the question id", () => {
+    setup(withQuestions([question()]));
     expect(screen.getByText("· q1")).toBeInTheDocument();
-    rerender({ engineering: false });
-    expect(screen.queryByText("· q1")).toBeNull();
   });
 
   it("keeps the assumption by one button", async () => {

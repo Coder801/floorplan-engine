@@ -75,8 +75,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
   const scene3d = useMemo(() => sceneOf(drawing), [drawing]);
   const layerOf = useMemo(() => objectLayers(drawing), [drawing]);
   const electricalView = useView((s) => s.electricalView);
-  const cables = useView((s) => s.cables);
-  const own = useMemo(() => ownLayers(drawing, page, electricalView, cables), [drawing, page, electricalView, cables]);
+  const own = useMemo(() => ownLayers(drawing, page, electricalView), [drawing, page, electricalView]);
   const links = useMemo(() => (scene3d ? lightLinks(drawing.pages.find((p) => p.stage === "lighting"), scene3d) : []),
     [drawing, scene3d]);
   // The wiring view shows everything, so its legend is full: points, boxes and lines (legend.ts)

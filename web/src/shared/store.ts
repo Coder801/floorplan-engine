@@ -67,7 +67,6 @@ export interface ViewState {
   goto: { key: string; stage: string; around?: number } | null;
   electricalView: ElectricalView;   // what the electrical sheet shows (engine/sheet/views.ts)
   cableColors: boolean;             // wiring lines in their group colours, not the one theme ink (remembered)
-  cables: boolean;                  // full wiring layers (off in the simple interface mode, shared/mode.ts: no lines on the point views, no labels on wiring)
   wallLayers: WallLayers;           // what is visible on the elevation (the eye in the "On the wall" table)
   // Notes on sheets (shared/notes.ts; the database viewer only): the project's notes for the pins,
   // the notes mode (a click puts a pin), closed and resolved pins shown, the note whose card is
@@ -86,7 +85,7 @@ type Listener = () => void;
 let state: ViewState = {
   hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null, pick: null,
   hidden: new Set(), extra: new Set(), show3d: false, wallMode: "cut",
-  filter3d: { groups: null, room: null }, themeTick: 0, goto: null, electricalView: "sockets", cables: true,
+  filter3d: { groups: null, room: null }, themeTick: 0, goto: null, electricalView: "sockets",
   cableColors: remembered(CABLE_COLORS_KEY) === "color",
   wallLayers: { electrical: true, water: true },
   notes: [], noteMode: false, notesClosed: false, noteOpen: null, noteDraft: null, noteGoto: null,

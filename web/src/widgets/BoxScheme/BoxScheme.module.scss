@@ -1,5 +1,5 @@
 // Box scheme: the wire column (SVG, fan.ts) left, the cable rows right (CableLine). Row heights
-// here and ROW / ROW_BRIEF in fan.ts are the same numbers: the fan ends at the middle of each row
+// here and ROW in fan.ts are the same numbers: the fan ends at the middle of each row
 
 @use "@/shared/styles/mixins" as *;
 
@@ -28,9 +28,6 @@
 
 // No feed: a note in place of the incoming cable
 .none { @include type(small); display: block; color: var(--muted); }
-
-// Simple mode: one line per cable, no meta
-.brief .outs { grid-auto-rows: 24px; }
 
 // Core joints under the fan: a row per sleeve — the role, then the ends (core dot and badge)
 .joints { display: grid; gap: var(--space-2); justify-items: start; margin-top: var(--space-3); }

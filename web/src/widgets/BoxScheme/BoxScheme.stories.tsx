@@ -1,6 +1,6 @@
-// Box scheme as in the pinned hint (320 px card): four cables, ten cables, no feed, the simple
-// interface mode, dark and English; with the core joints — a light box with a one-gang and a
-// two-gang switch, a socket box, ten cables, the simple mode, dark. Rows are buttons: a click logs
+// Box scheme as in the pinned hint (320 px card): four cables, ten cables, no feed, dark and
+// English; with the core joints — a light box with a one-gang and a two-gang switch, a socket
+// box, ten cables, dark. Rows are buttons: a click logs
 // the target in Actions; "Details" opens the dialog
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { BoxScheme } from ".";
@@ -24,8 +24,6 @@ export const NoFeed: Story = { args: { box: boxData({ in: null }) } };
 
 export const OneCable: Story = { args: { box: boxData({ out: boxData().out.slice(0, 1) }) } };
 
-export const Simple: Story = { args: { brief: true } };
-
 export const NoColours: Story = { args: { colors: {} } };
 
 export const Dark: Story = { args: { box: manyOuts() }, globals: { theme: "dark" } };
@@ -41,7 +39,5 @@ export const JointsCross: Story = { args: { box: crossBox() } };
 export const JointsSockets: Story = { args: { box: socketBox() } };
 
 export const JointsTenCables: Story = { args: { box: manyWires() } };
-
-export const JointsSimple: Story = { args: { box: twoGangBox(), brief: true } };
 
 export const JointsDark: Story = { args: { box: twoGangBox() }, globals: { theme: "dark" } };

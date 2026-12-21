@@ -51,7 +51,7 @@ export const en: Messages = {
   side: {
     tables: "Tables", layers: "Layers", lines: "Lines", notes: "Notes", tablesAndLayers: "Tables and layers", onWall: "On the wall",
     collapse: "Collapse", noSheet: "No sheet open",
-    noTables: "This sheet has no tables", wiringBrief: "The lines show where the cable will run: from the panel to the boxes and from the boxes to the points. Hover a line to see where it runs from and to.", ownLayers: "View layers", otherLayers: "Other layers",
+    noTables: "This sheet has no tables", ownLayers: "View layers", otherLayers: "Other layers",
     otherNote: "Add to the drawing: dimensions on wiring, point numbers on lighting — from other views and the plan.",
   },
   questions: {
@@ -238,21 +238,31 @@ export const en: Messages = {
       },
       sheets: {
         title: "Look at the drawing",
-        body: "The sheets are in the tabs: plan, electrical, plumbing. Click a socket or a light to see what it is and at what height.",
+        body: "The sheets are in the tabs: plan, electrical, plumbing. Click a socket or a light to see what it is, at what height and how its line runs to the panel.",
+      },
+      notes: {
+        title: "Mark it on the drawing",
+        body: "On a sheet, press “+ Note”, then a socket, a light or a wall, and write what to change. Once the studio accepts the note, the change shows on the drawing. All your notes are here.",
+        body_personal: "On a sheet, press “+ Note”, then a socket, a light or a wall, and write what to change. Once the specialist accepts the note, the change shows on the drawing. All your notes are here.",
+        inMenu: "The notes are in the “⋯” menu.",
       },
       questions: {
         title: "Answer the questions",
-        body: "The studio needs a few details from you; the number on the button is how many questions are waiting. Your answer is a hint for the studio: it will correct the drawing itself.",
+        body: "The studio needs a few details from you; the number on the button is how many questions are waiting. Once the studio accepts your answer, the drawing is corrected by it.",
         inMenu: "The questions are in the “⋯” menu.",
       },
       chat: {
         title: "Write in the chat",
-        body: "The studio’s questions and your wishes are here: write what to add or move. The number on the button is how many questions are waiting for your answer.",
-        body_personal: "The specialist’s questions and your wishes are here: write what to add or move. The number on the button is how many questions are waiting for your answer.",
+        body: "The studio’s questions and your wishes are here: write what to add or move. Select a socket or a line on the drawing and your question goes with it. The number on the button is how many questions are waiting for your answer.",
+        body_personal: "The specialist’s questions and your wishes are here: write what to add or move. Select a socket or a line on the drawing and your question goes with it. The number on the button is how many questions are waiting for your answer.",
       },
       setup: {
         title: "Set up the project",
         body: "Choose how the cable runs, how the breakers are split in the panel and what else you need. The estimate is recalculated for your choice.",
+      },
+      work: {
+        title: "Follow the work",
+        body: "When the work plan is ready, it is here: approve it, accept finished tasks by their photos, and tick off bought materials in “Purchase”.",
       },
       help: {
         title: "Help is here",
@@ -376,7 +386,6 @@ export const en: Messages = {
   },
   settings: {
     changes: "What’s new",
-    mode: "Interface", modes: { simple: "Simple", engineering: "Engineering", simpleNote: "drawing, elevations, wiring routes, estimate and questions — no engineering details", engineeringNote: "every sheet: route editing, cables, panel, layers, sources, DXF" },
     feedback: "Leave feedback", feedbackNote: "a bug, an idea or a question — we read everything",
     studio: "Studio settings", studioNote: "profile, price list, team and access",
     title: "Settings", account: "Account", loginOff: "Sign-in is off — local viewing",
@@ -710,7 +719,7 @@ export const en: Messages = {
       none: "No route: the cable runs without boxes, it is all on the sheet",
     },
     wires: {
-      title: "Core joints", more: "Details", in: "feed", count: "joints: {{n}}, all crimp sleeves",
+      title: "Core joints", more: "Details", in: "feed",
       role: { L: "phase", N: "neutral", PE: "earth", SW: "switched phase", T1: "traveller 1", T2: "traveller 2", "T1'": "traveller 1 past the intermediate switch", "T2'": "traveller 2 past the intermediate switch" },
       key: "Key {{key}}", keyOne: "Key", travel: "Traveller {{n}}", pair: "{{what}}, pair {{key}}", withPart: "{{end}}, cable {{n}}", partMark: "cable {{n}} · {{mark}}", travelOut: "Traveller {{n}} past the intermediate switch", of: "{{what}} — {{switch}}",
       switchN: "switch #{{n}}", switchBox: "switch past {{box}}", switchAny: "a switch not off this box", pointAny: "a point not off this box", quoted: "“{{name}}”",

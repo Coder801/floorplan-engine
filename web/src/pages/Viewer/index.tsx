@@ -13,11 +13,10 @@ import { Sketch } from "@/pages/Sketch";
 import { Studio } from "@/pages/Studio";
 import { Welcome } from "@/pages/Welcome";
 import { isProject } from "@/shared/api";
-import { CEILING_TABS, NARROW_PX, SIDE_TABS, type DrawerTab, type PanelMode, type SideTab } from "@/shared/consts";
+import { CEILING_TABS, drawerTabsOf, NARROW_PX, SIDE_TABS, type DrawerTab, type PanelMode, type SideTab } from "@/shared/consts";
 import { cx } from "@/shared/cx";
 import { serviceOn } from "@/shared/domains";
 import { label, pageTitle } from "@/shared/i18n";
-import { modeDrawerTabs, rememberMode, savedMode, stageShown, type UiMode } from "@/shared/mode";
 import { remember, remembered } from "@/shared/palette";
 import { useUnderline } from "@/shared/underline";
 import { view } from "@/shared/store";
@@ -115,7 +114,6 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const [intent, setIntent] = useState<WorkStatus | null>(null);  // a drop on the board the card finishes (comment, channel)
   const [feedback, setFeedback] = useState(false);  // "Leave feedback" is open (widgets/Feedback)
   const [changes, setChanges] = useState(false);    // "What's new" is open (widgets/Changelog)
-  const [mode, setMode] = useState<UiMode>(() => savedMode(account));  // simple or engineering interface (shared/mode.ts)
   const [wizard, setWizard] = useState(false);  // the setup wizard is open
   const [resetting, setResetting] = useState(false);  // "Reset settings" asks to confirm
   const [wizardStart, setWizardStart] = useState<StepId | undefined>();  // the step it opens on
@@ -251,19 +249,17 @@ export function Viewer({ account = null }: { account?: Account | null }) {
     ? sheetDrawing.items.some((it) => it.l === "E-DATA" || it.l.startsWith("W-CABLE-LOW")) : null;
   useEffect(() => { if (lowDrawn !== null) setHasLow(lowDrawn); }, [lowDrawn]);
   const { tab, navSections, section, shownView, lightSwitch, at, tabLabel, openSection, subItems } = useNavigation({
-    pages, sheet, mode, hasLow, source, estimate, info, workTab, openSheet,
+    pages, sheet, hasLow, source, estimate, info, workTab, openSheet,
     go: (change) => curtain.go(change), onAllWalls: () => setAllWalls(true),
   });
   // An older revision has no questions: answers and threads write into the current state
-  const drawerTabs = modeDrawerTabs(mode, notesOn).filter((k) => !readOnly || k !== "questions");
+  const drawerTabs = drawerTabsOf(notesOn).filter((k) => !readOnly || k !== "questions");
   // The client's questions are behind the chat button, not a tab
   const { chat, waiting, setWaiting, phone } = useChat(project, readOnly);
   const headerTabs = drawerTabs.filter((k) => !chat || k !== "questions");
-  // The simple mode: brief wiring
-  useEffect(() => { view.set({ cables: mode === "engineering" }); }, [mode]);
-  useEffect(() => {  // a header panel the mode hides closes
-    if (drawer && (!modeDrawerTabs(mode, notesOn).includes(drawer) || (readOnly && drawer === "questions"))) drawerClosed();
-  }, [drawer, mode, notesOn, readOnly, drawerClosed]);
+  useEffect(() => {  // a header panel the page no longer offers closes
+    if (drawer && (!drawerTabsOf(notesOn).includes(drawer) || (readOnly && drawer === "questions"))) drawerClosed();
+  }, [drawer, notesOn, readOnly, drawerClosed]);
   // A header panel opened from "Overview": only one the header offers (an older revision has no questions)
   const openDrawer = (k: DrawerTab) => { if (drawerTabs.includes(k)) { setDrawer(k); setClosing(false); } };
   const onWalls = sheet !== null && elevSheets.includes(sheet) && !info && !estimate && !workTab && !source;
@@ -309,13 +305,13 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const { tour, setTour, closeTour } = useTour(client, !notice && !loading && info && curtain.phase === "idle"
     && !feedback && !changes && !wizard && !choosing && !studio && !menu && !sketch);
 
-  const download = downloadMenu({ project, current, estimate, info, workTab, revision, art, outUrl, page, source, loading, mode, electricalOn });
+  const download = downloadMenu({ project, current, estimate, info, workTab, revision, art, outUrl, page, source, loading, electricalOn });
   const { main, inStage: downloadInStage } = mainStage({
     t, current, error, project, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants,
     electricalOn, openQs, refreshing, choosing, answering, setup, work, shownTask, panelMode, wall, wallPage,
     elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, openWizard, openReset, setPanelMode,
     answerQuestion, toWall,
-    workView, setWorkView: (v: WorkView) => { setWorkView(v); if (v === "purchase") closeTask(); }, purchase, simple: mode === "simple",
+    workView, setWorkView: (v: WorkView) => { setWorkView(v); if (v === "purchase") closeTask(); }, purchase,
     revision, readOnly, revisionOpen, art, outUrl, canNote, onSourceBack: () => setSource(null), onDrawer: openDrawer,
   });
 
@@ -329,7 +325,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const { feedbackProject, feedbackSheet, feedbackSheetTitle } = feedbackOf(t, current, project, { source, info, estimate, workTab },
     pages.find((pg) => pg.index === sheet)?.name ?? null, wall, tab);
   const settings = <Settings account={account} theme={theme} onTheme={(th) => { remember("theme", th); setTheme(th); }}
-                             mode={mode} onMode={(m) => { rememberMode(m); setMode(m); }} onStudio={openStudio} onFeedback={openFeedback}
+                             onStudio={openStudio} onFeedback={openFeedback}
                              onChanges={RELEASES.length ? () => setChanges(true) : undefined} />;
 
   const chatButton = <ChatButton waiting={waiting} open={drawer === "questions" && !closing} floating={phone} raised={info && !source}
@@ -383,7 +379,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
       {tour && (
         <Tour onClose={closeTour}
               facts={{ sheets: navSections.length > 0, canAnswer: project?.can?.answer === true, openQuestions: openQs, chat, personal: project?.personal,
-                       canChoose: project?.can?.choose_variant === true, setupTotal: setup?.total ?? 0 }} />
+                       canChoose: project?.can?.choose_variant === true, setupTotal: setup?.total ?? 0,
+                       notes: canNote, work: !!project?.work && !readOnly }} />
       )}
       {wizard && project && (
         <Wizard key={current} start={wizardStart} project={project} variants={variants} ceiling={overview?.ceiling ?? null} scene={scene}
@@ -418,7 +415,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
           </Button>
           {current && revisionsShown(revisions) && (
             <RevisionMenu list={revisions} shown={revision}
-                          onPick={pickRevision} details={mode === "engineering"}
+                          onPick={pickRevision}
                           onFix={revisions.can_fix && !revisions.fixed ? fixCurrent : undefined} />
           )}
         </div>
@@ -442,7 +439,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
           )}
           {/* Installation by tasks: only in the database mode (project.work) */}
           {project?.work && !readOnly && (
-            <button aria-current={workTab ? "page" : undefined} data-label={t("work.tab")} onClick={() => { if (!workTab) curtain.go(openWork); }}>{t("work.tab")}</button>
+            <button aria-current={workTab ? "page" : undefined} data-label={t("work.tab")} data-tour="work" onClick={() => { if (!workTab) curtain.go(openWork); }}>{t("work.tab")}</button>
           )}
           <span key={tabBar.cut} className={css.underline} style={tabBar.style} aria-hidden="true" />
         </nav>
@@ -459,7 +456,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                 const n = k === "questions" ? openQs : k === "notes" ? notes.list?.waiting_for_you ?? 0 : 0;
                 return {
                   value: k,
-                  buttonProps: k === "questions" ? { "data-tour": "questions" } : undefined,
+                  buttonProps: k === "questions" || k === "notes" ? { "data-tour": k } : undefined,
                   ariaLabel: n ? t("app.openCount", { name: t(`drawer.${k}`), n }) : undefined,
                   label: <span className={css.tabName}>{t(`drawer.${k}`)}{n > 0 && <span className={css.count} aria-hidden="true">{n}</span>}</span>,
                 };
@@ -507,8 +504,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
           <RedrawBanner projectKey={project.id} applied={project.notes_applied ?? 0}
                         onDone={() => { void notes.reload(); rebuilt(); }} onFailed={() => { void notes.reload(); void settleThreads(); }} />
         )}
-        {/* Not built, YAML changed: a terminal command for the engineer, not for the simple mode */}
-        {warn && mode === "engineering" && <div className={css.banner}>{warn}</div>}
+        {/* Not built, YAML changed: a terminal command for the engineer */}
+        {warn && <div className={css.banner}>{warn}</div>}
       </div>
       <main id="stage" className={cx(css.stage, chat && phone && css.floats)}>
         {main}
@@ -552,7 +549,6 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                  estimate={estimate && !source ? page?.estimate ?? null : null}
                  wall={!source && !loading ? wall?.data ?? null : null} wallHas={wallsHave} onWiring={toWiring}
                  ceiling={!source && !loading ? wall?.ceiling ?? null : null}
-                 layers={mode === "engineering"}
                  variant={variantLabel ? { label: variantLabel, onOpen: openInfo } : null}
                  summaryTitle={workTab && !source ? t("work.side") : undefined}
                  summary={workTab && !source ? <WorkSummary state={work.state} /> : info && !source ? <OverviewSummary setup={setup} questions={project?.report?.questions ?? []} refreshing={refreshing || choosing}
@@ -570,9 +566,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
         {drawer && project && (
           <Drawer tab={drawer} project={project} shownSource={source} onSource={showSource}
                   busy={answering || refreshing} onAnswer={answerQuestion} onReview={reviewQuestion}
-                  stages={pages.flatMap((pg) => pg.stage ?? []).filter((st) => stageShown(mode, st))} onShow={showQuestion} memory={questionsMemory}
+                  stages={pages.flatMap((pg) => pg.stage ?? [])} onShow={showQuestion} memory={questionsMemory}
                   onSettled={() => void settleThreads()}
-                  engineering={mode === "engineering"}
                   notes={notesOn ? (
                     <Notes project={project} list={notes.list} error={notes.error} onReload={() => void notes.reload()}
                            place={{ stage: sheetStage ?? null, wall: onWalls && wall ? wallOf(wall.key) : null }}

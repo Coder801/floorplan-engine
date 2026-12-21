@@ -17,7 +17,7 @@ const ru: Volumes = {
     setup: { body: "Выберите, как вести кабель, делить автоматы в щите и что ещё нужно. Объём работ пересчитается под ваш выбор." },
   } },
   gate: { ownerNote: "Своя квартира или дом: один проект — чертежи, объём работ, вопросы. Можно позвать монтажника." },
-  settings: { modes: { simpleNote: "чертёж, развёртки, трассы проводки, объём работ и вопросы — без инженерных подробностей" }, studioNote: "профиль, монтаж, команда и доступ" },
+  settings: { studioNote: "профиль, монтаж, команда и доступ" },
   legal: { terms: { sections: {
     service: { body: ["Shtroba разбирает загруженный дизайн-проект и готовит по нему чертежи электрики и сантехники, объём работ и вопросы о том, чего не хватает."] },
     drawing: { body: [
@@ -92,7 +92,7 @@ const uk: Volumes = {
     setup: { body: "Виберіть, як вести кабель, як розподілити автомати в щиті і що ще потрібно. Обсяг робіт перерахується під ваш вибір." },
   } },
   gate: { ownerNote: "Своя квартира чи будинок: один проєкт — креслення, обсяг робіт, питання. Можна покликати монтажника." },
-  settings: { modes: { simpleNote: "креслення, розгортки, траси проводки, обсяг робіт і питання — без інженерних подробиць" }, studioNote: "профіль, монтаж, команда і доступ" },
+  settings: { studioNote: "профіль, монтаж, команда і доступ" },
   legal: { terms: { sections: {
     service: { body: ["Shtroba розбирає завантажений дизайн-проєкт і готує за ним креслення електрики й сантехніки, обсяг робіт і питання про те, чого бракує."] },
     drawing: { body: [
@@ -167,7 +167,7 @@ const en: Volumes = {
     setup: { body: "Choose how the cable runs, how the breakers are split in the panel and what else you need. The scope of work is recalculated for your choice." },
   } },
   gate: { ownerNote: "Your own flat or house: one project — drawings, scope of work, questions. You can invite an installer." },
-  settings: { modes: { simpleNote: "drawing, elevations, wiring routes, scope of work and questions — no engineering details" }, studioNote: "profile, mounting, team and access" },
+  settings: { studioNote: "profile, mounting, team and access" },
   legal: { terms: { sections: {
     service: { body: ["Shtroba parses an uploaded design project and prepares drawings of the electrics and plumbing, the scope of work and questions about what is missing."] },
     drawing: { body: [

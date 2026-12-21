@@ -34,7 +34,6 @@ interface Props {
   start: WiresView;
   colors?: Record<string, string>;  // group → colour: the stripe of the group on a sheath
   cards?: Record<string, ObjectCard>;  // the cards of the page: the routes; none — no routes
-  brief?: boolean;                  // the simple interface mode: the route without cables and lengths
   onClose: () => void;
 }
 
@@ -47,7 +46,7 @@ const clip = (s: string) => (s.length > NAME_MAX ? `${s.slice(0, NAME_MAX - 1)}�
 // The Tip under the dialog keeps the focus on the sheet by cancelling mousedown: not in here
 const keep = (ev: MouseEvent) => ev.stopPropagation();
 
-export function BoxWires({ start, colors = {}, cards, brief = false, onClose }: Props) {
+export function BoxWires({ start, colors = {}, cards, onClose }: Props) {
   const { t } = useTranslation();
   const title = useId();
   const [stack, setStack] = useState<WiresView[]>([start]);
@@ -67,7 +66,7 @@ export function BoxWires({ start, colors = {}, cards, brief = false, onClose }: 
               {t("tip.route.title", { from: route.nodes[0].name, to: route.nodes[route.nodes.length - 1].name })}
             </Heading>
             <Text size="small" tone="muted">{t("tip.route.lead")}</Text>
-            <CableRoute route={route} colors={colors} brief={brief}
+            <CableRoute route={route} colors={colors}
                         onPick={(cable) => push({ kind: "route", key: cable })}
                         onBox={(box) => push({ kind: "box", box })} />
           </>

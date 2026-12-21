@@ -6,7 +6,7 @@
 
 import { NARROW_PX, PHONE_PX } from "@/shared/consts";
 
-export const STEPS = ["overview", "sheets", "questions", "setup", "help"] as const;
+export const STEPS = ["overview", "sheets", "notes", "questions", "setup", "work", "help"] as const;
 export type TourStep = (typeof STEPS)[number];
 
 // What the project gives the client: the tour does not count these itself
@@ -18,24 +18,28 @@ export interface TourFacts {
   personal?: boolean;      // "Мой ремонт": the specialist instead of the studio
   canChoose: boolean;      // can.choose_variant
   setupTotal: number;      // decisions in the setup wizard (setup.total)
+  notes?: boolean;         // the client can pin notes on the sheets (notes on and can.note)
+  work?: boolean;          // the "Tasks" tab is there (project.work, not an older revision)
 }
 
 export function stepAllowed(step: TourStep, f: TourFacts): boolean {
   if (step === "sheets") return f.sheets;
   if (step === "questions") return !!f.chat || (f.canAnswer && f.openQuestions > 0);
   if (step === "setup") return f.canChoose && f.setupTotal > 0;
+  if (step === "notes") return !!f.notes;
+  if (step === "work") return !!f.work;
   return true;
 }
 
-// The element a step points at: its data-tour value; inMenu — the questions are behind "⋯"
+// The element a step points at: its data-tour value; inMenu — the header tab is behind "⋯"
 export interface Anchor { key: string; inMenu: boolean }
 
 export const isNarrow = (width: number) => width <= NARROW_PX;  // as @media (max-width: $narrow)
 
 export function anchorOf(step: TourStep, width: number, chat = false): Anchor {
-  // A phone keeps the header actions in the "⋯" menu: the tour shows "⋯" and does not open it;
-  // the client's chat button is on screen at any width
-  if (step === "questions" && !chat && width <= PHONE_PX) return { key: "questions-menu", inMenu: true };
+  // A phone keeps the header actions (questions, notes) in the "⋯" menu: the tour shows "⋯" and
+  // does not open it; the client's chat button is on screen at any width
+  if (((step === "questions" && !chat) || step === "notes") && width <= PHONE_PX) return { key: "questions-menu", inMenu: true };
   // A wide screen has "Set up the project" in the side panel, a narrow one in the overview header
   if (step === "setup" && isNarrow(width)) return { key: "setup-page", inMenu: false };
   return { key: step, inMenu: false };

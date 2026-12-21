@@ -104,7 +104,7 @@ export function Tour({ facts, onClose }: Props) {
   if (!place) return null;
   const last = place.n === place.total;
   const goOn = () => (last ? onClose() : setAt({ from: place.index + 1, shown: place.n }));
-  const inMenu = place.step === "questions" && anchorOf("questions", size.width, facts.chat).inMenu;
+  const inMenu = anchorOf(place.step, size.width, facts.chat).inMenu;
   const chat = place.step === "questions" && !!facts.chat;
   const words = chat ? "chat" : place.step;
   const body = t(`tour.steps.${words}.body`, { context: facts.personal ? "personal" : undefined });
@@ -121,7 +121,7 @@ export function Tour({ facts, onClose }: Props) {
            style={spot ? { left: spot.left, top: spot.top } : undefined}>
         <Text size="small" tone="muted" mono>{t("tour.stepOf", { n: place.n, total: place.total })}</Text>
         <Heading level={2} size="heading" id={id}>{t(`tour.steps.${words}.title`)}</Heading>
-        <Text>{inMenu ? `${t("tour.steps.questions.inMenu")} ${body}` : body}</Text>
+        <Text>{inMenu ? `${t(place.step === "notes" ? "tour.steps.notes.inMenu" : "tour.steps.questions.inMenu")} ${body}` : body}</Text>
         {place.step === "sheets" && <Text size="small" tone="muted">{t(coarse() ? "tour.touch" : "tour.mouse")}</Text>}
         <div className={css.buttons}>
           <Button ref={next} variant="primary" size={narrow ? "lg" : "md"} block={narrow} className={css.next} onClick={goOn}>

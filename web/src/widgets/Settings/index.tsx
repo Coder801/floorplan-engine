@@ -1,6 +1,6 @@
 // Settings, a gear in the header (and on the welcome screen): account (who is logged in, "Log
 // out", "Delete account" — widgets/DeleteAccount, a confirm with the own e-mail or phone), plan (account type), "Studio settings" (pages/Studio, studio only), "Leave feedback"
-// (widgets/Feedback, when the server takes it), interface mode (simple or engineering, shared/mode.ts; what each shows is a tooltip on its button, ui/Tooltip), theme and interface language (i18n: Ukrainian, Russian, English; the choice is remembered);
+// (widgets/Feedback, when the server takes it), theme and interface language (i18n: Ukrainian, Russian, English; the choice is remembered);
 // at the bottom the product version and stage with the build number (shared/version.ts) and
 // "What's new" (widgets/Changelog, when there is a changelog), the privacy policy and the terms (shared/legal.ts)
 
@@ -11,7 +11,6 @@ import { themesFor, type Theme } from "@/shared/consts";
 import { cx } from "@/shared/cx";
 import { LANGUAGES, setLanguage } from "@/shared/i18n";
 import { legalHref } from "@/shared/legal";
-import { UI_MODES, type UiMode } from "@/shared/mode";
 import { usePopover } from "@/shared/popover";
 import type { Plan } from "@/shared/types";
 import { APP_VERSION, BRAND, BUILD_ID, STAGE } from "@/shared/version";
@@ -24,7 +23,6 @@ import { Menu } from "@/ui/Menu";
 import { MenuItem } from "@/ui/MenuItem";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { Text } from "@/ui/Text";
-import { useTooltip } from "@/ui/Tooltip";
 import { DeleteAccount } from "@/widgets/DeleteAccount";
 import css from "./Settings.module.scss";
 
@@ -54,17 +52,14 @@ interface Props {
   account: Account | null;
   theme: Theme;
   onTheme: (t: Theme) => void;
-  mode: UiMode;
-  onMode: (m: UiMode) => void;
   onStudio?: () => void;  // open the studio settings (studio only; no button otherwise)
   onFeedback?: () => void;  // open "Leave feedback" (widgets/Feedback; no button without it)
   onChanges?: () => void;   // open "What's new" (widgets/Changelog; no button without it)
 }
 
-export function Settings({ account, theme, onTheme, mode, onMode, onStudio, onFeedback, onChanges }: Props) {
+export function Settings({ account, theme, onTheme, onStudio, onFeedback, onChanges }: Props) {
   const { open, closing, setOpen, toggle, ref } = usePopover<HTMLDivElement>();
   const { t } = useTranslation();
-  const modeTip = useTooltip();
   const plan = account?.visitor ? "guest" : account?.code ? "code" : account?.plan ?? "none";
   const [deleting, setDeleting] = useState(false);
   // Only a real account is deleted: not a guest or an access code (they have no id)
@@ -113,12 +108,6 @@ export function Settings({ account, theme, onTheme, mode, onMode, onStudio, onFe
               </Card>
             </section>
           )}
-          <section>
-            <Heading level={3} size="caps">{t("settings.mode")}</Heading>
-            <SegmentedControl fill label={t("settings.mode")} value={mode} onChange={onMode}
-                              options={UI_MODES.map((m) => ({ value: m, label: t(`settings.modes.${m}`), buttonProps: modeTip.on(t(`settings.modes.${m}Note`)) }))} />
-            {modeTip.tip}
-          </section>
           <section>
             <Heading level={3} size="caps">{t("settings.theme")}</Heading>
             <SegmentedControl fill label={t("settings.theme")} value={theme} onChange={onTheme}

@@ -80,11 +80,7 @@ describe("PurchaseStage", () => {
     expect(screen.getAllByRole("button", { name: /Кабель ВВГнг/ })).toHaveLength(2);
   });
 
-  it("filters by buyer and puts the client's rows first in the simple mode", async () => {
-    const { unmount } = render(<PurchaseStage projectKey="p1" control={control("studio")} simple />);
-    const names = () => screen.getAllByRole("button", { expanded: false }).map((b) => b.textContent);
-    expect(names()[0]).toMatch(/Клипса/);
-    unmount();
+  it("filters by buyer", async () => {
     render(<PurchaseStage projectKey="p1" control={control("studio")} />);
     await userEvent.click(screen.getByRole("radio", { name: "Заказчик" }));
     expect(screen.queryByRole("button", { name: /Кабель ВВГнг/ })).toBeNull();

@@ -8,7 +8,7 @@
 // - anything else — the card title (its short one when the build gives it) and the group from the
 //   "groups" key of the page, with the colour of its "Groups" table row.
 
-import { briefCard, type PageIndex } from "@/shared/page";
+import type { PageIndex } from "@/shared/page";
 import type { BoxBranch, Page } from "@/shared/types";
 
 export interface Choice {
@@ -47,7 +47,7 @@ function boxCable(index: PageIndex, key: string): { name: string; branch: BoxBra
   return null;
 }
 
-export function choiceOf(key: string, index: PageIndex, page: Page, colors: Record<string, string>, cables: boolean): Choice {
+export function choiceOf(key: string, index: PageIndex, page: Page, colors: Record<string, string>): Choice {
   const full = index.card(key);
   const title = full.title;
   const cable = boxCable(index, key);
@@ -60,7 +60,7 @@ export function choiceOf(key: string, index: PageIndex, page: Page, colors: Reco
     return { key, name: `${lane.from} → ${lane.to}`, title, group: lane.group, mark: lane.mark, length: lane.length / 1000,
              color: lane.color ?? colors[lane.group] ?? null, branch: null };
   }
-  const short = cables ? full.brief ?? full : briefCard(key, full);
+  const short = full.brief ?? full;
   const group = groupOf(page, key);
   return { key, name: short.title, title, group, mark: null, length: null, color: group ? colors[group] ?? null : null, branch: null };
 }

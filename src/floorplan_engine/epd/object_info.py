@@ -169,8 +169,8 @@ class ObjectInfo:
     title: str
     rows: tuple[tuple[str, str], ...]
     block: dict[str, object] | None = None  # socket block: its scheme and wall in a pinned hint
-    # Short card for the simple interface mode: where a line runs, without group, cable and
-    # lengths (wiring lines and boxes)
+    # Short card: where a line runs, without group, cable and lengths (wiring lines and
+    # boxes); the viewer takes its title as the row name in the pick list
     brief: ObjectInfo | None = None
     # Junction box: where its cables come from and go to (box_card, decision 2026-11-17)
     box: dict[str, object] | None = None

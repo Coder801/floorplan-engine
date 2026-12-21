@@ -39,13 +39,12 @@ interface Props {
   onUnavailable: () => void;
   onSettled: () => void;
   api?: ThreadsApi;
-  ids?: boolean;                                       // question ids (q1…) for the studio: the engineering interface only
 }
 
 const SEVERITY: Record<string, string | undefined> = { critical: css.critical, major: css.major, minor: css.minor };
 const draftKey = (id: string) => `thread:${id}`;
 
-export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory, onUnavailable, onSettled, api = threadsApi, ids = true }: Props) {
+export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory, onUnavailable, onSettled, api = threadsApi }: Props) {
   const { t } = useTranslation();
   const studio = p.can?.review === true;
   const [found, setFound] = useState<ThreadList | null>(null);
@@ -116,7 +115,7 @@ export function Threads({ project: p, extraFor, notice, drafts, onDraft, memory,
 
   const row = (x: Thread) => {
     return (
-      <Row key={x.id} thread={x} ids={studio && ids} marked={marked} open={openId === x.id} onToggle={() => setOpenId(openId === x.id ? null : x.id)}>
+      <Row key={x.id} thread={x} ids={studio} marked={marked} open={openId === x.id} onToggle={() => setOpenId(openId === x.id ? null : x.id)}>
         <ThreadCard projectKey={p.id} summary={x} can={p.can} extra={x.question ? extraFor(x.question.id) : null} api={api}
                     draft={drafts[draftKey(x.id)] ?? ""} onDraft={(text) => onDraft(draftKey(x.id), text)}
                     onChanged={() => void load()} onOpen={open} />

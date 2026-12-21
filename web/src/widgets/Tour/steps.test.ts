@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest";
 import { anchorOf, cardSpot, cutout, hole, placeAt, STEPS, stepAllowed, type TourFacts, type TourStep } from "./steps";
 
 const facts = (over: Partial<TourFacts> = {}): TourFacts =>
-  ({ sheets: true, canAnswer: true, openQuestions: 2, canChoose: true, setupTotal: 4, ...over });
+  ({ sheets: true, canAnswer: true, openQuestions: 2, canChoose: true, setupTotal: 4, notes: true, work: true, ...over });
 
 describe("tour steps", () => {
-  it("all five steps are there for a client who answers and chooses", () => {
-    expect(STEPS.filter((s) => stepAllowed(s, facts()))).toEqual(["overview", "sheets", "questions", "setup", "help"]);
+  it("all seven steps are there for a client who answers, chooses, pins notes and has tasks", () => {
+    expect(STEPS.filter((s) => stepAllowed(s, facts()))).toEqual(["overview", "sheets", "notes", "questions", "setup", "work", "help"]);
+  });
+
+  it("notes need the right to pin them, work needs the tasks tab", () => {
+    expect(stepAllowed("notes", facts({ notes: false }))).toBe(false);
+    expect(stepAllowed("notes", facts({ notes: undefined }))).toBe(false);
+    expect(stepAllowed("work", facts({ work: false }))).toBe(false);
   });
 
   it("questions need the right to answer and open questions", () => {
@@ -20,7 +26,7 @@ describe("tour steps", () => {
   });
 
   it("sheets need sheet tabs; overview and help are always allowed", () => {
-    const none = facts({ sheets: false, canAnswer: false, canChoose: false });
+    const none = facts({ sheets: false, canAnswer: false, canChoose: false, notes: false, work: false });
     expect(STEPS.filter((s) => stepAllowed(s, none))).toEqual(["overview", "help"]);
   });
 });
@@ -30,6 +36,12 @@ describe("tour anchors", () => {
     expect(anchorOf("questions", 1280)).toEqual({ key: "questions", inMenu: false });
     expect(anchorOf("questions", 700)).toEqual({ key: "questions", inMenu: false });
     expect(anchorOf("questions", 560)).toEqual({ key: "questions-menu", inMenu: true });
+  });
+
+  it("the notes tab is behind «⋯» on a phone too", () => {
+    expect(anchorOf("notes", 1280)).toEqual({ key: "notes", inMenu: false });
+    expect(anchorOf("notes", 560, true)).toEqual({ key: "questions-menu", inMenu: true });
+    expect(anchorOf("work", 400)).toEqual({ key: "work", inMenu: false });
   });
 
   it("the client's chat button is on screen at any width, with or without questions", () => {
@@ -48,18 +60,19 @@ describe("tour place", () => {
   const without = (...gone: TourStep[]) => (s: TourStep) => !gone.includes(s);
 
   it("counts only the steps that are there", () => {
-    expect(placeAt(0, 0, without("questions", "setup"))).toEqual({ step: "overview", index: 0, n: 1, total: 3 });
-    expect(placeAt(1, 1, without("questions", "setup"))).toEqual({ step: "sheets", index: 1, n: 2, total: 3 });
-    expect(placeAt(2, 2, without("questions", "setup"))).toEqual({ step: "help", index: 4, n: 3, total: 3 });
+    const some = without("notes", "questions", "setup", "work");
+    expect(placeAt(0, 0, some)).toEqual({ step: "overview", index: 0, n: 1, total: 3 });
+    expect(placeAt(1, 1, some)).toEqual({ step: "sheets", index: 1, n: 2, total: 3 });
+    expect(placeAt(2, 2, some)).toEqual({ step: "help", index: 6, n: 3, total: 3 });
   });
 
   it("an anchor gone during the tour drops its step, the shown ones stay counted", () => {
-    expect(placeAt(2, 2, without())).toMatchObject({ step: "questions", n: 3, total: 5 });
-    expect(placeAt(2, 2, without("questions"))).toMatchObject({ step: "setup", n: 3, total: 4 });
+    expect(placeAt(3, 3, without())).toMatchObject({ step: "questions", n: 4, total: 7 });
+    expect(placeAt(3, 3, without("questions"))).toMatchObject({ step: "setup", n: 4, total: 6 });
   });
 
   it("nothing left is the end", () => {
-    expect(placeAt(5, 5, without())).toBeNull();
+    expect(placeAt(7, 7, without())).toBeNull();
     expect(placeAt(0, 0, () => false)).toBeNull();
   });
 });

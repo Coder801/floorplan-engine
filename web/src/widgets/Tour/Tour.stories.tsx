@@ -1,4 +1,4 @@
-// The client tour over a stand-in of the viewer: a header with the sheet tabs, "Questions", "?"
+// The client tour over a stand-in of the viewer: a header with the sheet tabs and "Tasks", "Notes", "Questions", "?"
 // and the gear, the overview and the side panel with "Set up the project" — the same data-tour
 // anchors as pages/Viewer and widgets/OverviewStage. Narrow the canvas below 900 px for the card
 // at the bottom, below 560 px for "⋯" instead of "Questions". "Got it", "Skip" or Esc closes it;
@@ -17,8 +17,9 @@ function Stand() {
       <header style={bar}>
         <b>kv42</b>
         <nav data-tour="sheets" style={{ display: "flex", gap: 12, flex: 1, overflow: "auto" }}>
-          <span>Общие сведения</span><span>План</span><span>Электрика</span><span>Сантехника</span><span>Смета</span>
+          <span>Общие сведения</span><span>План</span><span>Электрика</span><span>Сантехника</span><span>Смета</span><span data-tour="work">Задачи</span>
         </nav>
+        <Button data-tour="notes">Заметки</Button>
         <Button data-tour="questions">Вопросы 3</Button>
         <IconButton variant="framed" label="Как пользоваться" data-tour="help">?</IconButton>
         <IconButton variant="framed" label="Ещё" data-tour="questions-menu">⋯</IconButton>
@@ -42,7 +43,7 @@ const meta = {
   component: Tour,
   parameters: { layout: "fullscreen" },
   args: {
-    facts: { sheets: true, canAnswer: true, openQuestions: 3, canChoose: true, setupTotal: 4 },
+    facts: { sheets: true, canAnswer: true, openQuestions: 3, canChoose: true, setupTotal: 4, notes: true, work: true },
     onClose: () => {},
   },
   render: (args) => <><Stand /><Tour {...args} /></>,

@@ -36,7 +36,6 @@ export function PickList({ index, page, colors = {}, onPick }: Props) {
   const { t, i18n } = useTranslation();
   const pick = useView((s) => s.pick);
   const pinned = useView((s) => s.pinned);
-  const cables = useView((s) => s.cables);
   const el = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [active, setActive] = useState(0);
@@ -99,14 +98,14 @@ export function PickList({ index, page, colors = {}, onPick }: Props) {
          // The canvas keeps focus, so Esc and the arrows still reach the sheet after a click here
          onMouseDown={(ev) => ev.preventDefault()}>
       <Text size="caps" tone="muted">{t("pick.title", { count: shown.keys.length })}</Text>
-      <ul className={cx(css.rows, !cables && css.brief)}>
+      <ul className={css.rows}>
         {keys.map((k, i) => {
-          const c = choiceOf(k, index, page, colors, cables);
-          const meta = cables ? [c.group, c.mark && cableMark(c.mark), c.length != null && metres(c.length)].filter(Boolean).join(" · ") : "";
+          const c = choiceOf(k, index, page, colors);
+          const meta = [c.group, c.mark && cableMark(c.mark), c.length != null && metres(c.length)].filter(Boolean).join(" · ");
           const badge = c.branch ? <CableBadge branch={c.branch} color={c.color} /> : <Dot color={c.color ?? undefined} />;
           return (
             <li key={k}>
-              <CableLine name={c.name} meta={meta || null} brief={!cables} badge={badge}
+              <CableLine name={c.name} meta={meta || null} badge={badge}
                          lit={i === active} onLight={(on) => on && held && light(i)}
                          open={held ? () => onPick(k) : null} label={c.title} />
             </li>

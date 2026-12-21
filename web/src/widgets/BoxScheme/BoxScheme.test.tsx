@@ -42,13 +42,6 @@ describe("BoxScheme", () => {
     expect(within(rows[9]).getByText("14")).toBeInTheDocument();
   });
 
-  it("the simple mode: where the cables go, without groups, cables and lengths", () => {
-    render(<BoxScheme box={boxData()} brief />);
-    expect(screen.getByText("Розетка, Зал")).toBeInTheDocument();
-    expect(screen.queryByText(/3×1,5/)).toBeNull();
-    expect(screen.queryByText(/QF/)).toBeNull();
-  });
-
   it("a row under the cursor lights its cable and target, a click opens the target", async () => {
     const onOpen = vi.fn();
     const canOpen = (k: string) => k !== "board";
@@ -132,15 +125,10 @@ describe("BoxScheme", () => {
     expect(screen.getByText("Предупреждение сборки: new_code")).toBeInTheDocument();
   });
 
-  it("without wires: no joints and no details; the simple mode: the count and the details", () => {
-    const { unmount } = render(<BoxScheme box={lightBox({ wires: null })} />);
+  it("without wires: no joints and no details", () => {
+    render(<BoxScheme box={lightBox({ wires: null })} />);
     expect(screen.queryByText("Соединения жил")).toBeNull();
     expect(screen.queryByRole("button", { name: "Детальнее" })).toBeNull();
-    unmount();
-    render(<BoxScheme box={lightBox()} brief />);
-    expect(screen.getByText("соединений: 4, все — гильзы")).toBeInTheDocument();
-    expect(screen.queryByTitle("фаза")).toBeNull();
-    expect(screen.getByRole("button", { name: "Детальнее" })).toBeInTheDocument();
   });
 
   it("Details opens the illustration with the steps, Esc closes it", async () => {

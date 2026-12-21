@@ -11,7 +11,7 @@ const index = new PageIndex(page);
 
 const show = (n: number, held: boolean) => act(() => view.set({ hover: stackKeys(n)[0], pick: { keys: stackKeys(n), x: 10, y: 10, held } }));
 
-beforeEach(() => { resetSelection(); view.set({ cables: true }); });
+beforeEach(() => { resetSelection(); });
 
 describe("PickList", () => {
   it("at the cursor: the lines closest first, the first lit, a click chooses", () => {
@@ -78,13 +78,5 @@ describe("PickList", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(MAX_ROWS);
     await userEvent.click(screen.getByRole("button", { name: "ещё 2" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(8);
-  });
-
-  it("the simple mode: names only", () => {
-    view.set({ cables: false });
-    render(<PickList index={index} page={page} onPick={vi.fn()} />);
-    show(2, false);
-    expect(screen.queryByText(/QF4/)).toBeNull();
-    expect(screen.getAllByText("К3 → Розетка, Кухня")).toHaveLength(2);
   });
 });

@@ -8,19 +8,18 @@ import css from "./CableLine.module.scss";
 
 interface Props {
   name: string;
-  meta?: string | null;     // group, cable, length; none in the simple interface mode
+  meta?: string | null;     // group, cable, length
   badge?: ReactNode;        // CableBadge of the target
   lit: boolean;
   onLight: (on: boolean) => void;
   open: (() => void) | null;
   label: string;            // what a click opens
   source?: boolean;         // the incoming cable: no badge, the name in bold
-  brief?: boolean;          // the simple interface mode: one line
 }
 
-export function CableLine({ name, meta, badge, lit, onLight, open, label, source = false, brief = false }: Props) {
+export function CableLine({ name, meta, badge, lit, onLight, open, label, source = false }: Props) {
   const props = {
-    className: cx(css.line, source && css.source, brief && css.brief, lit && css.on, !!open && css.link),
+    className: cx(css.line, source && css.source, lit && css.on, !!open && css.link),
     onPointerEnter: () => onLight(true), onPointerLeave: () => onLight(false),
   };
   const body = (

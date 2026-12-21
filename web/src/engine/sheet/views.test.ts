@@ -36,13 +36,7 @@ describe("views of the electrical tab", () => {
     const wiring = { stage: "wiring" } as Page;
     const layers = new Set(["A-WALL", "E-LIGHT", "E-SOCKET", "E-DATA", "W-BOX", "W-TEXT", "W-CABLE-LIGHT", "W-CABLE-SOCKET", "W-CABLE-LOW"]);
     const d = { own: new Map([[wiring, layers]]), items: [] } as unknown as Drawing;
-    for (const v of ["sockets", "light", "low"] as const) expect(ownLayers(d, wiring, v, true)).toBe(layers);
-  });
-
-  it("without cables (simple interface mode): points only, no lines, boxes or their labels", () => {
-    const v = viewLayers(new Set([...own, "W-BOX"]), all, "sockets", false);
-    expect(v.has("E-SOCKET") && v.has("E-BOARD") && v.has("A-WALL")).toBe(true);
-    for (const l of ["W-BOX", "W-TEXT", "W-CABLE-SOCKET", "W-CABLE-DEVICE"]) expect(v.has(l)).toBe(false);
+    for (const v of ["sockets", "light", "low"] as const) expect(ownLayers(d, wiring, v)).toBe(layers);
   });
 
   it("the sketch: every point with the room names of the plan, no lines, boxes, point labels or dimensions", () => {
@@ -51,24 +45,6 @@ describe("views of the electrical tab", () => {
     const d = { own: new Map([[electrical, new Set([...own, "W-BOX"])]]), items: layers.map((l) => ({ l })) } as unknown as Drawing;
     expect([...sketchLayers(d, electrical)].sort())
       .toEqual(["A-TEXT", "A-WALL", "E-BOARD", "E-DATA", "E-LED", "E-LIGHT", "E-SOCKET", "E-SWITCH", "F-FURN"]);
-  });
-
-  it("the wiring sheet in the simple mode: lines and boxes, no labels", () => {
-    const wiring = { stage: "wiring" } as Page, plan = { stage: "plan" } as Page;
-    const layers = new Set(["A-WALL", "E-SOCKET", "W-BOX", "W-TEXT", "W-CABLE-SOCKET", "W-CABLE-LIGHT"]);
-    const d = { own: new Map([[wiring, layers], [plan, layers]]), items: [] } as unknown as Drawing;
-    const brief = ownLayers(d, wiring, "sockets", false)!;
-    for (const l of ["A-WALL", "E-SOCKET", "W-BOX", "W-CABLE-SOCKET", "W-CABLE-LIGHT"]) expect(brief.has(l)).toBe(true);
-    expect(brief.has("W-TEXT")).toBe(false);
-    expect(ownLayers(d, wiring, "sockets", true)).toBe(layers);
-    expect([...ownLayers(d, plan, "sockets", false)!]).toEqual(["A-WALL", "E-SOCKET"]);  // other sheets: no wiring at all
-  });
-
-  it("the rough-in sheet has boxes, no cables: the simple mode keeps them", () => {
-    const fixings = { stage: "fixings" } as Page;
-    const layers = new Set(["A-WALL", "W-BOX", "R-ROW", "R-FIX", "R-MARK", "R-COORD"]);
-    const d = { own: new Map([[fixings, layers]]), items: [] } as unknown as Drawing;
-    expect(ownLayers(d, fixings, "sockets", false)).toBe(layers);
   });
 
   it("a light link knows its points: a switch link its switch, a light set its lights", () => {

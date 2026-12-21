@@ -19,13 +19,6 @@ describe("DownloadMenu", () => {
     expect(onPng).not.toHaveBeenCalled();
   });
 
-  it("the simple mode has no DXF item", async () => {
-    const user = userEvent.setup();
-    render(<DownloadMenu onPng={vi.fn()} dxf={null} withDxf={false} />);
-    await user.click(screen.getByRole("button", { name: "Скачать" }));
-    expect(screen.queryByRole("menuitem", { name: /DXF|AutoCAD|не собран/ })).toBeNull();
-  });
-
   it.skipIf(FILES_PAUSED)("offers the sheet PNG and the project DXF", async () => {
     const user = userEvent.setup();
     const onPng = vi.fn();
@@ -38,19 +31,17 @@ describe("DownloadMenu", () => {
     expect(onPng).toHaveBeenCalledOnce();
   });
 
-  it.skipIf(FILES_PAUSED)("without a sheet or a build the items are off; the simple mode has no DXF", async () => {
+  it.skipIf(FILES_PAUSED)("without a sheet or a build the items are off", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<DownloadMenu onPng={null} dxf={null} />);
+    render(<DownloadMenu onPng={null} dxf={null} />);
     await user.click(screen.getByRole("button", { name: "Скачать" }));
     expect(screen.getByRole("menuitem", { name: /Лист для альбома/ })).toBeDisabled();
     expect(screen.getByRole("menuitem", { name: /Проект не собран/ })).toBeDisabled();
-    rerender(<DownloadMenu onPng={vi.fn()} dxf={null} withDxf={false} />);
-    expect(screen.queryByRole("menuitem", { name: /DXF|AutoCAD|не собран/ })).toBeNull();
   });
 
   it("the estimate for print opens its dialog; off without a build, gone without electrical", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<DownloadMenu onPng={null} dxf={null} withDxf={false} report="p1" />);
+    const { rerender } = render(<DownloadMenu onPng={null} dxf={null} report="p1" />);
     await user.click(screen.getByRole("button", { name: "Скачать" }));
     await user.click(screen.getByRole("menuitem", { name: /Смета для печати/ }));
     expect(screen.getByRole("dialog", { name: "Смета для печати" })).toBeInTheDocument();

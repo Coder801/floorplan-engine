@@ -23,10 +23,3 @@
   .name { font-weight: 600; }
   .meta { grid-column: 1; }
 }
-
-// Simple mode: one line, no details
-.brief {
-  grid-template-rows: minmax(0, 1fr);
-  .mark { grid-row: 1; }
-  &.source { height: 16px; }
-}

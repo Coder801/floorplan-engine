@@ -4,8 +4,8 @@
 // language, written by the server). Picking an older one opens it read only (the page puts
 // ?revision=N into the address); the current one goes back to the live page. The studio (can_fix)
 // fixes the current state as the next revision, with an optional label: the server may build it
-// first, so RebuildModal covers the page meanwhile. details (the engineering mode) adds who fixed
-// a revision and its model version.
+// first, so RebuildModal covers the page meanwhile. A revision also says who fixed it and its
+// model version.
 
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,7 +28,6 @@ interface Props {
   shown: number | null;                        // the revision from the address; null — the current state
   onPick: (revision: number | null) => void;   // null — back to the current state
   onFix?: (label: string) => Promise<void>;    // the studio fixes the current state; missing — no button
-  details?: boolean;                           // the engineering mode: author and model version
 }
 
 const day = (iso: string | null) => {
@@ -36,7 +35,7 @@ const day = (iso: string | null) => {
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(locale(), { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
 };
 
-export function RevisionMenu({ list, shown, onPick, onFix, details = false }: Props) {
+export function RevisionMenu({ list, shown, onPick, onFix }: Props) {
   const { t } = useTranslation();
   const { open, closing, setOpen, toggle, ref } = usePopover<HTMLDivElement>();
   const [form, setForm] = useState(false);
@@ -104,11 +103,9 @@ export function RevisionMenu({ list, shown, onPick, onFix, details = false }: Pr
                           note={r.built ? day(r.built_at ?? r.created_at) : t("revisions.notBuilt")} onClick={() => pick(r)}>
                   <span className={css.entry}>
                     {r.label && <span className={css.label}>{r.label}</span>}
-                    {details && (
-                      <Text as="span" size="small" tone="muted">
-                        {[who(r), t("revisions.version", { n: r.version })].join(" · ")}
-                      </Text>
-                    )}
+                    <Text as="span" size="small" tone="muted">
+                      {[who(r), t("revisions.version", { n: r.version })].join(" · ")}
+                    </Text>
                   </span>
                 </MenuItem>
               ))}

@@ -131,7 +131,7 @@ export class SheetCanvas {
   // The layers this tab shows itself; the sketch has its own set (SketchView)
   protected layers(): Set<string> {
     const st = view.get();
-    return ownLayers(this.drawing, this.page, st.electricalView, st.cables) ?? new Set(this.items.map((i) => i.l));
+    return ownLayers(this.drawing, this.page, st.electricalView) ?? new Set(this.items.map((i) => i.l));
   }
 
   // Layers of this tab in the chosen view (views.ts)

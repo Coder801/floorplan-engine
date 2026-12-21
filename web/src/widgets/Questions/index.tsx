@@ -40,7 +40,6 @@ interface Props {
   onShow: (to: { stage: string; key: string | null }) => void;
   memory: React.MutableRefObject<QuestionsMemory>;  // the panel closes, this stays
   onSettled?: () => void;  // threads: the AI check of an answer ended — read the project again
-  engineering?: boolean;   // the engineering interface (shared/mode.ts): the studio sees question ids
   // The client's feed (widgets/ClientFeed): the notes of the page, what a note is pinned on, to its
   // pin on the sheet, a reply to a note was sent
   notes?: Note[];
@@ -59,7 +58,7 @@ interface CardProps {
   status: Status;
   can: boolean;       // this person may answer
   studio: boolean;    // ids, field paths, whole check messages
-  ids: boolean;       // the question id (q1…): the studio in the engineering interface
+  ids: boolean;       // the question id (q1…): the studio
   reviewer: boolean;  // takes client answers into account or sends them back
   busy: boolean;
   working: boolean;   // this question's answer is being checked and the project rebuilt
@@ -76,7 +75,7 @@ interface CardProps {
   onReview: (outcome: ReviewOutcome, comment?: string) => void;
 }
 
-export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled, engineering = true, notes, noteTitle, present, onShowNote, onNotesChanged, onWaiting }: Props) {
+export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled, notes, noteTitle, present, onShowNote, onNotesChanged, onWaiting }: Props) {
   const { t } = useTranslation();
   const qs = p.report?.questions ?? [];
   const can = p.can?.answer === true;
@@ -168,7 +167,7 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
   };
 
   const rowProps = (q: Question): RowProps => ({
-    q, answer: p.answers[q.id], status: status(q.id), can, studio, ids: studio && engineering, reviewer,
+    q, answer: p.answers[q.id], status: status(q.id), can, studio, ids: studio, reviewer,
     busy, working: working === q.id, editing: editing === q.id, asking: asking === q.id,
     draft: drafts[q.id], failure: failures[q.id],
     open: expanded === q.id,
@@ -219,7 +218,7 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
       <Threads project={p} notice={bands} memory={memory} drafts={drafts}
                onDraft={(key, text) => setDrafts((all) => ({ ...all, [key]: text }))}
                extraFor={(qid) => { const q = byId.get(qid); return q ? <Extra {...rowProps(q)} /> : null; }}
-               onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} ids={engineering} />
+               onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} />
     );
   }
 

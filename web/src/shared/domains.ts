@@ -36,11 +36,10 @@ export const heldBack = (stage: string | undefined): boolean =>
   Object.values(COMING_SOON).some((stages) => stages.includes(stage ?? ""));
 
 // The second-row items of a domain with its held-back sheets: a built one is replaced, a missing
-// one is added; `soon` makes the item of a stage (placed by placeAmongViews like any other).
-// shown false (the simple interface, decision 2026-12-08): no greyed-out items, a built one goes too
-export function withComingSoon<T extends SubItemPlace>(items: readonly T[], domain: string, soon: (stage: string) => T, shown = true): T[] {
+// one is added; `soon` makes the item of a stage (placed by placeAmongViews like any other)
+export function withComingSoon<T extends SubItemPlace>(items: readonly T[], domain: string, soon: (stage: string) => T): T[] {
   const held = COMING_SOON[domain] ?? [];
-  return [...items.filter((it) => !held.includes(it.stage ?? "")), ...(shown ? held.map(soon) : [])];
+  return [...items.filter((it) => !held.includes(it.stage ?? "")), ...held.map(soon)];
 }
 
 // Second-row items with the tabs of BEFORE_VIEW moved before their view and those of AFTER_VIEW

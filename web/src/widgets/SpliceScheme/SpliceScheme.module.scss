@@ -1,6 +1,6 @@
 // Flush box scheme: the wire column (SVG, BoxScheme/fan.ts) and the cable rows (CableLine) as in
-// BoxScheme, then the joints by conductor and a note on the method. Row heights here and ROW /
-// ROW_BRIEF in fan.ts are the same numbers: the fan ends at the middle of each row
+// BoxScheme, then the joints by conductor and a note on the method. Row heights here and ROW in
+// fan.ts are the same numbers: the fan ends at the middle of each row
 
 @use "@/shared/styles/mixins" as *;
 
@@ -52,5 +52,3 @@
 .dash { align-self: center; border-top: 1.5px dashed var(--muted); }
 .parts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-width: 0; color: var(--muted); }
 .how { color: var(--text); font-weight: 600; white-space: nowrap; }
-
-.brief .outs { grid-auto-rows: 24px; }

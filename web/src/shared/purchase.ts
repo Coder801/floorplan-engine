@@ -1,6 +1,6 @@
 // Material purchase without React (docs/purchasing.md; tests next to it): what each side may edit,
-// "to buy" in packs, the buyer filter, grouping by task and by shop, the client's rows first in the
-// simple mode, the product form ↔ the request body. The numbers come from the server as they are.
+// "to buy" in packs, the buyer filter, grouping by task and by shop, the product
+// form ↔ the request body. The numbers come from the server as they are.
 
 import type {
   CatalogEntry, Product, ProductField, PurchaseBuyer, PurchaseExtra, PurchaseRow, PurchaseSide, PurchaseState, PurchaseStatus,
@@ -82,10 +82,6 @@ export type BuyerFilter = "all" | PurchaseBuyer;
 export const BUYER_FILTERS: readonly BuyerFilter[] = ["all", "studio", "client"];
 export const byBuyer = <T extends { buyer: PurchaseBuyer }>(items: T[], f: BuyerFilter) =>
   (f === "all" ? items : items.filter((i) => i.buyer === f));
-
-// The simple mode: the client's own rows first, otherwise in the server's order
-export const clientFirst = <T extends { buyer: PurchaseBuyer }>(items: T[]) =>
-  [...items.filter((i) => i.buyer === "client"), ...items.filter((i) => i.buyer !== "client")];
 
 export type PurchaseGrouping = "list" | "tasks" | "shops";
 export const GROUPINGS: readonly PurchaseGrouping[] = ["list", "tasks", "shops"];

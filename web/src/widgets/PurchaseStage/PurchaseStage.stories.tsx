@@ -16,7 +16,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Studio: Story = {};
-export const Client: Story = { args: { control: control("client"), simple: true } };
+export const Client: Story = { args: { control: control("client") } };
 export const Installer: Story = { args: { control: control("installer") } };
 export const ReadOnly: Story = { args: { control: control(null) } };
 export const NoPlan: Story = { args: { control: control("studio", { state: purchaseState({ plan_state: null, rows: [], extra: [] }) }) } };

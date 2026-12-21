@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { briefCard, colorKey, filteredKeys, groupColors, objectColors, inRings, PageIndex, rowPicked, rowSelection } from "./page";
+import { colorKey, filteredKeys, groupColors, objectColors, inRings, PageIndex, rowPicked, rowSelection } from "./page";
 import type { Page, TableRow, XY } from "./types";
 
 const square = (a: number, b: number): XY[] => [[a, a], [b, a], [b, b], [a, b], [a, a]];
@@ -95,21 +95,6 @@ describe("what is selected on a sheet", () => {
   it("keeps the building selectable on other sheets", () => {
     expect(onStage("plumbing").interactive("wall:a.w1")).toBe(true);
     expect(onStage("plan").interactive("dimension:a.w1")).toBe(true);
-  });
-});
-
-describe("card of the simple mode", () => {
-  const rows: [string, string][] = [["Автомат (группа)", "QF1"], ["Кабель", "3x1.5"]];
-  it("a line shows its short card", () => {
-    const brief = { title: "ЩР → К1", rows: [["Трасса", "по потолку"]] as [string, string][] };
-    expect(briefCard("wire:w1", { title: "QF1: ЩР → К1", rows, brief })).toBe(brief);
-  });
-  it("a line of an old build: the title only", () => {
-    expect(briefCard("box:b1", { title: "Коробка К1", rows })).toEqual({ title: "Коробка К1", rows: [] });
-  });
-  it("other objects keep their card", () => {
-    const card = { title: "Розетка", rows };
-    expect(briefCard("point:s1", card)).toBe(card);
   });
 });
 

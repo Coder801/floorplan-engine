@@ -52,13 +52,6 @@ describe("SpliceScheme", () => {
     expect(joint("N").textContent).toBe("N5249Wago 413");
   });
 
-  it("the simple mode: where the cables go, without groups, cables and lengths", () => {
-    render(<SpliceScheme splice={hallSwitch()} brief />);
-    expect(screen.getByText("ЩР")).toBeInTheDocument();
-    expect(screen.queryByText(/x1\.5/)).toBeNull();
-    expect(joint("PE")).toBeInTheDocument();
-  });
-
   it("a cable row lights its line and opens it; a joint row lights all its cables", async () => {
     const onOpen = vi.fn();
     const { unmount } = render(<SpliceScheme splice={hallSwitch()} onOpen={onOpen} canOpen={(k) => k !== "wire:wire_43"} />);

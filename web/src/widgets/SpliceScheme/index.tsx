@@ -5,7 +5,7 @@
 // per conductor: what it joins (the feed, the cables out by point number, the taps to the
 // devices) and with what (a Wago model or a sleeve), the cables off the terminals, the method and
 // the depth of the box. A cable row lights the cable on the sheet, a click opens the line; a
-// joint row lights all its cables. The simple interface mode drops groups, cables and lengths.
+// joint row lights all its cables.
 // Not to scale: the route is on the sheet
 
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,7 @@ import { cableMark } from "@/shared/cable";
 import { cx } from "@/shared/cx";
 import type { BoxCable, SpliceData, SpliceJoint } from "@/shared/types";
 import { Text } from "@/ui/Text";
-import { BOX, BOX_L, FAN_MID, fanLayout, IN_X, ROW, ROW_BRIEF, W } from "@/widgets/BoxScheme/fan";
+import { BOX, BOX_L, FAN_MID, fanLayout, IN_X, ROW, W } from "@/widgets/BoxScheme/fan";
 import { CableBadge } from "@/widgets/CableBadge";
 import { CableLine } from "@/widgets/CableLine";
 import { useCableLight } from "@/widgets/CableLine/light";
@@ -23,7 +23,6 @@ import css from "./SpliceScheme.module.scss";
 interface Props {
   splice: SpliceData;
   colors?: Record<string, string>;   // group → colour (shared/page.ts, groupColors)
-  brief?: boolean;                   // the simple interface mode
   onOpen?: (key: string) => void;    // open the line (pin its hint)
   canOpen?: (key: string) => boolean;
 }
@@ -31,19 +30,18 @@ interface Props {
 const DOT_GAP = 9;  // px between the joint dots inside the box circle
 const COND_CLASS = { L: css.l, N: css.n, PE: css.pe } as const;
 
-export function SpliceScheme({ splice, colors = {}, brief = false, onOpen, canOpen }: Props) {
+export function SpliceScheme({ splice, colors = {}, onOpen, canOpen }: Props) {
   const { t, i18n } = useTranslation();
   const { light, on } = useCableLight();
 
-  const row = brief ? ROW_BRIEF : ROW;
-  const { h, cy, ys } = fanLayout(splice.out.length, row);
+  const { h, cy, ys } = fanLayout(splice.out.length, ROW);
   const r = BOX / 2, cx0 = BOX_L + r;
   const terminals = offTerminals(splice);
   const base = splice.in?.group ?? splice.out[0]?.group ?? null;
   const metres = (v: number) => t("tip.box.m", { v: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(v) });
-  const meta = (c: BoxCable) => (brief ? null : [
+  const meta = (c: BoxCable) => [
     c.group !== base ? c.group : null, cableMark(c.mark), metres(c.length_m), terminals.has(c.key) ? t("tip.splice.terminalsHint") : null,
-  ].filter(Boolean).join(" · "));
+  ].filter(Boolean).join(" · ");
   const color = (g: string) => colors[g] ?? null;
   const lighter = (c: BoxCable, target: string | null) => (yes: boolean) =>
     light(yes ? [c.key, ...(target ? [target] : [])] : null);
@@ -69,12 +67,12 @@ export function SpliceScheme({ splice, colors = {}, brief = false, onOpen, canOp
   ));
 
   return (
-    <div className={cx(css.scheme, brief && css.brief)} role="group"
+    <div className={css.scheme} role="group"
          aria-label={t("tip.splice.aria", { n: splice.joints.length })}>
       <div className={css.cables}>
         {feed
-          ? <CableLine source brief={brief} name={feed.from} lit={on(feed.key, feed.from_key)} onLight={lighter(feed, feed.from_key)}
-                       meta={brief ? null : [feed.group, cableMark(feed.mark), metres(feed.length_m)].join(" · ")}
+          ? <CableLine source name={feed.from} lit={on(feed.key, feed.from_key)} onLight={lighter(feed, feed.from_key)}
+                       meta={[feed.group, cableMark(feed.mark), metres(feed.length_m)].join(" · ")}
                        open={open(feed.key)} label={t("tip.splice.open", { name: feed.from })} />
           : <span className={css.none}>{t("tip.box.noFeed")}</span>}
         <div className={css.fan} style={{ height: h }}>
@@ -94,7 +92,7 @@ export function SpliceScheme({ splice, colors = {}, brief = false, onOpen, canOp
           <ul className={css.outs}>
             {splice.out.map((c) => (
               <li key={c.key}>
-                <CableLine brief={brief} name={c.to} meta={meta(c)} badge={<CableBadge branch={c} color={color(c.group)} />}
+                <CableLine name={c.to} meta={meta(c)} badge={<CableBadge branch={c} color={color(c.group)} />}
                            lit={on(c.key, c.to_key)} onLight={lighter(c, c.to_key)}
                            open={open(c.key)} label={t("tip.splice.open", { name: c.to })} />
               </li>

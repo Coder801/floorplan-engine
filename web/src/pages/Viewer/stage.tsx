@@ -10,7 +10,6 @@ import { downloadSheetPng } from "@/engine/sheet/paint";
 import { base, withRevision } from "@/shared/api";
 import { stickersPdf, type PanelMode } from "@/shared/consts";
 import { serviceOverview } from "@/shared/domains";
-import type { UiMode } from "@/shared/mode";
 import type { Answer } from "@/shared/questions";
 import type { Overview, Page, Project, Revision, Scene, Variants, WorkStatus, WorkTask } from "@/shared/types";
 import { Boundary } from "@/ui/Boundary";
@@ -54,8 +53,8 @@ export interface StageArgs {
   setup: SetupProgress | null;
   work: WorkControl;
   shownTask: WorkTask | null;
-  // "Tasks | Purchase" in the tasks tab; simple — the simple interface mode (the client's rows first)
-  workView: WorkView; setWorkView: (view: WorkView) => void; purchase: PurchaseControl; simple: boolean;
+  // "Tasks | Purchase" in the tasks tab
+  workView: WorkView; setWorkView: (view: WorkView) => void; purchase: PurchaseControl;
   panelMode: PanelMode;
   wall: WallPage | null;
   wallPage: Page | null;
@@ -81,7 +80,7 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
     t, current, error, project, revision, readOnly, revisionOpen, art, outUrl, canNote, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants,
     electricalOn, openQs, refreshing, choosing, answering, setup, work, shownTask, panelMode, wall, wallPage,
     elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, onDrawer, openWizard, openReset,
-    setPanelMode, answerQuestion, toWall, workView, setWorkView, purchase, simple,
+    setPanelMode, answerQuestion, toWall, workView, setWorkView, purchase,
   } = a;
   let downloadInStage = false;
   let main: ReactNode;
@@ -92,7 +91,7 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
     const order = [...(work.state?.tasks ?? [])].sort((x, y) => x.position - y.position).map((tk) => tk.id);
     main = <WorkStage state={work.state} error={work.error} busy={work.busy} run={work.run} open={shownTask?.id ?? null} onOpen={openTask}
                       view={workView} onView={setWorkView}
-                      purchase={<PurchaseStage projectKey={current ?? project.id} control={purchase} simple={simple} taskOrder={order} />} />;
+                      purchase={<PurchaseStage projectKey={current ?? project.id} control={purchase} taskOrder={order} />} />;
   }
   else if (project && !art?.artifact) {
     main = <EmptyState>{revision !== null ? t("revisions.noBuild", { name: revisionOpen?.name ?? `v${revision}` }) : t("app.noArtifact")}</EmptyState>;
@@ -143,14 +142,13 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
 export function downloadMenu(a: {
   project: Project | null; current: string | null; estimate: boolean; info: boolean; workTab: boolean;
   revision: number | null; art: Project | Revision | null; outUrl: (file: string) => string;
-  page: Page | null; source: string | null; loading: boolean; mode: UiMode; electricalOn: boolean;
+  page: Page | null; source: string | null; loading: boolean; electricalOn: boolean;
 }): ReactNode {
-  const { project, current, estimate, info, workTab, revision, art, outUrl, page, source, loading, mode, electricalOn } = a;
+  const { project, current, estimate, info, workTab, revision, art, outUrl, page, source, loading, electricalOn } = a;
   return project && current && !estimate && !info && !workTab && (revision === null || !!art?.artifact) && (
     <DownloadMenu
       onPng={page && !source && !loading ? () => downloadSheetPng(page, `${project.name}-${page.name}.png`) : null}
       dxf={art?.dxf ? { href: outUrl(art.dxf), name: art.dxf } : null}
-      withDxf={mode === "engineering"}
       report={electricalOn ? (art?.artifact ? current : null) : undefined} revision={revision} />
   );
 }

@@ -11,9 +11,12 @@ export const SIDE_TABS = ["tables", "layers"] as const;
 export const CEILING_TABS = ["lines", "notes", "layers"] as const;
 export type SideTab = (typeof SIDE_TABS)[number] | (typeof CEILING_TABS)[number];
 // Not about the sheet: header buttons, a slide-out panel (widgets/Drawer)
-// notes — only in the database viewer (notes on sheets, docs/notes-mode.md): see modeDrawerTabs
+// notes — only in the database viewer (notes on sheets, docs/notes-mode.md): see drawerTabsOf
 export const DRAWER_TABS = ["questions", "notes", "sources", "project"] as const;
 export type DrawerTab = (typeof DRAWER_TABS)[number];
+// The header panels the page offers: notes only where the server has them (the database viewer).
+// One set for everyone (decision 2026-12-21): the client and the installer see the same screen
+export const drawerTabsOf = (notes = false): readonly DrawerTab[] => DRAWER_TABS.filter((k) => k !== "notes" || notes);
 export const THEMES = ["system", "light", "dark"] as const;
 // Themes only the platform owner (superuser) can pick: "Sinka", the muted blueprint, is being tried
 export const ADMIN_THEMES = ["blueprint"] as const;

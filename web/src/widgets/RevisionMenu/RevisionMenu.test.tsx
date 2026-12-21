@@ -36,10 +36,10 @@ describe("RevisionMenu", () => {
     expect(screen.queryByRole("button", { name: "Зафиксировать редакцию" })).toBeNull();
   });
 
-  it("the engineering mode says who fixed it and the model version; no build is said", async () => {
+  it("says who fixed it and the model version; no build is said", async () => {
     const user = userEvent.setup();
     const list = revisionList({ revisions: [revision({ built: false, artifact: false }), two.revisions[1]] });
-    render(<RevisionMenu list={list} shown={null} onPick={vi.fn()} details />);
+    render(<RevisionMenu list={list} shown={null} onPick={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: /Редакция/ }));
     expect(screen.getByRole("menuitemradio", { name: /v2/ })).toHaveTextContent(/Анна · версия модели 9/);
     expect(screen.getByRole("menuitemradio", { name: /v1/ })).toHaveTextContent(/автоматически/);
