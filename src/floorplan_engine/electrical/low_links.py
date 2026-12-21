@@ -10,12 +10,13 @@ to the TV zone, separate lines from there on); each target gets a line of its ow
 the cable's type. A line from a point goes through the whole flat via the openings.
 
 LED supplies in the panel (Electrical.led_supply "board", decision 2026-11-11): each LED
-output gets a 12 V line of its own from the panel (Run.led, low-voltage chases), in the
+output gets a low-voltage line of its own from the panel (Run.led, low-voltage chases), in the
 group of the output; its switch stays in the group as before. The supplies stand in a box
 under the panel (decision 2026-11-13), the line starts at the panel; its cross-section goes
-by the voltage drop over its final length (led_supply.section_for, led_sections), LED_MARK at
-least. The line is routed with a heavier metre (decision 2026-11-23, led_supply.length_weight,
-Link.weight): the search takes a pass or a turn sooner than a detour that needs a thicker cable.
+by the voltage drop over its final length and on to the strips (led_supply.section_for,
+led_sections; LED_MARK until then). The line is routed with a heavier metre (decision
+2026-11-23, led_supply.length_weight, Link.weight): the search takes a pass or a turn sooner
+than a detour that needs a thicker cable.
 With supplies at the strip ("room") the output is a light point of the group, through its box
 (wiring_links.py).
 """
@@ -30,7 +31,7 @@ from floorplan_engine.electrical.led_supply import led_loads, led_mark, section_
 from floorplan_engine.electrical.loads import DEFAULT_MARK, LOW_TYPES
 from floorplan_engine.electrical.wiring_context import Context, Link, rise
 from floorplan_engine.electrical.wiring_model import Route, Run
-from floorplan_engine.model.schema import Cable, Electrical, ElectricalPoint, PointType
+from floorplan_engine.model.schema import Cable, Electrical, ElectricalPoint, Plan, PointType
 
 LED_MARK = "2x1.5"  # 12 V line from a LED supply in the panel to its output (assumption)
 
@@ -106,14 +107,14 @@ def led_link(ctx: Context, elec: Electrical, p: ElectricalPoint, weight: float) 
                 weight=weight)  # fmt: skip
 
 
-def led_sections(runs: Sequence[Run], elec: Electrical) -> list[Run]:
-    """12 V LED lines get their cross-section by length and strip current (led_supply), after
-    the manual routes: the final length counts."""
-    loads = {ld.point: ld for ld in led_loads(elec)}
+def led_sections(runs: Sequence[Run], elec: Electrical, plan: Plan | None = None) -> list[Run]:
+    """Low-voltage LED lines get their cross-section by the voltage drop over the whole chain to
+    the strips (led_supply.section_for), after the manual routes: the final length counts."""
+    loads = {ld.point: ld for ld in led_loads(elec, plan)}
     out = []
     for r in runs:
         ld = loads.get(r.target) if r.led else None
         if ld is not None:
-            r = replace(r, mark=led_mark(section_for(r.length_mm, ld.current)))
+            r = replace(r, mark=led_mark(section_for(ld, r.length_mm)))
         out.append(r)
     return out

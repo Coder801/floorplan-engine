@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from floorplan_engine.model.heating_catalog import DEFAULT_SERIES, SERIES
+from floorplan_engine.model.led_catalog import STRIP_CLASSES, StripKind, StripVoltage
 from floorplan_engine.model.schema.base import ID_PATTERN, StrictModel
 from floorplan_engine.model.schema.panel import Group, PanelSetup
 from floorplan_engine.model.schema.variant import (
@@ -159,19 +160,39 @@ class Cable(StrictModel):
 
 
 class LedStrip(StrictModel):
-    """LED strip along a wall: the part from start to end (mm from the wall start)."""
+    """LED strip along a wall: the part from start to end (mm from the wall start). kind, voltage
+    and w_per_m only from the source (decision 2026-12-21, docs/led.md): without them the class
+    is taken by the rule of model/led_catalog.py and marked as an assumption."""
 
     id: str = Field(pattern=ID_PATTERN)
     room: str
     wall: str = Field(description="id стены комнаты")
     start: float = Field(ge=0)
     end: float = Field(gt=0)
+    kind: StripKind | None = Field(
+        default=None,
+        description="Класс ленты (model/led_catalog.py): cob_24_10, cob_24_15, smd_24_5, "
+        "cob_12_10. Нет — по правилу, допущение",
+    )
+    voltage: StripVoltage | None = Field(
+        default=None, description="Напряжение ленты из источника, В: 12 или 24"
+    )
+    w_per_m: float | None = Field(
+        default=None, gt=0, le=50, description="Мощность ленты из источника, Вт/м"
+    )
     note: str | None = None
 
     @model_validator(mode="after")
     def _order(self) -> LedStrip:
         if self.end <= self.start:
             raise ValueError(f"end {self.end:g} должен быть больше start {self.start:g}")
+        if self.kind is not None and self.voltage is not None:
+            cls = STRIP_CLASSES[self.kind]
+            if cls.voltage != self.voltage:
+                raise ValueError(
+                    f"voltage {self.voltage} не совпадает с классом {self.kind} "
+                    f"({cls.voltage} В): уберите одно из полей или возьмите другой класс"
+                )
         return self
 
 

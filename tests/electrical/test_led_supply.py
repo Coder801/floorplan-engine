@@ -1,5 +1,6 @@
-"""LED supplies in the panel (electrical/led_supply.py): strips by output, the default strip,
-the supply by power, the 12 V line by voltage drop; the LED box under the panel."""
+"""LED outputs by calculation (electrical/led_supply.py): strips by output, the strip class, the
+default strip, the supply by power and place, the feed, the low-voltage line by the voltage drop
+over the chain; the LED box under the panel."""
 
 from __future__ import annotations
 
@@ -16,19 +17,21 @@ from floorplan_engine.electrical.led_supply import (
     LED_LENGTH_PER_A,
     SECTIONS,
     STRIP_DEFAULT_M,
-    STRIP_MAX_M,
-    STRIP_W_PER_M,
+    STRIP_DROP_AT_FEED,
     drop,
+    led_line,
     led_lines,
     led_loads,
     length_weight,
     long_strips,
+    output_loads,
     section_for,
     supply_for,
 )
 from floorplan_engine.electrical.panel import build_panel
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.epd.panel_data import panel_data
+from floorplan_engine.model.led_catalog import STRIP_CLASSES
 from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.model.schema import Electrical
 from floorplan_engine.validation.plan import validate_plan
@@ -57,21 +60,31 @@ def test_strip_goes_to_the_nearest_output_on_its_wall_others_to_the_first() -> N
 
 
 @pytest.mark.parametrize("supply", ["room", "board"])
-def test_strip_longer_than_the_max_is_long_in_either_supply_mode(supply: str) -> None:
-    top = STRIP_MAX_M * 1000
+def test_strip_longer_than_two_feed_lengths_is_long_in_either_mode(supply: str) -> None:
+    top = 2 * STRIP_CLASSES["cob_24_10"].feed_m * 1000  # 10 m for a 24 V COB
     strips = [
         {"id": "s_max", "room": "r", "wall": "w2", "start": 0, "end": top},
         {"id": "s_long", "room": "r", "wall": "w4", "start": 0, "end": top + 100},
+        {"id": "s_12", "room": "r", "wall": "w1", "start": 0, "end": 5100, "voltage": 12},
     ]
     found = long_strips(_elec(supply, led_strips=strips))
-    assert [(k, s.id) for k, s in found] == [(1, "s_long")]
+    assert [(k, s.id) for k, s in found] == [(1, "s_long"), (2, "s_12")]  # 12 V: 2 × 2.5 m
 
 
 def test_output_without_a_strip_gets_the_default_five_metres() -> None:
     ld = led_loads(_elec())[0]
     assert ld.metres == STRIP_DEFAULT_M == 5.0 and ld.metres_assumed and ld.power_assumed
-    assert ld.power == pytest.approx(5 * STRIP_W_PER_M)
-    assert ld.supply == 100  # 72 W loaded to 80 % at most
+    (f,) = ld.feeds
+    assert (f.strip, f.kind, f.kind_assumed, f.voltage) == (None, "cob_24_10", True, 24)
+    assert ld.power == pytest.approx(5 * 10.0) and ld.voltage == 24
+    assert ld.supply == 100  # 50 W loaded to 80 % at most: 62.5 W
+
+
+def test_output_under_the_ceiling_gets_the_bright_cob() -> None:
+    elec = _elec()
+    points = [p.model_copy(update={"height": 2600}) if p.id == "led1" else p for p in elec.points]
+    ld = led_loads(elec.model_copy(update={"points": points}))[0]
+    assert ld.feeds[0].kind == "cob_24_15" and ld.power == 75.0
 
 
 def test_output_power_from_the_source_beats_the_strip() -> None:
@@ -81,23 +94,98 @@ def test_output_power_from_the_source_beats_the_strip() -> None:
     assert (ld.power, ld.power_assumed, ld.supply) == (20.0, False, 30)
 
 
-def test_supply_series_and_oversize() -> None:
+def test_strip_fields_from_the_source() -> None:
+    strips = [
+        {"id": "a", "room": "r", "wall": "w3", "start": 0, "end": 1000, "kind": "smd_24_5"},
+        {"id": "b", "room": "r", "wall": "w3", "start": 2100, "end": 3000, "voltage": 12},
+        {"id": "c", "room": "r", "wall": "w1", "start": 0, "end": 2000, "w_per_m": 12},
+    ]
+    loads = {ld.point: ld for ld in output_loads(_elec("room", led_strips=strips))}
+    a, b = loads["led1"].feeds
+    (c,) = loads["led2"].feeds
+    assert (a.kind, a.kind_assumed, a.voltage, a.w_per_m, a.power) == (
+        "smd_24_5", False, 24, 4.8, 4.8)  # fmt: skip
+    assert (b.kind, b.kind_assumed, b.voltage) == ("cob_12_10", True, 12)
+    assert (c.kind, c.w_per_m, c.w_assumed, c.power) == ("cob_24_10", 12, False, 24.0)
+    assert loads["led1"].mixed and not loads["led2"].mixed  # 24 V and 12 V on one output
+
+
+def test_kind_and_voltage_must_agree() -> None:
+    bad = {"id": "a", "room": "r", "wall": "w3", "start": 0, "end": 1000, "kind": "cob_12_10",
+           "voltage": 24}  # fmt: skip
+    with pytest.raises(ValueError, match="voltage 24 не совпадает с классом cob_12_10"):
+        _elec(led_strips=[bad])
+
+
+def test_supply_series_by_place_and_oversize() -> None:
     assert supply_for(10) == (15, False)
     assert supply_for(48) == (60, False)
     assert supply_for(200) == (150, True)
+    assert supply_for(10, "room") == (20, False)
+    assert supply_for(25, "room") == (35, False)
+    assert supply_for(130, "room") == (150, True)
 
 
-def test_no_loads_with_supplies_at_the_strip_or_without_a_panel() -> None:
+def test_every_output_gets_a_load_supplies_at_the_strip_without_a_panel() -> None:
     assert led_loads(_elec("room")) == []
     assert led_loads(_elec().model_copy(update={"board": None})) == []
+    room = output_loads(_elec("room"))
+    assert [(ld.point, ld.place) for ld in room] == [("led1", "room"), ("led2", "room")]
+    assert room[0].supply == 100  # 50 W: 62.5 W needed, the sealed series has no 60+ below 100
+    assert [ld.place for ld in output_loads(_elec())] == ["board", "board"]
+
+
+LONG = [{"length": 12000}, {"length": 4000}, {"length": 12000}, {"length": 4000}]
+
+
+def test_feed_one_end_both_ends_and_pieces_with_the_way_along_the_walls() -> None:
+    strips = [
+        {"id": "one", "room": "r", "wall": "w3", "start": 1000, "end": 2500},  # 1.5 m
+        {"id": "both", "room": "r", "wall": "w3", "start": 3000, "end": 10000},  # 7 m
+        {"id": "split", "room": "r", "wall": "w1", "start": 0, "end": 11000},  # 11 m
+    ]
+    elec = _elec("room", led_strips=strips)
+    elec = elec.model_copy(update={"points": [p for p in elec.points if p.id != "led2"]})
+    (ld,) = output_loads(elec, make_plan(LONG))
+    one, both, split = ld.feeds
+    # led1 on w3 at 500
+    assert (one.feed, one.pieces, one.near, one.gap_mm, one.along_mm) == ("one", 1, "start",
+                                                                          500, 0.0)  # fmt: skip
+    assert one.strip_drop == pytest.approx(STRIP_DROP_AT_FEED * (1.5 / 5) ** 2)
+    assert (both.feed, both.gap_mm, both.along_mm, both.tail_mm) == ("both", 2500, 7000, 9500)
+    assert both.strip_drop == pytest.approx(STRIP_DROP_AT_FEED * (3.5 / 5) ** 2)
+    # w1 is round the corner: from led1 (16500 of 32000 mm of walls) the w1 end (11000) is
+    # 5500 mm away, its start 15500 the other way round
+    assert (split.feed, split.pieces, split.near, split.gap_mm) == ("split", 2, "end", 5500)
+    assert split.strip_drop == pytest.approx(STRIP_DROP_AT_FEED * (11 / 4 / 5) ** 2)
+    # A 12 V strip has half the feed length: 3 m is fed from both ends
+    s12 = {"id": "s12", "room": "r", "wall": "w3", "start": 1000, "end": 4000, "voltage": 12}
+    (ld12,) = output_loads(elec.model_copy(update={"led_strips": [
+        Electrical.model_validate({"led_strips": [s12]}).led_strips[0]]}))  # fmt: skip
+    assert ld12.feeds[0].feed == "both" and ld12.voltage == 12
+
+
+def test_line_at_the_strip_by_the_drop_over_the_chain() -> None:
+    strips = [{"id": "far", "room": "r", "wall": "w3", "start": 1500, "end": 3000}]
+    elec = _elec("room", led_strips=strips)
+    (ld, _) = output_loads(elec, make_plan(RECT, [DOOR]))
+    line = led_line(ld)
+    (sl,) = line.strips
+    assert line.length_mm == 0 and sl.length_mm == 1000  # led1 at 500, strip from 1500
+    assert sl.cable_drop == pytest.approx(drop(1000, ld.current, line.section, 24))
+    assert sl.drop <= DROP_MAX and line.ok and line.section == SECTIONS[0]
+    assert led_lines(None, [ld])["led1"] == line  # a supply at the strip needs no wiring
 
 
 def test_section_by_voltage_drop() -> None:
-    assert section_for(3000, 2.0) == 1.5
-    assert drop(15000, 6.0, 1.5) == pytest.approx(2 * 15 * 6 * 0.0175 / 1.5 / 12)
-    s = section_for(15000, 6.0)
-    assert drop(15000, 6.0, s) <= DROP_MAX and s == 6.0
-    assert section_for(40000, 10.0) == SECTIONS[-1]  # nothing is enough: the largest
+    assert drop(15000, 6.0, 1.5, 12) == pytest.approx(2 * 15 * 6 * 0.0175 / 1.5 / 12)
+    assert drop(15000, 6.0, 1.5) == pytest.approx(2 * 15 * 6 * 0.0175 / 1.5 / 24)
+    ld = led_loads(_elec())[0]
+    assert section_for(ld, 3000) == 0.75
+    s = section_for(ld, 40000)
+    assert s > 0.75 and led_line(ld, 40000).ok
+    assert section_for(ld, 10**6) == SECTIONS[-1]  # nothing is enough: the largest
+    assert not led_line(ld, 10**6).ok
 
 
 def _plan_and_wiring(elec: Electrical) -> tuple[Any, Any]:
@@ -115,7 +203,7 @@ def test_led_box_under_the_panel_with_a_supply_per_output() -> None:
     assert panel is not None and panel.led is not None
     led = panel.led
     assert [d.id for d in led.devices] == ["G1", "G2"]
-    assert all(d.kind is DeviceKind.LED_PSU and d.label == "100 Вт 12 В" for d in led.devices)
+    assert all(d.kind is DeviceKind.LED_PSU and d.label == "100 Вт 24 В" for d in led.devices)
     assert led.devices[0].model.modules == 4  # width by power
     assert [d.point for d in led.devices] == ["led1", "led2"]
     room = plan.rooms[0].name
@@ -158,8 +246,8 @@ def test_estimate_lists_supplies_by_power_and_the_box_enclosure() -> None:
     est = build_estimate(wiring, elec, prices, "ru", panel)
     keys = [ln.key for ln in est.lines]
     assert "led_psu_din" not in keys  # replaced by the devices of the LED box
-    psu = next(ln for ln in est.lines if ln.key == "led_psu_din.100 Вт 12 В")
-    assert psu.qty == 2 and "100 Вт 12 В" in psu.name
+    psu = next(ln for ln in est.lines if ln.key == "led_psu_din.100 Вт 24 В")
+    assert psu.qty == 2 and "100 Вт 24 В" in psu.name
     assert "led_enclosure" in keys
     assert quantities(wiring, elec)["work.board_install"] == 2
 

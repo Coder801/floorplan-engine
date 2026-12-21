@@ -10,14 +10,7 @@ import pytest
 from floorplan_engine.electrical.box_joints import box_joints
 from floorplan_engine.electrical.estimate.items import LINES
 from floorplan_engine.electrical.estimate.quantities import box_crimps, quantities
-from floorplan_engine.electrical.led_supply import (
-    LED_V,
-    STRIP_DEFAULT_M,
-    STRIP_W_PER_M,
-    led_mark,
-    section_for,
-)
-from floorplan_engine.electrical.low_links import LED_MARK
+from floorplan_engine.electrical.led_supply import led_loads, led_mark, section_for
 from floorplan_engine.electrical.splices import Splice, back_box_joints
 from floorplan_engine.electrical.wiring import RESERVE, box_wiring
 from floorplan_engine.model.schema import Electrical, Plan
@@ -102,13 +95,13 @@ def test_led_supply_at_the_strip_is_fed_from_the_room_box() -> None:
     assert "led_psu_din" not in q and "work.led_psu_din" not in q
 
 
-def test_led_supply_in_the_panel_gives_a_12v_line_of_its_own() -> None:
+def test_led_supply_in_the_panel_gives_a_low_voltage_line_of_its_own() -> None:
     wiring, elec = _led_wiring("board")
     run = next(r for r in wiring.runs if r.target == "led1")
     assert (run.source, run.circuit, run.group, run.led) == ("board", "low", "QF1", True)
-    # The 12 V line goes by the voltage drop: the default 5 m strip draws 6 A
-    current = STRIP_DEFAULT_M * STRIP_W_PER_M / LED_V
-    assert run.mark == led_mark(section_for(run.length_mm, current)) != LED_MARK
+    # The line goes by the voltage drop over the chain to the default 5 m strip
+    (ld,) = led_loads(elec)
+    assert run.mark == led_mark(section_for(ld, run.length_mm))
     q = quantities(wiring, elec)
     assert q["led_psu_din"] == q["work.led_psu_din"] == 1 and "led_psu" not in q
     assert q[f"cable.{run.mark}"] > 0

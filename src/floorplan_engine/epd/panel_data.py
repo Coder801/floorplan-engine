@@ -196,7 +196,7 @@ def _drop_text(line: LedLine, language: Language) -> str:
         language,
         p=line.point,
         l=_dec(line.length_mm / 1000),
-        d=_dec(line.drop * 100),
+        d=_dec(line.total * 100),
         s=f"{line.section:g}".replace(".", ","),
     )
 
@@ -209,8 +209,9 @@ def led_data(
     led: LedBox, lines: dict[str, LedLine], colors: dict[str, int], language: Language
 ) -> dict[str, object]:
     """LED supplies box under the panel (key `panel.led`): enclosure, supplies on its rails and
-    a 12 V line per supply: output, strip, power, cable, length and voltage drop (no wiring — no
-    line fields)."""
+    a low-voltage line per supply: output, strip, power, voltage, cable, length and voltage drop
+    to the far end of the strip (with the strip itself; drop_cable — the cable only; no wiring —
+    no line fields)."""
     out_lines = []
     for d, ld in zip(led.devices, led.loads, strict=True):
         c = color_of(ld.group, colors)
@@ -226,20 +227,22 @@ def led_data(
             "power_assumed": ld.power_assumed,
             "supply": ld.supply,
             "current": round(ld.current, 1),
+            "voltage": ld.voltage,
         }
         line = lines.get(ld.point)
         if line is not None:
             item |= {
                 "length": round(line.length_mm / 1000, 1),
                 "cable": line.mark,
-                "drop": round(line.drop * 100, 1),
+                "drop": round(line.total * 100, 1),  # to the far end of the strip
+                "drop_cable": round(line.drop * 100, 1),
                 "drop_ok": line.ok,
             }
         out_lines.append(item)
     return {
         "enclosure": led.enclosure.as_dict(),
         "devices": _devices(led.devices, led.rows, language),
-        "voltage": LED_V,
+        "voltage": led.loads[0].voltage if led.loads else LED_V,
         "drop_max": round(DROP_MAX * 100, 1),
         "lines": out_lines,
         "texts": {
