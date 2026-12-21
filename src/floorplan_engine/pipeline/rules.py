@@ -3,9 +3,9 @@ the wiring of the estimate (estimate_wiring, scale 1:25 as on the sheets) for th
 (variant.yaml) with the manual edits of wiring.yaml, checked by electrical/wiring_checks.py,
 without building the DXF or needing a price list. With neighbours, also every neighbour of the
 chosen variant (variants.neighbour_variants: one option changed, as the viewer summaries route
-them), with the edits of that variant. Jogs and hooks the build keeps on purpose or has not learnt
-to remove yet (wiring_checks.shape_warnings, decision 2026-12-21) come as warnings: listed, not
-violations."""
+them), with the edits of that variant. Jogs, hooks and lines over ceiling points the build keeps on
+purpose or has not learnt to remove yet (wiring_checks.shape_warnings, decision 2026-12-21) come as
+warnings: listed, not violations."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def check_rules(project: Path, neighbours: bool = False) -> list[RulesResult]:
         if wiring is None:
             return [RulesResult(skipped="проводки через коробки нет: нет щита или точек с группой")]
         found = wiring_violations(plan, contours, elec, wiring)
-        notes = tuple(shape_warnings(wiring))
+        notes = tuple(shape_warnings(wiring, elec.points))
         out = [RulesResult("", tuple(found), len(wiring.runs), len(wiring.boxes), None, notes)]
         source, chosen, default = report.source_electrical, report.variant, report.default_variant
         if not neighbours or source is None or chosen is None or default is None:
@@ -70,7 +70,7 @@ def check_rules(project: Path, neighbours: bool = False) -> list[RulesResult]:
                 continue
             vfound = wiring_violations(plan, contours, velec, vwiring)
             label = _label(variant.model_dump(), base.model_dump())
-            vnotes = tuple(shape_warnings(vwiring))
+            vnotes = tuple(shape_warnings(vwiring, velec.points))
             out.append(
                 RulesResult(
                     label, tuple(vfound), len(vwiring.runs), len(vwiring.boxes), None, vnotes

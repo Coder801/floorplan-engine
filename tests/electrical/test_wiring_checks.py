@@ -19,6 +19,7 @@ from floorplan_engine.electrical.wiring_checks import (
     hook_findings,
     jog_findings,
     jog_warnings,
+    over_findings,
     shape_warnings,
     wall_violations,
     wet_violations,
@@ -58,7 +59,11 @@ def test_the_built_wiring_obeys_every_rule(path: str) -> None:
     contours, wiring = _built(plan, elec)
     assert wiring.runs and wiring.boxes
     assert bool(wiring.laned) == (path == "axes")
-    assert wiring_violations(plan, contours, elec, wiring) == []
+    found = wiring_violations(plan, contours, elec, wiring)
+    # Along the axes the lines still run over the lights on a lane (decision 2026-12-21: the rule
+    # "over" first, the build avoiding them next); every other rule holds there too
+    skip = {"over"} if path == "axes" else set()
+    assert [v for v in found if v.rule not in skip] == []
 
 
 @pytest.mark.parametrize("partition", [{"bearing": True}, {"thickness": 400}])
@@ -384,3 +389,50 @@ def test_hook_after_a_box_lead_is_a_warning() -> None:
                    source="box_1")  # fmt: skip
     (w,) = hook_findings(Wiring(2700.0, False, (box,), (back,), free=ROOM))
     assert w.warning and "вывод коробки" in w.message
+
+
+# A light "l1" at (2000, 1500) fed from the panel; a line "w" of another group across the room
+LIGHT = _line("l1", "power", (300, 300), (2000, 300), (2000, 1500))
+ACROSS = ((300, 1500), (3700, 1500))
+
+
+def _over(*runs: Run, free: Any = ROOM) -> Wiring:
+    return Wiring(2700.0, False, (), (LIGHT, *runs), free=free)
+
+
+def test_line_over_a_foreign_light_is_a_violation() -> None:
+    """Decision 2026-12-21: a ceiling line runs over a light that is not its own end, and a step
+    aside is clear of walls: a violation; the light's own line and a line a step away pass."""
+    (v,) = over_findings({"l1"}, _over(_line("w", "power", *ACROSS)))
+    assert (v.rule, v.id, v.warning) == ("over", "w", False)
+    assert "над l1 (2000, 1500)" in v.message and "обойти" in v.message
+    aside = _line("w", "power", (300, 1600), (3700, 1600))
+    assert over_findings({"l1"}, _over(aside)) == []
+    # Not a ceiling point (no id among the ceiling ones) or the line on the floor
+    assert over_findings(set(), _over(_line("w", "power", *ACROSS))) == []
+    floor = replace(_line("w", "power", *ACROSS), route="floor")
+    assert over_findings({"l1"}, _over(floor)) == []
+
+
+def test_line_over_a_light_in_a_daisy_chain_end_is_not_counted() -> None:
+    """A chain line from the light to the next one starts at it: its own end, not over it."""
+    chain = replace(_line("c", "power", (2000, 1500), (3000, 1500)), source="l1")
+    assert over_findings({"l1"}, _over(chain)) == []
+
+
+@pytest.mark.parametrize(
+    ("free", "extra", "why"),
+    [
+        (shapely_box(0, 1300, 4000, 1700) | shapely_box(1900, 0, 2100, 1700), (), "стена ближе"),
+        (ROOM, ("l2", (2000, 1600), "l3", (2000, 1400)), "другие потолочные точки"),
+    ],
+)
+def test_line_over_a_light_held_is_a_warning(free: Any, extra: tuple[Any, ...], why: str) -> None:
+    """A corridor too narrow for a step aside, or other lights on both sides: listed only."""
+    others = [
+        replace(_line(extra[k], "power", (300, 300), extra[k + 1]), target=extra[k])
+        for k in range(0, len(extra), 2)
+    ]
+    wiring = _over(_line("w", "power", *ACROSS), *others, free=free)
+    found = [v for v in over_findings({"l1", *extra[::2]}, wiring) if v.id == "w"]
+    assert found and all(v.warning and why in v.message for v in found)

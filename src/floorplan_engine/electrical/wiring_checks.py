@@ -42,6 +42,12 @@ line or box id. scripts/check_rules.py runs it on the projects.
   not to turn over at the other end of the route. The other hooks are warnings with the reason
   (hook_warnings): the approach to a wall point (the moved piece would run along the wall), a
   box lead, a lane line, power.
+- over (decision 2026-12-21): a ceiling route passes no closer than route_ties.FIXTURE_REACH to a
+  ceiling point that is not its own end (a light of another line: its cut-out or mounting plate
+  sits there). A violation when the piece over it could go OVER_SHIFT aside, clear of walls by
+  CLEARANCE and of the other ceiling points; else a warning with the reason (the wall, the other
+  lights, the line's own end next to it). The build only prefers such a route among equal ones
+  (route_ties FIXTURE), so the rule shows how often that is not enough.
 
 Point heights: docs/mounting.md has no table of point heights (they come from the source, and
 the typical ones are assumptions, analyzer_prompt.md); the range and "not above the ceiling"
@@ -52,7 +58,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -78,14 +84,15 @@ from floorplan_engine.electrical.route_bands import (
 )
 from floorplan_engine.electrical.route_grid import APART, CLEARANCE, STEP, alongside, simplify
 from floorplan_engine.electrical.route_search import PANEL_FREE, WALL_HOLE_SHARE
+from floorplan_engine.electrical.route_ties import FIXTURE_REACH
 from floorplan_engine.electrical.wet_rooms import wet_exits
 from floorplan_engine.electrical.wiring_context import rise_from
 from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Contour, RoomGeometry, Vec, room_geometries
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
 
-Rule = Literal["wall", "hole", "box", "wet", "apart", "chase", "jog", "hook"]
-RULES: tuple[Rule, ...] = ("wall", "hole", "box", "wet", "apart", "chase", "jog", "hook")
+Rule = Literal["wall", "hole", "box", "wet", "apart", "chase", "jog", "hook", "over"]
+RULES: tuple[Rule, ...] = ("wall", "hole", "box", "wet", "apart", "chase", "jog", "hook", "over")
 
 WALL_TOL = 1.0  # mm of a route outside the passable area that still counts as touching a wall
 # mm of a low-voltage line beside power, in all, that is not a violation (decision 2026-12-15): the
@@ -101,6 +108,10 @@ END_FREE_MM = 2 * APART
 HEIGHT_TOL = 1.0  # mm between the rise of a line and the way from its plane to the point
 JOG_MM = 100.0  # mm: a sideways step this short between two pieces going the same way is a jog
 HOOK_MM = STEP  # mm: an end piece this short coming back towards the route is a hook
+# mm: how far aside of a ceiling point the piece over it would go, one grid step (past
+# FIXTURE_REACH), and how far along the piece the moved stretch reaches each way
+OVER_SHIFT = STEP
+OVER_SPAN = 2 * STEP
 
 
 @dataclass(frozen=True)
@@ -125,6 +136,7 @@ def wiring_violations(
         *chase_violations(geoms, elec.points, wiring),
         *(v for v in jog_findings(wiring) if not v.warning),
         *(v for v in hook_findings(wiring) if not v.warning),
+        *(v for v in over_findings(_ceiling_ids(elec.points), wiring) if not v.warning),
     ]
 
 
@@ -133,10 +145,15 @@ def jog_warnings(wiring: Wiring) -> list[Violation]:
     return [v for v in jog_findings(wiring) if v.warning]
 
 
-def shape_warnings(wiring: Wiring) -> list[Violation]:
-    """The jogs and hooks of the routes that are not violations (jog_findings, hook_findings):
-    to be listed, not to fail a check."""
-    return [*jog_warnings(wiring), *(v for v in hook_findings(wiring) if v.warning)]
+def shape_warnings(wiring: Wiring, points: Sequence[ElectricalPoint] = ()) -> list[Violation]:
+    """The jogs and hooks of the routes and the lines over ceiling points that are not violations
+    (jog_findings, hook_findings, over_findings): to be listed, not to fail a check."""
+    over = over_findings(_ceiling_ids(points), wiring)
+    return [
+        *jog_warnings(wiring),
+        *(v for v in hook_findings(wiring) if v.warning),
+        *(v for v in over if v.warning),
+    ]
 
 
 def _line(path: Sequence[Vec]) -> LineString:
@@ -655,3 +672,91 @@ def _hook_held(
     ):
         return f"рядом силовая ближе {APART:.0f} мм"
     return None
+
+
+def _ceiling_ids(points: Sequence[ElectricalPoint]) -> set[str]:
+    return {p.id for p in points if p.ceiling is not None}
+
+
+def ceiling_marks(ceiling: Collection[str], wiring: Wiring) -> dict[str, Vec]:
+    """Ceiling point id → where its line meets it on the ceiling: the end of a ceiling route with
+    no rise at that end (a light, a ceiling LED or fan outlet)."""
+    out: dict[str, Vec] = {}
+    for r in wiring.runs:
+        if r.route != "ceiling" or len(r.path) < 2:
+            continue
+        if r.target in ceiling and r.rise_end_mm == 0:
+            out[r.target] = r.path[-1]
+        if r.source in ceiling and r.rise_start_mm == 0:
+            out[r.source] = r.path[0]
+    return out
+
+
+def over_findings(ceiling: Collection[str], wiring: Wiring) -> list[Violation]:
+    """Ceiling routes over a ceiling point that is not their own end (decision 2026-12-21),
+    ceiling: the ids of the ceiling points. A violation when the piece over the point could go
+    OVER_SHIFT aside (_over_held is None), else a warning with the reason."""
+    marks = ceiling_marks(ceiling, wiring)
+    if not marks:
+        return []
+    inner = (
+        None
+        if wiring.free is None
+        else wiring.free.buffer(-CLEARANCE, join_style="mitre").buffer(1.0)
+    )
+    if inner is not None:
+        shapely.prepare(inner)
+    out: list[Violation] = []
+    for r in wiring.runs:
+        if r.route != "ceiling" or len(r.path) < 2:
+            continue
+        line = _line(r.path)
+        for pid, v in sorted(marks.items()):
+            if pid in (r.source, r.target):
+                continue
+            spot = Point(v.as_tuple())
+            if line.distance(spot) >= FIXTURE_REACH:
+                continue
+            at = f"над {pid} {_at(spot)}"
+            why = _over_held(r, v, inner, [m for k, m in marks.items() if k != pid])
+            if why is None:
+                out.append(
+                    Violation(
+                        "over",
+                        r.id,
+                        f"линия {r.id} ({r.group}) идёт {at} — можно обойти в {OVER_SHIFT:.0f} мм",
+                    )
+                )
+            else:
+                out.append(
+                    Violation("over", r.id, f"линия {r.id} ({r.group}) идёт {at} — {why}", True)
+                )
+    return out
+
+
+def _over_held(r: Run, v: Vec, inner: BaseGeometry | None, others: Sequence[Vec]) -> str | None:
+    """Why the piece of r over the point v cannot go OVER_SHIFT aside; None when nothing holds it.
+    The piece is the one of the path nearest to v, the moved stretch reaches OVER_SPAN along it
+    each way from v and must stay CLEARANCE from walls (inner) and off the other ceiling points."""
+    ends = (r.path[0], r.path[-1])
+    if any((e - v).length() < OVER_SHIFT for e in ends):
+        return f"конец линии ближе {OVER_SHIFT:.0f} мм"
+    spot = Point(v.as_tuple())
+    a, b = min(itertools.pairwise(r.path), key=lambda ab: _line(ab).distance(spot))
+    along = b - a
+    if along.length() < 1e-6:
+        return None
+    d = along * (1.0 / along.length())
+    n = Vec(-d.y, d.x)
+    t = (v - a).dot(d)
+    held = []
+    for side in (1.0, -1.0):
+        base = a + d * t + n * (side * OVER_SHIFT)
+        moved = _line((base - d * OVER_SPAN, base + d * OVER_SPAN))
+        if inner is not None and not inner.covers(moved):
+            held.append(f"стена ближе {CLEARANCE:.0f} мм")
+        elif any(moved.distance(Point(o.as_tuple())) < FIXTURE_REACH for o in others):
+            held.append("рядом другие потолочные точки")
+        else:
+            return None
+    return " и ".join(sorted(set(held)))
