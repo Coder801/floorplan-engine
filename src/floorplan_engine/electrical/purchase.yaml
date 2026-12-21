@@ -1,0 +1,70 @@
+# Запас при закупке материалов электрики (docs/purchasing.md, «К покупке: запас и упаковка»).
+# Каждый материал сметы (ключ LINES без work.) входит ровно в одну группу; ключ — базовый
+# (split_key: cable.3x2.5 идёт как cable). Тест сверяет: все материалы разложены, лишних нет.
+#   key     — ключ группы;
+#   reserve — запас, доля: 0.1 — 10 %; от 0 до 0.5;
+#   lines   — базовые ключи материалов группы.
+# К покупке = нужно × (1 + запас), вверх до 0,1 м или до штуки, затем до целой упаковки.
+# Значения утверждены 2026-12-21; запас студии и проекта (позже, в базе) — поверх этих.
+
+groups:
+  - key: cable
+    reserve: 0.10
+    lines: [cable]
+  - key: conduit
+    reserve: 0.10
+    lines: [conduit, heating_conduit, sleeve, led_strip, led_profile]
+  - key: fixings
+    reserve: 0.05
+    lines: [conduit_clip, cable_pad, dowel_clamp, crimp, conduit_joint]
+  - key: boxes
+    reserve: 0.05
+    lines: [socket_box, junction_box, junction_box_ip]
+  # Штучное по проекту — без запаса: щит и аппараты, механизмы и рамки, светильники, блоки
+  # питания, тёплый пол (секции кабеля продаются готовыми, решение 2026-12-21), черновой свет
+  - key: exact
+    reserve: 0
+    lines:
+      - firestop_foam
+      - board_enclosure
+      - dc_enclosure
+      - led_enclosure
+      - breaker
+      - diff
+      - rcd
+      - input
+      - relay
+      - spd
+      - changeover
+      - ats
+      - contactor
+      - feed
+      - output
+      - dc_battery
+      - dc_breaker
+      - dc_spd
+      - busbar
+      - socket
+      - switch1
+      - switch2
+      - pass_switch
+      - cross_switch
+      - data
+      - tv
+      - frame
+      - light
+      - downlight
+      - pendant
+      - sconce
+      - led_output
+      - outlet
+      - thermostat
+      - fan
+      - led_profile_cap
+      - led_psu
+      - led_psu_din
+      - heating_cable
+      - heating_sensor
+      - rough_holder
+      - rough_lamp
+      - rough_switch
