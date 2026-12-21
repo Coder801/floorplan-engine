@@ -5,7 +5,7 @@ answers:
   panel_master: "no"
   panel_backup: "station"
   panel_backup_power: 3
-  panel_reserve: ["QF1", "QF2", "QF3", "QF4", "QF5", "QF6", "QF7", "QF10", "QF11"]
+  panel_reserve: ["QF1", "QF2", "QF3", "QF4", "QF5", "QF6", "QF7", "QF11", "QF12"]
 log:
   q6: {"at": "2026-11-28T15:30:00+00:00", "by": "студия, через Claude Code"}
   panel_phases: {"at": "2026-12-20T12:30:00+00:00", "by": "donischenko801@gmail.com"}

@@ -1,28 +1,31 @@
 {
   "project": "Квартира 71 м²",
-  "answers_digest": "6e868431925305ef",
+  "answers_digest": "3a8dc1fb379d1dd5",
   "stages": [
     {
       "stage": "plan",
       "status": "questions",
       "builds": true,
       "reason": "",
-      "weight": 7,
+      "weight": 8,
       "questions": [
         "q1",
         "q2",
         "q3",
+        "q13",
         "q4",
         "q5"
       ]
     },
     {
       "stage": "electrical",
-      "status": "ready",
+      "status": "questions",
       "builds": true,
       "reason": "",
-      "weight": 0,
-      "questions": []
+      "weight": 1,
+      "questions": [
+        "heating_entry_floor_reg"
+      ]
     },
     {
       "stage": "plumbing",
@@ -84,6 +87,19 @@
       "answer": "text",
       "options": [],
       "option_labels": {},
+      "severity": "minor",
+      "state": "open"
+    },
+    {
+      "id": "q13",
+      "stage": "plan",
+      "audience": "studio",
+      "text": "Вентблок на кухні біля стіни кабінету (лист 06, «Вентиляційні канали та отвори для підключення»): розмірів на листі немає, зняті за масштабом — 650 від стіни кабінету, ширина 1310, виступ 480 разом із нарощеною стінкою. Які розміри за фактом?",
+      "also": [],
+      "answer": "text",
+      "options": [],
+      "option_labels": {},
+      "assumption": "650 / 1310 / 480 — PDF, масштаб",
       "severity": "minor",
       "state": "open"
     },
@@ -180,6 +196,31 @@
       "state": "open"
     },
     {
+      "id": "heating_entry_floor_reg",
+      "stage": "electrical",
+      "audience": "studio",
+      "text": "Регулятор теплої підлоги entry_floor_reg висить у «Кухня-вітальня, коридор, передпокій», де кілька зон, а в підписі зони немає — яку зону він гріє?",
+      "target": "heating_rooms.entry_floor_reg",
+      "also": [],
+      "object": "point:entry_floor_reg",
+      "answer": "choice",
+      "options": [
+        "living:Коридор",
+        "living:Кухня",
+        "living:Вітальня",
+        "none"
+      ],
+      "option_labels": {
+        "living:Коридор": "Кухня-вітальня, коридор, передпокій — Коридор",
+        "living:Кухня": "Кухня-вітальня, коридор, передпокій — Кухня",
+        "living:Вітальня": "Кухня-вітальня, коридор, передпокій — Вітальня",
+        "none": "Без теплої підлоги"
+      },
+      "assumption": "none",
+      "severity": "minor",
+      "state": "open"
+    },
+    {
       "id": "panel_backup",
       "stage": "panel",
       "audience": "studio",
@@ -221,7 +262,7 @@
       "id": "panel_input",
       "stage": "panel",
       "audience": "studio",
-      "text": "Вступний автомат за техумовами? Зараз 63 А (припущення); розрахунковий струм квартири 50,0 А",
+      "text": "Вступний автомат за техумовами? Зараз 63 А (припущення); розрахунковий струм квартири 53,9 А",
       "target": "panel.input",
       "also": [],
       "answer": "value",
@@ -236,7 +277,7 @@
       "id": "panel_backup_power",
       "stage": "panel",
       "audience": "studio",
-      "text": "Потужність інвертора, кВт? Зараз 5 кВт (припущення): від неї струм розряду, автомат і кабель АКБ. Пік резервної шини — 7,43 кВт",
+      "text": "Потужність інвертора, кВт? Зараз 5 кВт (припущення): від неї струм розряду, автомат і кабель АКБ. Пік резервної шини — 3,98 кВт",
       "target": "panel.backup_power",
       "also": [],
       "answer": "value",
@@ -251,7 +292,7 @@
       "id": "panel_reserve",
       "stage": "panel",
       "audience": "studio",
-      "text": "Що тримати на резерві? Зараз: QF1, QF2, QF3, QF4, QF5, QF6, QF7, QF8, QF9, QF15, QF17 — світло, холодильник, роутер, котел, насос, ворота, розетки кухні (припущення)",
+      "text": "Що тримати на резерві? Зараз: QF1, QF2, QF3, QF4, QF5, QF6, QF7, QF8, QF9, QF21, QF22 — світло, холодильник, роутер, котел, насос, ворота, розетки кухні (припущення)",
       "also": [],
       "answer": "groups",
       "options": [
@@ -273,7 +314,10 @@
         "QF16",
         "QF17",
         "QF18",
-        "QF19"
+        "QF19",
+        "QF20",
+        "QF21",
+        "QF22"
       ],
       "option_labels": {},
       "severity": "minor",
@@ -315,27 +359,15 @@
     },
     {
       "file": "electrical.yaml",
+      "path": "groups.QF15",
+      "severity": "warning",
+      "message": "режим standard: группа QF15 охватывает несколько помещений (Кухня-вітальня, коридор, передпокій, Санвузол 2 (пральня)) — каждое помещение своей группой (или mode: economy)"
+    },
+    {
+      "file": "electrical.yaml",
       "path": "points[7]",
       "severity": "warning",
       "message": "тёплый пол «auto_bath_floor_reg» (зона по регулятору): в floor_heating зоны нет — построена кодом: Санвузол* (допущение: помещение по подписи или месту регулятора); уточните по дизайну или задайте heating_rooms"
-    },
-    {
-      "file": "electrical.yaml",
-      "path": "points[68]",
-      "severity": "warning",
-      "message": "тёплый пол «auto_entry_floor_reg» (зона по регулятору): в floor_heating зоны нет — построена кодом: Кухня-вітальня, коридор, передпокій* (допущение: помещение по подписи или месту регулятора); уточните по дизайну или задайте heating_rooms"
-    },
-    {
-      "file": "electrical.yaml",
-      "path": "points[68]",
-      "severity": "warning",
-      "message": "тёплый пол «auto_entry_floor_reg» (зона по регулятору): одной змейкой покрыта не вся зона: 2 из 3 участков — разбейте зону на две записи floor_heating или поправьте exclude"
-    },
-    {
-      "file": "electrical.yaml",
-      "path": "groups.QF17",
-      "severity": "warning",
-      "message": "QF17: Регулятор ТП (2,16 кВт) в общей группе — нужна своя линия"
     },
     {
       "file": "electrical.yaml",
@@ -395,19 +427,13 @@
       "file": "plumbing.yaml",
       "path": "fixtures.kitchen_sink_1",
       "severity": "warning",
-      "message": "Мойка (Кухня-вітальня, коридор, передпокій): канализация 0,9 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 118 мм от пола"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.kitchen_sink_1",
-      "severity": "warning",
-      "message": "Мойка (Кухня-вітальня, коридор, передпокій): у канализации 8 отводов 45° — нужна ревизия для прочистки"
+      "message": "Мойка (Кухня-вітальня, коридор, передпокій): канализация 0,7 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 112 мм от пола"
     },
     {
       "file": "plumbing.yaml",
       "path": "fixtures.kitchen_dishwasher_1",
       "severity": "warning",
-      "message": "Посудомоечная машина (Кухня-вітальня, коридор, передпокій): канализация 0,3 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 118 мм от пола"
+      "message": "Посудомоечная машина (Кухня-вітальня, коридор, передпокій): канализация 0,3 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 112 мм от пола"
     }
   ]
 }

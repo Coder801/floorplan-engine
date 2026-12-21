@@ -20,24 +20,24 @@ material;water.filter;Фільтр грубого очищення;шт;1
 material;water.reducer;Редуктор тиску;шт;1
 material;water.boiler_kit;Група безпеки бойлера;шт;1
 material;water.fixing;Кріплення труби;шт;39
-material;sewer.pipe50;Труба каналізаційна Ø50;м;10,85
+material;sewer.pipe50;Труба каналізаційна Ø50;м;10,6
 material;sewer.pipe110;Труба каналізаційна Ø110;м;1,22
-material;sewer.bend50;Відвід 45° Ø50;шт;45
+material;sewer.bend50;Відвід 45° Ø50;шт;43
 material;sewer.bend110;Відвід 45° Ø110;шт;10
 material;sewer.tee50;Трійник косий Ø50;шт;4
 material;sewer.tee110_50;Трійник косий 110×50;шт;1
 material;sewer.riser_tee;Трійник врізки в стояк Ø110;шт;2
 material;sewer.reducer;Перехід 110→50;шт;1
-material;sewer.revision;Ревізія;шт;2
+material;sewer.revision;Ревізія;шт;1
 material;sewer.fixing;Хомут каналізації;шт;8
 rough;work.water_pipe;Прокладання труби водопостачання;м;51,83
-rough;work.sewer_pipe;Прокладання каналізації;м;10,98
+rough;work.sewer_pipe;Прокладання каналізації;м;10,74
 rough;work.water_outlet;Встановлення водорозетки;шт;15
 rough;work.input;Монтаж вузла вводу і колекторів;шт;1
 rough;work.riser_tee;Врізка в стояк;шт;2
 rough;work.wall_hole;Отвір у перегородці під труби;шт;6
 rough;work.chase_pipe;Штроба під труби води;м;11,31
-rough;work.chase_sewer;Штроба під каналізацію;м;1,92
+rough;work.chase_sewer;Штроба під каналізацію;м;1,93
 rough;work.chase_sewer_floor;Штроба в підлозі під каналізацію;м;1,89
-rough;work.sewer_box;Короб під каналізацію біля стіни;м;4,26
+rough;work.sewer_box;Короб під каналізацію біля стіни;м;4,02
 rough;work.pressure_test;Опресування водопостачання;шт;1
