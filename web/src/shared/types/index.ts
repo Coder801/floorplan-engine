@@ -8,6 +8,7 @@ export type * from "./panel";
 export type * from "./elevation";
 export type * from "./prices";
 export type * from "./work";
+export type * from "./purchase";
 export type * from "./feedback";
 export type * from "./access";
 export type * from "./revisions";

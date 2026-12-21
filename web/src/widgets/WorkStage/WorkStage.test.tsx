@@ -45,6 +45,21 @@ describe("WorkStage", () => {
   });
 });
 
+describe("WorkStage: tasks or purchase", () => {
+  it("with a plan the switch shows the purchase list the page hands in", async () => {
+    const onView = vi.fn();
+    const { rerender } = stage({ state: workState({ can: CLIENT }), onView, purchase: <p>список закупки</p> });
+    expect(screen.getByRole("radio", { name: "Задачи" })).toBeChecked();
+    expect(screen.queryByText("список закупки")).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "Закупка" }));
+    expect(onView).toHaveBeenCalledWith("purchase");
+    rerender(<WorkStage state={workState({ can: CLIENT })} error={null} busy={false} run={noRun} open={null} onOpen={vi.fn()}
+                        view="purchase" onView={onView} purchase={<p>список закупки</p>} />);
+    expect(screen.getByText("список закупки")).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+});
+
 describe("useWork", () => {
   it("loads the state when the tab opens and replaces it with the answer of a write", async () => {
     const sent = stubApi({ "GET /api/projects/p1/work": workState(), "POST /api/projects/p1/work/plan": workState({ tasks: [] }) });

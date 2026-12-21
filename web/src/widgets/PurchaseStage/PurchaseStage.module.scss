@@ -1,0 +1,52 @@
+// The purchase list fills the tab's area and scrolls inside it; the tables scroll sideways on a
+// narrow screen. Loading and the empty state are centred
+
+@use "@/shared/styles/mixins" as *;
+
+.stage {
+  position: absolute; inset: 0; @include scroll-box;
+  padding: var(--space-4) var(--space-4) calc(var(--space-10) + var(--float-room, 0px)); background: var(--bg);
+}
+.inner { max-width: 1200px; }
+.center {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-3);
+  padding: var(--space-6) var(--space-4); background: var(--bg);
+}
+.emptyCard { justify-items: start; max-width: 480px; padding: var(--space-6); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.error {
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  color: var(--critical); background: color-mix(in srgb, var(--critical) 10%, var(--raise));
+}
+
+.scroll { overflow-x: auto; min-width: 0; }
+.table {
+  @include raised(var(--radius-lg));
+  width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0;
+  th, td { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+  thead th { @include type(small); color: var(--muted); font-weight: 500; border-top: 0; }
+}
+.num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.group th { @include type(caps); color: var(--muted); background: var(--soft); }
+.opened td { background: var(--soft); }
+.editorRow td { border-top: 0; background: var(--soft); }
+
+.name {
+  @include bare-button; @include focus-ring;
+  display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1); align-items: baseline;
+  text-align: left; color: var(--text); font-weight: 500; cursor: pointer;
+}
+.chevron { color: var(--muted); }
+.who { padding-left: var(--space-4); }
+.product {
+  display: grid; gap: 2px; min-width: 160px;
+  a { color: var(--accent-text); text-decoration: none; &:hover { text-decoration: underline; } }
+}
+
+.addForm {
+  display: grid; gap: var(--space-3); align-items: start;
+  grid-template-columns: minmax(200px, 2fr) minmax(100px, 1fr) minmax(80px, 1fr) auto;
+  @media (max-width: $narrow) { grid-template-columns: 1fr; }
+}
+.addButtons { padding-top: var(--space-5); }

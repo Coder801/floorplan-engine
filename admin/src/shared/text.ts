@@ -22,6 +22,8 @@ export const SERVICES: { key: string; label: string; soon?: boolean }[] = [
   { key: "electrical", label: "Электрика" },
   { key: "plumbing", label: "Сантехника" },
   { key: "demolition", label: "Монтаж/демонтаж", soon: true },
+  // A function, not a drawing section (decision 2026-12-21): the "Tasks" tab with the purchase
+  { key: "work", label: "Задачи и закупка" },
 ];
 
 export const STATE: Record<string, string> = {

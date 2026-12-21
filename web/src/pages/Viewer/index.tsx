@@ -65,6 +65,8 @@ import { Wizard } from "@/widgets/Wizard";
 import { clearDraft } from "@/widgets/Wizard/draft";
 import { initialPicks, setupOf, setupProgress, type StepId } from "@/widgets/Wizard/steps";
 import { WorkCard } from "@/widgets/WorkCard";
+import { usePurchase } from "@/widgets/PurchaseStage/usePurchase";
+import type { WorkView } from "@/widgets/WorkStage";
 import { useWork } from "@/widgets/WorkStage/useWork";
 import { WorkSummary } from "@/widgets/WorkSummary";
 import { useAnswers } from "./useAnswers";
@@ -198,6 +200,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
     if (window.innerWidth <= NARROW_PX) closeDrawer();
   };
   const work = useWork(current, workTab && !!project?.work);
+  const [workView, setWorkView] = useState<WorkView>("tasks");  // "Tasks | Purchase" in the tasks tab
+  const purchase = usePurchase(current, workTab && !!project?.work && workView === "purchase");
   const shownTask = workTab ? work.state?.tasks.find((tk) => tk.id === task) ?? null : null;
   const openTask = useCallback((id: string, to?: WorkStatus) => { setTask(id); setIntent(to ?? null); }, []);
   const closeTask = useCallback(() => { setTask(null); setIntent(null); }, []);
@@ -311,6 +315,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
     electricalOn, openQs, refreshing, choosing, answering, setup, work, shownTask, panelMode, wall, wallPage,
     elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, openWizard, openReset, setPanelMode,
     answerQuestion, toWall,
+    workView, setWorkView: (v: WorkView) => { setWorkView(v); if (v === "purchase") closeTask(); }, purchase, simple: mode === "simple",
     revision, readOnly, revisionOpen, art, outUrl, canNote, onSourceBack: () => setSource(null), onDrawer: openDrawer,
   });
 

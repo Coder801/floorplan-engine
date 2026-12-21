@@ -9,6 +9,8 @@
 // Account.access (owner and designer of a firm; login off — not shown: access lives in the
 // database; a free space — no invites to projects, Account.spacePlan). Plumbing prices come later.
 // While prices are off (shared/prices.ts) the price list section is "Mounting": the joints only.
+// "Product catalog" (#@studio/catalog) — which product to buy for each material in all the
+// studio's projects (widgets/ProductCatalog, docs/purchasing.md), with the same right as the prices.
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,11 +25,12 @@ import { Stack } from "@/ui/Stack";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 import { PriceList } from "@/widgets/PriceList";
+import { ProductCatalog } from "@/widgets/ProductCatalog";
 import type { Account } from "@/widgets/Settings";
 import { StudioAccess } from "@/widgets/StudioAccess";
 import css from "./Studio.module.scss";
 
-export const STUDIO_SECTIONS = ["profile", "prices", "access"] as const;
+export const STUDIO_SECTIONS = ["profile", "prices", "catalog", "access"] as const;
 export type StudioSection = (typeof STUDIO_SECTIONS)[number];
 
 interface Props {
@@ -41,7 +44,7 @@ interface Props {
 // team and access its own right (login off — none)
 function studioSections(account: Account | null): StudioSection[] {
   return STUDIO_SECTIONS.filter((s) => s === "profile"
-    || (s === "prices" && (account === null || !!account.prices))
+    || ((s === "prices" || s === "catalog") && (account === null || !!account.prices))
     || (s === "access" && !!account?.access));
 }
 
@@ -50,7 +53,10 @@ export function Studio({ account, section: asked, onSection, onBack }: Props) {
   const sections = studioSections(account);
   const section = sections.includes(asked) ? asked : "profile";
   const [dirty, setDirty] = useState(false);  // unsaved prices
-  const leave = useCallback((go: () => void) => { if (!dirty || confirm(t("prices.leave"))) { setDirty(false); go(); } }, [dirty, t]);
+  // Unsaved edits of the open section: the price list or the product catalog, each in its own words
+  const leave = useCallback((go: () => void) => {
+    if (!dirty || confirm(t(section === "catalog" ? "catalog.leave" : "prices.leave"))) { setDirty(false); go(); }
+  }, [dirty, t, section]);
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") leave(onBack); };
@@ -80,6 +86,7 @@ export function Studio({ account, section: asked, onSection, onBack }: Props) {
           <main className={css.main}>
             {section === "profile" ? <Profile account={account} />
               : section === "access" ? <StudioAccess invite={account?.spacePlan !== "free"} />
+              : section === "catalog" ? <ProductCatalog onDirty={setDirty} />
               : <PriceList onDirty={setDirty} />}
           </main>
         </div>

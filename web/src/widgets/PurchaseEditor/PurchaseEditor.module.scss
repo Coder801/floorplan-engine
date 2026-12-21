@@ -1,0 +1,15 @@
+// The opened purchase row: fields in a grid of two or three columns, one column on a phone
+
+@use "@/shared/styles/mixins" as *;
+
+.editor { padding: var(--space-3) 0; }
+.grid {
+  display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-items: start;
+}
+.fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.short { max-width: 220px; }
+.shares {
+  display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; max-width: 560px;
+  li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); @include type(small); }
+}
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }

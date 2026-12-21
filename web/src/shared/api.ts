@@ -4,7 +4,8 @@ import i18n from "@/shared/i18n";
 import { CONSENT_VERSION } from "./intake";
 import type { Answer } from "./questions";
 import type {
-  AccessCodeRole, AccessDays, FeedbackBody, Manifest, Page, PricePage, Project, ProjectGuestRole, ProjectSummary, Revision, RevisionList, SpliceMethod,
+  AccessCodeRole, AccessDays, CatalogEntry, CatalogPage, FeedbackBody, Manifest, Page, PricePage, Project, ProjectGuestRole, ProjectSummary, Revision, RevisionList, SpliceMethod,
+  Product, PurchaseBuyer, PurchaseExtra, PurchaseRow, PurchaseState, PurchaseStatus,
   StudioAccess, WorkDomain, WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
 } from "./types";
 import { upload, type UploadOptions } from "./upload";
@@ -247,6 +248,44 @@ export function uploadWorkPhoto(key: string, task: string, file: File, caption =
   if (caption) form.append("caption", caption);
   return workCall(`${work(key)}/tasks/${id(task)}/photos`, { method: "POST", body: form });
 }
+
+// --- Material purchase (docs/service-api.md, "Просмотр: закупка материалов") -------------------
+// A write answers with its row; the page reads the whole state again (to buy and the status
+// depend on the catalog and the other rows). A refusal is WorkError with the server text (Russian)
+
+async function purchaseCall<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(path, init);
+  if (!r.ok) throw new WorkError(r.status, await detail(r));
+  return (await r.json()) as T;
+}
+const purchase = (key: string) => `${base(key)}/purchase`;
+
+export interface PurchaseEdit {
+  product?: Product | null;   // null: the product from the catalog again
+  buyer?: PurchaseBuyer; reserve?: number | null; status?: PurchaseStatus;
+  bought_qty?: number | null; bought_price?: number | null; note?: string;
+}
+export interface ExtraEdit extends PurchaseEdit { title?: string; unit?: string; qty?: number }
+
+export const getPurchase = (key: string) => purchaseCall<PurchaseState>(purchase(key));
+export const editPurchaseRow = (key: string, item: string, edit: PurchaseEdit) =>
+  purchaseCall<PurchaseRow>(`${purchase(key)}/items/${id(item)}`, json("PATCH", edit));
+export const purchaseToCatalog = (key: string, item: string) =>
+  purchaseCall<PurchaseRow>(`${purchase(key)}/to-catalog`, json("POST", { key: item }));
+export const addPurchaseExtra = (key: string, extra: ExtraEdit & { title: string; qty: number }) =>
+  purchaseCall<PurchaseExtra>(`${purchase(key)}/extra`, json("POST", extra));
+export const editPurchaseExtra = (key: string, extra: string, edit: ExtraEdit) =>
+  purchaseCall<PurchaseExtra>(`${purchase(key)}/extra/${id(extra)}`, json("PATCH", edit));
+export const deletePurchaseExtra = (key: string, extra: string) =>
+  purchaseCall<{ deleted: boolean }>(`${purchase(key)}/extra/${id(extra)}`, json("DELETE"));
+// The shop list: only the rows one side buys with buyer
+export const purchaseFile = (key: string, kind: "xlsx" | "csv", buyer?: PurchaseBuyer | null) =>
+  `${purchase(key)}.${kind}${buyer ? `?buyer=${buyer}` : ""}`;
+
+// Studio product catalog: own products over the core studio's; null removes the own row
+export const getCatalog = () => purchaseCall<CatalogPage>("/api/catalog");
+export const saveCatalog = (items: Record<string, CatalogEntry | null>) =>
+  purchaseCall<CatalogPage>("/api/catalog", json("POST", { items }));
 
 // --- Product feedback (docs/service-api.md, POST /api/feedback) ---------------------------------
 // About the service itself (a bug, an idea): multipart with the context as a JSON string and up to

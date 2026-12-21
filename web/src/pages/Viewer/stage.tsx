@@ -24,7 +24,9 @@ import { PanelStage } from "@/widgets/PanelStage";
 import { SheetStage, type LightMode } from "@/widgets/SheetStage";
 import { SourceView } from "@/widgets/SourceView";
 import type { SetupProgress } from "@/widgets/Wizard/steps";
-import { WorkStage } from "@/widgets/WorkStage";
+import { PurchaseStage } from "@/widgets/PurchaseStage";
+import type { PurchaseControl } from "@/widgets/PurchaseStage/usePurchase";
+import { WorkStage, type WorkView } from "@/widgets/WorkStage";
 import type { WorkControl } from "@/widgets/WorkStage/useWork";
 
 export interface StageArgs {
@@ -52,6 +54,8 @@ export interface StageArgs {
   setup: SetupProgress | null;
   work: WorkControl;
   shownTask: WorkTask | null;
+  // "Tasks | Purchase" in the tasks tab; simple — the simple interface mode (the client's rows first)
+  workView: WorkView; setWorkView: (view: WorkView) => void; purchase: PurchaseControl; simple: boolean;
   panelMode: PanelMode;
   wall: WallPage | null;
   wallPage: Page | null;
@@ -77,7 +81,7 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
     t, current, error, project, revision, readOnly, revisionOpen, art, outUrl, canNote, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants,
     electricalOn, openQs, refreshing, choosing, answering, setup, work, shownTask, panelMode, wall, wallPage,
     elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, onDrawer, openWizard, openReset,
-    setPanelMode, answerQuestion, toWall,
+    setPanelMode, answerQuestion, toWall, workView, setWorkView, purchase, simple,
   } = a;
   let downloadInStage = false;
   let main: ReactNode;
@@ -85,7 +89,10 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
   else if (error) main = <ErrorState>{error}</ErrorState>;
   else if (source && project) main = <SourceView project={project} file={source} onBack={a.onSourceBack} />;
   else if (workTab && project) {
-    main = <WorkStage state={work.state} error={work.error} busy={work.busy} run={work.run} open={shownTask?.id ?? null} onOpen={openTask} />;
+    const order = [...(work.state?.tasks ?? [])].sort((x, y) => x.position - y.position).map((tk) => tk.id);
+    main = <WorkStage state={work.state} error={work.error} busy={work.busy} run={work.run} open={shownTask?.id ?? null} onOpen={openTask}
+                      view={workView} onView={setWorkView}
+                      purchase={<PurchaseStage projectKey={current ?? project.id} control={purchase} simple={simple} taskOrder={order} />} />;
   }
   else if (project && !art?.artifact) {
     main = <EmptyState>{revision !== null ? t("revisions.noBuild", { name: revisionOpen?.name ?? `v${revision}` }) : t("app.noArtifact")}</EmptyState>;

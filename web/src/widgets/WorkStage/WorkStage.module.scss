@@ -15,3 +15,7 @@
   position: absolute; left: 50%; bottom: var(--space-4); transform: translateX(-50%); z-index: 6;
   max-width: min(560px, calc(100% - 32px)); box-shadow: var(--shadow-pop); border-radius: var(--radius-md);
 }
+// With the "Tasks | Purchase" switch: the switch on top, the view under it fills the rest
+.frame { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
+.switch { padding: var(--space-3) var(--space-4) 0; }
+.body { position: relative; min-height: 0; }
