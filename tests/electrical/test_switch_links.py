@@ -4,8 +4,10 @@ switch label."""
 from __future__ import annotations
 
 from floorplan_engine.electrical.switch_links import switch_links
-from floorplan_engine.model.schema import Electrical
+from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.validation.issues import parse_model
+from tests.conftest import make_plan
+from tests.electrical.conftest import OPEN_PLAN, wall_point
 
 SW = {"room": "r", "wall": "w1", "height": 900, "group": "QF1"}
 CEIL = {"room": "r", "type": "downlight", "group": "QF1"}
@@ -18,7 +20,7 @@ def _elec(points: list[dict[str, object]]) -> Electrical:
 
 
 def _links(elec: Electrical) -> dict[str, tuple[tuple[str, ...], bool]]:
-    return {lk.switch: (lk.targets, lk.assumed) for lk in switch_links(elec)}
+    return {lk.switch: (lk.targets, lk.assumed) for lk in switch_links(elec, None)}
 
 
 def test_controls_from_source_win() -> None:
@@ -62,7 +64,7 @@ def test_no_group_no_link() -> None:
             {"id": "l1", "ceiling": [1000, 1000], **CEIL},
         ]
     )
-    assert switch_links(elec) == []  # no link is invented
+    assert switch_links(elec, None) == []  # no link is invented
 
 
 def test_switch_outside_takes_lights_of_rooms_without_a_switch() -> None:
@@ -148,3 +150,51 @@ def test_a_plain_switch_is_not_guessed_into_a_light_from_several_places() -> Non
     links = _links(elec)
     assert links["k"] == (("o1",), True)
     assert "l1" in links["p2"][0]
+
+
+# Decision 2026-12-21: in an open-plan room a plain switch without controls guesses only the
+# lights of its share of the room: its zone, and the zones with no switch, to the nearest one
+THREE_ZONES = [
+    {"name": "Коридор", "walls": ["w1", "w2"]},
+    {"name": "Зал", "walls": ["w3", "w4"]},
+    {"name": "Кухня", "walls": ["w5", "w6"]},
+]
+
+
+def _zoned_plan() -> Plan:
+    data = make_plan(OPEN_PLAN).model_dump(exclude_unset=True)
+    data["rooms"][0]["zones"] = THREE_ZONES
+    return Plan.model_validate(data)
+
+
+def _zoned_points() -> Electrical:
+    sconce = {"type": "sconce", "height": 1800}
+    return _elec(
+        [
+            {**wall_point("k1", "switch", "w1", 1500, 900, "QF1")},
+            {**wall_point("k2", "switch", "w4", 1500, 900, "QF1")},
+            {**wall_point("a1", "sconce", "w2", 1000, 0, "QF1"), **sconce},
+            {**wall_point("b1", "sconce", "w3", 2000, 0, "QF1"), **sconce},
+            {**wall_point("c1", "sconce", "w6", 2500, 0, "QF1"), **sconce},  # x 500: by k1
+            {**wall_point("c2", "sconce", "w5", 500, 0, "QF1"), **sconce},  # x 5500: by k2
+        ]
+    )
+
+
+def test_open_plan_switch_takes_its_zone_and_the_nearest_unswitched_lights() -> None:
+    links = {
+        lk.switch: (lk.targets, lk.assumed) for lk in switch_links(_zoned_points(), _zoned_plan())
+    }
+    assert links == {"k1": (("a1", "c1"), True), "k2": (("b1", "c2"), True)}
+
+
+def test_without_the_plan_every_switch_takes_the_whole_room() -> None:
+    every = ("a1", "b1", "c1", "c2")
+    assert _links(_zoned_points()) == {"k1": (every, True), "k2": (every, True)}
+
+
+def test_switches_in_one_zone_still_share_the_room() -> None:
+    elec = _zoned_points()
+    elec.points[1] = elec.points[1].model_copy(update={"wall": "w2", "offset": 2000})
+    links = {lk.switch: lk.targets for lk in switch_links(elec, _zoned_plan())}
+    assert links["k1"] == links["k2"] == ("a1", "b1", "c1", "c2")

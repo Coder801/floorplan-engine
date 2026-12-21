@@ -26,6 +26,7 @@ from floorplan_engine.service.db.models import (
     QuestionRevision,
 )
 from floorplan_engine.service.objects import LocalObjectStore
+from floorplan_engine.validation.answers import AUTO_PREFIXES
 from tests.electrical.test_variants import _project
 from tests.service import conftest
 
@@ -194,7 +195,7 @@ def _epd_digest(data: bytes) -> str:
 
 def test_build_records_code_questions_and_matches_the_folder(db: Session, tmp_path: Path) -> None:
     """Push and a build from the database give the same .epd as a build of the folder; the
-    code-built questions (panel_…) are written with source code, once."""
+    code-built questions (panel_…, switches_…) are written with source code, once."""
     store = LocalObjectStore(tmp_path / "store")
     folder = _project(tmp_path)
     (folder / "intake.yaml").write_text(INTAKE, "utf-8")
@@ -212,7 +213,7 @@ def test_build_records_code_questions_and_matches_the_folder(db: Session, tmp_pa
     assert epd is not None and _epd_digest(store.get(epd.object_key)) == expected
     cur = _by_qid(db, pushed.project)
     code = {qid: c for qid, c in cur.items() if c.row.source == "code"}
-    assert code and all(qid.startswith("panel_") for qid in code)
+    assert code and all(qid.startswith(AUTO_PREFIXES) for qid in code)
     assert all(c.row.position is None and c.wording is not None for c in code.values())
     count = db.scalar(text("SELECT count(*) FROM question_revision"))
     rebuilt = ps.build(db, store, pushed.project)

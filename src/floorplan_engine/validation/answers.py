@@ -18,6 +18,7 @@ from floorplan_engine.electrical.panel_questions import (
     GROUPS_FIELD,
     panel_questions,
 )
+from floorplan_engine.electrical.switch_questions import SWITCH_PREFIX, switch_questions
 from floorplan_engine.model.furniture import FURNITURE_FILE
 from floorplan_engine.model.intake import (
     ADDRESSEE,
@@ -61,7 +62,7 @@ STAGE_FILE = {
     Stage.FURNITURE: FURNITURE_FILE,
 }
 # Ids of code-built questions: never written in intake.yaml
-AUTO_PREFIXES = (AUTO_PREFIX, HEATING_PREFIX)
+AUTO_PREFIXES = (AUTO_PREFIX, HEATING_PREFIX, SWITCH_PREFIX)
 
 
 def load_optional(path: Path, model: type[M]) -> tuple[M | None, list[Issue]]:
@@ -129,7 +130,7 @@ def apply_answers(
             INTAKE_FILE,
             f"questions[{k}].id",
             f"id «{q.id}»: префиксы {', '.join(AUTO_PREFIXES)} — у вопросов, которые строит код "
-            "(щит, тёплый пол); дайте вопросу другой id",
+            "(щит, тёплый пол, клавиши выключателей); дайте вопросу другой id",
         )
         for k, q in enumerate(intake.questions)
         if q.id.startswith(AUTO_PREFIXES)
@@ -225,7 +226,8 @@ def object_issues(
 
 
 def auto_questions(raw: dict[Stage, Any]) -> list[Question]:
-    """Panel questions and floor heating controller questions from the raw stage data: plan and
+    """Panel questions, floor heating controller questions and "which key turns on what"
+    (switch_questions) from the raw stage data: plan and
     electrical are parsed silently, their errors are reported by the check."""
     plan_data, elec_data = raw.get(Stage.PLAN), raw.get(Stage.ELECTRICAL)
     if plan_data is None or elec_data is None:
@@ -242,7 +244,7 @@ def auto_questions(raw: dict[Stage, Any]) -> list[Question]:
     panel = build_panel(plan, elec)
     heating = list(auto_heating(plan, model).questions)
     own = panel_questions(elec, panel, plan.language, model) if panel is not None else []
-    return [*own, *heating]
+    return [*own, *heating, *switch_questions(plan, model)]
 
 
 def _section_of(raw: dict[Stage, Any], name: str = "panel") -> dict[str, Any] | None:
@@ -329,7 +331,13 @@ def apply_auto_answers(
     known = {q.id for q in final}
     for qid in answers.answers:
         if qid.startswith(AUTO_PREFIXES) and qid not in known:
-            what = "щита" if qid.startswith(AUTO_PREFIX) else "о зоне тёплого пола"
+            what = (
+                "щита"
+                if qid.startswith(AUTO_PREFIX)
+                else "о зоне тёплого пола"
+                if qid.startswith(HEATING_PREFIX)
+                else "о клавишах выключателей"
+            )
             issues.append(
                 Issue(
                     ANSWERS_FILE,
