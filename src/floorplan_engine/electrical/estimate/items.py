@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
+from floorplan_engine.model.led_catalog import STRIP_CLASSES
 from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.model.schema import WallMaterial
 
@@ -158,7 +159,16 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
     # A finish material (no price, LISTED_SECTIONS); its work comes with the floor heating section
     "thermostat": ("material_finish", "шт", "", ""),
     "fan": ("material_finish", "шт", "", ""),
+    # LED (decision 2026-12-21, docs/led.md): strip by class (led_strip.<kind>, named by
+    # strip_name), profile with end caps, supply at the strip by rating (led_psu.<W> Вт <V> В)
     "led_strip": ("material_finish", "м", "", ""),
+    "led_profile": (
+        "material_finish",
+        "м",
+        "Профиль алюминиевый для LED-ленты с рассеивателем",
+        "Профіль алюмінієвий для LED-стрічки з розсіювачем",
+    ),
+    "led_profile_cap": ("material_finish", "шт", "Заглушка профиля LED", "Заглушка профілю LED"),
     # Floor heating (floor_heating.py, decision 2026-11-14): by zones, priced by the studio list
     "heating_cable": (
         "material_rough",
@@ -178,7 +188,12 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
         "Гофротруба Ø16 для датчика пола",
         "Гофротруба Ø16 для датчика підлоги",
     ),
-    "led_psu": ("material_finish", "шт", "Блок питания LED", "Блок живлення LED"),
+    "led_psu": (
+        "material_finish",
+        "шт",
+        "Блок питания LED герметичный, у ленты {n}",
+        "Блок живлення LED герметичний, біля стрічки {n}",
+    ),
     "led_psu_din": (
         "material_finish",
         "шт",
@@ -237,6 +252,18 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
         "Маркування апаратів щита наліпками",
     ),
     "work.mechanism": ("finish", "шт", "Установка механизмов", "Встановлення механізмів"),
+    "work.led_strip": (
+        "finish",
+        "м",
+        "Монтаж LED-ленты в профиль с подключением",
+        "Монтаж LED-стрічки в профіль з підключенням",
+    ),
+    "work.led_cable": (
+        "finish",
+        "м",
+        "Прокладка низковольтного кабеля от блока питания к ленте",
+        "Прокладання низьковольтного кабелю від блока живлення до стрічки",
+    ),
     "work.led_psu": (
         "finish",
         "шт",
@@ -367,6 +394,8 @@ PARAM_KEYS = (
     "frame",
     "junction_box",
     "junction_box_ip",
+    "led_psu",
+    "led_strip",
     "sleeve",
     "work.chase",
     "work.chase_wide",
@@ -393,6 +422,13 @@ FIXTURES = {
     "fan": "symbol_fan",
     "led_strip": "legend_led_strip",
 }
+
+
+def strip_name(kind: str, language: str) -> str:
+    """Estimate name of a strip class: "LED-лента COB 24 В, 10 Вт/м"."""
+    cls = next(c for k, c in STRIP_CLASSES.items() if k == kind)
+    head = "LED-лента" if language == "ru" else "LED-стрічка"
+    return f"{head} {cls.tech} {cls.voltage} В, {cls.w_per_m:g} Вт/м".replace(".", ",")
 
 
 def split_key(key: str) -> tuple[str, str]:

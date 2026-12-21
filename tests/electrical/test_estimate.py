@@ -228,6 +228,8 @@ def test_works_split_into_rough_and_finish() -> None:
         "work.mechanism",
         "work.led_psu",
         "work.led_psu_din",
+        "work.led_strip",
+        "work.led_cable",
         "work.protection_test",
     }
     assert {k for k, s in works.items() if s == "finish"} == finish
@@ -358,18 +360,31 @@ def test_battery_box_in_estimate() -> None:
 
 
 def test_fixtures_and_led_in_estimate() -> None:
-    """Lights, outputs and LED strip are in the estimate, named as in the legend."""
-    wiring, _ = _wiring()
+    """Lights, outputs and LED strip are in the estimate, named as in the legend; a strip by its
+    class (docs/led.md, stage 2), with its profile, caps, supply at the strip and the works."""
     outlet = _pt("o1", "outlet", 2000, 2200, "QF2")
-    led = {"id": "led1", "room": "r", "wall": "w1", "start": 0, "end": 1500}
+    out = _pt("lo", "led_output", 2500, 2000, "QF1")
+    led = {"id": "led1", "room": "r", "wall": "w3", "start": 0, "end": 1500}
     elec = Electrical.model_validate(
-        {**ELEC, "points": [*ELEC["points"], outlet], "led_strips": [led]}
+        {**ELEC, "points": [*ELEC["points"], outlet, out], "led_strips": [led]}
     )
+    plan = make_plan(RECT, [DOOR])
+    _, contours = validate_plan(plan)
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None
     est = build_estimate(wiring, elec, PriceList(), "uk")
     by_key = {ln.key: ln for ln in est.lines}
     assert (by_key["downlight"].name, by_key["downlight"].qty) == ("Світильник точковий", 1)
     assert (by_key["outlet"].name, by_key["outlet"].qty) == ("Вивід кабелю до техніки", 1)
-    assert (by_key["led_strip"].unit, by_key["led_strip"].qty) == ("м", 1.5)
+    strip = by_key["led_strip.cob_24_10"]
+    assert (strip.name, strip.unit, strip.qty) == ("LED-стрічка COB 24 В, 10 Вт/м", "м", 1.5)
+    assert (by_key["led_profile"].qty, by_key["led_profile_cap"].qty) == (1.5, 2)
+    psu = by_key["led_psu.20 Вт 24 В"]  # 15 W: 18.75 W needed
+    assert psu.qty == 1 and psu.name == "Блок живлення LED герметичний, біля стрічки 20 Вт 24 В"
+    assert by_key["work.led_strip"].qty == 1.5 and by_key["work.led_psu"].qty == 1
+    # From the output at 2500 on w3 to the strip end at 1500: 1 m of 2x0.75, priced by the list
+    assert by_key["work.led_cable"].qty == 1.0 and by_key["cable.2x0.75"].qty > 1.0
+    assert by_key["cable.2x0.75"].price is None  # no price in the list: never invented
 
 
 def test_mechanism_hint_says_price_tbd_only_without_price() -> None:

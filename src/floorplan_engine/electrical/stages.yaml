@@ -90,7 +90,7 @@ stages:
     lines: [work.mechanism, work.led_psu, work.led_psu_din, socket, switch1, switch2, pass_switch,
             cross_switch,
             data, tv, frame, light, downlight, pendant, sconce, led_output, outlet, fan, thermostat,
-            led_strip,
+            led_strip, led_profile, led_profile_cap, work.led_strip, work.led_cable,
             led_psu, led_psu_din]
     photo: optional
     after: [assembly]

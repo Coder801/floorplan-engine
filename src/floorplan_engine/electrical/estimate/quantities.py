@@ -36,13 +36,16 @@ specification: the estimate without prices is the bill of quantities:
   in cans by volume;
 - one breaker per group and the panel installation; the panel set of the "Panel" sheet, its
   assembly and labels replace them in build_estimate (estimate/__init__.py);
-- lights, lighting outputs and appliance outputs by point, LED strip in metres; a floor
+- lights, lighting outputs and appliance outputs by point; a floor
   heating controller (`thermostat`) is one item by point, a finish material without a price,
   and no flush box, frame or fitting work counted for it;
-- a LED power supply per LED output and its fitting (decision 2026-11-11): at the strip, or on
-  a DIN rail in the panel (Electrical.led_supply), with its own prices; in the panel the
-  supplies stand in a box of their own (decision 2026-11-13): by power as its devices, its
-  enclosure, and a second panel installation;
+- LED (decision 2026-12-21, docs/led.md, led_quantities): strips in metres by class, the
+  aluminium profile with two end caps per strip, a supply per LED output by rating — at the
+  strip a sealed one (`led_psu.<W> Вт <V> В`), or on a DIN rail in the panel
+  (Electrical.led_supply; the supplies stand in a box of their own, decision 2026-11-13: by
+  power as its devices, its enclosure, and a second panel installation); the low-voltage cable
+  past the output (to the strip and along it) by section; the work: strip fitting in metres,
+  that cable in metres, supply fitting;
 - labelling: a tag at each end of each line (in the cable laying);
 - extra options of the wizard (decision 2026-11-13), the first two on unless the variant says
   no: panel labels (Electrical.panel_labels) — a sticker on each panel device, by the "Labels"
@@ -61,8 +64,14 @@ from collections import Counter
 
 from floorplan_engine.electrical.box_joints import box_joints
 from floorplan_engine.electrical.boxes import BOX_ORDER
-from floorplan_engine.electrical.estimate.items import CHASE_KEYS, FIXTURES, WALL_MATERIALS
+from floorplan_engine.electrical.estimate.items import (
+    CHASE_KEYS,
+    FIXTURES,
+    WALL_MATERIALS,
+    WORK_PREFIX,
+)
 from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEASED
+from floorplan_engine.electrical.led_supply import led_lines, led_mark
 from floorplan_engine.electrical.led_supply import led_outputs as led_outputs_of
 from floorplan_engine.electrical.mounting_conduits import (
     conduit_of,
@@ -81,6 +90,7 @@ from floorplan_engine.electrical.sleeves import (
 from floorplan_engine.electrical.splices import DEFAULT_SPLICE, Splice, back_box_joints
 from floorplan_engine.electrical.wiring import RESERVE
 from floorplan_engine.electrical.wiring_model import Run, Wiring
+from floorplan_engine.model.led_catalog import STRIP_CLASSES
 from floorplan_engine.model.schema import (
     LIGHT_TYPES,
     SWITCH_TYPES,
@@ -168,7 +178,10 @@ def quantities(
 ) -> dict[str, float]:
     """Quantities by item key (no prices); splice — how the flush box joints are made."""
     q: dict[str, float] = {}
-    for mark, m in wiring.by_mark().items():
+    marks = wiring.by_mark()
+    for mark, m in led_cable(wiring).items():  # low-voltage LED line past the output
+        marks[mark] = marks.get(mark, 0.0) + m
+    for mark, m in sorted(marks.items()):
         q[f"cable.{mark}"] = round(m * (1 + RESERVE), 1)
     conduit = conduit_lengths(wiring, elec.conduit_level)
     for d in sorted(conduit):
@@ -214,12 +227,8 @@ def quantities(
     for key in FIXTURES:
         if fixtures[key]:
             q[key] = fixtures[key]
-    led_m = sum(s.end - s.start for s in elec.led_strips) / 1000
-    if led_m:
-        q["led_strip"] = round(led_m, 2)
-    led_psu = "led_psu_din" if elec.led_supply == "board" else "led_psu"
-    led_outputs = sum(p.count for p in elec.points if p.type is PointType.LED_OUTPUT)
-    q[led_psu] = led_outputs
+    led = led_quantities(wiring)
+    q.update({k: v for k, v in led.items() if not k.startswith(WORK_PREFIX)})
     rough_rooms = len({p.room for p in elec.points if p.type in LIGHT_TYPES})
     if elec.rough_light and rough_rooms:
         q["rough_holder"] = q["rough_lamp"] = q["rough_switch"] = rough_rooms
@@ -241,7 +250,7 @@ def quantities(
     if elec.board is not None:  # the LED supplies box is a second panel to mount
         q["work.board_install"] = 1 + (1 if led_outputs_of(elec) else 0)
     q["work.mechanism"] = sum(pieces.values())
-    q[f"work.{led_psu}"] = led_outputs
+    q.update({k: v for k, v in led.items() if k.startswith(WORK_PREFIX)})
     if elec.rough_light and rough_rooms:
         q["work.rough_light"] = q["work.rough_switch"] = rough_rooms
     power_groups = len({r.group for r in wiring.runs if r.circuit == "power"})
@@ -281,3 +290,55 @@ def chase_quantities(wiring: Wiring) -> dict[str, float]:
             if mm > 0:
                 out[base if m is None else f"{base}.{m.value}"] = round(mm / 1000, 1)
     return out
+
+
+def led_cable(wiring: Wiring) -> dict[str, float]:
+    """Low-voltage LED cable past the output, m by type, without margin (decision 2026-12-21,
+    led_supply.py): from the output along the walls to each strip and along it when fed from both
+    ends; the cable from the panel to the output is a wiring run of its own."""
+    out: dict[str, float] = {}
+    lines = led_lines(wiring, wiring.led)
+    for ld in wiring.led:
+        line = lines.get(ld.point)
+        tail = sum(f.tail_mm for f in ld.feeds) / 1000
+        if line is None or tail <= 0:
+            continue
+        mark = led_mark(line.section)
+        out[mark] = out.get(mark, 0.0) + tail
+    return out
+
+
+def led_quantities(wiring: Wiring) -> dict[str, float]:
+    """LED by the strips and supplies of the wiring (Wiring.led, decision 2026-12-21, docs/led.md
+    stage 2): strips in metres by class, the aluminium profile and its end caps (two per strip),
+    supplies at the strip by rating and voltage (in the panel — led_psu_din, replaced by the LED
+    box devices in build_estimate), and the work: strip fitting, low-voltage cable past the
+    output, supply fitting."""
+    q: dict[str, float] = {}
+    strips = [f for ld in wiring.led for f in ld.feeds if f.strip is not None]
+    by_kind: dict[str, float] = {}
+    for f in strips:
+        by_kind[f.kind] = by_kind.get(f.kind, 0.0) + f.metres
+    for kind in STRIP_CLASSES:
+        if by_kind.get(kind):
+            q[f"led_strip.{kind}"] = round(by_kind[kind], 2)
+    metres = round(sum(f.metres for f in strips), 2)
+    if metres:
+        q["led_profile"] = metres
+        q["led_profile_cap"] = 2 * len(strips)
+    room = Counter(f"{ld.supply} Вт {ld.voltage} В" for ld in wiring.led if ld.place == "room")
+    for label, n in sorted(room.items(), key=lambda kv: int(kv[0].split()[0])):
+        q[f"led_psu.{label}"] = n
+    board = sum(1 for ld in wiring.led if ld.place == "board")
+    if board:
+        q["led_psu_din"] = board
+    if metres:
+        q["work.led_strip"] = metres
+    cable = round(sum(led_cable(wiring).values()), 1)
+    if cable:
+        q["work.led_cable"] = cable
+    if room:
+        q["work.led_psu"] = sum(room.values())
+    if board:
+        q["work.led_psu_din"] = board
+    return q

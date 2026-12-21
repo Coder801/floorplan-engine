@@ -90,7 +90,7 @@ from floorplan_engine.electrical.detours import WALL_LIGHTS, jump_slant_mm, ligh
 from floorplan_engine.electrical.floor_heating import heating_zones
 from floorplan_engine.electrical.frames import POST_PITCH_MM, Place, entries
 from floorplan_engine.electrical.groups import group_key
-from floorplan_engine.electrical.led_supply import led_loads, length_weight
+from floorplan_engine.electrical.led_supply import led_loads, length_weight, output_loads
 from floorplan_engine.electrical.loads import LOW_TYPES, heavy_groups
 from floorplan_engine.electrical.low_links import led_link, led_sections, low_feeds, low_link
 from floorplan_engine.electrical.master import CONTROL_ID, CONTROL_MARK, master_point
@@ -369,6 +369,7 @@ def _wiring(
         box_notes=tuple(box_notes),
         entries=tuple(sorted(entry.items())),
         conduit=elec.conduit_level,
+        led=tuple(output_loads(elec, plan)),
     )
 
 

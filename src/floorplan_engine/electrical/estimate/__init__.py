@@ -51,6 +51,7 @@ from floorplan_engine.electrical.estimate.items import (
     Section,
     cable_title,
     split_key,
+    strip_name,
 )
 from floorplan_engine.electrical.estimate.quantities import quantities as count_quantities
 from floorplan_engine.electrical.panel_names import device_name
@@ -204,6 +205,10 @@ def build_estimate(
         return Line(section, key, name, unit, qty, p.price if p else None, hint, quote.service)
 
     names: dict[str, str] = {}
+    for k in q:  # strips by class (led_quantities)
+        base, kind = split_key(k)
+        if base == "led_strip" and kind:
+            names[k] = strip_name(kind, language)
     if panel is not None and panel.enclosure is not None:  # enclosure from the Panel sheet
         names["board_enclosure"] = enclosure_name("board_enclosure", panel.enclosure, language)
     lines = [line(k, v, names.get(k)) for k, v in q.items()]
