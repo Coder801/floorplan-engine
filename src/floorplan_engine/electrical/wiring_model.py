@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from shapely.geometry.base import BaseGeometry
 
@@ -15,6 +15,9 @@ from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.floor_heating import HeatingZone
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Conduit, WallMaterial
+
+if TYPE_CHECKING:  # led_supply imports Wiring
+    from floorplan_engine.electrical.led_supply import LedLoad
 
 BOX_BELOW_CEILING = 200.0  # mm: from the ceiling to the box
 BOX_ABOVE_FLOOR = 300.0  # mm: from the floor to the box for floor routes
@@ -259,6 +262,9 @@ class Wiring:
     # Where the cable goes in conduit (Electrical.conduit_level; on the floor always): the cables
     # of a shared conduit are drawn as one line (mounting_conduits.plane_fits)
     conduit: Conduit = "none"
+    # Every LED output of the model (led_supply.output_loads, decision 2026-12-21): strips,
+    # supply and feed, with the plan's walls — for the estimate, which has no plan
+    led: tuple[LedLoad, ...] = field(default=(), compare=False, repr=False)
 
     def entry(self, point: str, offset: float) -> float:
         """Wall offset of the cable drop to a point: its frame entry, else the point offset."""

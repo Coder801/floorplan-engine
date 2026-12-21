@@ -17,6 +17,7 @@ from floorplan_engine.drawing.dimensions import facing_walls, mirrored_wall
 from floorplan_engine.drawing.walls import wall_areas, wall_pieces
 from floorplan_engine.drawing.wiring import lay_out
 from floorplan_engine.electrical.boxes import BOX_CLEARANCE, box_wall
+from floorplan_engine.electrical.led_supply import strip_owner
 from floorplan_engine.electrical.routing import opening_strip
 from floorplan_engine.electrical.switch_links import SwitchLink, switch_links
 from floorplan_engine.electrical.wiring_model import Run, Wiring
@@ -127,7 +128,7 @@ def light_chains(elec: Electrical) -> dict[str, list[str]]:
     share a light (pass switches of one light) are one bundle: the switches, their links to the
     lights (switch_link), the links between the lights (light_set, keyed as the sheet draws them)
     and the lights. Every key of a bundle maps to all of it, the switches first: a link has no card
-    of its own, the hint shows the switch."""
+    of its own, the hint shows the switch. A strip also lights the LED output that feeds it."""
     links = [lk for lk in switch_links(elec) if lk.targets]
     strips = {s.id for s in elec.led_strips}
     parent = {lk.switch: lk.switch for lk in links}
@@ -161,6 +162,12 @@ def light_chains(elec: Electrical) -> dict[str, list[str]]:
         ]
         for k in keys:
             out[k] = keys
+    # A strip (decision 2026-12-21, docs/led.md): its switch bundle, the output that feeds it and
+    # the strip; the group is in the card (the lighting sheet has no group object)
+    for sid, output in strip_owner(elec).items():
+        key = f"led_strip:{sid}"
+        bundle = out.get(key) or out.get(f"point:{output.id}") or []
+        out[key] = list(dict.fromkeys([*bundle, f"point:{output.id}", key]))
     return out
 
 

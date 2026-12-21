@@ -60,7 +60,7 @@ def build_dc(elec: Electrical, lang: Language) -> DcBox:
 def build_led_box(plan: Plan, elec: Electrical) -> LedBox | None:
     """LED box: supplies G1, G2… in model order of the outputs, titled by what they light
     (led_title); None without outputs fed from the panel."""
-    loads = led_loads(elec)
+    loads = led_loads(elec, plan)
     if not loads:
         return None
     lang = plan.language
@@ -70,7 +70,7 @@ def build_led_box(plan: Plan, elec: Electrical) -> LedBox | None:
         Device(
             f"G{k}",
             DeviceKind.LED_PSU,
-            f"{ld.supply} Вт 12 В",
+            f"{ld.supply} Вт {ld.voltage} В",
             led_title(points[ld.point], rooms.get(ld.room, ld.room), lang),
             assumed=ld.power_assumed,
             brand=elec.panel.brand,

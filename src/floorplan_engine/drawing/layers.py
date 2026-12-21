@@ -262,7 +262,9 @@ ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK, R_CUT, R_COORD)
 E_LINK = LayerSpec("E-LINK", 5, "Освещение: что чем включает выключатель", CABLE_LINETYPE)
 L_TEXT = LayerSpec("L-TEXT", 7, "Освещение: номера светильников и выключателей")
 LW_LINK = 18  # switch link line weight, 1/100 mm
-LIGHTING_LAYERS = (E_LINK, L_TEXT)
+# LED on the lighting sheet (decision 2026-12-21): feed points, strip class, supply at the strip
+L_LED = LayerSpec("L-LED", 221, "Освещение: подача на LED-ленту, класс ленты, блок питания у ленты")
+LIGHTING_LAYERS = (E_LINK, L_TEXT, L_LED)
 E_ELEV = LayerSpec("E-ELEV", 7, "Развёртки стен: стена, проёмы, точки, коробки, штробы, размеры")
 P_COLD = LayerSpec("P-COLD", 5, "Холодная вода (В1)")
 P_HOT = LayerSpec("P-HOT", 1, "Горячая вода (Т3)")

@@ -204,7 +204,14 @@ cables:
   - { id: cable_1, from: board, to: [kitchen_socket_1], group: QF1, cable: "3x2.5", route: wall }
 led_strips:
   - { id: kitchen_led_strip_1, room: kitchen, wall: w2, start: 0, end: 1400 }
+  - { id: hall_led_strip_1, room: hall, wall: w3, start: 200, end: 2000, voltage: 12, w_per_m: 9.6 }
 ```
+
+- У ленты `kind` (класс: `cob_24_10`, `cob_24_15`, `smd_24_5`, `cob_12_10`), `voltage` (12 или
+  24) и `w_per_m` (Вт/м) — только если они есть в источнике (модель ленты, подпись «12V»,
+  «9,6 Вт/м»); класс по модели — если она однозначно ему соответствует. Нет в источнике — не
+  пиши: класс, 24 В и мощность код возьмёт по правилу и пометит как допущение (`docs/led.md`).
+  `kind` и `voltage` не должны спорить (`cob_12_10` — только 12 В).
 
 - `type`: `socket`, `switch` (`keys`: 1 или 2), `pass_switch`, `cross_switch`, `light`, `downlight`, `pendant`,
   `sconce`, `data`, `tv`, `led_output`, `outlet`, `fan`, `thermostat`. `downlight` и `pendant` —

@@ -255,3 +255,17 @@ def test_light_chains_bundle_switches_that_share_a_light() -> None:
     ]  # fmt: skip
     assert all(chains[k] == both for k in both)  # a click on any of them shows all of it
     assert chains["switch_link:sw3"] == ["point:sw3", "switch_link:sw3", "point:d3"]
+
+
+def test_a_strip_lights_its_switch_and_the_output_that_feeds_it() -> None:
+    elec = Electrical.model_validate(
+        {
+            "points": [
+                _pt("sw", "switch", 500, "QF1", height=900, controls=["o1"]),
+                _pt("o1", "led_output", 1500, "QF1", height=2000),
+            ],
+            "led_strips": [{"id": "s1", "room": "r", "wall": "w3", "start": 0, "end": 1000}],
+        }
+    )
+    chains = light_chains(elec)
+    assert chains["led_strip:s1"] == ["point:sw", "switch_link:sw", "point:o1", "led_strip:s1"]

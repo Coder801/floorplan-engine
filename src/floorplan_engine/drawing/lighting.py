@@ -4,6 +4,7 @@ The "switch → light" link is electrical/switch_links.py: from the switch's `co
 an assumption by group and room marked "*".
 
 The sheet shows walls and openings, light and switch symbols (layers E-SWITCH, E-LIGHT, E-LED),
+LED feed points, strip classes and supplies at the strip (L-LED, led_marks.py),
 links (E-LINK, dashed lines at right angles: switch → nearest light → next one…; a link
 differs from a cable by its dashes and layer; decision 2026-11-03: no arcs; decision 2026-11-11:
 right angles instead of slanted segments, each leg along the plan axes, the elbow inside the
@@ -33,6 +34,13 @@ from floorplan_engine.drawing.electrical import (
 )
 from floorplan_engine.drawing.ids import tagged
 from floorplan_engine.drawing.layers import E_LINK, L_TEXT, LW_LINK
+from floorplan_engine.drawing.led_marks import (
+    draw_led_marks,
+    mark_areas,
+    strip_marks,
+    supply_areas,
+    supply_marks,
+)
 from floorplan_engine.drawing.tables import Column, Table, name_width
 from floorplan_engine.electrical.anchors import Anchor, point_anchor, stack_shifts
 from floorplan_engine.electrical.point_numbers import number_points, point_name, ranges
@@ -140,10 +148,12 @@ def draw_lighting(
     contours: dict[str, Contour],
     elec: Electrical,
     routes: Sequence[BaseGeometry] = (),
-) -> None:
+) -> bool:
     """Switch links and light numbers on their own layers (symbols come from the electrical
-    sheet). routes: the lighting cable lines the lighting view lays over the numbers, a number
-    steps aside from them if it can nearby (2026-12-05).
+    sheet), LED feed points, strip classes and supplies at the strip (led_marks.py, the numbers
+    keep off them). routes: the lighting cable lines the lighting view lays over the numbers, a
+    number steps aside from them if it can nearby (2026-12-05). True if a strip class is an
+    assumption (the sheet gets a note).
     """
     geoms_list = room_geometries(plan, contours)
     geoms = {g.room.id: g for g in geoms_list}
@@ -181,8 +191,13 @@ def draw_lighting(
             route = right_angle_path([start, nearest[1]], inside, anchors[link.switch].inward)
             line_link(msp, route, attribs)
 
+    supplies = supply_marks(plan, elec, anchors)
+    lit = [symbol_area(anchors[p.id]) for p in elec.points if is_lighting(p)]
+    led_strips = strip_marks(plan, elec, geoms, [*supply_areas(supplies), *lit])
+    draw_led_marks(msp, led_strips, supplies, plan.language)
+
     lights = [p for p in elec.points if is_lighting(p)]
-    symbols = [symbol_area(anchors[p.id]) for p in lights]
+    symbols = [symbol_area(anchors[p.id]) for p in lights] + mark_areas(led_strips, supplies)
     strips = [strip_area(s, geoms) for s in elec.led_strips]
     placer = label_placer(geoms_list, symbols, strips, routes)
     numbers = number_points(plan, elec)
@@ -202,6 +217,7 @@ def draw_lighting(
                 lights[cluster[0]].room,
                 layer=L_TEXT.name,
             )
+    return any(m.assumed for m in led_strips)
 
 
 def _spot(a: Anchor) -> Vec:

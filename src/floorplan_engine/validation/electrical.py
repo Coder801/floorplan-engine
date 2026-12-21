@@ -1,8 +1,11 @@
 """Electrical check (electrical.yaml): references to rooms and walls, anchoring points to walls
 and heights (a point above the ceiling is a warning), frames of mechanisms too close to each
 other (a warning), the panel, switch `controls`, a cross switch without its two pass switches,
-groups spanning several rooms in standard and proper modes, LED strips too long for 12 V from
-one end (a warning). Floor heating zones are checked in floor_heating.py."""
+groups spanning several rooms in standard and proper modes, LED (decision 2026-12-21,
+led_supply.py; warnings): a strip longer than two feed lengths of its class, strips of different
+voltage on one output, and with the supply at the strip an output above the largest supply and a
+voltage drop over DROP_MAX (in the panel — weak spots of the panel, by the routed line). Floor
+heating zones are checked in floor_heating.py."""
 
 from __future__ import annotations
 
@@ -10,11 +13,20 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from floorplan_engine.electrical.frames import BOX_HALF_MM, POST_PITCH_MM, close_frames
-from floorplan_engine.electrical.led_supply import STRIP_MAX_M, long_strips, strip_metres
+from floorplan_engine.electrical.led_supply import (
+    DROP_MAX,
+    led_line,
+    long_strips,
+    output_loads,
+    strip_kind,
+    strip_metres,
+    strip_owner,
+)
 from floorplan_engine.electrical.low_links import is_low
 from floorplan_engine.electrical.panel_text import text
 from floorplan_engine.electrical.switch_links import pass_sets, switch_links
 from floorplan_engine.model.geometry import Contour, Vec, point_in_polygon
+from floorplan_engine.model.led_catalog import STRIP_CLASSES
 from floorplan_engine.model.schema import (
     SWITCH_TYPES,
     SWITCHED_TYPES,
@@ -279,6 +291,7 @@ def validate_electrical(
             if i.severity is Severity.ERROR
         ]
     issues += _check_strip_length(elec, plan, file)
+    issues += _check_led_loads(elec, plan, file)
     for k, ch in enumerate(elec.cable_channels):
         path = f"cable_channels[{k}]"
         issues += check_wall_anchor(plan, ch.room, ch.wall, ch.offset, path, file)
@@ -331,26 +344,70 @@ def _check_cable_refs(elec: Electrical, file: str) -> list[Issue]:
 
 
 def _check_strip_length(elec: Electrical, plan: Plan, file: str) -> list[Issue]:
-    """A 12 V strip longer than STRIP_MAX_M from one end is a warning, in either led_supply
-    mode and with or without a panel."""
+    """A strip longer than two feed lengths of its class (led_supply.long_strips) is fed in
+    pieces, each with a feed of its own: a warning, in either led_supply mode and with or without
+    a panel."""
     rooms = {r.id: r.name for r in plan.rooms}
-    return [
-        Issue(
-            file,
-            f"led_strips[{k}]",
-            text(
-                "w_led_long",
-                "ru",
-                s=s.id,
-                room=rooms.get(s.room, s.room),
-                wall=s.wall,
-                m=f"{strip_metres(s):.1f}".replace(".", ","),
-                max=f"{STRIP_MAX_M:g}",
-            ),
-            Severity.WARNING,
+    owners = strip_owner(elec)
+    out = []
+    for k, s in long_strips(elec):
+        kind, _ = strip_kind(s, owners.get(s.id))
+        feed = STRIP_CLASSES[kind].feed_m
+        out.append(
+            Issue(
+                file,
+                f"led_strips[{k}]",
+                text(
+                    "w_led_long",
+                    "ru",
+                    s=s.id,
+                    room=rooms.get(s.room, s.room),
+                    wall=s.wall,
+                    m=_dec(strip_metres(s)),
+                    v=STRIP_CLASSES[kind].voltage,
+                    max=f"{2 * feed:g}",
+                    feed=f"{feed:g}",
+                ),
+                Severity.WARNING,
+            )
         )
-        for k, s in long_strips(elec)
-    ]
+    return out
+
+
+def _check_led_loads(elec: Electrical, plan: Plan, file: str) -> list[Issue]:
+    """LED outputs (led_supply.output_loads): strips of different voltage; with the supply at the
+    strip also a load above the largest supply and the voltage drop over the chain (a supply in
+    the panel — weak spots of the panel, panel_boxes.led_spots and panel_data)."""
+    index = {p.id: k for k, p in enumerate(elec.points)}
+    out: list[Issue] = []
+    for ld in output_loads(elec, plan):
+        path = f"points[{index[ld.point]}]"
+        if ld.place == "room" and ld.oversize:
+            msg = text("w_led_big", "ru", p=ld.point, w=f"{ld.power:g}", s=ld.supply)
+            out.append(Issue(file, path, msg, Severity.WARNING))
+        if ld.mixed:
+            volts = ", ".join(sorted({f"{f.voltage} В" for f in ld.feeds}))
+            msg = text("w_led_mixed", "ru", p=ld.point, v=volts)
+            out.append(Issue(file, path, msg, Severity.WARNING))
+        if ld.place == "room" and not ld.oversize:
+            line = led_line(ld)
+            if not line.ok:
+                worst = max(line.strips, key=lambda s: s.drop)
+                msg = text(
+                    "w_led_drop_room",
+                    "ru",
+                    p=ld.point,
+                    s=worst.strip or "—",
+                    d=_dec(worst.drop * 100),
+                    max=f"{DROP_MAX * 100:g}",
+                    sec=f"{line.section:g}".replace(".", ","),
+                )
+                out.append(Issue(file, path, msg, Severity.WARNING))
+    return out
+
+
+def _dec(x: float) -> str:
+    return f"{x:.1f}".replace(".", ",")
 
 
 def _check_low_cables(elec: Electrical, file: str) -> list[Issue]:

@@ -123,6 +123,7 @@ describe("layerGroup", () => {
     expect(["E-SOCKET", "E-SWITCH", "E-LIGHT", "E-DATA", "E-LED", "E-BOARD"].map(layerGroup)).toEqual(Array(6).fill("points"));
     expect(["W-CABLE-SOCKET", "W-CABLE-RCD", "W-CABLE-FLOOR", "W-BOX", "E-LINK"].map(layerGroup)).toEqual(Array(5).fill("cables"));
     expect(["E-TEXT", "W-TEXT", "L-TEXT", "A-TEXT", "P-TEXT", "A-DIMS"].map(layerGroup)).toEqual(Array(6).fill("labels"));
+    expect(layerGroup("L-LED")).toBe("points");
     expect(["A-WALL", "A-DOOR", "A-WIND"].map(layerGroup)).toEqual(Array(3).fill("building"));
     expect(["P-COLD", "P-FIXT"].map(layerGroup)).toEqual(["plumbing", "plumbing"]);
     expect(["E-FLOORHEAT", "E-FLOORHEAT-LEAD", "E-FLOORHEAT-SENSOR", "E-FLOORHEAT-ZONE"].map(layerGroup)).toEqual(Array(4).fill("heating"));

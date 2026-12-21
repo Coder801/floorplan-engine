@@ -90,7 +90,7 @@ from floorplan_engine.electrical.detours import WALL_LIGHTS, jump_slant_mm, ligh
 from floorplan_engine.electrical.floor_heating import heating_zones
 from floorplan_engine.electrical.frames import POST_PITCH_MM, Place, entries
 from floorplan_engine.electrical.groups import group_key
-from floorplan_engine.electrical.led_supply import led_loads, length_weight
+from floorplan_engine.electrical.led_supply import led_loads, length_weight, output_loads
 from floorplan_engine.electrical.loads import LOW_TYPES, heavy_groups
 from floorplan_engine.electrical.low_links import led_link, led_sections, low_feeds, low_link
 from floorplan_engine.electrical.master import CONTROL_ID, CONTROL_MARK, master_point
@@ -142,7 +142,7 @@ def box_wiring(
         return None
     master = master_point(elec)
     grouped = [p for p in elec.points if p.group and p is not master]
-    # LED supplies in the panel: each output a 12 V line of its own, outside the group's boxes
+    # LED supplies in the panel: each output a low-voltage line of its own, outside group boxes
     led = [p for p in grouped if elec.led_supply == "board" and p.type is PointType.LED_OUTPUT]
     grouped = [p for p in grouped if p not in led]
     low = [p for p in elec.points if not p.group and p.type in LOW_TYPES]
@@ -159,7 +159,7 @@ def box_wiring(
     box_notes += set_notes(boxes, runs, elec)  # a light from several places too big for a box
     notes += wire_notes
     if led:
-        runs = led_sections(runs, elec)
+        runs = led_sections(runs, elec, plan)
     skipped = tuple(p.id for p in elec.points if not p.group and p is not master and p not in low)
     return _wiring(ctx, contours, elec, boxes, runs, skipped, edited, notes, box_notes)
 
@@ -261,7 +261,8 @@ def _topology(
         links.append(_control_link(ctx, elec, master))
     feeds = low_feeds(elec)
     links += [low_link(ctx, elec, p, feeds.get(p.id)) for p in low]
-    weights = {ld.point: length_weight(ld.current) for ld in led_loads(elec)} if led else {}
+    loads = led_loads(elec, ctx.plan) if led else []
+    weights = {ld.point: length_weight(ld.current) for ld in loads}
     links += [led_link(ctx, elec, p, weights[p.id]) for p in led]
     return sized(boxes, links), links
 
@@ -368,6 +369,7 @@ def _wiring(
         box_notes=tuple(box_notes),
         entries=tuple(sorted(entry.items())),
         conduit=elec.conduit_level,
+        led=tuple(output_loads(elec, plan)),
     )
 
 

@@ -44,6 +44,7 @@ from floorplan_engine.drawing.layers import (
     WIRING_LAYERS,
     new_document,
 )
+from floorplan_engine.drawing.led_marks import ASSUMED_NOTE
 from floorplan_engine.drawing.lighting import draw_lighting, lighting_model, switch_table
 from floorplan_engine.drawing.panel import draw_panel_front, fit_panel
 from floorplan_engine.drawing.panel_table import devices_table, panel_notes
@@ -101,6 +102,7 @@ from floorplan_engine.sheets.stage_panels import (
 PLAN_SHEET_LAYERS = (A_WALL, A_DOOR, A_WIND, A_SILL, A_DIMS, A_TEXT, F_FURN)
 ELECTRICAL_SHEET_LAYERS = (A_WALL, A_DOOR, A_WIND, *ELECTRICAL_LAYERS)
 # Lighting: walls, lights and switches, links and their numbers; no sockets, panel or groups
+NOTE_WIDTH = 120.0  # a note panel without a table beside it, sheet mm
 LIGHTING_SHEET_LAYERS = (A_WALL, A_DOOR, A_WIND, E_SWITCH, E_LIGHT, E_LED, *LIGHTING_LAYERS)
 # Wiring: walls, point symbols and panel, boxes and cables; no routes or electrical sheet labels
 WIRING_SHEET_LAYERS = (
@@ -410,14 +412,18 @@ def lighting_spec(
     legend of lights only. No lights, no sheet."""
     if not any(p.type in LIGHT_TYPES for p in elec.points):
         return None
-    draw_lighting(msp, plan, contours, elec, routes)
+    led_assumed = draw_lighting(msp, plan, contours, elec, routes)
     lang = plan.language
     tables: list[Panel] = []
     built = switch_table(plan, elec)
+    led_note = [ASSUMED_NOTE[lang]] if led_assumed else []
     if built is not None:
         table, notes = built
+        notes = [*notes, *led_note]
         panel = table_panel(table)
         tables.append(stacked(panel, notes_panel(notes, width=table.width)) if notes else panel)
+    elif led_note:
+        tables.append(notes_panel(led_note, width=NOTE_WIDTH))
     return SheetSpec(
         "tab_lighting",
         "lighting_image",

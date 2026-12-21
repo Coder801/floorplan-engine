@@ -1,5 +1,5 @@
 """Cards of electrical objects for viewer hints: points, wiring lines, junction boxes, the panel
-and the low-voltage cabinet, LED strips, and the devices of the "Panel" sheet.
+and the low-voltage cabinet, LED strips (led_card.py), and the devices of the "Panel" sheet.
 
 A wiring line is named by meaning, "QF4: К3 → Розетка, Кухня", not by wire_n; a point by its
 number from the electrical sheet, not by its model id.
@@ -25,6 +25,7 @@ from floorplan_engine.electrical.wiring_model import (
     cable_parts,
 )
 from floorplan_engine.epd.box_card import box_card, splice_card
+from floorplan_engine.epd.led_card import strip_cards
 from floorplan_engine.epd.object_info import ObjectInfo, metres, mm, text
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
 from floorplan_engine.model.texts import Language, tr
@@ -173,13 +174,7 @@ def electrical_cards(
             rows.append((text("media_lines", lang), str(from_media)))
         out["board:media"] = ObjectInfo(text("media", lang, name=m.name), tuple(rows))
 
-    for strip in elec.led_strips:
-        strip_rows = (
-            (text("room", lang), rooms.get(strip.room, strip.room)),
-            (text("wall", lang), wall(strip.room, strip.wall)),
-            (text("length", lang), mm(strip.end - strip.start)),
-        )
-        out[f"led_strip:{strip.id}"] = ObjectInfo(f"{text('led', lang)} · {strip.id}", strip_rows)
+    out.update(strip_cards(plan, elec, wiring, numbers, wall))  # LED strips (led_card.py)
     return out
 
 

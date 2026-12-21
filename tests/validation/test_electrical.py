@@ -243,13 +243,14 @@ def test_low_voltage_cable_errors_name_the_field() -> None:
 
 @pytest.mark.parametrize("supply", ["room", "board"])
 def test_long_led_strip_is_a_warning_on_its_entry(supply: str) -> None:
-    """A strip of exactly STRIP_MAX_M passes; a longer one is a warning, panel or not."""
-    plan = make_plan([{"length": 6000}, {"length": 4000}, {"length": 6000}, {"length": 4000}])
+    """A strip of exactly two feed lengths (10 m of a 24 V COB) passes; a longer one is a
+    warning, panel or not."""
+    plan = make_plan([{"length": 12000}, {"length": 4000}, {"length": 12000}, {"length": 4000}])
     _, contours = validate_plan(plan)
     strips = [
-        {"id": "s_max", "room": "r", "wall": "w2", "start": 0, "end": 4000},
-        {"id": "s_ok", "room": "r", "wall": "w1", "start": 500, "end": 5500},
-        {"id": "s_long", "room": "r", "wall": "w3", "start": 0, "end": 5600},
+        {"id": "s_max", "room": "r", "wall": "w1", "start": 0, "end": 10000},
+        {"id": "s_ok", "room": "r", "wall": "w2", "start": 500, "end": 3500},
+        {"id": "s_long", "room": "r", "wall": "w3", "start": 0, "end": 10600},
     ]
     elec = Electrical.model_validate({"led_supply": supply, "led_strips": strips})
     found = [
@@ -260,10 +261,30 @@ def test_long_led_strip_is_a_warning_on_its_entry(supply: str) -> None:
     assert found == [
         (
             "led_strips[2]",
-            "LED-лента s_long (Комната, стена w3): 5,6 м — у ленты 12 В длиннее 5 м от одного "
-            "конца тускнеет дальний конец и греется ввод; питание с двух концов или из середины, "
-            "лента 24 В или участки со своим блоком",
+            "LED-лента s_long (Комната, стена w3): 10,6 м — длиннее двух длин подачи (10 м: у "
+            "ленты 24 В этого класса 5 м от одного конца); делится на куски, у каждого своя "
+            "подача от блока — укажите места подачи или разделите ленту на участки",
         )
+    ]
+
+
+def test_led_output_checks_supply_voltage_and_drop() -> None:
+    """At the strip: a load above the largest sealed supply and strips of two voltages on one
+    output are warnings on the output."""
+    plan = make_plan([{"length": 12000}, {"length": 4000}, {"length": 12000}, {"length": 4000}])
+    _, contours = validate_plan(plan)
+    out = {**REG, "id": "o1", "type": "led_output", "wall": "w1", "offset": 100, "height": 2000}
+    big = {"id": "a", "room": "r", "wall": "w1", "start": 0, "end": 9000, "w_per_m": 20}
+    low = {"id": "b", "room": "r", "wall": "w1", "start": 9500, "end": 11000, "voltage": 12}
+    elec = Electrical.model_validate({"points": [out], "led_strips": [big, low]})
+    found = [
+        (i.path, i.message[:40])
+        for i in validate_electrical(elec, plan, contours)
+        if i.severity is Severity.WARNING and i.path.startswith("points")
+    ]
+    assert found == [
+        ("points[0]", "LED o1: лента 195 Вт — больше блока 150 "),  # 9 m × 20 + 1.5 m × 10
+        ("points[0]", "LED o1: ленты разного напряжения (12 В, "),
     ]
 
 
@@ -319,3 +340,21 @@ def test_cross_switch_without_two_pass_switches_is_an_error_with_a_path() -> Non
     lone = [LAMP, _sw("c", "cross_switch", 1500)]
     (no_pass,) = _switch_issues(lone)
     assert no_pass.startswith("points[1].type: перекрёстный выключатель c ")
+
+
+def test_led_drop_at_the_strip_is_a_warning_on_the_output() -> None:
+    """A supply at the output 33 m of walls away from a strip: over 5 % even at 6 mm²."""
+    walls = [{"length": 30000}, {"length": 4000}, {"length": 30000}, {"length": 4000}]
+    plan = make_plan(walls)
+    _, contours = validate_plan(plan)
+    out = {**REG, "id": "o1", "type": "led_output", "wall": "w3", "offset": 100, "height": 2000,
+           "power": 110}  # fmt: skip
+    strip = {"id": "a", "room": "r", "wall": "w1", "start": 0, "end": 2000}
+    elec = Electrical.model_validate({"points": [out], "led_strips": [strip]})
+    found = [
+        i.message
+        for i in validate_electrical(elec, plan, contours)
+        if i.severity is Severity.WARNING and i.path == "points[0]"
+    ]
+    assert len(found) == 1 and found[0].startswith("LED o1: падение напряжения до конца ленты a")
+    assert "даже при 2×6 мм²" in found[0]
