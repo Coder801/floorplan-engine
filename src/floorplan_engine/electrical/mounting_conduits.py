@@ -54,14 +54,22 @@ def stackable(run: Run, conduit: Conduit) -> bool:
 
 def shareable(run: Run) -> bool:
     """The line may lie with others on one pad or in one conduit: a flat cable with studio sizes
-    (FLAT_CABLE) of a power line (Run.lay: lights, sockets, 12 V LED) whose group has no heavy
-    load (Run.heavy). Internet and TV, a heavy line and a cable without sizes go alone."""
-    return run.lay == "power" and not run.heavy and cable_area(run.mark) is not None
+    (FLAT_CABLE) of a 230 V power line (lights, sockets) whose group has no heavy load
+    (Run.heavy). Internet and TV, a heavy line, a cable without sizes and a 12 V LED line
+    (decision 2026-12-21: its own pad and conduit, also apart from other LED lines) go alone."""
+    # circuit, not Run.lay: a 12 V LED line is laid with power (chase, wall hole), circuit "low"
+    return run.circuit == "power" and not run.heavy and cable_area(run.mark) is not None
 
 
-def with_stacks(runs: Sequence[Run], heavy: Collection[str], conduit: Conduit) -> list[Run]:
-    """The lines with Run.heavy (groups with a heavy load) and Run.stack (stackable) set."""
-    marked = [replace(r, heavy=r.group in heavy) for r in runs]
+def with_stacks(
+    runs: Sequence[Run],
+    heavy: Collection[str],
+    conduit: Conduit,
+    sockets: Collection[str] = (),
+) -> list[Run]:
+    """The lines with Run.heavy (groups with a heavy load), Run.socket (socket groups, at most
+    bundles.SOCKET_STACK_MAX in a stack) and Run.stack (stackable) set."""
+    marked = [replace(r, heavy=r.group in heavy, socket=r.group in sockets) for r in runs]
     return [replace(r, stack=stackable(r, conduit)) for r in marked]
 
 

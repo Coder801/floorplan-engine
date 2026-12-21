@@ -13,8 +13,9 @@ from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.floor_heating import HeatingZone
+from floorplan_engine.electrical.switch_links import SwitchLink, switch_links
 from floorplan_engine.model.geometry import Vec
-from floorplan_engine.model.schema import Conduit, WallMaterial
+from floorplan_engine.model.schema import Conduit, Electrical, WallMaterial
 
 if TYPE_CHECKING:  # led_supply imports Wiring
     from floorplan_engine.electrical.led_supply import LedLoad
@@ -115,11 +116,15 @@ class Run:
     # it all
     jump_entry: tuple[float, str] | None = None
     # The cable may lie in a stack of up to bundles.STACK_MAX on one pad of its plan route
-    # (decision 2026-12-14, mounting_conduits.stackable): flat, bare, power, no heavy load
+    # (decision 2026-12-14, mounting_conduits.stackable): flat, bare, power, no heavy load, not
+    # a 12 V LED line (decision 2026-12-21)
     stack: bool = False
     # A line of a group with a heavy load (loads.heavy_groups): alone in its conduit, never in a
     # stack (decisions 2026-12-14 and 2026-12-15)
     heavy: bool = False
+    # A line of a socket group (loads.socket_groups): at most bundles.SOCKET_STACK_MAX socket
+    # lines in one stack (decision 2026-12-21)
+    socket: bool = False
 
     @property
     def cables(self) -> int:
@@ -265,6 +270,20 @@ class Wiring:
     # Every LED output of the model (led_supply.output_loads, decision 2026-12-21): strips,
     # supply and feed, with the plan's walls — for the estimate, which has no plan
     led: tuple[LedLoad, ...] = field(default=(), compare=False, repr=False)
+    # The lane lines of the room axes (path "axes", axes.RoomAxes.lines): a route piece on one
+    # stays there, so a jog next to it is not a violation (wiring_checks.jog_findings)
+    lanes: tuple[tuple[Vec, Vec], ...] = field(default=(), compare=False, repr=False)
+    # The lines that keep to the room axes (wiring_context.Context.laned): their steps off a lane
+    # the build puts onto it (axes.align_path), checked in wiring_checks.jog_findings
+    laned: frozenset[str] = field(default=frozenset(), compare=False, repr=False)
+    # What each switch turns on (switch_links, with the plan's zones, decision 2026-12-21): for
+    # the box joints of the estimate and the cards, which have no plan; None — not built
+    # (a wiring made by hand): switch_links without zones
+    switches: tuple[SwitchLink, ...] | None = field(default=None, compare=False, repr=False)
+
+    def switch_links(self, elec: Electrical) -> list[SwitchLink]:
+        """What each switch turns on, as the build counted it (switches)."""
+        return list(self.switches) if self.switches is not None else switch_links(elec, None)
 
     def entry(self, point: str, offset: float) -> float:
         """Wall offset of the cable drop to a point: its frame entry, else the point offset."""

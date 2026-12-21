@@ -73,13 +73,13 @@ def _check_controls(elec: Electrical, file: str) -> list[Issue]:
     ]
 
 
-def _check_cross(elec: Electrical, file: str) -> list[Issue]:
+def _check_cross(elec: Electrical, plan: Plan, file: str) -> list[Issue]:
     """A cross switch stands between the two pass switches of its light (decision 2026-12-18):
     its set (switch_links.pass_sets — by controls or assumed by group and room) has exactly two
     pass switches, otherwise the travellers have nowhere to go."""
     index = {p.id: k for k, p in enumerate(elec.points)}
     switches = [p for p in elec.points if p.type in SWITCH_TYPES]
-    links = {lk.switch: list(lk.targets) for lk in switch_links(elec)}
+    links = {lk.switch: list(lk.targets) for lk in switch_links(elec, plan)}
     on = {s.id: links.get(s.id, []) for s in switches}
     issues: list[Issue] = []
     for g in pass_sets(switches, on):
@@ -277,7 +277,7 @@ def validate_electrical(
     issues += _above_ceiling(elec, plan, file)
     issues += _check_frames(elec, file)
     issues += _check_controls(elec, file)
-    issues += _check_cross(elec, file)
+    issues += _check_cross(elec, plan, file)
     for path, board in (("board", elec.board), ("media", elec.media)):
         if board is not None:
             issues += _check_board(plan, board, path, file)

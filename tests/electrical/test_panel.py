@@ -535,9 +535,10 @@ def test_smallest_enclosure_that_fits() -> None:
     assert all(sum(d.modules for d in r) <= enc.per_row for r in rows)
 
 
-def test_enclosure_takes_18_module_rails_before_an_on_site_box() -> None:
-    # 16 modules of shared devices and 26 breakers fit 4 × 18 but not 4 × 12: one catalogue
-    # panel with wider rails, no remark; more than 72 modules — an on-site box and a remark
+def test_enclosure_never_takes_wider_rails_by_itself() -> None:
+    # 16 modules of shared devices and 26 breakers fit 4 × 18 but not 4 × 12: rails stay at 12
+    # modules (decision 2026-12-21) — an on-site box with more rails and a remark; 18-module
+    # rails only when asked for by article
     common = [
         Device("QS1", DeviceKind.INPUT, "C63 2P", ""),
         Device("KV1", DeviceKind.RELAY, "63 А", ""),
@@ -549,13 +550,14 @@ def test_enclosure_takes_18_module_rails_before_an_on_site_box() -> None:
     ]
     devices = [*common, *_breakers(26)]
     enc, rows, note = choose_enclosure(devices)
-    assert enc.article == "VS318PD" and note is None  # 3 × 18: the smallest that takes them
-    assert all(sum(d.modules for d in r) <= 18 for r in rows)
-    enc, _, note = choose_enclosure(devices, "VS418PD")  # asked: the same panel
-    assert enc.article == "VS418PD" and note is None
-    enc, rows, note = choose_enclosure([*common, *_breakers(70)])
-    assert enc.per_row == 12 and not enc.article and note is not None  # on-site, more rails
+    assert enc.per_row == 12 and not enc.article and enc.rows == len(rows) > 4
+    assert note is not None and "12" in note.text["ru"]
     assert all(sum(d.modules for d in r) <= 12 for r in rows)
+    enc, rows, note = choose_enclosure(devices, "VS418PD")  # asked: the same panel
+    assert enc.article == "VS418PD" and note is None
+    assert all(sum(d.modules for d in r) <= 18 for r in rows)
+    enc, _, note = choose_enclosure(devices, "VS218PD")  # asked, too small: no 18 by itself
+    assert enc.per_row == 12 and not enc.article and note is not None
 
 
 def test_asked_enclosure_and_fallbacks() -> None:

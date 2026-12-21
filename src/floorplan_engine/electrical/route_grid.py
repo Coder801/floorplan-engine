@@ -293,13 +293,19 @@ def simplify(path: Sequence[Vec]) -> list[Vec]:
     for p in path:
         if out and abs(p.x - out[-1].x) < 1e-6 and abs(p.y - out[-1].y) < 1e-6:
             continue
-        if len(out) >= 2:
+        # A point on the line of the last piece (going on or turning back over it) replaces the
+        # last point; the piece left may in turn be on the line of the one before it
+        while len(out) >= 2:
             a, b = out[-2], out[-1]
-            if (abs(a.x - b.x) < 1e-6 and abs(b.x - p.x) < 1e-6) or (
-                abs(a.y - b.y) < 1e-6 and abs(b.y - p.y) < 1e-6
+            if not (
+                (abs(a.x - b.x) < 1e-6 and abs(b.x - p.x) < 1e-6)
+                or (abs(a.y - b.y) < 1e-6 and abs(b.y - p.y) < 1e-6)
             ):
-                out[-1] = p
-                continue
+                break
+            out.pop()
+        # Back to where it began: two points stay, a route is never a single point
+        if len(out) > 1 and abs(p.x - out[-1].x) < 1e-6 and abs(p.y - out[-1].y) < 1e-6:
+            continue
         out.append(p)
     return out
 
@@ -319,9 +325,14 @@ def move_end(path: Sequence[Vec], at_start: bool, p: Vec) -> list[Vec]:
     return out if at_start else list(reversed(out))
 
 
-def slide_jog(path: Sequence[Vec], grid: Grid) -> list[Vec]:
-    """Move the short jog at the target end of a route back from the point as far as the free
-    area allows.
+def slide_jog(
+    path: Sequence[Vec],
+    grid: Grid,
+    at_start: bool = False,
+    fixed: Callable[[Vec, Vec], bool] | None = None,
+) -> list[Vec]:
+    """Move the short jog at the target end of a route (at_start: at the source end) back from
+    the point as far as the free area allows.
 
     The search runs on cell centres; a point off them (a socket at x=3965 by a 3950 column) or a
     point the route cannot run straight to (a wall end within CLEARANCE of its line) is joined by
@@ -329,9 +340,15 @@ def slide_jog(path: Sequence[Vec], grid: Grid) -> list[Vec]:
     rounded with the cable's radius, it is a zigzag at the drop. Here the piece before the jog is
     slid over to the point's line: the jog goes to the farthest spot of that piece from which the
     route runs on the point's line within the area at least CLEARANCE from walls (Grid.inner),
-    and if the whole piece fits it disappears. The length stays the same, the turns do not grow.
-    A low-voltage route does not slide onto cells beside power (Grid.apart). Only the target end
-    and only a short jog: a long piece there is a run of its own, often in a bundle."""
+    and if the whole piece fits it disappears. The length does not grow (it shrinks when the
+    route turned back past the jog), nor do the turns.
+    A low-voltage route does not slide onto cells beside power (Grid.apart). Only a short jog
+    right after the approach piece: a long piece there is a run of its own, often in a bundle.
+    fixed(a, b) tells a stretch of the piece before the jog that may not move (decision
+    2026-12-21: one on a lane line of the room axes, axes.on_lane): the jog goes only as far as
+    the piece runs off it."""
+    if at_start:
+        return list(reversed(slide_jog(list(reversed(path)), grid, False, fixed)))
     pts = list(reversed(path))
     if grid.inner is None or len(pts) < 4:
         return list(path)
@@ -349,9 +366,60 @@ def slide_jog(path: Sequence[Vec], grid: Grid) -> list[Vec]:
     for s in tries:
         j1 = a + u * s
         j2 = j1 - jog
+        if fixed is not None and fixed(a, j1):
+            continue
         if _clear(grid, j1, j2) and _clear(grid, j2, b):
             return list(reversed(simplify([node, j2, j1, *pts[3:]])))
     return list(path)
+
+
+def slide_hook(
+    path: Sequence[Vec],
+    grid: Grid,
+    at_start: bool = False,
+    fixed: Callable[[Vec, Vec], bool] | None = None,
+) -> list[Vec]:
+    """Take the hook off the target end of a route (at_start: off the source end): the route runs
+    past the point's line, turns and comes back to it by a short end piece (at most STEP),
+    antiparallel to the piece before the turn — a bracket between two ceiling lights at y=3130
+    laid on the grid row 3150, a light joined from the cell centre beyond it (decision
+    2026-12-21). The search runs on cell centres, so its piece beside a point off them lies up to
+    half a step off the point's line, and the join to the point (routing._join) comes back.
+    Here the piece before the end piece is moved onto the point's line: the end piece disappears,
+    the piece before that one shortens by as much, the point itself does not move. Only when the
+    moved piece runs within the area at least CLEARANCE from walls and, for a low-voltage route,
+    not along power (_clear, as slide_jog); a piece fixed(a, b) says may not move (one on a lane
+    line of the room axes, axes.on_lane) holds the hook, so does a route whose other end would go
+    back behind its point. The length shrinks by twice the end piece, the turns do not grow."""
+    pts = list(reversed(path)) if at_start else list(path)
+    while len(pts) >= 4:
+        a, b, c, d = pts[-4], pts[-3], pts[-2], pts[-1]
+        ab, bc, cd = b - a, c - b, d - c
+        if not (_axis(ab) and _axis(bc) and _axis(cd)):
+            break
+        if _axis(ab) != _axis(cd) or _axis(bc) == _axis(cd) or ab.dot(cd) >= 0:
+            break
+        if cd.length() > STEP + 1e-6 or grid.inner is None:
+            break
+        if fixed is not None and fixed(b, c):
+            break
+        b2 = b + cd
+        past = ab.length() < cd.length() - 1e-6  # the piece before turns over: past its start
+        if past and len(pts) == 4:
+            break
+        if not _clear(grid, b2, d) or (past and not _clear(grid, a, b2)):
+            break
+        pts = simplify([*pts[:-3], b2, d])
+    return list(reversed(pts)) if at_start else pts
+
+
+def settle_ends(
+    path: Sequence[Vec], grid: Grid, fixed: Callable[[Vec, Vec], bool] | None = None
+) -> list[Vec]:
+    """Both ends of a route off the cell centres put right: the hook at each end taken off
+    (slide_hook), then the jog slid back (slide_jog); fixed as there."""
+    out = slide_hook(slide_hook(path, grid, fixed=fixed), grid, True, fixed)
+    return slide_jog(slide_jog(out, grid, fixed=fixed), grid, True, fixed)
 
 
 def _axis(d: Vec) -> str | None:
@@ -382,6 +450,22 @@ def _clear(grid: Grid, a: Vec, b: Vec) -> bool:
         if 0 <= ix < grid.nx and 0 <= iy < grid.ny and iy * grid.nx + ix in near:
             return False
     return True
+
+
+def alongside(paths: Sequence[Sequence[Vec]], a: Vec, b: Vec) -> bool:
+    """The straight piece a–b runs the same way as a piece of one of paths closer than APART (as
+    the cells beside power of the search, apart_cells, past a piece's ends too): a power piece
+    moved there after the search would lie along an internet or TV line (decision 2026-12-21,
+    axes.align_path)."""
+    piece = shapely.LineString([a.as_tuple(), b.as_tuple()])
+    way = _axis(b - a)
+    for path in paths:
+        for c, d in itertools.pairwise(path):
+            if way is None or _axis(d - c) != way:
+                continue
+            if piece.distance(shapely.LineString([c.as_tuple(), d.as_tuple()])) < APART - 1e-6:
+                return True
+    return False
 
 
 def fit_path(path: Sequence[Vec], start: Vec, end: Vec, tol: float = 0.5) -> list[Vec]:

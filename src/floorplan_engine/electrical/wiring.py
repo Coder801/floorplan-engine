@@ -91,7 +91,7 @@ from floorplan_engine.electrical.floor_heating import heating_zones
 from floorplan_engine.electrical.frames import POST_PITCH_MM, Place, entries
 from floorplan_engine.electrical.groups import group_key
 from floorplan_engine.electrical.led_supply import led_loads, length_weight, output_loads
-from floorplan_engine.electrical.loads import LOW_TYPES, heavy_groups
+from floorplan_engine.electrical.loads import LOW_TYPES, heavy_groups, socket_groups
 from floorplan_engine.electrical.low_links import led_link, led_sections, low_feeds, low_link
 from floorplan_engine.electrical.master import CONTROL_ID, CONTROL_MARK, master_point
 from floorplan_engine.electrical.mounting_conduits import with_stacks
@@ -102,11 +102,12 @@ from floorplan_engine.electrical.route_bands import (
     ledges,
 )
 from floorplan_engine.electrical.sleeves import with_sleeves
+from floorplan_engine.electrical.switch_links import switch_links
 from floorplan_engine.electrical.wet_rooms import wet_exits, wet_note
 from floorplan_engine.electrical.wiring_context import Context, Link, group_route, rise
 from floorplan_engine.electrical.wiring_links import group_links
 from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, Wiring
-from floorplan_engine.electrical.wiring_routes import apart, manual_runs, route_runs
+from floorplan_engine.electrical.wiring_routes import align_runs, apart, manual_runs, route_runs
 from floorplan_engine.model.geometry import Contour, room_geometries
 from floorplan_engine.model.scale import DEFAULT_SCALE, drawing_scale
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan, PointType, WiringEdits
@@ -156,7 +157,7 @@ def box_wiring(
         boxes, links = moved_boxes(ctx, boxes, links, edits, edited, notes)
     boxes, runs, box_notes, wire_notes = _routed(ctx, boxes, links, edits, edited)
     box_notes += _wet_notes(ctx, boxes)
-    box_notes += set_notes(boxes, runs, elec)  # a light from several places too big for a box
+    box_notes += set_notes(boxes, runs, elec, plan)  # a light from several places too big for a box
     notes += wire_notes
     if led:
         runs = led_sections(runs, elec, plan)
@@ -299,9 +300,9 @@ def _routed(
     edited: set[str],
 ) -> tuple[list[JunctionBox], list[Run], Notes, Notes]:
     """The lines routed, in rounds: auto, the manual routes from wiring.yaml, then internet and
-    TV apart from power; a box on lines that pass by moves and the round is repeated
-    (box_spots.clear_boxes). Returns the boxes, the runs, the box notes and the manual-route
-    notes of the last round."""
+    TV apart from power, then the steps off the room axes put onto them (align_runs); a box on
+    lines that pass by moves and the round is repeated (box_spots.clear_boxes). Returns the
+    boxes, the runs, the box notes and the manual-route notes of the last round."""
     passable = shapely.unary_union([ctx.free, *ctx.walls]) if ctx.walls else ctx.free
     wire_notes: Notes = []
     rounds = itertools.count()
@@ -312,7 +313,7 @@ def _routed(
             wire_notes.clear()
             if edits is not None:
                 runs = manual_runs(runs, edits.wires, passable, edited, wire_notes, ctx.any_angle)
-            return apart(ctx, links, boxes, runs, edited)
+            return align_runs(ctx, apart(ctx, links, boxes, runs, edited), edited)
 
     runs = route(boxes, links)
     boxes, _, runs, box_notes = clear_boxes(ctx, boxes, links, runs, route, edited)
@@ -333,7 +334,7 @@ def _wiring(
     """The result for the sheets, the estimate and the viewer: the chases with their conduit and
     wall material, the wall passes, the frame entries, the floor heating zones."""
     plan = ctx.plan
-    runs = with_stacks(runs, ctx.heavy, elec.conduit_level)
+    runs = with_stacks(runs, ctx.heavy, elec.conduit_level, socket_groups(elec))
     height_assumed = "ceiling_height" not in plan.model_fields_set
     wall_dirs = {k: a.wall_dir for k, a in ctx.anchors.items() if a.wall_dir is not None}
     fixed, feeds = light_feeds(elec.points)
@@ -370,6 +371,13 @@ def _wiring(
         entries=tuple(sorted(entry.items())),
         conduit=elec.conduit_level,
         led=tuple(output_loads(elec, plan)),
+        lanes=tuple(line for r in sorted(ctx.axes) for ax in ctx.axes[r] for line in ax.lines()),
+        laned=frozenset(
+            r.id
+            for r in runs
+            if ctx.laned(r.route, r.source, r.target, r.circuit == "low" and not r.led)
+        ),
+        switches=tuple(switch_links(elec, plan)),
     )
 
 

@@ -226,7 +226,7 @@ def test_control_cable_from_panel_whatever_group() -> None:
     assert control[0].group == CONTROL_ID and control[0].mark == CONTROL_MARK
     assert control[0].source == "board"
     assert "m" not in wiring.skipped
-    assert not any(lk.switch == "m" for lk in switch_links(elec))
+    assert not any(lk.switch == "m" for lk in switch_links(elec, None))
 
 
 def test_viewer_data() -> None:

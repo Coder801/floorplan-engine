@@ -200,3 +200,59 @@ def test_light_and_socket_lines_lie_together_a_heavy_line_apart() -> None:
     assert _together_mm(shared) >= 3000
     heavy = _light_and_socket(3000)
     assert _together_mm(heavy) < 500
+
+
+def test_a_led_line_neither_draws_nor_is_drawn_along_power_lines() -> None:
+    """Decision 2026-12-21: a 12 V LED line never lies in a stack with power cables, so at equal
+    cost it is not pulled along them (_shares) and counts apart from the 230 V lines of its
+    group (_tie_group): no OWN attraction either way."""
+    from dataclasses import replace
+
+    from floorplan_engine.electrical.wiring import _context
+    from floorplan_engine.electrical.wiring_context import Link
+    from floorplan_engine.electrical.wiring_routes import _shares, _tie_group
+
+    plan = make_plan(RECT, [DOOR])
+    _, contours = validate_plan(plan)
+    sock = wall_point("s", "socket", "w2", 3000, 300, "QF2")
+    elec = Electrical.model_validate(
+        {"board": {"room": "r", "wall": "w1", "offset": 500, "height": 1500}, "points": [sock]}
+    )
+    ctx = _context(plan, contours, elec)
+    power = Link("QF2", "3x2.5", False, "board", "s", ctx.anchors["s"], 0, 0, "ceiling", "power")
+    led = replace(power, mark="2x1.5", circuit="low", led=True)
+    assert _shares(ctx, power) and not _shares(ctx, led)
+    assert _tie_group("QF2", False) == "QF2" and _tie_group("QF2", True) != "QF2"
+
+
+def test_align_runs_puts_a_line_onto_the_lane_it_continues() -> None:
+    """Decision 2026-12-21: after internet and TV are routed, a line along the axes whose piece
+    off the lanes continues a lane piece through a short step goes onto the lane's line; a manual
+    route stays, and so does a step whose move would lie along internet beside it."""
+    from dataclasses import replace
+
+    from floorplan_engine.electrical.wiring import _context
+    from floorplan_engine.electrical.wiring_model import Run
+    from floorplan_engine.electrical.wiring_routes import align_runs
+    from floorplan_engine.model.geometry import Vec
+    from tests.electrical.test_axes import _elec, _plan
+
+    plan = _plan()
+    _, contours = validate_plan(plan)
+    ctx = _context(plan, contours, _elec("axes"))
+    line = ctx.axes["r"][0].box_line
+    assert not line.horizontal
+    x = line.start.x
+
+    def run(rid: str, circuit: str, *pts: tuple[float, float]) -> Run:
+        path = tuple(Vec(px, py) for px, py in pts)
+        return Run(rid, "QF2", "m", False, "board", "s1", path, 0.0, 0.0, 0.0, 0.0,
+                   circuit=circuit)  # type: ignore[arg-type]  # fmt: skip
+
+    w = run("w", "power", (600, 300), (x - 81, 300), (x - 81, 1000), (x, 1000), (x, 2500),
+            (3500, 2500))  # fmt: skip
+    (out,) = align_runs(ctx, [w], set())
+    assert out.path == tuple(Vec(*p) for p in ((600, 300), (x, 300), (x, 2500), (3500, 2500)))
+    assert align_runs(ctx, [w], {"wire:w"}) == [w]  # a manual route (wiring.yaml)
+    data = replace(run("d", "low", (x + 100, 300), (x + 100, 1200)), target="d1")
+    assert align_runs(ctx, [w, data], set()) == [w, data]

@@ -140,14 +140,15 @@ def choose_enclosure(
 ) -> tuple[Enclosure, list[list[Device]], Warning | None]:
     """Enclosure and devices by its rails. If an article is given and the devices fit, use it;
     otherwise the smallest catalogue panel with 12-module rails they fit in (fewer modules, then
-    lower), then — when no such panel takes them — the smallest with wider rails (decision
-    2026-11-25: one catalogue panel of 18-module rails before an on-site box), with a remark if
-    the given one did not fit; if nothing fits, an on-site enclosure with 12-module rails and a
-    remark."""
+    lower), with a remark if the given one did not fit. A rail never takes more than 12 modules
+    by itself (decision 2026-12-21, replaces 2026-11-25 "18-module rails before an on-site
+    box"): wider rails only when asked for by article. If no such panel takes them, an on-site
+    enclosure with 12-module rails (more rails, not wider ones) and a remark."""
     asked = ENCLOSURE_BY_ARTICLE.get(article) if article else None
-    # Chosen by itself: the narrowest catalogue rails (12 modules) first, wider ones after
     narrow = min(e.per_row for e in ENCLOSURES)
-    order = sorted(ENCLOSURES, key=lambda e: (e.per_row != narrow, e.modules, e.height))
+    order = sorted(
+        (e for e in ENCLOSURES if e.per_row == narrow), key=lambda e: (e.modules, e.height)
+    )
     if asked is not None:
         order.insert(0, asked)
     for enc in order:
@@ -162,7 +163,7 @@ def choose_enclosure(
     per_row = max(narrow, *(d.modules for d in devices))
     rows = panel_rows(devices, per_row) or [list(devices)]
     total = sum(d.modules for d in devices)
-    note = Warning("major", both("w_enclosure_none", m=total))
+    note = Warning("major", both("w_enclosure_none", m=total, n=narrow))
     return fitted_enclosure(len(rows), per_row), rows, note
 
 

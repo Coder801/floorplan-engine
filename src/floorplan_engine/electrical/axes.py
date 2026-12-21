@@ -39,11 +39,26 @@ meet round its end and do not go through another room to stay on the lanes.
 
 Only walls along the plan axes make axes: a drop on a slanted wall has none and is reached off
 the lanes, at their cost.
+
+Jogs at the ends (decision 2026-12-21, settle_path): the search runs on cell centres, so a route
+to a point off them (a socket at x=5550 by a 5580 column) whose last piece runs off the lanes (a
+lone drop whose strip a vent block breaks) had a short sideways step just before the wall. After
+snap_path the jog at each end is slid back as without axes (route_grid.slide_jog), but only over
+pieces off the lane lines (on_lane): what is not on an axis does not stay on a grid column, and
+what is on one stays on its line and in its bundle.
+
+Steps in the middle (decision 2026-12-21, align_path): a piece off the lanes that continues a lane
+piece through a step of at most a grid step (it ran on a grid column where the line has no lanes:
+the panel's room, which Context.lane_rooms leaves out for the panel's lines on purpose, a room
+without axes, by a box) is put onto the lane's line, the lane's line going on back over it. Not
+an end piece (the point, the box, the panel stay put), not closer than CLEARANCE to a wall, not
+along an internet or TV line closer than APART (wiring_routes.align_runs, after they are routed);
+the search and its costs stay as they were.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 import shapely
@@ -54,7 +69,14 @@ from shapely.geometry.base import BaseGeometry
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.boxes import BOX_SPACING, box_square
 from floorplan_engine.electrical.route_bands import room_area
-from floorplan_engine.electrical.route_grid import CLEARANCE, STEP, Grid, simplify
+from floorplan_engine.electrical.route_grid import (
+    CLEARANCE,
+    STEP,
+    Grid,
+    is_ortho,
+    settle_ends,
+    simplify,
+)
 from floorplan_engine.electrical.route_search import Lanes
 from floorplan_engine.model.geometry import RoomGeometry, Vec
 from floorplan_engine.model.schema import OpeningType
@@ -341,6 +363,130 @@ def snap_path(path: Sequence[Vec], axes: Mapping[str, Sequence[RoomAxes]]) -> tu
         for k in (i, i + 1):
             pts[k] = Vec(pts[k].x, c) if horizontal else Vec(c, pts[k].y)
     return tuple(simplify(pts))
+
+
+def settle_path(
+    path: Sequence[Vec], axes: Mapping[str, Sequence[RoomAxes]], grid: Grid
+) -> tuple[Vec, ...]:
+    """A route along the room axes as laid (decision 2026-12-21): its lane pieces put onto the
+    lane lines (snap_path), then the hook at each end taken off and the jog slid back on the
+    route's search grid (route_grid.settle_ends: slide_hook, slide_jog) over the pieces off the
+    lane lines only (on_lane). What is not on an
+    axis is not kept on a grid column: the piece off the lanes leading to a point off the cell
+    centres runs on the point's own line, and the jog disappears when that piece is clear of
+    walls or goes to where it meets its lane; a piece on a lane line stays on it, so a point a
+    few cm off a lane approached along the lane keeps its step. The steps in the middle of the
+    route are put right later, when internet and TV are routed too (align_path)."""
+    snapped = snap_path(path, axes)
+    if not is_ortho(snapped):
+        return snapped
+
+    def fixed(a: Vec, b: Vec) -> bool:
+        return on_lane(a, b, axes)
+
+    return tuple(settle_ends(snapped, grid, fixed))
+
+
+def align_path(
+    path: Sequence[Vec],
+    axes: Mapping[str, Sequence[RoomAxes]],
+    clear: Callable[[Vec, Vec], bool],
+) -> tuple[Vec, ...]:
+    """A route whose piece off the lanes continues a lane piece through a step of at most a grid
+    step, with that piece put onto the lane's line (decision 2026-12-21): the lane's line goes on
+    back over the piece, and the step disappears. Such a piece ran on a grid column of a room or
+    zone without lanes for the line (the panel's room, Context.lane_rooms, a room without axes, by
+    a box), and snap_path moved only the lane piece. The piece is moved when it is not an end
+    piece of the route (the point, the box and the panel stay put) and when clear(a, b) holds for
+    it on its new line and for the stretch the piece joining it grows by (wiring_routes.align_runs:
+    at least CLEARANCE from walls, so it crosses no wall the original did not, and not along an
+    internet or TV line closer than APART); the pieces joining it keep their lines, so a piece on
+    another lane stays on it. Steps between two lane pieces or two pieces off the lanes stay, as
+    do those whose move is not clear. Only after the search: its costs are as they were.
+    Deterministic: from the start of the route, one step at a time."""
+    pts = list(simplify(path))
+    if not is_ortho(pts):
+        return tuple(path)
+
+    def on(a: Vec, b: Vec) -> bool:
+        return on_lane(a, b, axes)
+
+    moved, changed = False, True
+    while changed:
+        changed = False
+        for i in range(1, len(pts) - 2):
+            step = lane_step(pts, i, on)
+            if step is None:
+                continue
+            j, k, shift = step
+            if not all(clear(u, v) for u, v in moved_pieces(pts, i, step)):
+                continue
+            pts[j], pts[k] = pts[j] + shift, pts[k] + shift
+            pts = simplify(pts)
+            moved = changed = True
+            break
+    return tuple(pts) if moved else tuple(path)
+
+
+def lane_step(
+    pts: Sequence[Vec], i: int, on: Callable[[Vec, Vec], bool]
+) -> tuple[int, int, Vec] | None:
+    """The step pts[i]–pts[i + 1] between two pieces going the same way, one on a lane line (on)
+    and the other off it, at most a grid step long: the indices of the off-lane piece's points
+    and the shift that puts it onto the lane's line (align_path); None otherwise, or when the
+    off-lane piece is an end piece of the route."""
+    a, b, c, d = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+    ab, jog, cd = b - a, c - b, d - c
+    if (
+        not (_square(ab) and _square(jog) and _square(cd))
+        or min(ab.length(), jog.length(), cd.length()) < 1e-6
+    ):
+        return None
+    if abs(ab.cross(cd)) > 1e-6 or ab.dot(cd) <= 0 or abs(ab.dot(jog)) > 1e-6:
+        return None
+    if jog.length() > STEP + 1e-6:
+        return None
+    first, second = on(a, b), on(c, d)
+    if first == second:
+        return None
+    if second:  # the piece before the step goes onto the line of the one after it
+        return None if i - 1 == 0 else (i - 1, i, jog)
+    return None if i + 2 == len(pts) - 1 else (i + 1, i + 2, jog * -1)
+
+
+def moved_pieces(pts: Sequence[Vec], i: int, step: tuple[int, int, Vec]) -> list[tuple[Vec, Vec]]:
+    """The new stretches of a route when the off-lane piece of the step at i (lane_step) is put
+    onto the lane's line: the piece on its new line and, if the piece joining it on the far side
+    grows, the stretch it grows by."""
+    j, k, shift = step
+    outer, near = (j - 1, j) if j < i else (k + 1, k)
+    moved = pts[near] + shift
+    grows = (moved - pts[outer]).length() > (pts[near] - pts[outer]).length()
+    return [(pts[j] + shift, pts[k] + shift), *([(pts[near], moved)] if grows else [])]
+
+
+def on_lane(a: Vec, b: Vec, axes: Mapping[str, Sequence[RoomAxes]]) -> bool:
+    """The piece a–b of a route lies on a lane line of the room axes (within a millimetre, where
+    snap_path put it) overlapping it by more than a millimetre: a stretch the jog at a route's end
+    is not slid over (decision 2026-12-21, route_grid.slide_jog fixed), so the cables of a lane
+    stay on its line and in its bundle. A piece in a lane band but not put onto its line (too
+    short, snap_path) is not on the lane."""
+    horizontal = abs(a.y - b.y) < 1e-6 < abs(a.x - b.x)
+    vertical = abs(a.x - b.x) < 1e-6 < abs(a.y - b.y)
+    if not (horizontal or vertical):
+        return False
+    fixed = a.y if horizontal else a.x
+    p_lo, p_hi = sorted((a.x, b.x) if horizontal else (a.y, b.y))
+    for ax in (ax for room in sorted(axes) for ax in axes[room]):
+        for s, e in ax.lines():
+            if (abs(s.y - e.y) < 1e-6) != horizontal or (s - e).length() < 1e-6:
+                continue
+            if abs((s.y if horizontal else s.x) - fixed) > 1.0:
+                continue
+            lo, hi = sorted((s.x, e.x) if horizontal else (s.y, e.y))
+            if min(hi, p_hi) - max(lo, p_lo) > 1.0:
+                return True
+    return False
 
 
 def _lane_at(

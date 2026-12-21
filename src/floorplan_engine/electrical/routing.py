@@ -57,7 +57,18 @@ Jog at the drop (decision 2026-11-18, slide_jog): the grid runs on cell centres,
 them, or one whose line passes a wall end within CLEARANCE, got a short sideways step right at
 its wall — a zigzag where the elevations round every turn with the cable's radius. The step is
 slid back along the route to the farthest spot from which the route runs on the point's line,
-and disappears if the whole piece is clear.
+and disappears if the whole piece is clear. Since 2026-12-21 at both ends: a route out of a
+ceiling light, a wall point or the panel off the cell centres had the same step at its start.
+
+Hook at an end (decision 2026-12-21, slide_hook): for the same reason a route ran past the line of
+a point off the cell centres by up to half a step and came back to it by a short end piece — a
+bracket between two ceiling lights of one row laid on the grid row 20 mm beside them, a light
+joined from the cell beyond it. The corner of the join (_join) cannot help: the overshoot is the
+grid path's own piece. So after the search the piece before the end piece is moved onto the
+point's line where it stays clear (as the jog), at both ends, before the jog is slid
+(settle_ends); the point never moves. A box lead is added after that and kept as it is. At any
+angle (economy) too, on the pieces of the pulled path that run along the axes: the pull keeps the
+joins to the points, so their hooks and jogs were the same.
 
 Length weight (decision 2026-11-23, Router weight): a step costs its length × weight, the
 penalties (turn, pass, hole, apart) stay as they are. 1 for every line but a 12 V LED line from
@@ -79,7 +90,15 @@ angle there is no "the same way".
 Room axes (path "axes", decision 2026-12-18, axes.py, Router lanes): in a room with axes a ceiling
 cell off them costs OFF_LANE_COST more, so the route keeps to the box line and the axes even when
 longer and leaves them only where they do not reach; there is always a route. The jog at the drop
-is not slid then: the pieces are put onto the axis lines afterwards (axes.snap_path).
+is not slid in the search then: the pieces are put onto the axis lines afterwards
+(axes.snap_path), and only then is the jog slid (decision 2026-12-21, wiring_routes._on_lanes):
+what is not on an axis does not stay on a grid column. The piece before the jog moves onto the
+line of the route's end only as far as it runs off the lane lines (axes.on_lane), so the jog
+disappears when that piece is clear or goes to where it meets its lane; a piece on a lane line
+stays there (a point a few cm off a lane approached along the lane keeps its step). A step in the
+middle between a lane piece and a piece off the lanes that continues it goes too, after internet
+and TV are routed (decision 2026-12-21, axes.align_path, wiring_routes.align_runs): the off-lane
+piece is put onto the lane's line; the costs here do not change.
 
 The bands are in route_bands.py, the grid, its searches and the path helpers in route_grid.py, the
 search inputs, the band and hole costs and the memo of searches in route_search.py; here the
@@ -103,8 +122,8 @@ from floorplan_engine.electrical.route_grid import (
     CLEARANCE,
     Grid,
     fit_path,
+    settle_ends,
     simplify,
-    slide_jog,
 )
 from floorplan_engine.electrical.route_search import End, Lanes, SearchInputs, search
 from floorplan_engine.model.geometry import Vec
@@ -290,10 +309,13 @@ class Router:
         head = _join(self.source.node, middle[0], self.source.vertical_wall)
         tail = list(reversed(_join(target.node, middle[-1], target.vertical_wall)))
         out = simplify([*head, *middle, *tail])
-        # The leads before and after stay as given: not slid; along the room axes the route keeps
-        # to its lanes and is put onto their lines afterwards (axes.snap_path)
-        if not self.any_angle and self.lanes is None:
-            out = slide_jog(out, self.grid)
+        # The hooks at the ends taken off and the jogs slid back (settle_ends), at any angle too
+        # (its pieces along the axes; decision 2026-12-21). The leads before and after stay as
+        # given: not slid; along the room axes the route keeps to its lanes, is put onto their
+        # lines afterwards (axes.snap_path) and slid there, off the lane lines only
+        # (wiring_routes._on_lanes)
+        if self.lanes is None:
+            out = settle_ends(out, self.grid)
         out = simplify([*before, *out, *after])
         if trace.on():
             trace.emit(

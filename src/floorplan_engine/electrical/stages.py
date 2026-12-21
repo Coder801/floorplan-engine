@@ -11,6 +11,11 @@ task that was to come after it comes after that stage's own predecessors. A stag
 items in the template (`lines: []`, the free site survey) is in every non-empty draft, with its
 own `result`. The acceptance
 criterion is the stage's `result`, or else the `result` of its work items in work_scope.yaml.
+
+The work order depends on when the cable goes in (`plaster`, decision 2026-12-21): a stage's
+`after` and `result` may differ by variant ({before: […], after: […]}). The order is the template
+order re-sorted by the variant's `after` (a stable topological sort: the earliest listed stage of
+those whose predecessors are done goes next); the template is written in the `before` order.
 The draft is a property of the estimate: the same model gives the same draft
 (pipeline/work_plan.py puts it into the .epd); the service keeps the tasks themselves.
 """
@@ -31,12 +36,29 @@ from floorplan_engine.electrical.estimate.items import LINES, WORK_PREFIX, split
 from floorplan_engine.electrical.work_scope import Phrase, load_scope
 from floorplan_engine.model.money import line_total, money_sum
 from floorplan_engine.model.schema import StrictModel
+from floorplan_engine.model.schema.variant import Plaster
 from floorplan_engine.model.texts import Language
 
 STAGES_FILE = Path(__file__).with_name("stages.yaml")
 
 Photo = Literal["required", "optional", "none"]
 Kind = Literal["work", "material"]
+PLASTERS: tuple[Plaster, ...] = ("before", "after")
+DEFAULT_PLASTER: Plaster = "after"  # as electrical.yaml has it by default
+
+
+class AfterByPlaster(StrictModel):
+    """Predecessors by when the cable goes in: before the plaster or after it."""
+
+    before: tuple[str, ...] = ()
+    after: tuple[str, ...] = ()
+
+
+class ResultByPlaster(StrictModel):
+    """The acceptance criterion by when the cable goes in."""
+
+    before: tuple[Phrase, ...] = ()
+    after: tuple[Phrase, ...] = ()
 
 
 class StageTemplate(StrictModel):
@@ -46,13 +68,30 @@ class StageTemplate(StrictModel):
         default=(), description="Базовые ключи сметы; «prefix.*»; пусто — бесплатный этап"
     )
     photo: Photo
-    after: tuple[str, ...] = ()
-    result: tuple[Phrase, ...] = ()
+    after: tuple[str, ...] | AfterByPlaster = Field(
+        default=(), description="Этапы, после которых; или по варианту: {before, after}"
+    )
+    result: tuple[Phrase, ...] | ResultByPlaster = Field(
+        default=(), description="Критерий приёмки; или по варианту: {before, after}"
+    )
+
+    def after_of(self, plaster: Plaster) -> tuple[str, ...]:
+        if isinstance(self.after, AfterByPlaster):
+            found: tuple[str, ...] = getattr(self.after, plaster)
+            return found
+        return self.after
+
+    def result_of(self, plaster: Plaster) -> tuple[Phrase, ...]:
+        if isinstance(self.result, ResultByPlaster):
+            found: tuple[Phrase, ...] = getattr(self.result, plaster)
+            return found
+        return self.result
 
 
 class StageCatalog(StrictModel):
-    """stages.yaml: stages in work order. Validated against the estimate keys passed as the
-    validation context {"lines": keys}."""
+    """stages.yaml: stages in work order (the `before` one). Validated against the estimate keys
+    passed as the validation context {"lines": keys}: every key in one stage, `after` names other
+    stages of the template and has no circle in either variant."""
 
     stages: tuple[StageTemplate, ...] = Field(min_length=1)
 
@@ -60,16 +99,19 @@ class StageCatalog(StrictModel):
     def _check(self, info: ValidationInfo) -> StageCatalog:
         known: Collection[str] = (info.context or {}).get("lines", ())
         seen: dict[str, str] = {}  # estimate key → stage
-        earlier: set[str] = set()
+        names = [s.key for s in self.stages]
         for k, stage in enumerate(self.stages):
             where = f"stages[{k}]"
-            if stage.key in earlier:
+            if stage.key in names[:k]:
                 raise ValueError(f"{where}.key: этап {stage.key} уже есть")
-            if not stage.lines and not stage.result:
-                raise ValueError(f"{where}.result: у этапа без позиций нужен критерий приёмки")
-            for j, ref in enumerate(stage.after):
-                if ref not in earlier:
-                    raise ValueError(f"{where}.after[{j}]: нет этапа {ref} выше по списку")
+            for plaster in PLASTERS:
+                if not stage.lines and not stage.result_of(plaster):
+                    field = "result" if isinstance(stage.result, tuple) else f"result.{plaster}"
+                    raise ValueError(f"{where}.{field}: у этапа без позиций нужен критерий приёмки")
+                for j, ref in enumerate(stage.after_of(plaster)):
+                    field = "after" if isinstance(stage.after, tuple) else f"after.{plaster}"
+                    if ref not in names or ref == stage.key:
+                        raise ValueError(f"{where}.{field}[{j}]: нет другого этапа {ref}")
             for j, entry in enumerate(stage.lines):
                 keys = expand(entry, known)
                 if not keys:
@@ -80,8 +122,27 @@ class StageCatalog(StrictModel):
                             f"{where}.lines[{j}]: позиция {key} уже в этапе {seen[key]}"
                         )
                     seen[key] = stage.key
-            earlier.add(stage.key)
+        for plaster in PLASTERS:
+            work_order(self, plaster)  # a circle — ValueError
         return self
+
+
+def work_order(catalog: StageCatalog, plaster: Plaster) -> list[StageTemplate]:
+    """The stages in work order for the variant: a stable topological sort by `after` — the
+    earliest listed stage whose predecessors are all placed goes next. A circle is a ValueError
+    with the stages left."""
+    left = list(catalog.stages)
+    done: set[str] = set()
+    out: list[StageTemplate] = []
+    while left:
+        ready = next((s for s in left if set(s.after_of(plaster)) <= done), None)
+        if ready is None:
+            names = ", ".join(s.key for s in left)
+            raise ValueError(f"stages: зависимость по кругу (plaster: {plaster}): {names}")
+        left.remove(ready)
+        done.add(ready.key)
+        out.append(ready)
+    return out
 
 
 def expand(entry: str, known: Collection[str]) -> list[str]:
@@ -144,7 +205,7 @@ class DraftTask:
 
     key: str  # <domain>.<stage>
     domain: str  # electrical | plumbing
-    order: int  # stage number in its template, from 1
+    order: int  # stage number in the work order of its template and variant, from 1
     title: str
     after: tuple[str, ...]  # task keys
     photo: Photo
@@ -183,12 +244,16 @@ class DraftTask:
 
 
 def _after(
-    stage: StageTemplate, by_key: Mapping[str, StageTemplate], present: Collection[str]
+    stage: StageTemplate,
+    by_key: Mapping[str, StageTemplate],
+    present: Collection[str],
+    plaster: Plaster,
 ) -> list[str]:
     """Predecessors that are in the draft: a missing one is replaced by its own predecessors."""
     out: list[str] = []
-    for ref in stage.after:
-        for key in [ref] if ref in present else _after(by_key[ref], by_key, present):
+    for ref in stage.after_of(plaster):
+        found = [ref] if ref in present else _after(by_key[ref], by_key, present, plaster)
+        for key in found:
             if key not in out:
                 out.append(key)
     return out
@@ -201,10 +266,11 @@ def draft_tasks(
     domain: str,
     language: Language,
     scope_result: Callable[[str], str | None] = lambda key: None,
+    plaster: Plaster = DEFAULT_PLASTER,
 ) -> list[DraftTask]:
-    """The draft tasks of an estimate, in template order: lines in estimate order; scope_result
-    gives the acceptance criterion of a work item (its base key) for stages without their own
-    result."""
+    """The draft tasks of an estimate, in the work order of the variant (work_order): lines in
+    estimate order; scope_result gives the acceptance criterion of a work item (its base key)
+    for stages without their own result."""
     staged = stage_by_key(catalog, known)
     lines: dict[str, list[DraftLine]] = {}
     for ln in est.lines:
@@ -219,11 +285,11 @@ def draft_tasks(
             lines[stage.key] = []
     by_key = {s.key: s for s in catalog.stages}
     out: list[DraftTask] = []
-    for no, stage in enumerate(catalog.stages, 1):
+    for no, stage in enumerate(work_order(catalog, plaster), 1):
         rows = lines.get(stage.key)
         if rows is None:
             continue
-        result = [p.of(language) for p in stage.result]
+        result = [p.of(language) for p in stage.result_of(plaster)]
         if not result:
             for row in rows:
                 found = scope_result(split_key(row.key)[0]) if row.kind == "work" else None
@@ -235,7 +301,7 @@ def draft_tasks(
                 domain,
                 no,
                 stage.title.of(language),
-                tuple(f"{domain}.{k}" for k in _after(stage, by_key, lines)),
+                tuple(f"{domain}.{k}" for k in _after(stage, by_key, lines, plaster)),
                 stage.photo,
                 tuple(result),
                 tuple(rows),
@@ -244,12 +310,15 @@ def draft_tasks(
     return out
 
 
-def electrical_draft(est: Estimate, language: Language) -> list[DraftTask]:
-    """Draft tasks of the electrical estimate; acceptance criteria from work_scope.yaml."""
+def electrical_draft(
+    est: Estimate, language: Language, plaster: Plaster = DEFAULT_PLASTER
+) -> list[DraftTask]:
+    """Draft tasks of the electrical estimate in the work order of the variant (plaster: the cable
+    before or after the plaster); acceptance criteria from work_scope.yaml."""
     scope = load_scope()
 
     def result(key: str) -> str | None:
         item = scope.items.get(key)
         return item.result.of(language) if item is not None else None
 
-    return draft_tasks(est, load_stages(), LINES, "electrical", language, result)
+    return draft_tasks(est, load_stages(), LINES, "electrical", language, result, plaster)

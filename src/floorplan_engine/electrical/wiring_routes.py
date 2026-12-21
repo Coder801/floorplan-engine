@@ -12,8 +12,10 @@
   plane (decision 2026-11-28, route_ties.py, _ties_of): the cables of one line lie together and
   make one bundle; the cost of no route changes. Not at any angle. Since 2026-12-10 a line also
   lies along the lines of other groups of its circuit (route_ties ALONG), since 2026-12-14 lines
-  to lights too, except the lines of a group with a heavy load (_shares): parallel cables of
-  different groups make one bundle, stacked on pads (bundles.lane_numbers), on any common piece;
+  to lights too, except the lines of a group with a heavy load and, since 2026-12-21, the 12 V
+  LED lines, which also count apart from the 230 V lines of their group (_shares, _tie_group):
+  parallel cables of different groups make one bundle, stacked on pads (bundles.lane_numbers),
+  on any common piece;
 - a 12 V LED line from the panel is searched with a heavier metre (Link.weight, routing.Router
   weight, decision 2026-11-23): it takes a pass or a turn sooner than a detour; the order of the
   lines is by the cost without the weight, so a 230 V line changes only when it goes into a hole
@@ -35,7 +37,10 @@
 - along the room axes (path "axes", decision 2026-12-18, axes.py): a line on the ceiling without
   a ceiling point at either end, and not internet or TV, keeps to the axes of the rooms with them
   (Context.lane_rooms: not of the panel's room for a line out of it), its pieces are put onto the
-  axis lines (_on_lanes), and every cable of a box beside a box line leaves it through one lead
+  axis lines and the jogs at its ends slid back off them (_on_lanes, axes.settle_path, decision
+  2026-12-21), a piece off the lanes continuing a lane piece through a short step goes onto the
+  lane's line once internet and TV are routed (align_runs, axes.align_path, decision
+  2026-12-21), and every cable of a box beside a box line leaves it through one lead
   towards the line (box_leads.axis_leads);
 - a drop never crosses an opening (detours.py, Context.drop): to a point under a window the
   cable goes down beside the window and turns at 90° along the wall to the point; the route on
@@ -47,17 +52,18 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical import trace
 from floorplan_engine.electrical.anchors import Anchor
-from floorplan_engine.electrical.axes import snap_path
+from floorplan_engine.electrical.axes import align_path, settle_path, snap_path
 from floorplan_engine.electrical.box_leads import Way, one_side, with_path
 from floorplan_engine.electrical.boxes import anchor_end
 from floorplan_engine.electrical.detours import turn_mm
 from floorplan_engine.electrical.route_bands import Crossing, crossings, room_area
-from floorplan_engine.electrical.route_grid import fit_path, is_ortho, length
+from floorplan_engine.electrical.route_grid import CLEARANCE, alongside, fit_path, is_ortho, length
 from floorplan_engine.electrical.route_search import WALL_HOLE_SHARE, End
 from floorplan_engine.electrical.route_ties import Laid, Ties
 from floorplan_engine.electrical.routing import Router
@@ -161,7 +167,7 @@ def route_runs(
     routers = _LineRouters(ctx, links, boxes, beside)
     laid = Laid()
     for r in beside or ():
-        laid.add(r.route, r.group, r.path)
+        laid.add(r.route, _tie_group(r.group, r.led), r.path)
     fixtures = _fixtures(ctx, boxes)
     rank = _source_rank(boxes, {ln.source for _, ln in todo})
 
@@ -200,7 +206,7 @@ def route_runs(
                 path = tuple(router.weighted(ln.weight).route(target, pick=ties))
             routers.note_holes(ln, path, router.bands)
             placed[k] = _Placed(len(laid.runs), ln, router, target, start, end)
-            laid.add(ln.route, ln.group, path, _lay(ln), _shares(ctx, ln))
+            laid.add(ln.route, _tie_group(ln.group, ln.led), path, _lay(ln), _shares(ctx, ln))
         way = None if ln.wall else (router, target, ties)
         found[k] = (_run_of(ctx, k, ln, path, start, end), way)
     if not ctx.any_angle:
@@ -209,20 +215,55 @@ def route_runs(
     ways = [found[k][1] for k, _ in todo]  # each run's router and target, for one_side
     if beside is None:
         runs = one_side(ctx, boxes, runs, ways)
-    return _on_lanes(ctx, runs)
+    return _on_lanes(ctx, runs, ways)
 
 
-def _on_lanes(ctx: Context, runs: Sequence[Run]) -> list[Run]:
+def align_runs(ctx: Context, runs: Sequence[Run], edited: set[str]) -> list[Run]:
+    """The lines along the room axes with a piece off the lanes that continues a lane piece
+    through a short step put onto the lane's line (decision 2026-12-21, axes.align_path), once
+    internet and TV are routed apart from power (apart): the moved piece and the stretch its
+    neighbour grows by keep at least CLEARANCE from walls (the free area of the plan, as
+    wiring_checks.jog_findings checks it) and do not come along an internet or TV line closer
+    than APART, which was laid apart from the power line where it was. A manual route
+    (wiring.yaml) stays as it is."""
+    if not ctx.axes or ctx.any_angle:
+        return list(runs)
+    inner = ctx.free.buffer(-CLEARANCE, join_style="mitre").buffer(1.0)
+    shapely.prepare(inner)
+    out: list[Run] = []
+    for r in runs:
+        comms = _comms(r.circuit, r.led)
+        if f"wire:{r.id}" in edited or not ctx.laned(r.route, r.source, r.target, comms):
+            out.append(r)
+            continue
+        near = [c.path for c in runs if c.route == r.route and _comms(c.circuit, c.led)]
+
+        def clear(a: Vec, b: Vec, near: Sequence[Sequence[Vec]] = near) -> bool:
+            piece = LineString([a.as_tuple(), b.as_tuple()])
+            return inner.covers(piece) and not alongside(near, a, b)
+
+        path = align_path(r.path, ctx.axes, clear)
+        out.append(r if path == r.path else with_path(r, path))
+    return out
+
+
+def _on_lanes(ctx: Context, runs: Sequence[Run], ways: Sequence[Way | None]) -> list[Run]:
     """The lines along the room axes with their pieces put onto the lane lines (axes.snap_path):
-    one line, one bundle, whichever grid a search ran on."""
+    one line, one bundle, whichever grid a search ran on. Then the jog at each end is slid back
+    on the line's search grid (decision 2026-12-21, axes.settle_path): a piece off the lanes
+    leads onto the line of the end point rather than a grid column beside it; a piece on a lane
+    line stays."""
     if not ctx.axes:
         return list(runs)
     out: list[Run] = []
-    for r in runs:
+    for r, way in zip(runs, ways, strict=True):
         if not ctx.laned(r.route, r.source, r.target, _comms(r.circuit, r.led)):
             out.append(r)
             continue
-        path = snap_path(r.path, ctx.axes)
+        if way is None:
+            path = snap_path(r.path, ctx.axes)
+        else:
+            path = settle_path(r.path, ctx.axes, way[0].grid)
         out.append(r if path == r.path else with_path(r, path))
     return out
 
@@ -287,15 +328,24 @@ def _ties_of(ctx: Context, ln: Link, laid: Laid, fixtures: dict[str, Vec], skip:
     over = [] if ln.route != "ceiling" else [
         v for pid, v in sorted(fixtures.items()) if pid not in (ln.source, ln.target)
     ]  # fmt: skip
-    return laid.ties(ln.route, ln.group, over, _lay(ln), _shares(ctx, ln), skip)
+    group = _tie_group(ln.group, ln.led)
+    return laid.ties(ln.route, group, over, _lay(ln), _shares(ctx, ln), skip)
 
 
 def _shares(ctx: Context, ln: Link) -> bool:
     """The line lies along the lines of other groups of its circuit and they along it (decision
     2026-12-10, route_ties ALONG): lights and sockets of different groups make one stack
     (decision 2026-12-14, lines to lights too); a line of a group with a heavy load
-    (Context.heavy) goes on its own and draws no other cables."""
-    return ln.group not in ctx.heavy
+    (Context.heavy) and a 12 V LED line (decision 2026-12-21: never in a stack or a shared
+    conduit with power cables) go on their own and draw no other cables."""
+    return ln.group not in ctx.heavy and not ln.led
+
+
+def _tie_group(group: str, led: bool) -> str:
+    """The group a line counts as among equal routes (route_ties OWN): a 12 V LED line apart
+    from the 230 V lines of its group (decision 2026-12-21), so neither is drawn along the
+    other."""
+    return f"{group}:led" if led else group
 
 
 def _source_rank(boxes: Sequence[JunctionBox], sources: set[str]) -> dict[str, int]:

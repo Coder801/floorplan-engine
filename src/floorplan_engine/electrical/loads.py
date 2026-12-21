@@ -248,6 +248,13 @@ def group_kind(elec: Electrical, group: str) -> Kind | None:
     return _kind(points, loads, min(sections) if sections else None)
 
 
+def socket_groups(elec: Electrical) -> frozenset[str]:
+    """Groups of the sockets kind (group_kind): at most bundles.SOCKET_STACK_MAX of their lines
+    lie in one stack on a pad (decision 2026-12-21, docs/mounting.md)."""
+    groups = {p.group for p in elec.points if p.group}
+    return frozenset(g for g in groups if group_kind(elec, g) is Kind.SOCKETS)
+
+
 def _breaker(kind: Kind, amps_: float, section: float | None, curve: str) -> Breaker:
     """Breaker by group kind, but no larger than recommended for the cable."""
     rating = {Kind.LIGHT: LIGHT_A, Kind.SOCKETS: SOCKETS_A}.get(kind) or rating_for(amps_)

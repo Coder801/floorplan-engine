@@ -1,10 +1,10 @@
 """Group colours by group kind (decision 2026-11-11): lighting is warm, sockets are cool, heavy
-lines (cooker, boiler, air conditioner) are red, low-voltage lines are green. The colour tells the
-kind at a glance on the panel, the colour stickers and in 3D; the line itself is told by its mark
-(QF4). The sheets draw cable lines in one ink, the family by the line weight and pattern
-(decision 2026-12-10, drawing/wire_style.py): the families are the same. Within a family
-groups take shades in number order and repeat them in a circle when there are more groups than
-shades.
+lines (cooker, boiler, air conditioner) are burgundy, low-voltage lines are green and violet
+("Families", 2026-12-21). The colour tells the kind at a glance on the panel, the colour
+stickers and in 3D; the line itself is told by its mark (QF4). The sheets draw cable lines in
+one ink, the family by the line weight and pattern (decision 2026-12-10, drawing/wire_style.py):
+the families are the same. Within a family groups take shades in number order and repeat them in
+a circle when there are more groups than shades.
 
 Soft RGB (true color in DXF), readable as a thin line on white (decision 2026-10-25); no greys:
 the dark viewer theme recolours grey into ink.
@@ -19,31 +19,34 @@ from floorplan_engine.model.schema import Electrical, PointType
 LOW_VOLTAGE = "low"  # family of groups that are not in the panel (data, TV)
 
 FAMILIES: dict[str, tuple[str, ...]] = {
+    # "Families" palette (decision 2026-12-21): one tone per kind, shared with the point symbols of
+    # the system (drawing/layers.*_INK), shades by lightness, one chroma, at least 3:1 on white;
+    # no red-orange: it is the viewer's selection colour
     Kind.LIGHT: (
-        "#f28e2b",  # orange
-        "#d4a72c",  # ochre
-        "#c9845c",  # terracotta
-        "#a6761d",  # dark gold
-        "#9c755f",  # brown
+        "#b07a1e",  # ochre
+        "#8f5f10",  # dark ochre
+        "#a8802a",  # gold
+        "#74501a",  # brown
+        "#a8762e",  # amber
     ),
     Kind.SOCKETS: (
-        "#4e79a7",  # blue
-        "#76b7b2",  # turquoise
-        "#7f7fc9",  # lavender
-        "#5f9ed1",  # light blue
-        "#4fb0a0",  # sea green
-        "#3f6fb5",  # cobalt
+        "#2f63ad",  # blue
+        "#24508f",  # dark blue
+        "#4a7fc4",  # light blue
+        "#1f7a72",  # teal
+        "#3d6c9e",  # steel blue
+        "#2c5b7a",  # slate blue
     ),
     Kind.HEAVY: (
-        "#e15759",  # red
         "#a8344f",  # burgundy
-        "#e67f8a",  # pink
-        "#c2185b",  # crimson
+        "#86263f",  # dark burgundy
+        "#c0566c",  # rose
+        "#922f5e",  # plum red
     ),
     LOW_VOLTAGE: (
-        "#59a14f",  # green
-        "#b07aa1",  # lilac
-        "#8cbf5f",  # lime
+        "#3f7f4f",  # green
+        "#6a52b0",  # violet
+        "#58904a",  # leaf
     ),
 }
 

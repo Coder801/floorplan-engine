@@ -12,7 +12,8 @@ lanes above (the order the cables leave the bundle), each stackable cable goes i
 the cables just before it across the bundle if they are all stackable and with it there are no
 more than stack_size of them anywhere along it, else into the next lane (lane_numbers, _laned):
 as few pads as STACK_MAX allows, the cables split evenly between them (decision 2026-12-20: 5
-cables are 3 + 2, not 4 + 1). The order is taken from the end where the route with the least
+cables are 3 + 2, not 4 + 1), and no more than SOCKET_STACK_MAX socket lines in a stack
+(decision 2026-12-21). The order is taken from the end where the route with the least
 number lies, so a stack keeps its cables through a turn. So neighbours lie together, a cable
 that may not stack (in conduit, heavy, low voltage, no sizes) takes a lane of its own and breaks
 the stack, and the cables past a full stack start the next one beside, at the same fixing
@@ -45,9 +46,15 @@ from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet
 
 _TOL = 1.0  # model mm: points on one line
-LANE_MM = 0.7  # cable lane step on the sheet (decision 2026-10-24)
+# Cable lane step on the sheet (decision 2026-10-24: 0.7; 2026-12-21: 1.5): a lane is a stack on
+# one pad or one cable, and each must read as a line of its own, with a gap the eye and the
+# pointer see; at 0.7 the lanes of a big bundle merged into one thick line
+LANE_MM = 1.5
 BAND_MM = 14.0  # a bundle is no wider than this on the sheet: a big bundle gets a smaller step
 STACK_MAX = 4  # flat cables lying one on another on one pad (2026-12-14: 3, 2026-12-20: 4)
+# Socket lines (Run.socket, circuits, not cables) in one stack, at most (decision 2026-12-21:
+# instead of a derating check); light lines fill the stack up to STACK_MAX
+SOCKET_STACK_MAX = 2
 WALL_CLEAR_MM = 0.4  # from the outermost bundle line to a wall on the sheet
 _SAMPLES = (0.1, 0.3, 0.5, 0.7, 0.9)  # where to measure room to walls, fractions
 
@@ -187,9 +194,10 @@ def plane_lanes(runs: tuple[Run, ...], route: Route, fits: RunFits | None = None
         )
     # The cables each stackable line puts in a stack (a line of several cables, Run.cables)
     stack = {j: runs[k].cables for j, k in enumerate(idx) if fits is None and runs[k].stack}
+    sockets = {j for j in stack if runs[idx[j]].socket}
     numbers: dict[Key, int] = {}
     for order in orders:
-        numbers |= _laned(order, stack, groups)
+        numbers |= _laned(order, stack, groups, sockets)
     return PlaneLanes(tuple(idx), tuple(segs), numbers, groups)
 
 
@@ -299,15 +307,17 @@ def lane_numbers(
     paths: Sequence[Sequence[Vec]],
     stack: Mapping[int, int] | None = None,
     groups: Mapping[int, int] | None = None,
+    sockets: Collection[int] = (),
 ) -> dict[Key, int]:
     """Lane of each piece, (route, piece) → number within its group of overlapping pieces of a
     line (from 0 on the − side): in the order the cables leave the bundle (_order); the lanes
-    of routes in stack (Run.stack) hold stacks of up to STACK_MAX, the routes of one conduit
-    (groups, conduit_groups) lie in one lane (_laned)."""
+    of routes in stack (Run.stack) hold stacks of up to STACK_MAX, of them up to
+    SOCKET_STACK_MAX socket lines (sockets), the routes of one conduit (groups, conduit_groups)
+    lie in one lane (_laned)."""
     out: dict[Key, int] = {}
     for line in by_line(segs).values():
         for cluster in _overlapping(line):
-            out |= _laned(_order(cluster, paths), stack or {}, groups or {})
+            out |= _laned(_order(cluster, paths), stack or {}, groups or {}, sockets)
     return out
 
 
@@ -364,7 +374,10 @@ def conduit_groups(
 
 
 def _laned(
-    order: Sequence[Segment], stack: Mapping[int, int], groups: Mapping[int, int]
+    order: Sequence[Segment],
+    stack: Mapping[int, int],
+    groups: Mapping[int, int],
+    sockets: Collection[int] = (),
 ) -> dict[Key, int]:
     """Lanes of the pieces of one line, order from − to + across the bundle (_order): each piece
     goes one lane past the pieces before it that it overlaps, so pieces that do not overlap may
@@ -376,7 +389,13 @@ def _laned(
     its cables there are at most stack_size at any spot (stack: route → its cables, a line of
     several cables counts each, decision 2026-12-18): stack_size of the most cables of its run of
     stackable neighbours (_stack_runs) lying side by side along it, so they share the pads
-    evenly (decision 2026-12-20). The pieces are then taken from the end of the
+    evenly (decision 2026-12-20). A stack holds at most SOCKET_STACK_MAX socket lines (sockets:
+    the routes of socket groups, a line counts once whatever its cables, decision 2026-12-21);
+    the even split counts the pads the cap needs too (stack_size). The pieces are taken in
+    order, greedily: a socket line that would be the third in the stack starts the next one,
+    even if a light line further on could have taken its place, so where the order puts many
+    socket lines together the split comes out uneven or with one pad more (4 sockets and
+    3 lights in the order S S S S L L L: 2 + 4 + 1). The pieces are then taken from the end of the
     order where the route with the least number lies (the first and the last piece compared):
     the end does not depend on the direction of the axis, so a stack keeps its cables through a
     turn."""
@@ -397,7 +416,8 @@ def _laned(
             s.run in stack
             and all(t.run in stack and t.run != s.run for t in mates)
             and _depth(mates, s.lo, s.hi, stack) + stack[s.run]
-            <= stack_size(_depth(runs[n], s.lo, s.hi, stack))
+            <= stack_size(_depth(runs[n], s.lo, s.hi, stack), _sockets(runs[n], s, sockets))
+            and (s.run not in sockets or _sockets(mates, s, sockets) < SOCKET_STACK_MAX)
         )
         lane_of[(s.run, s.index)] = top if stacked else top + 1
     if flip:  # back from − to +
@@ -406,13 +426,20 @@ def _laned(
     return lane_of
 
 
-def stack_size(cables: int) -> int:
-    """The most cables per pad where `cables` stackable cables lie side by side (decision
-    2026-12-20): as few pads as STACK_MAX allows, the cables split between them evenly, not
-    greedily: 5 → 3 + 2 (not 4 + 1), 6 → 3 + 3, 7 → 4 + 3, 9 → 3 + 3 + 3."""
-    if cables <= STACK_MAX:
+def stack_size(cables: int, sockets: int = 0) -> int:
+    """The most cables per pad where `cables` stackable cables lie side by side, `sockets` of
+    them socket lines (decision 2026-12-20): as few pads as STACK_MAX and SOCKET_STACK_MAX
+    allow (decision 2026-12-21), the cables split between them evenly, not greedily: 5 → 3 + 2
+    (not 4 + 1), 6 → 3 + 3, 7 → 4 + 3, 9 → 3 + 3 + 3; 3 socket lines and a light — 2 + 2."""
+    pads = max(math.ceil(cables / STACK_MAX), math.ceil(sockets / SOCKET_STACK_MAX), 1)
+    if pads == 1:
         return STACK_MAX
-    return math.ceil(cables / math.ceil(cables / STACK_MAX))
+    return math.ceil(cables / pads)
+
+
+def _sockets(pieces: Sequence[Segment], s: Segment, sockets: Collection[int]) -> int:
+    """The most socket lines among the pieces lying over one spot of s."""
+    return _depth([t for t in pieces if t.run in sockets], s.lo, s.hi)
 
 
 def _stack_runs(seq: Sequence[Segment], stack: Mapping[int, int]) -> list[list[Segment]]:

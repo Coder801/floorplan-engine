@@ -93,6 +93,7 @@ from floorplan_engine.model.schema import (
     TRAVELLER_TYPES,
     Electrical,
     ElectricalPoint,
+    Plan,
     PointType,
 )
 
@@ -144,14 +145,14 @@ SET_BRANCHES_MAX = BOX_BRANCHES - 1  # a box keeps an entry for the feed on to t
 
 
 def set_notes(
-    boxes: Sequence[JunctionBox], runs: Sequence[Run], elec: Electrical
+    boxes: Sequence[JunctionBox], runs: Sequence[Run], elec: Electrical, plan: Plan
 ) -> list[tuple[str, str]]:
     """A light from several places that alone takes more than SET_BRANCHES_MAX branches of its
     box (decision 2026-12-18): it is not split (its travellers join only in one box,
     wiring_links.room_boxes), so the box is the largest and the report says so; (box id, text)."""
     switches = [p for p in elec.points if p.type in SWITCH_TYPES]
     on: dict[str, list[str]] = {s.id: [] for s in switches}
-    for lk in switch_links(elec):
+    for lk in switch_links(elec, plan):
         if lk.switch in on:
             on[lk.switch] = list(lk.targets)
     labels = {b.id: b.label for b in boxes}
@@ -205,7 +206,9 @@ class _Joints:
         for r in self.wiring.runs:
             if r.source in self.by_id and r.target in self.by_id:
                 self.next_lamps.setdefault(r.source, []).append(r.target)
-        self.links = {lk.switch: (lk.targets, lk.assumed) for lk in switch_links(self.elec)}
+        self.links = {
+            lk.switch: (lk.targets, lk.assumed) for lk in self.wiring.switch_links(self.elec)
+        }
         switches = [p for p in self.elec.points if p.type in SWITCH_TYPES]
         on = {s.id: list(self.targets(s.id)) for s in switches}
         self.pairs, self.ok, self.need_cross = {}, {}, {}

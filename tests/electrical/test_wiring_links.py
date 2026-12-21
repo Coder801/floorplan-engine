@@ -514,6 +514,17 @@ def test_boxes_split_by_zone_of_an_open_plan_room() -> None:
     assert single.room == "r"
 
 
+def test_switches_without_controls_keep_to_their_zone() -> None:
+    """Decision 2026-12-21: without controls a switch guesses the lights of its zone, not of the
+    whole open-plan room, so each zone keeps its own box; before, both switches took all four
+    lights, the box rule made one unit of them and it was cut by geometry."""
+    points = _hall_and_living()
+    for p in points:
+        p.pop("controls", None)
+    groups = _box_points(_zoned_wiring(points, HALL_ZONES))
+    assert sorted(map(sorted, groups)) == [["c1", "c2", "k1"], ["h1", "h2", "k2"]]
+
+
 def test_zone_split_is_deterministic() -> None:
     a = _zoned_wiring(_hall_and_living(), HALL_ZONES)
     b = _zoned_wiring(_hall_and_living(), HALL_ZONES)

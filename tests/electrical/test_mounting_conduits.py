@@ -59,7 +59,8 @@ def _run(mark: str = "3x1.5", **kw: Any) -> Run:
 def test_stackable_flat_bare_power_without_a_heavy_load() -> None:
     """Decision 2026-12-14: only a bare flat power cable on the ceiling goes in a stack."""
     assert stackable(_run(), "none")
-    assert stackable(_run(led=True, circuit="low", mark="2x1.5"), "none")  # 12 V LED: power
+    # 12 V LED: its own pad, not with power, not with another LED line (decision 2026-12-21)
+    assert not stackable(_run(led=True, circuit="low", mark="2x1.5"), "none")
     assert not stackable(_run(heavy=True), "none")  # a heavy group
     assert not stackable(_run(), "ceiling")  # in conduit
     assert not stackable(_run(route="floor"), "none")  # the floor: always in conduit
@@ -68,16 +69,27 @@ def test_stackable_flat_bare_power_without_a_heavy_load() -> None:
     assert [r.stack for r in with_stacks([_run(), _run(mark="UTP")], (), "none")] == [True, False]
     (heavy,) = with_stacks([_run()], {"QF1"}, "none")
     assert heavy.heavy and not heavy.stack
+    sockets = with_stacks([_run(), replace(_run(), group="QF2")], (), "none", {"QF2"})
+    assert [r.socket for r in sockets] == [False, True] and all(r.stack for r in sockets)
+
+
+def test_led_line_never_shares_a_conduit() -> None:
+    """Decision 2026-12-21: a 12 V LED line has its own conduit, with power lines and with another
+    LED line alike, though by the fill it would fit: like a heavy line, it shares with none."""
+    thin, led = _run(), _run(led=True, circuit="low", mark="2x1.5")
+    assert one_conduit([thin, thin]) and cable_area(led.mark) is not None
+    assert not one_conduit([led]) and not one_conduit([thin, led]) and not one_conduit([led, led])
 
 
 def test_one_conduit_up_to_three_light_and_socket_cables() -> None:
     """Decision 2026-12-15: up to three cables within the fill; a heavy line, internet and a
-    cable without sizes go alone, 12 V LED with the power cables."""
-    thin, led = _run(), _run(led=True, circuit="low", mark="2x1.5")
-    assert one_conduit([thin]) and one_conduit([thin, _run("3x2.5"), led])
-    assert not one_conduit([led] * 4)  # they would fit by the fill, but three is the most
+    cable without sizes go alone."""
+    thin = _run()
+    assert one_conduit([thin]) and one_conduit([thin, _run("3x2.5"), thin])
+    assert not one_conduit([_run("2x1.5")] * 4)  # they would fit by the fill, but three is the most
     assert not one_conduit([_run("3x6")] * 3)  # over the fill of a Ø32
-    for alone in (_run(heavy=True), _run("UTP", circuit="low"), _run("3x10")):
+    led = _run(led=True, circuit="low", mark="2x1.5")
+    for alone in (_run(heavy=True), _run("UTP", circuit="low"), _run("3x10"), led):
         assert not one_conduit([alone]) and not one_conduit([thin, alone])
 
 

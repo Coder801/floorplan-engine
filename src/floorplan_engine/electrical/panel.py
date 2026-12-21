@@ -51,8 +51,8 @@ panel_boxes.py, weak spots in panel_checks.py, device names and titles in panel_
 - Enclosure is a real catalogue panel (`panel.enclosure`, or the smallest with 12-module
   rails that fits the devices; 18-module rails only when asked, decision 2026-11-13): rails by
   device kind (`panel_rows`), a device is never split between rails and never sticks out of
-  the enclosure; 18-module rails when no 12-module panel takes the devices (decision
-  2026-11-25); if nothing fits, an on-site enclosure with 12-module rails and a remark.
+  the enclosure; if no 12-module panel takes them, an on-site enclosure with 12-module rails
+  and a remark (decision 2026-12-21: never more than 12 modules on a rail by itself).
 """
 
 from __future__ import annotations

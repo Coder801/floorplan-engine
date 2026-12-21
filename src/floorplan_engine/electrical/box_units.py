@@ -32,6 +32,7 @@ from floorplan_engine.model.schema import (
     TRAVELLER_TYPES,
     Electrical,
     ElectricalPoint,
+    Plan,
     PointType,
     Room,
 )
@@ -44,13 +45,13 @@ LampSet = tuple[object, ...]
 Unit = tuple[list[int], int]
 
 
-def lamp_sets(elec: Electrical, pts: Sequence[ElectricalPoint]) -> dict[str, LampSet]:
+def lamp_sets(elec: Electrical, plan: Plan, pts: Sequence[ElectricalPoint]) -> dict[str, LampSet]:
     """Light set of each light of a group (decision 2026-11-18): lights of one kind turned on by
     the same switches (switch_links) light up together, so behind a box they share one cable.
     LED outputs are not in a set: each has its own supply."""
     ids = {p.id for p in pts}
     by: dict[str, set[str]] = {}
-    for lk in switch_links(elec):
+    for lk in switch_links(elec, plan):
         for t in lk.targets:
             if t in ids:
                 by.setdefault(t, set()).add(lk.switch)

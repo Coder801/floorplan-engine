@@ -7,18 +7,24 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from shapely.geometry import box as shapely_box
 
+from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_checks import (
     apart_violations,
     box_violations,
     chase_violations,
     hole_violations,
+    hook_findings,
+    jog_findings,
+    jog_warnings,
+    shape_warnings,
     wall_violations,
     wet_violations,
     wiring_violations,
 )
-from floorplan_engine.electrical.wiring_model import Run, Wiring
+from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
 from floorplan_engine.model.geometry import Contour, Vec, room_geometries
 from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.validation.plan import validate_plan
@@ -45,11 +51,14 @@ def _beyond() -> Electrical:
     )
 
 
-def test_the_built_wiring_obeys_every_rule() -> None:
+@pytest.mark.parametrize("path", ["right", "axes"])
+def test_the_built_wiring_obeys_every_rule(path: str) -> None:
     plan = make_plan(RECT, [DOOR])
-    contours, wiring = _built(plan, base_elec())
+    elec = base_elec().model_copy(update={"path": path})
+    contours, wiring = _built(plan, elec)
     assert wiring.runs and wiring.boxes
-    assert wiring_violations(plan, contours, base_elec(), wiring) == []
+    assert bool(wiring.laned) == (path == "axes")
+    assert wiring_violations(plan, contours, elec, wiring) == []
 
 
 @pytest.mark.parametrize("partition", [{"bearing": True}, {"thickness": 400}])
@@ -234,3 +243,144 @@ def test_wet_rule_box_inside_a_wet_room_with_a_door() -> None:
     data["rooms"][1]["wet"] = True  # the kitchen is wet too: no dry room to go to
     wet_flat = Plan.model_validate(data)
     assert wet_violations(room_geometries(wet_flat, contours), inside) == []
+
+
+ROOM = shapely_box(0, 0, 4000, 3000)
+# To a socket at x=2965 on the top wall by the 2950 grid column: a 15 mm jog 200 mm from the wall
+JOG = ((300, 1500), (2950, 1500), (2950, 2800), (2965, 2800), (2965, 3000))
+
+
+def test_jog_at_an_end_the_build_could_slide_back() -> None:
+    """Decision 2026-12-21: a jog next to the end piece with nothing holding it is a violation."""
+    (v,) = jog_findings(Wiring(2700.0, False, (), (_line("w", "power", *JOG),), free=ROOM))
+    assert (v.rule, v.id, v.warning) == ("jog", "w", False)
+    assert "ступенька 15 мм" in v.message and "увести назад" in v.message
+    straight = _line("w", "power", (300, 1500), (2965, 1500), (2965, 3000))
+    assert jog_findings(Wiring(2700.0, False, (), (straight,), free=ROOM)) == []
+    # The same jog at the start of the route
+    back = _line("w", "power", *reversed(JOG))
+    assert [v.warning for v in jog_findings(Wiring(2700.0, False, (), (back,), free=ROOM))] == [
+        False
+    ]
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"lanes": ((Vec(2950, 0), Vec(2950, 3000)),)}, "линия оси"),  # the build keeps lanes
+        ({"runs": (_line("o", "power", (2950, 2900), (2950, 1000)),)}, "общий участок с o"),
+        ({"free": ROOM.difference(shapely_box(3000, 2500, 3200, 3000))}, "стена ближе"),
+    ],
+)
+def test_jog_held_at_an_end_is_a_warning(change: dict[str, Any], why: str) -> None:
+    """A jog the build may not slide (a lane line, a bundle, a wall) is listed, not a violation."""
+    runs = (_line("w", "power", *JOG), *change.get("runs", ()))
+    rest = {k: v for k, v in change.items() if k != "runs"}
+    wiring = replace(Wiring(2700.0, False, (), runs, free=ROOM), **rest)
+    (v,) = jog_findings(wiring)
+    assert v.warning and why in v.message
+    assert jog_warnings(wiring) == [v]
+
+
+def test_low_voltage_jog_held_by_power_beside() -> None:
+    """Internet and TV do not slide onto a line closer than APART to power, past its ends too."""
+    power = _line("p", "power", (2990, 1000), (2990, 2600))
+    wiring = Wiring(2700.0, False, (), (_line("d", "low", *JOG), power), free=ROOM)
+    (v,) = jog_findings(wiring)
+    assert v.warning and "рядом силовая" in v.message
+
+
+def test_jog_in_the_middle_of_a_route_is_a_warning() -> None:
+    """Two lanes or grid columns a few cm apart mid-route: not removed yet, only listed."""
+    mid = ((300, 1000), (300, 1500), (1000, 1500), (1000, 1540), (2000, 1540), (2000, 3000))
+    (v,) = jog_findings(Wiring(2700.0, False, (), (_line("w", "power", *mid),), free=ROOM))
+    assert v.warning and "в середине трассы" in v.message
+
+
+# A line along the room axes: its piece at y = 1450 continues the lane y = 1531 through an 81 mm
+# step
+LANE = (Vec(0, 1531), Vec(4000, 1531))
+OFF = ((300, 600), (300, 1450), (1000, 1450), (1000, 1531), (3000, 1531), (3000, 2500))
+
+
+def _laned(*runs: Run, free: Any = ROOM) -> Wiring:
+    return Wiring(2700.0, False, (), runs, free=free, lanes=(LANE,), laned=frozenset({"w"}))
+
+
+def test_jog_off_a_lane_the_build_could_align_is_a_violation() -> None:
+    """Decision 2026-12-21: mid-route, a piece off the lanes continuing a lane piece that could go
+    onto the lane's line (axes.align_path) is a violation."""
+    (v,) = jog_findings(_laned(_line("w", "power", *OFF)))
+    assert (v.rule, v.warning) == ("jog", False)
+    assert "перенести на линию оси" in v.message
+    # Not a line along the axes (to a ceiling light): only listed
+    (w,) = jog_findings(replace(_laned(_line("w", "power", *OFF)), laned=frozenset()))
+    assert w.warning and "не идёт по осям" in w.message
+
+
+@pytest.mark.parametrize(
+    ("free", "data", "why"),
+    [
+        (ROOM.difference(shapely_box(500, 1500, 900, 1700)), None, "стена ближе"),
+        (ROOM, _line("d", "low", (300, 1650), (1200, 1650)), "слаботочная ближе"),
+    ],
+)
+def test_jog_off_a_lane_held_is_a_warning(free: Any, data: Run | None, why: str) -> None:
+    """A move a wall blocks, or one that would lie along internet or TV, keeps the step: listed."""
+    runs = (_line("w", "power", *OFF), *([] if data is None else [data]))
+    (v,) = jog_findings(_laned(*runs, free=free))
+    assert v.warning and "в середине трассы" in v.message and why in v.message
+
+
+# Two ceiling lights at y=2130 joined on the grid row 2150: a 20 mm hook at each light
+BRACKET = ((1010, 2130), (1010, 2150), (3260, 2150), (3260, 2130))
+# From the side into a light at (2965, 2130): past its line by 20 mm and back
+HOOK = ((300, 1000), (300, 2150), (2965, 2150), (2965, 2130))
+
+
+def test_hook_the_build_could_take_off() -> None:
+    """Decision 2026-12-21: a hook at an end with nothing holding it is a violation, a bracket
+    between two lights on one line has one at each end."""
+    bracket = Wiring(2700.0, False, (), (_line("w", "power", *BRACKET),), free=ROOM)
+    assert [(v.rule, v.warning) for v in hook_findings(bracket)] == [("hook", False)] * 2
+    (v,) = hook_findings(Wiring(2700.0, False, (), (_line("w", "power", *HOOK),), free=ROOM))
+    assert not v.warning and "крючок 20 мм у (2965, 2130)" in v.message
+    straight = _line("w", "power", (300, 1000), (300, 2130), (2965, 2130))
+    assert hook_findings(Wiring(2700.0, False, (), (straight,), free=ROOM)) == []
+    assert jog_findings(Wiring(2700.0, False, (), (_line("w", "power", *HOOK),), free=ROOM)) == []
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"lanes": ((Vec(0, 2150), Vec(4000, 2150)),)}, "линии оси"),
+        ({"free": ROOM.difference(shapely_box(2000, 1900, 2100, 1990))}, "стена ближе"),
+        ({"runs": (_line("p", "power", (500, 2200), (3500, 2200)),), "low": True}, "силовая"),
+    ],
+)
+def test_hook_held_is_a_warning(change: dict[str, Any], why: str) -> None:
+    """A hook the build may not take off (a lane line, a wall within CLEARANCE of the point's
+    line — the approach to a wall point —, power beside internet or TV) is listed only."""
+    run = _line("w", "low" if change.get("low") else "power", *HOOK)
+    rest = {k: v for k, v in change.items() if k not in ("runs", "low")}
+    wiring = replace(Wiring(2700.0, False, (), (run, *change.get("runs", ())), free=ROOM), **rest)
+    (v,) = hook_findings(wiring)
+    assert v.rule == "hook" and v.warning and why in v.message
+    assert v in shape_warnings(wiring)
+
+
+def test_hook_after_a_box_lead_is_a_warning() -> None:
+    """The piece out of a box is its lead (box_leads.one_side): the build keeps it, and so the
+    hook at the light after it."""
+    lead = replace(
+        _line("w", "power", (1010, 2000), (1010, 2150), (3260, 2150), (3260, 2130)),
+        source="box_1",
+    )
+    box = JunctionBox("box_1", "К1", "r", "QF1", Anchor(Vec(1010, 2000), None, None, 0.0))
+    (v,) = hook_findings(Wiring(2700.0, False, (box,), (lead,), free=ROOM))
+    assert v.warning and "вывода коробки" in v.message
+    # The lead itself away from the wall the point is on, then back towards it
+    back = replace(_line("w", "power", (1010, 2000), (910, 2000), (910, 2500), (3940, 2500)),
+                   source="box_1")  # fmt: skip
+    (w,) = hook_findings(Wiring(2700.0, False, (box,), (back,), free=ROOM))
+    assert w.warning and "вывод коробки" in w.message

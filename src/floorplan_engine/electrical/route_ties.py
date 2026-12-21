@@ -13,9 +13,10 @@ a routed line of another group of the same circuit (Run.lay: power with power, l
 apart) counts as a cell of the own group (ALONG), so parallel cables make one bundle up to the
 turn; a step across it is still a cell of another line (OTHER), so crossings stay as few as
 before. Since 2026-12-14 lines to lights lie along too (lights and sockets of different groups
-make one stack on the pads, docs/mounting.md); the lines of a group with a heavy load take no
-part: they go on their own and do not draw other cables (Laid.add share). The cost of no route
-changes, so a route never gets longer for a stack, on any common piece.
+make one stack on the pads, docs/mounting.md); the lines of a group with a heavy load and, since
+2026-12-21, the 12 V LED lines take no part: they go on their own and do not draw other cables
+(Laid.add share; an LED line also counts as a group of its own, wiring_routes._tie_group). The
+cost of no route changes, so a route never gets longer for a stack, on any common piece.
 
 It is a tie-breaker only and changes no cost: the cells the route may take are those of the
 cheapest routes the search already found (tight steps: the cost of the step's start plus the step
@@ -56,7 +57,8 @@ Path = tuple[Vec, ...]
 class Laid:
     """Routes laid so far in a routing round, in order: plane, group and path of each, the
     circuit it is laid with (Run.lay) and whether other groups' cables may lie along it (share:
-    not a line of a group with a heavy load); their cells are counted once per grid."""
+    not a line of a group with a heavy load, not a 12 V LED line); their cells are counted once
+    per grid."""
 
     runs: list[tuple[Route, str, Path]] = field(default_factory=list)
     lays: list[tuple[str, bool]] = field(default_factory=list)

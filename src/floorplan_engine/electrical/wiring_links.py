@@ -198,10 +198,10 @@ def group_links(
     circuit: Circuit = "low" if all(p.type in LOW_TYPES for p in pts) else "power"
     no_boxes = _direct(cable, mark, pts, circuit)
     g = _Group(ctx, elec, group, mark, assumed, route, circuit, no_boxes)
-    g.on = {lk.switch: lk.targets for lk in switch_links(elec)}
+    g.on = {lk.switch: lk.targets for lk in switch_links(elec, ctx.plan)}
     if elec.light_wiring == "chain" and not no_boxes:
         pts = g.light_in_chain(pts)
-    sets = lamp_sets(elec, pts)
+    sets = lamp_sets(elec, ctx.plan, pts)
     # A switch is tapped into the box of its light: in a room where the group has only
     # switches (by the door outside) they get no box or panel line of their own
     lit = {p.room for p in pts if p.type not in SWITCH_TYPES}

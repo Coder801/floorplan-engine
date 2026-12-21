@@ -70,7 +70,7 @@ def light_chains(
     lamps = {p.id: p for p in pts if p.type in LAMP_TYPES}
     switches = [p for p in pts if p.type in SWITCH_TYPES]
     on: dict[str, list[str]] = {s.id: [] for s in switches}
-    for lk in switch_links(elec):
+    for lk in switch_links(elec, ctx.plan):
         if lk.switch in on:
             on[lk.switch] = [t for t in lk.targets if t in lamps]
     chain = _Chain(ctx, group, mark, assumed, route, one_feed, lamps)

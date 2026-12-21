@@ -1,11 +1,20 @@
-"""Route grid: searches, pull, path helpers (simplify, move_end, slide_jog)."""
+"""Route grid: searches, pull, path helpers (simplify, move_end, slide_jog, slide_hook)."""
 
 from __future__ import annotations
 
 import pytest
 from shapely.geometry import box
 
-from floorplan_engine.electrical.route_grid import STEP, Grid, length, simplify, slide_jog
+from floorplan_engine.electrical.route_grid import (
+    STEP,
+    Grid,
+    alongside,
+    length,
+    settle_ends,
+    simplify,
+    slide_hook,
+    slide_jog,
+)
 from floorplan_engine.model.geometry import Vec
 from tests.electrical.test_routing import _v
 
@@ -21,6 +30,13 @@ def test_simplify_short_paths_unchanged(path: list[Vec]) -> None:
 
 def test_simplify_drops_repeated_points() -> None:
     assert simplify(_v((0, 0), (0, 0), (100, 0), (100, 0))) == _v((0, 0), (100, 0))
+
+
+def test_simplify_drops_a_turn_back_over_the_last_pieces() -> None:
+    """A point back on the line of the last piece replaces it, and so on down the path: no
+    spike and no overshoot left by a jog slid onto the next turn (slide_jog)."""
+    path = _v((0, 0), (0, 100), (50, 100), (0, 100), (0, 80))
+    assert simplify(path) == _v((0, 0), (0, 80))
 
 
 def test_simplify_drops_points_on_straight_line() -> None:
@@ -149,3 +165,100 @@ def test_search45_prune_by_length_from_start() -> None:
 def test_grid_index_inverts_center() -> None:
     grid = Grid.of(box(0, 0, 1000, 700))
     assert all(grid.index(grid.center(k)) == k for k in range(len(grid.free)))
+
+
+def test_slide_jog_at_the_start_of_a_route() -> None:
+    """Decision 2026-12-21: a route out of a point off the cell centres (a ceiling light, the
+    panel) runs on its line too."""
+    grid = Grid.of(box(0, 0, 5000, 3000))
+    path = _v((3965, 60), (3965, 250), (3950, 250), (3950, 2650), (300, 2650))
+    assert slide_jog(path, grid) == path  # the target end has no jog
+    assert slide_jog(path, grid, at_start=True) == _v((3965, 60), (3965, 2650), (300, 2650))
+
+
+def test_slide_jog_does_not_move_a_fixed_stretch() -> None:
+    """The jog goes only as far as the piece before it may move (a lane line from y=1000 on,
+    axes.on_lane), to the farthest grid step before that."""
+    grid = Grid.of(box(0, 0, 5000, 3000))
+    path = _v((300, 2650), (3950, 2650), (3950, 250), (3965, 250), (3965, 60))
+
+    def lane(a: Vec, b: Vec) -> bool:
+        return max(a.y, b.y) > 1000
+
+    assert slide_jog(path, grid, fixed=lane) == _v(
+        (300, 2650), (3950, 2650), (3950, 950), (3965, 950), (3965, 60)
+    )
+
+
+def test_slide_jog_keeps_a_jog_a_wall_holds() -> None:
+    """A wall end beside the point's line all along the piece: nowhere to slide, the jog stays."""
+    room = box(0, 0, 5000, 3000).difference(box(4050, 0, 4100, 2900))
+    grid = Grid.of(room)
+    path = _v((300, 2650), (3950, 2650), (3950, 250), (3965, 250), (3965, 60))
+    assert slide_jog(path, grid) == path
+
+
+def test_alongside_is_the_same_way_closer_than_apart() -> None:
+    """Decision 2026-12-21: a power piece moved after the search must not lie along internet or
+    TV closer than APART; a crossing or a piece farther off is fine, past a piece's ends too."""
+    data = [_v((0, 1000), (2000, 1000))]
+    assert alongside(data, Vec(500, 1100), Vec(800, 1100))
+    assert alongside(data, Vec(2050, 1100), Vec(2400, 1100))  # past its end, within APART
+    assert not alongside(data, Vec(500, 1150), Vec(800, 1150))  # APART away
+    assert not alongside(data, Vec(500, 800), Vec(500, 1200))  # across it
+
+
+def test_slide_hook_puts_a_bracket_between_two_lights_on_their_line() -> None:
+    """Decision 2026-12-21: two ceiling lights at y=2130 joined on the grid row 2150 — a 20 mm
+    hook at each end; the piece goes onto the lights' line, one straight piece."""
+    grid = Grid.of(box(0, 0, 5000, 4000))
+    path = _v((1010, 2130), (1010, 2150), (3260, 2150), (3260, 2130))
+    assert slide_hook(path, grid) == _v((1010, 2130), (3260, 2130))
+    assert slide_hook(path, grid, at_start=True) == _v((1010, 2130), (3260, 2130))
+    assert settle_ends(path, grid) == _v((1010, 2130), (3260, 2130))
+
+
+def test_slide_hook_at_one_end_keeps_the_points() -> None:
+    """A route coming past the light's line and back by 20 mm: the piece before goes onto the
+    light's line, the piece before that one shortens; neither end moves."""
+    grid = Grid.of(box(0, 0, 5000, 4000))
+    path = _v((300, 1000), (300, 2150), (3965, 2150), (3965, 2130))
+    out = slide_hook(path, grid)
+    assert out == _v((300, 1000), (300, 2130), (3965, 2130))
+    assert (out[0], out[-1]) == (path[0], path[-1])
+    assert length(out) == pytest.approx(length(path) - 40)
+    assert slide_hook(path, grid, at_start=True) == path  # the source end has no hook
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # The end piece longer than a grid step: a run of its own
+        _v((300, 1000), (300, 2400), (3965, 2400), (3965, 2130)),
+        # The same way, not back: an L with a jog, not a hook
+        _v((300, 3000), (300, 2150), (3965, 2150), (3965, 2130)),
+        # Back past the other end of the route: it would go behind that point
+        _v((1010, 2140), (1010, 2150), (3260, 2150), (3260, 2130)),
+    ],
+)
+def test_slide_hook_leaves_what_is_not_a_hook_it_may_take(path: list[Vec]) -> None:
+    grid = Grid.of(box(0, 0, 5000, 4000))
+    assert slide_hook(path, grid) == path
+
+
+def test_slide_hook_keeps_a_hook_a_wall_holds() -> None:
+    """A pillar within CLEARANCE of the light's line under the piece: the hook stays."""
+    grid = Grid.of(box(0, 0, 5000, 4000).difference(box(2000, 1900, 2100, 1990)))
+    path = _v((300, 1000), (300, 2150), (3965, 2150), (3965, 2130))
+    assert slide_hook(path, grid) == path
+
+
+def test_slide_hook_does_not_move_a_fixed_piece() -> None:
+    """A piece on a lane line of the room axes (axes.on_lane) stays on it."""
+    grid = Grid.of(box(0, 0, 5000, 4000))
+    path = _v((300, 1000), (300, 2150), (3965, 2150), (3965, 2130))
+
+    def lane(a: Vec, b: Vec) -> bool:
+        return a.y == b.y == 2150
+
+    assert slide_hook(path, grid, fixed=lane) == path

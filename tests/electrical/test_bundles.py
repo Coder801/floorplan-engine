@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import itertools
+from dataclasses import replace
 
 from shapely.geometry import LineString
 
 from floorplan_engine.electrical.bundles import (
+    SOCKET_STACK_MAX,
     STACK_MAX,
     bundles,
     lane_numbers,
@@ -156,6 +158,53 @@ def test_a_stack_is_drawn_as_one_lane() -> None:
     by_stack = [{off[(k, 0)] for k in st} for st in first.stacks]
     assert all(len(v) == 1 for v in by_stack)
     assert first.band == (-15.0, 15.0)  # two lanes, one step apart
+
+
+def test_at_most_two_socket_lines_in_a_stack() -> None:
+    """Decision 2026-12-21: no more than SOCKET_STACK_MAX socket lines on one pad, light lines
+    fill the rest up to STACK_MAX. 3 sockets and a light — two pads, split evenly 2 + 2, wherever
+    the light lies; 2 sockets and 2 lights — one pad, as before."""
+    assert SOCKET_STACK_MAX == 2
+    paths = _many_from_the_panel(4)
+    segs = segments(paths)
+    every = dict.fromkeys(range(4), 1)
+    for sockets, stacks in (
+        ({0, 1, 2}, {(0, 1), (2, 3)}),  # S S S L
+        ({0, 1, 3}, {(0, 1), (2, 3)}),  # S S L S
+        ({0, 2, 3}, {(0, 1), (2, 3)}),  # S L S S
+        ({0, 1}, {(0, 1, 2, 3)}),  # S S L L: one pad
+    ):
+        pieces = bundles(segs, {}, lane_numbers(segs, paths, every, sockets=sockets))
+        assert set(min(pieces, key=lambda b: b.lo).stacks) == stacks, sockets
+        for b in pieces:
+            assert all(sum(k in sockets for k in st) <= SOCKET_STACK_MAX for st in b.stacks)
+
+
+def test_stack_size_counts_the_pads_the_socket_cap_needs() -> None:
+    assert stack_size(4, 3) == 2 and stack_size(4, 2) == STACK_MAX  # 3 sockets: two pads
+    assert stack_size(5, 4) == 3 and stack_size(7, 5) == 3  # 3 + 2; three pads: 3 + 2 + 2
+    assert stack_size(9, 0) == stack_size(9) == 3
+
+
+def test_socket_cap_splits_greedily_in_the_order() -> None:
+    """The order across the bundle is kept: 4 sockets then 3 lights (S S S S L L L) — the third
+    socket starts a new pad, the lights fill it, the last light — a third pad."""
+    paths = _many_from_the_panel(7)
+    segs = segments(paths)
+    numbers = lane_numbers(segs, paths, dict.fromkeys(range(7), 1), sockets={0, 1, 2, 3})
+    first = min(bundles(segs, {}, numbers), key=lambda b: b.lo)
+    assert set(first.stacks) == {(0, 1), (2, 3, 4, 5), (6,)}
+
+
+def test_plane_lanes_caps_socket_lines_and_keeps_led_alone() -> None:
+    """From the runs (Run.socket, Run.stack): three socket lines and a light in two stacks; a
+    12 V LED line (decision 2026-12-21: not stackable) is a lane of its own beside them."""
+    runs = tuple(
+        replace(r, stack=k != 4, socket=k < 3) for k, r in enumerate(_runs(_many_from_the_panel(5)))
+    )
+    runs = (*runs[:4], replace(runs[4], mark="2x1.5", circuit="low", led=True))
+    first = min(plane_lanes(runs, "ceiling").bundles({}), key=lambda b: b.lo)
+    assert set(first.stacks) == {(0, 1), (2, 3), (4,)}
 
 
 def _runs(paths: list[list[Vec]], heavy: tuple[int, ...] = ()) -> tuple[Run, ...]:

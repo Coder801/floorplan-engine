@@ -7,12 +7,21 @@ import itertools
 from typing import Any
 
 import pytest
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 from shapely.geometry import box as shapely_box
 
-from floorplan_engine.electrical.axes import BOX_ROWS, Drop, room_axes, snap_path
+from floorplan_engine.electrical.axes import (
+    BOX_ROWS,
+    Drop,
+    align_path,
+    on_lane,
+    room_axes,
+    settle_path,
+    snap_path,
+)
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM, box_square
-from floorplan_engine.electrical.route_grid import CLEARANCE, STEP
+from floorplan_engine.electrical.route_bands import room_area
+from floorplan_engine.electrical.route_grid import CLEARANCE, STEP, Grid
 from floorplan_engine.electrical.route_search import End, Lanes
 from floorplan_engine.electrical.routing import Router
 from floorplan_engine.electrical.wiring import _context
@@ -23,6 +32,7 @@ from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan
 from tests.electrical.conftest import DOOR, HALL_ZONES, OPEN_PLAN, RECT, wall_point, wiring_of
+from tests.electrical.test_routing import _v
 
 # The room of RECT: x 0…4000, y 0…3000; w1 left, w2 top, w3 right, w4 bottom
 
@@ -165,6 +175,97 @@ def test_snap_path_puts_a_piece_onto_its_lane_line() -> None:
     # The ends stay: a piece at an end off the line is not moved
     end = [Vec(3000, 1550), Vec(400, 1550), Vec(400, 1300)]
     assert snap_path(end, {"r": (ax,)}) == tuple(end)
+
+
+def _box_line_room() -> tuple[Any, Grid]:
+    """RECT with one drop on the left wall: the box line y = 1531 across the room."""
+    plan = _plan()
+    _, contours = validate_plan(plan)
+    g = room_geometries(plan, contours)[0]
+    ax = room_axes(g, [Drop(Vec(0, 1531), Vec(1, 0))])
+    assert ax is not None
+    return {"r": (ax,)}, Grid.of(room_area(g))
+
+
+def test_settle_path_slides_the_jog_off_the_lanes() -> None:
+    """Decision 2026-12-21: a lone drop off the cell centres reached off the lanes: the piece to it
+    runs on its line from the lane on, no jog before the wall."""
+    axes, grid = _box_line_room()
+    path = _v((400, 1300), (400, 1531), (2950, 1531), (2950, 2850), (2965, 2850), (2965, 3000))
+    assert settle_path(path, axes, grid) == tuple(
+        _v((400, 1300), (400, 1531), (2965, 1531), (2965, 3000))
+    )
+
+
+def test_settle_path_keeps_a_lane_piece_on_its_line() -> None:
+    """A point 29 mm off the box line approached along it: the lane piece stays, so its jog does."""
+    axes, grid = _box_line_room()
+    path = _v((400, 1300), (400, 1531), (3850, 1531), (3850, 1560), (4000, 1560))
+    assert on_lane(Vec(3850, 1531), Vec(400, 1531), axes)
+    assert not on_lane(Vec(3850, 1560), Vec(400, 1560), axes)  # beside the line, not on it
+    assert settle_path(path, axes, grid) == tuple(path)
+
+
+def _clear_of(blocked: Any = None) -> Any:
+    """clear(a, b) of align_path: inside RECT at least CLEARANCE from its walls, off blocked."""
+    inner = shapely_box(0, 0, 4000, 3000).buffer(-CLEARANCE, join_style="mitre").buffer(1.0)
+    if blocked is not None:
+        inner = inner.difference(blocked)
+
+    def clear(a: Vec, b: Vec) -> bool:
+        return bool(inner.covers(LineString([a.as_tuple(), b.as_tuple()])))
+
+    return clear
+
+
+@pytest.mark.parametrize(
+    ("path", "aligned"),
+    [
+        # The piece off the lanes before the step goes onto the box line y = 1531 it continues
+        (
+            ((300, 600), (300, 1450), (1000, 1450), (1000, 1531), (3000, 1531), (3000, 2500)),
+            ((300, 600), (300, 1531), (3000, 1531), (3000, 2500)),
+        ),
+        # ... and the one after it, the end piece growing back to the line
+        (
+            ((300, 600), (300, 1531), (2000, 1531), (2000, 1600), (3000, 1600), (3000, 2500)),
+            ((300, 600), (300, 1531), (3000, 1531), (3000, 2500)),
+        ),
+    ],
+)
+def test_align_path_puts_an_off_lane_piece_onto_the_lane_it_continues(
+    path: tuple[tuple[float, float], ...], aligned: tuple[tuple[float, float], ...]
+) -> None:
+    """Decision 2026-12-21: a piece on a grid column beside a lane, joined to the lane piece by a
+    short step mid-route, goes onto the lane's line, and the step disappears."""
+    axes, _ = _box_line_room()
+    assert align_path(_v(*path), axes, _clear_of()) == tuple(_v(*aligned))
+
+
+def test_align_path_keeps_a_step_a_wall_blocks() -> None:
+    """The piece on its new line would come closer than CLEARANCE to a wall (a column by the
+    lane): it stays, with its step."""
+    axes, _ = _box_line_room()
+    path = _v((300, 600), (300, 1450), (1000, 1450), (1000, 1531), (3000, 1531), (3000, 2500))
+    column = shapely_box(500, 1500, 900, 1700)
+    assert align_path(path, axes, _clear_of(column)) == tuple(path)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # The off-lane piece starts the route (a point, a box, the panel): it does not move
+        ((300, 1450), (1000, 1450), (1000, 1531), (3000, 1531), (3000, 2500)),
+        # ... nor at its end
+        ((300, 600), (300, 1531), (2000, 1531), (2000, 1600), (3000, 1600)),
+        # Two pieces off the lanes, or a step longer than a grid step: as they are
+        ((300, 600), (300, 1400), (1000, 1400), (1000, 1450), (3000, 1450), (3000, 2500)),
+        ((300, 600), (300, 1300), (1000, 1300), (1000, 1531), (3000, 1531), (3000, 2500)),
+    ],
+)
+def test_align_path_never_moves_an_end(path: tuple[tuple[float, float], ...]) -> None:
+    axes, _ = _box_line_room()
+    assert align_path(_v(*path), axes, _clear_of()) == tuple(_v(*path))
 
 
 def test_route_off_every_lane_is_still_found() -> None:

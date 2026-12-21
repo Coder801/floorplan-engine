@@ -33,7 +33,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from floorplan_engine.electrical.switch_links import switch_links
 from floorplan_engine.electrical.wiring_context import LAMP_TYPES
 from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.schema import SWITCH_TYPES, TRAVELLER_TYPES, Electrical
@@ -106,7 +105,7 @@ def back_box_joints(wiring: Wiring, elec: Electrical) -> dict[str, FlushBoxJoint
         if r.source in by_id:
             outs.setdefault(r.source, []).append(r)
     chained = set(outs) | {t for t, r in fed_by.items() if r.source in by_id}
-    lights = {lk.switch: set(lk.targets) for lk in switch_links(elec)}
+    lights = {lk.switch: set(lk.targets) for lk in wiring.switch_links(elec)}
 
     def travellers(a: str, b: str) -> bool:
         """Two pass or cross switches of one set (switch_links.pass_sets): the cable between
