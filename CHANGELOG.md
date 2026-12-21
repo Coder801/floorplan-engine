@@ -1,3 +1,20 @@
+## v0.38.0 (2026-12-21)
+
+### Feat
+
+- **viewer**: outdated work marker and sheet legend, palette updates
+- **service**: work plan digest with migration 0034
+- **drawing**: update layers, lighting and sheet highlights
+- **electrical**: add junction boxes and stage order after plaster
+- **electrical**: ask which key turns on each switch in code
+- **viewer**: purchase view in the tasks tab and studio product catalog
+- **purchase**: studio product catalog and project purchase API
+- **purchase**: reserve and whole packs for material purchase
+- **viewer**: name the LED feeds layer and show it with points
+- **lighting**: mark LED feed points, strip class and supplies at the strip
+- **estimate**: list LED strips by class with profile, supplies and low-voltage cable
+- **electrical**: compute LED strips, supplies and low-voltage lines by class
+
 ## v0.37.1 (2026-12-21)
 
 ### Fix
