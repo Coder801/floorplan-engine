@@ -25,13 +25,15 @@ def test_sections_interleave_by_stage_number() -> None:
         _est("work.cable", "work.chase"), _est("work.water_pipe", "work.chase_pipe"), "ru"
     )
     assert plan is not None and plan["currency"] == "грн"
-    # The free electrical survey is stage 1: first of all, its stages one number later
+    # The free electrical survey is stage 1: first of all, its stages one number later; the
+    # cable goes after the plaster by default: the free plaster milestone is stage 2
     assert [t["key"] for t in plan["tasks"]] == [
         "electrical.survey",
         "plumbing.chases",
+        "electrical.plaster",
         "electrical.chases",
-        "electrical.cable",
         "plumbing.water",
+        "electrical.cable",
     ]
     assert [t["domain"] for t in plan["tasks"]] == [
         "electrical",
@@ -39,6 +41,15 @@ def test_sections_interleave_by_stage_number() -> None:
         "electrical",
         "electrical",
         "plumbing",
+        "electrical",
+    ]
+    before = work_plan(_est("work.cable", "work.chase"), None, "ru", "before")
+    assert before is not None
+    assert [t["key"] for t in before["tasks"]] == [
+        "electrical.survey",
+        "electrical.chases",
+        "electrical.cable",
+        "electrical.plaster",
     ]
 
 
@@ -67,6 +78,14 @@ def test_build_puts_the_draft_into_the_epd(tmp_path: Path) -> None:
     assert any(ln["key"].startswith("cable.") for ln in cable["lines"])
     assert build_project(project).built  # the same model, the same draft
     assert _manifest(project)["work_plan"] == draft
+    # The variant puts the cable before the plaster: the plaster milestone after the cable
+    (project / "variant.yaml").write_text("plaster: before\n", "utf-8")
+    assert build_project(project).built
+    before = _manifest(project)["work_plan"]
+    assert isinstance(before, dict)
+    keys = [t["key"] for t in before["tasks"]]
+    assert keys.index("electrical.cable") < keys.index("electrical.plaster")
+    assert keys != [t["key"] for t in draft["tasks"]]
 
 
 def test_plumbing_only_project_has_plumbing_tasks(tmp_path: Path) -> None:

@@ -14,8 +14,10 @@ from __future__ import annotations
 import json
 import tempfile
 import uuid
+import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -24,9 +26,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from floorplan_engine.electrical.price_list import CORE_PRICES_FILE, PRICES_FILE
-from floorplan_engine.pipeline import OUT_DIR, AuditError, build_project
+from floorplan_engine.epd.artifact import MANIFEST
+from floorplan_engine.pipeline import ARTIFACT_FILE, OUT_DIR, AuditError, build_project
 from floorplan_engine.service.db import access as acc
-from floorplan_engine.service.db import notes, questions, revisions
+from floorplan_engine.service.db import notes, questions, revisions, work
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import (
     Build,
@@ -154,9 +157,10 @@ def build(
     there; insufficient — too little data, only the report; failed — the sheet check failed
     (the error is in the report). Waits for another build of the same project. A build that came
     out puts the applied notes of its version and older on the drawing (notes.resolve_applied):
-    any build, not only the redraw (docs/notes-mode.md, «Состояния»). An older version (a
-    revision rebuilt with today's code, db/revisions.py) only gets its files: the code questions
-    and the notes follow the latest version."""
+    any build, not only the redraw (docs/notes-mode.md, «Состояния»), and remakes a draft work
+    plan nobody has edited from its work_plan (work.refresh_draft, decision 2026-12-21). An older
+    version (a revision rebuilt with today's code, db/revisions.py) only gets its files: the code
+    questions, the notes and the work plan follow the latest version."""
     lock(session, project)
     latest = repo.latest_model(session, project.id)
     version = version or latest
@@ -193,8 +197,26 @@ def build(
     session.flush()
     if row.status == "built" and current:
         notes.resolve_applied(session, project.id, version)
+        work.refresh_draft(session, project, row, work_draft(session, store, row))
     prune_builds(session, store, project, row)
     return row
+
+
+def work_draft(session: Session, store: ObjectStore, build: Build | None) -> dict[str, Any] | None:
+    """The work_plan draft of a build's .epd; None — no .epd or no draft in it (an older build or
+    an estimate without lines)."""
+    f = build_file(session, build, ARTIFACT_FILE) if build is not None else None
+    if f is None:
+        return None
+    local = store.local_path(f.object_key)
+    try:
+        source = local if local is not None else BytesIO(store.get(f.object_key))
+        with zipfile.ZipFile(source) as zf:
+            manifest = json.loads(zf.read(MANIFEST))
+    except (FileNotFoundError, KeyError, zipfile.BadZipFile):
+        return None
+    draft = manifest.get("work_plan") if isinstance(manifest, dict) else None
+    return draft if isinstance(draft, dict) and draft.get("tasks") else None
 
 
 def fix_revision(

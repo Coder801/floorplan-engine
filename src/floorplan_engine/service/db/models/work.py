@@ -61,6 +61,11 @@ class WorkPlan(Base):
     approved_on_behalf: Mapped[str | None] = mapped_column(String(10))
     approved_note: Mapped[str] = mapped_column(Text, default="")
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Decision 2026-12-21 (db/work.py, refresh_draft): sha256 of the draft the plan was made from
+    # (its tasks of the switched-on services and the currency) and of the plan as made; NULL — a
+    # plan made before: not known whether the studio edited it
+    draft_digest: Mapped[str | None] = mapped_column(String(64))
+    plan_digest: Mapped[str | None] = mapped_column(String(64))
     tasks: Mapped[list[WorkTask]] = relationship(
         back_populates="plan", order_by="WorkTask.position", cascade="all, delete-orphan"
     )

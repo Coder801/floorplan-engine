@@ -3,7 +3,9 @@ the rules of who may do what and when; adding, editing, ordering, merging and de
 db/work_tasks.py; photos, comments and payments — db/work_records.py.
 
 The plan is made from the .epd `work_plan` draft of the latest build (pipeline/work_plan.py); the
-service does not recount it. Plan: draft → proposed → approved → closed, one plan that is not
+service does not recount it. A new build remakes a draft plan the studio has not edited and marks
+a plan not yet approved as outdated when its draft is not the latest one (decision 2026-12-21,
+refresh_draft, outdated). Plan: draft → proposed → approved → closed, one plan that is not
 closed per project. Task: proposed → todo → in_progress → review → accepted, or review →
 returned → in_progress | review; a task added after approval is extra and starts in proposed
 until the client agrees to it. Sums are not stored: totals() counts them from the lines.
@@ -17,6 +19,8 @@ status.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import uuid
 from collections.abc import Iterable, Mapping
@@ -305,6 +309,63 @@ def service_tasks(project: Project, draft: object) -> list[dict[str, Any]]:
     return [t for t in tasks if isinstance(t, dict) and t.get("domain") in on]
 
 
+def _sha(data: object) -> str:
+    text = json.dumps(data, ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def draft_digest(project: Project, draft: object) -> str | None:
+    """The digest of a build's draft as a plan takes it: its tasks of the switched-on services and
+    the currency; None — no tasks to make a plan of."""
+    tasks = service_tasks(project, draft)
+    if not tasks or not isinstance(draft, dict):
+        return None
+    return _sha({"currency": str(draft.get("currency", ""))[:8], "tasks": tasks})
+
+
+def plan_digest(plan: WorkPlan) -> str:
+    """The digest of everything the studio and the others can change in a plan: tasks, their
+    order, `after`, assignees, descriptions, lines, ticks, the feed, photos and payments. Equal to
+    the one kept at creation — nobody has touched the plan."""
+    return _sha(
+        {
+            "currency": plan.currency,
+            "tasks": [
+                {
+                    "key": t.key,
+                    "domain": t.domain,
+                    "position": t.position,
+                    "title": t.title,
+                    "description": t.description,
+                    "status": t.status,
+                    "extra": t.extra,
+                    "photo": t.photo,
+                    "result": t.result,
+                    "checked": t.checked,
+                    "after": t.after,
+                    "assignee": t.assignee_id,
+                    "materials_included": t.materials_included,
+                    "lines": [
+                        [
+                            ln.position,
+                            ln.key,
+                            ln.kind,
+                            ln.title,
+                            ln.unit,
+                            ln.plan_qty,
+                            ln.fact_qty,
+                            ln.price,
+                        ]
+                        for ln in t.lines
+                    ],
+                    "records": [len(t.comments), len(t.photos), len(t.payments)],
+                }
+                for t in plan.tasks
+            ],
+        }
+    )
+
+
 def create_plan(
     session: Session, project: Project, build: Build | None, draft: object, actor: Actor
 ) -> WorkPlan:
@@ -315,16 +376,39 @@ def create_plan(
         select(WorkPlan.id).where(WorkPlan.project_id == project.id, WorkPlan.state != "closed")
     ):
         raise WorkError("у проекта уже есть план работ")
-    tasks = service_tasks(project, draft)
-    if build is None or not isinstance(draft, dict) or not tasks:
+    plan = _new_plan(session, project, build, draft, actor.user_id)
+    if plan is None:
         raise WorkError("в последней сборке нет черновика задач — пересоберите проект")
+    audit(
+        session,
+        actor,
+        project,
+        "work_plan_create",
+        {"plan": str(plan.id), "tasks": len(plan.tasks)},
+    )
+    return plan
+
+
+def _new_plan(
+    session: Session,
+    project: Project,
+    build: Build | None,
+    draft: object,
+    created_by: uuid.UUID | None,
+) -> WorkPlan | None:
+    """A draft plan with the draft's tasks and both digests; None — no tasks to make it of."""
+    tasks = service_tasks(project, draft)
+    digest = draft_digest(project, draft)
+    if build is None or not isinstance(draft, dict) or digest is None:
+        return None
     plan = WorkPlan(
         project_id=project.id,
         model_version_id=build.model_version_id,
         build_id=build.id,
         state="draft",
         currency=str(draft.get("currency", ""))[:8],
-        created_by=actor.user_id,
+        created_by=created_by,
+        draft_digest=digest,
     )
     session.add(plan)
     for k, item in enumerate(tasks):
@@ -342,8 +426,56 @@ def create_plan(
         for j, ln in enumerate(item.get("lines", [])):
             task.lines.append(parse_line(j, ln, f"tasks[{k}].lines[{j}]"))
     session.flush()
-    audit(session, actor, project, "work_plan_create", {"plan": str(plan.id), "tasks": len(tasks)})
+    plan.plan_digest = plan_digest(plan)
     return plan
+
+
+def edited(plan: WorkPlan) -> bool:
+    """Whether the plan was changed after it was made; a plan made before the digests (NULL) —
+    unknown, so edited."""
+    return plan.plan_digest is None or plan_digest(plan) != plan.plan_digest
+
+
+def outdated(project: Project, plan: WorkPlan, latest: Build | None, draft: object) -> bool:
+    """A plan not yet approved whose draft is not the one of the latest build (the latest build's
+    draft and the latest build itself are given): the studio may remake it (discard + create).
+    False for an approved or closed plan, and when the latest build has no draft to remake it of.
+    A plan made before the digests — when it is not from the latest build."""
+    if plan.state not in ("draft", "proposed"):
+        return False
+    digest = draft_digest(project, draft)
+    if digest is None:
+        return False
+    if plan.draft_digest is None:
+        return latest is not None and plan.build_id != latest.id
+    return digest != plan.draft_digest
+
+
+def refresh_draft(
+    session: Session, project: Project, build: Build, draft: object
+) -> WorkPlan | None:
+    """After a build (decision 2026-12-21): a plan in draft nobody has edited (edited) is remade
+    from the build's draft when that draft is another one; with the same draft it only moves to
+    the new build and model version. A plan edited, proposed, approved or closed is left as it is
+    (outdated marks it). The new plan, None — nothing remade."""
+    plan = session.scalar(
+        select(WorkPlan).where(WorkPlan.project_id == project.id, WorkPlan.state != "closed")
+    )
+    digest = draft_digest(project, draft)
+    if plan is None or plan.state != "draft" or digest is None or edited(plan):
+        return None
+    if digest == plan.draft_digest:
+        plan.build_id, plan.model_version_id = build.id, build.model_version_id
+        session.flush()
+        return None
+    old, created_by = plan.id, plan.created_by
+    session.delete(plan)
+    session.flush()
+    fresh = _new_plan(session, project, build, draft, created_by)
+    assert fresh is not None  # digest is not None: the draft has tasks
+    payload = {"plan": str(fresh.id), "from": str(old), "tasks": len(fresh.tasks)}
+    acc.audit(session, "work_plan_refresh", project=project, payload=payload)
+    return fresh
 
 
 @dataclass(frozen=True)

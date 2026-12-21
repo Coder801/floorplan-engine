@@ -13,14 +13,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 
 from floorplan_engine.pipeline import prices as price_layers
+from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import COOKIE, Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import access_codes, work, work_tasks
+from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db import work_records as records
 from floorplan_engine.service.db.models import (
     AuditEvent,
+    Build,
     Project,
     WorkLine,
     WorkPayment,
@@ -500,7 +503,9 @@ def test_api_by_role(api: tuple[Auth, LocalObjectStore, dict[str, Any]], tmp_pat
     assert all(t["status"] == "proposed" and t["money_editable"] for t in tasks)
     keys = [t["key"] for t in tasks]
     # The free survey comes first: no estimate lines, nothing to pay
-    assert keys[:2] == ["electrical.survey", "electrical.chases"] and "electrical.cable" in keys
+    # then the plaster milestone: the cable goes after the plaster by default (2026-12-21)
+    assert keys[:3] == ["electrical.survey", "electrical.plaster", "electrical.chases"]
+    assert "electrical.cable" in keys and plan["outdated"] is False
     assert tasks[0]["lines"] == [] and tasks[0]["total"] == 0
     assert client.post(f"{url}/plan/approve").status_code == 409  # still a draft
     assert owner.post(f"{url}/plan/propose").json()["plan"]["state"] == "proposed"
@@ -556,11 +561,13 @@ def test_api_by_role(api: tuple[Auth, LocalObjectStore, dict[str, Any]], tmp_pat
     assert inst.patch(line_url, json={"price": 1}).status_code == 403
     assert owner.patch(line_url, json={"price": 1}).status_code == 409  # agreed with the client
     assert inst.patch(line_url, json={"fact_qty": 1}).status_code == 409  # accepted: frozen
-    chases = approved["tasks"][1]  # [0]: the survey, no lines
+    # [0]: the survey, [1]: the plaster milestone, no lines
+    chases = next(t for t in approved["tasks"] if t["key"] == "electrical.chases")
     fact = inst.patch(
         f"{url}/tasks/{chases['id']}/lines/{chases['lines'][0]['id']}", json={"fact_qty": 2}
     )
-    assert fact.json()["tasks"][1]["lines"][0]["fact_qty"] == 2
+    after = next(t for t in fact.json()["tasks"] if t["id"] == chases["id"])
+    assert after["lines"][0]["fact_qty"] == 2
 
     assert view.post(f"{task_url}/comments", json={"text": "?"}).status_code == 403
     said = code.post(f"{task_url}/comments", json={"text": "спасибо"}).json()
@@ -675,13 +682,14 @@ def test_api_ticks_merge_and_acting_for_the_client(
     url = f"/api/projects/{pid}/work"
     owner, inst, client, view = (_client(api, tmp_path, w) for w in ("a", "inst", "client", "view"))
     tasks = owner.post(f"{url}/plan").json()["tasks"]
-    first, second, third = tasks[1], tasks[2], tasks[3]  # tasks[0]: the survey, no lines
+    # tasks[0]: the survey, tasks[1]: the plaster milestone, no lines
+    first, second, third = tasks[2], tasks[3], tasks[4]
     move = {"line_ids": [first["lines"][0]["id"]], "to_task": second["id"]}
     assert inst.post(f"{url}/tasks/{first['id']}/lines/move", json=move).status_code == 403
     moved = owner.post(f"{url}/tasks/{first['id']}/lines/move", json=move).json()["tasks"]
-    assert moved[2]["lines"][-1]["id"] == first["lines"][0]["id"]
-    assert len(moved[1]["lines"]) == len(first["lines"]) - 1
-    total = moved[2]["total"] + moved[3]["total"]
+    assert moved[3]["lines"][-1]["id"] == first["lines"][0]["id"]
+    assert len(moved[2]["lines"]) == len(first["lines"]) - 1
+    total = moved[3]["total"] + moved[4]["total"]
     bad = owner.post(f"{url}/tasks/{third['id']}/merge", json={"into": third["id"]})
     assert bad.status_code == 422 and bad.json()["detail"].startswith("into:")
     assert (
@@ -690,7 +698,7 @@ def test_api_ticks_merge_and_acting_for_the_client(
     )
     merged = owner.post(f"{url}/tasks/{third['id']}/merge", json={"into": second["id"]}).json()
     assert len(merged["tasks"]) == len(tasks) - 1
-    assert merged["tasks"][2]["total"] == total
+    assert merged["tasks"][3]["total"] == total
     assert [t["position"] for t in merged["tasks"]] == list(range(len(tasks) - 1))
     gone = {third["id"], third["key"]}
     assert all(not gone & set(t["after"]) for t in merged["tasks"])  # links lead to the target
@@ -731,3 +739,142 @@ def test_api_ticks_merge_and_acting_for_the_client(
     assert feed[-1]["on_behalf"] == {"channel": "telegram", "note": ""}
     assert feed[0]["on_behalf"] is None
     assert approved.json()["plan"] and client.get(url).json()["plan"]["approved_by"] == "a"
+
+
+# --- The draft after a new build (decision 2026-12-21): remade if untouched, else outdated -------
+
+OTHER: dict[str, Any] = {**DRAFT, "tasks": DRAFT["tasks"][:1]}  # the new build's draft
+
+
+def _new_build(world: World) -> Build:
+    build = Build(model_version_id=world.build.model_version_id, status="built", report={})
+    world.db.add(build)
+    world.db.flush()
+    return build
+
+
+def test_untouched_draft_is_remade_by_a_new_build(world: World) -> None:
+    plan = work.create_plan(world.db, world.project, world.build, DRAFT, world.owner)
+    first = plan.id
+    assert plan.draft_digest and plan.plan_digest and not work.edited(plan)
+    assert not work.outdated(world.project, plan, world.build, DRAFT)
+    # The same draft: the plan stays, it only moves to the new build
+    same = _new_build(world)
+    assert work.refresh_draft(world.db, world.project, same, DRAFT) is None
+    assert (world.plan().id, world.plan().build_id) == (first, same.id)
+    # Another draft: a new plan of its tasks, made by the same person
+    newer = _new_build(world)
+    fresh = work.refresh_draft(world.db, world.project, newer, OTHER)
+    assert fresh is not None and fresh.id != first and world.plan().id == fresh.id
+    assert [t.key for t in fresh.tasks] == ["electrical.chases"]
+    assert (fresh.state, fresh.build_id, fresh.created_by) == (
+        "draft",
+        newer.id,
+        world.users["a"].id,
+    )
+    assert not work.edited(fresh) and not work.outdated(world.project, fresh, newer, OTHER)
+    actions = world.db.scalars(
+        select(AuditEvent.action).where(AuditEvent.project_id == world.project.id)
+    ).all()
+    assert "work_plan_refresh" in actions
+    # No draft in the build: nothing to remake the plan of, nothing to mark
+    assert work.refresh_draft(world.db, world.project, newer, {"tasks": []}) is None
+    assert not work.outdated(world.project, fresh, newer, None)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda w, plan: work_tasks.edit_task(
+            w.db, w.project, plan, plan.tasks[0], {"title": "Свои штробы"}, w.owner
+        ),
+        lambda w, plan: work_tasks.edit_task(
+            w.db, w.project, plan, plan.tasks[1], {"after": []}, w.owner
+        ),
+        lambda w, plan: work_tasks.edit_task(
+            w.db, w.project, plan, plan.tasks[1], {"assignee_id": str(w.users["i"].id)}, w.owner
+        ),
+        lambda w, plan: work.edit_line(
+            plan, plan.tasks[0], plan.tasks[0].lines[0], {"price": 99}, w.owner
+        ),
+        lambda w, plan: work.add_line(
+            plan, plan.tasks[0], {"title": "Своя", "kind": "work", "qty": 1}, w.owner
+        ),
+        lambda w, plan: records.add_comment(plan, plan.tasks[0], "у окна", w.owner),
+        lambda w, plan: work_tasks.add_task(
+            w.db, w.project, plan, {"title": "Своя задача", "domain": "other"}, w.owner
+        ),
+        lambda w, plan: work_tasks.delete_task(w.db, w.project, plan, plan.tasks[1], w.owner),
+    ],
+)
+def test_edited_draft_stays_and_is_outdated(world: World, edit: Any) -> None:
+    plan = work.create_plan(world.db, world.project, world.build, DRAFT, world.owner)
+    edit(world, plan)
+    world.db.flush()
+    world.db.expire_all()
+    plan = world.plan()
+    assert work.edited(plan)
+    newer = _new_build(world)
+    assert work.refresh_draft(world.db, world.project, newer, OTHER) is None
+    assert world.plan().id == plan.id and world.plan().build_id == world.build.id
+    assert work.outdated(world.project, plan, newer, OTHER)
+    assert not work.outdated(world.project, plan, world.build, DRAFT)  # its own draft
+
+
+def test_proposed_approved_and_old_plans_are_never_remade(world: World) -> None:
+    plan = work.create_plan(world.db, world.project, world.build, DRAFT, world.owner)
+    work.plan_action(world.db, world.project, plan, "propose", world.owner)
+    newer = _new_build(world)
+    assert work.refresh_draft(world.db, world.project, newer, OTHER) is None
+    assert world.plan().id == plan.id and work.outdated(world.project, plan, newer, OTHER)
+    work.plan_action(world.db, world.project, plan, "approve", world.client)
+    assert work.refresh_draft(world.db, world.project, newer, OTHER) is None
+    assert not work.outdated(world.project, plan, newer, OTHER)  # approved: never outdated
+    # A draft made before the digests: unknown whether edited — kept, outdated by its build
+    world.db.delete(plan)
+    world.db.flush()
+    old = work.create_plan(world.db, world.project, world.build, DRAFT, world.owner)
+    old.draft_digest = old.plan_digest = None
+    assert work.edited(old)
+    assert work.refresh_draft(world.db, world.project, newer, OTHER) is None
+    assert work.outdated(world.project, old, newer, DRAFT)
+    assert not work.outdated(world.project, old, world.build, DRAFT)
+
+
+def test_api_build_remakes_an_untouched_draft(
+    api: tuple[Auth, LocalObjectStore, dict[str, Any]], tmp_path: Path
+) -> None:
+    """A new build of another draft (the cable before the plaster) remakes a draft plan nobody
+    touched; an edited one stays and GET /work says outdated."""
+    auth, store, tokens = api
+    pid = tokens["id"]
+    url = f"/api/projects/{pid}/work"
+    owner = _client(api, tmp_path, "a")
+    first = owner.post(f"{url}/plan").json()
+
+    def rebuild(plaster: str) -> None:
+        with auth.db() as db:
+            project = db.get(Project, uuid.UUID(pid))
+            latest = repo.latest_model(db, uuid.UUID(pid))
+            assert project is not None and latest is not None
+            files = {**repo.model_files(latest), "variant.yaml": f"plaster: {plaster}\n"}
+            repo.add_model_version(db, project.id, files, "user")
+            ps.build(db, store, project)
+
+    rebuild("before")
+    state = owner.get(url).json()
+    assert state["plan"]["id"] != first["plan"]["id"] and state["plan"]["outdated"] is False
+    keys = [t["key"] for t in state["tasks"]]
+    assert keys.index("electrical.cable") < keys.index("electrical.plaster")
+    # The studio renames a task: the next build leaves the plan and marks it outdated
+    task = state["tasks"][1]
+    assert owner.patch(f"{url}/tasks/{task['id']}", json={"title": "Своё"}).status_code == 200
+    rebuild("after")
+    kept = owner.get(url).json()
+    assert kept["plan"]["id"] == state["plan"]["id"] and kept["plan"]["outdated"] is True
+    # Remake by hand: discard + create
+    assert owner.post(f"{url}/plan/discard").status_code == 200
+    remade = owner.post(f"{url}/plan").json()
+    assert remade["plan"]["outdated"] is False
+    keys = [t["key"] for t in remade["tasks"]]
+    assert keys.index("electrical.plaster") < keys.index("electrical.cable")

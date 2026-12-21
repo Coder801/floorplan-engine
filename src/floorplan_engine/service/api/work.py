@@ -10,13 +10,10 @@ role into request.state.role; each route checks its own right by that role.
 
 from __future__ import annotations
 
-import json
 import mimetypes
-import zipfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
-from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -24,9 +21,7 @@ from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFil
 from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
-from floorplan_engine.epd.artifact import MANIFEST
 from floorplan_engine.model.money import money_sum
-from floorplan_engine.pipeline import ARTIFACT_FILE
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.api.auth import Auth
 from floorplan_engine.service.db import repositories as repo
@@ -58,20 +53,8 @@ EXTENSIONS = {
 
 
 def draft_of(session: Session, store: ObjectStore, build: Build | None) -> dict[str, Any] | None:
-    """The work_plan draft of a build's .epd; None — no .epd or no draft in it (an older build or
-    an estimate without lines)."""
-    f = ps.build_file(session, build, ARTIFACT_FILE) if build is not None else None
-    if f is None:
-        return None
-    local = store.local_path(f.object_key)
-    try:
-        source = local if local is not None else BytesIO(store.get(f.object_key))
-        with zipfile.ZipFile(source) as zf:
-            manifest = json.loads(zf.read(MANIFEST))
-    except (FileNotFoundError, KeyError, zipfile.BadZipFile):
-        return None
-    draft = manifest.get("work_plan") if isinstance(manifest, dict) else None
-    return draft if isinstance(draft, dict) and draft.get("tasks") else None
+    """The work_plan draft of a build's .epd (project_store.work_draft)."""
+    return ps.work_draft(session, store, build)
 
 
 def _at(t: datetime | None) -> str | None:
@@ -185,13 +168,13 @@ def work_state(
     session.expire_all()  # what the write has just changed, as the database has it
     plan = work.current_plan(session, project)
     latest = repo.latest_model(session, project.id)
+    build = ps.latest_build(session, project)
+    draft = draft_of(session, store, build)
     out: dict[str, Any] = {
         "plan": None,
         "tasks": [],
         # Only tasks of switched-on services make a plan (work.service_tasks)
-        "draft_available": bool(
-            work.service_tasks(project, draft_of(session, store, ps.latest_build(session, project)))
-        ),
+        "draft_available": bool(work.service_tasks(project, draft)),
         "model_version": latest.version if latest is not None else None,
         "assignees": [
             p
@@ -214,6 +197,9 @@ def work_state(
         "approved_by": (approver.name or approver.email) if approver else plan.approved_label,
         "approved_on_behalf": _on_behalf(plan.approved_on_behalf, plan.approved_note),
         "closed_at": _at(plan.closed_at),
+        # Not approved yet and made from another draft than the latest build's (decision
+        # 2026-12-21): the studio may remake it — discard + create
+        "outdated": work.outdated(project, plan, build, draft),
         "totals": {
             "work": money_sum(t["work_total"] for t in tasks),
             "material": money_sum(t["material_total"] for t in tasks),
