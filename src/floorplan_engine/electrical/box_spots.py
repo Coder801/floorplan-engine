@@ -26,6 +26,11 @@
   room (JunctionBox.room: the sheets, elevations and the estimate show it where it stands), serves
   names the wet room. With no door into a dry room or no spot by it, inside as above (on the
   ceiling of the wet room for a ceiling route), IP44;
+- boxes of a room in a row, not diagonally (decision 2026-12-21): a box near another box of its
+  room stands on one plan axis with it when that is a small shift from its spot by the rule
+  (boxes.pick_in_line); moving boxes off passing lines can part them again, so after it a box in
+  line with none of its neighbours is put in line near where it stands, and the lines are routed
+  again (_line_up);
 - box size is the smallest for the final number of lines (sized, boxes.box_size: the feed, the
   branches, the feeds to the next boxes and the switches behind the door), 190×140 only as a
   last resort.
@@ -34,11 +39,11 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 
 import shapely
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, box
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical import trace
@@ -46,9 +51,12 @@ from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.axes import RoomAxes, place_line_box
 from floorplan_engine.electrical.boxes import (
     BOX_SIZE_MM,
+    LINE_UP_REACH,
+    LINE_UP_SHIFT,
     box_size,
     box_square,
     branch_reach,
+    in_line,
     moved_anchor,
     place_box,
     place_ceiling_box,
@@ -70,6 +78,9 @@ from floorplan_engine.model.zones import place_of
 # counts as touching
 BOX_CLEAR_ROUNDS = 3
 BOX_LINE_CLEAR_MM = 0.3
+# Tries to put the boxes of a room in a row after moving them off passing lines (_line_up):
+# each one routes all lines again
+LINE_UP_ROUNDS = 3
 # The white box square does not cover point symbols either (2026-11-18): a symbol is kept off as
 # its outline (anchors.SYMBOL_DEPTH) widened by POINT_MARK_MM for its number beside it; a wall
 # symbol is at least POINT_HALF_MM wide on each side of its axis
@@ -272,8 +283,91 @@ def clear_boxes(
         ]
         links = _led_to(links, {bid: spot for bid, (_, spot) in moved.items()})
         runs = route(boxes, links)
+    boxes, links, runs = _line_up(ctx, boxes, links, runs, route, edited)
     left = _foreign_hits(ctx, boxes, runs)
     return boxes, links, runs, _stay_notes(boxes, left, edited, tried)
+
+
+def _mates(b: JunctionBox, boxes: Sequence[JunctionBox]) -> list[JunctionBox]:
+    """The boxes b should stand in line with (_line_up): of its room, plane and wet room
+    (JunctionBox.serves), at most LINE_UP_REACH from it."""
+    p = b.anchor.node
+    return [
+        o
+        for o in boxes
+        if o.id != b.id
+        and (o.room, o.route, o.serves) == (b.room, b.route, b.serves)
+        and abs(o.anchor.node.x - p.x) + abs(o.anchor.node.y - p.y) <= LINE_UP_REACH
+    ]
+
+
+def _line_up(
+    ctx: Context,
+    boxes: list[JunctionBox],
+    links: list[Link],
+    runs: list[Run],
+    route: Reroute,
+    edited: set[str],
+) -> tuple[list[JunctionBox], list[Link], list[Run]]:
+    """Boxes of a room in a row (decision 2026-12-21): moving boxes off passing lines
+    (clear_boxes) puts each in line with where its neighbours (_mates) stood, and they move too,
+    so two boxes may end up diagonal. A box in line with none of them, not moved by hand and not
+    on foreign lines, gets a spot in line by its rule near where it stands (_in_line_spot). The
+    moved boxes are routed again at once; a spot then on foreign lines is not tried again (at
+    most LINE_UP_ROUNDS tries), and when a box not moved is on them, all stay."""
+    before = set(_foreign_hits(ctx, boxes, runs))
+    skip = {b.id for b in boxes if f"box:{b.id}" in edited} | before
+    banned: dict[str, list[Vec]] = {}
+    for _ in range(LINE_UP_ROUNDS):
+        now, moved = list(boxes), {}
+        for k, b in enumerate(now):
+            found = _mates(b, now)
+            if b.id in skip or not found or in_line(b.anchor.node, [o.anchor.node for o in found]):
+                continue
+            spot = _in_line_spot(ctx, b, found, now, runs, links, banned.get(b.id, []))
+            if spot is None:
+                continue
+            moved[b.id] = spot
+            now[k] = replace(b, anchor=spot)
+        if not moved:
+            break
+        now_links = _led_to(links, moved)
+        now_runs = route(now, now_links)
+        new = set(_foreign_hits(ctx, now, now_runs)) - before
+        if not new:
+            return now, now_links, now_runs
+        if not new <= set(moved):  # a box not moved is now on foreign lines: which move did it
+            break
+        for bid in new:
+            banned.setdefault(bid, []).append(moved[bid].node)
+    return boxes, links, runs
+
+
+def _in_line_spot(
+    ctx: Context,
+    b: JunctionBox,
+    mates: Sequence[JunctionBox],
+    boxes: Sequence[JunctionBox],
+    runs: Sequence[Run],
+    links: Sequence[Link],
+    banned: Sequence[Vec],
+) -> Anchor | None:
+    """A spot for b in line with one of its neighbours (_line_up) by its rule, at most
+    LINE_UP_SHIFT from where it stands along each plan axis, not a banned one: off all foreign
+    lines first, else off all but those of the neighbours (they are routed again); None when
+    neither gives a spot in line."""
+    p = b.anchor.node
+    near = box(p.x - LINE_UP_SHIFT, p.y - LINE_UP_SHIFT, p.x + LINE_UP_SHIFT, p.y + LINE_UP_SHIFT)
+    far = room_area(ctx.geoms[b.room]).difference(near)
+    far = shapely.unary_union([far, *(Point(v.x, v.y).buffer(1.0) for v in banned)])
+    nodes = [o.anchor.node for o in mates]
+    for spare in ((), {o.id for o in mates}):
+        area = _foreign_hits(ctx, boxes, runs, b.id, spare)[b.id]
+        avoid = shapely.unary_union([area, far])
+        spot = _new_spot(ctx, b, _box_targets(ctx, b, links), boxes, avoid)
+        if spot is not None and spot[0] == b.room and in_line(spot[1].node, nodes):
+            return spot[1]
+    return None
 
 
 def _new_spot(
@@ -312,11 +406,17 @@ def _stay_notes(
 
 
 def _foreign_hits(
-    ctx: Context, boxes: Sequence[JunctionBox], runs: Sequence[Run]
+    ctx: Context,
+    boxes: Sequence[JunctionBox],
+    runs: Sequence[Run],
+    keep: str = "",
+    spare: Collection[str] = (),
 ) -> dict[str, BaseGeometry]:
     """Boxes whose square touches a line that does not go into them or a point symbol of its room
     (_point_marks) → those lines of its plane in its room as drawn (lanes), widened by
-    BOX_LINE_CLEAR_MM, and the symbols: the area the box must keep off."""
+    BOX_LINE_CLEAR_MM, and the symbols: the area the box must keep off. The box keep gets its
+    area even when it touches nothing, without the lines of the boxes spare (_line_up: they are
+    routed again)."""
     paths, _ = lane_paths(runs, ctx.free)
     size = sheet(BOX_SIZE_MM)
     clear = sheet(BOX_LINE_CLEAR_MM)
@@ -333,12 +433,22 @@ def _foreign_hits(
 
         square = box_square(b.anchor, size)
         marks = _point_marks(ctx, b.room)
-        if not square.intersects(marks) and not any(
-            foreign(int(i)) for i in tree.query(square, predicate="intersects")
+        if (
+            b.id != keep
+            and not square.intersects(marks)
+            and not any(foreign(int(i)) for i in tree.query(square, predicate="intersects"))
         ):
             continue
         room = room_area(ctx.geoms[b.room])
-        near = [bands[int(i)] for i in tree.query(room, predicate="intersects") if foreign(int(i))]
+        others = (
+            {x for o in spare for x in _box_reach(o, runs, ids)} if b.id == keep else set[str]()
+        )
+        near = [
+            bands[int(i)]
+            for i in tree.query(room, predicate="intersects")
+            if foreign(int(i))
+            and not {runs[keys[int(i)]].source, runs[keys[int(i)]].target} & others
+        ]
         area = shapely.unary_union([*near, marks])
         shapely.prepare(area)
         out[b.id] = area

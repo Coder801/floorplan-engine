@@ -336,7 +336,7 @@ def test_box_without_a_spot_is_tried_again_after_others_moved(
         return JunctionBox(bid, bid, "r", "QF1", Anchor(Vec(x, 0), None, None, 1.0))
 
     a, b = box("a", 0), box("b", 500)
-    hits = iter([{"a": Point(0, 0), "b": Point(500, 0)}, {"b": Point(500, 0)}, {}, {}])
+    hits = iter([{"a": Point(0, 0), "b": Point(500, 0)}, {"b": Point(500, 0)}, {}, {}, {}])
     monkeypatch.setattr(box_spots_module, "_foreign_hits", lambda *args: next(hits))
     calls: list[str] = []
 
@@ -366,7 +366,7 @@ def test_boxes_moved_in_one_round_see_each_other(monkeypatch: pytest.MonkeyPatch
     def box(bid: str, x: float) -> JunctionBox:
         return JunctionBox(bid, bid, "r", "QF1", Anchor(Vec(x, 0), None, None, 1.0))
 
-    hits = iter([{"a": Point(0, 0), "b": Point(500, 0)}, {}, {}])
+    hits = iter([{"a": Point(0, 0), "b": Point(500, 0)}, {}, {}, {}])
     monkeypatch.setattr(box_spots_module, "_foreign_hits", lambda *args: next(hits))
     seen: dict[str, list[Vec]] = {}
 
@@ -378,3 +378,47 @@ def test_boxes_moved_in_one_round_see_each_other(monkeypatch: pytest.MonkeyPatch
     box_spots_module.clear_boxes(cast(Any, None), [box("a", 0), box("b", 500)], [], [],
                                  lambda bs, ls: [], set())  # fmt: skip
     assert seen["b"] == [Vec(0, 1000), Vec(500, 0)]  # a at its new spot already
+
+
+def test_line_up_puts_a_diagonal_box_in_a_row_and_tries_another_spot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Decision 2026-12-21: two boxes of a room left diagonal after moving off passing lines —
+    one goes in line with the other; a spot that the lines routed again pass over is not tried
+    again, the next one is taken; a box moved by hand stays."""
+    from floorplan_engine.electrical.anchors import Anchor
+    from floorplan_engine.electrical.wiring_model import JunctionBox
+    from floorplan_engine.model.geometry import Vec
+
+    def box(bid: str, x: float, y: float) -> JunctionBox:
+        return JunctionBox(bid, bid, "r", "QF1", Anchor(Vec(x, y), None, None, 1.0))
+
+    a, b = box("a", 2280, 3250), box("b", 2180, 3450)
+    first, second = Vec(2180, 3250), Vec(2180, 3150)
+    asked: list[tuple[str, tuple[Vec, ...]]] = []
+
+    def spot(ctx: Any, bx: JunctionBox, mates: Any, boxes: Any, runs: Any, links: Any,
+             banned: Any) -> Anchor | None:  # fmt: skip
+        asked.append((bx.id, tuple(banned)))
+        if bx.id != "a":
+            return None
+        return Anchor(second if first in banned else first, None, None, 1.0)
+
+    def hits(ctx: Any, boxes: Any, runs: Any, *args: Any) -> dict[str, Any]:
+        by = {x.id: x.anchor.node for x in boxes}
+        return {"a": Point(0, 0)} if by["a"] == first else {}
+
+    monkeypatch.setattr(box_spots_module, "_in_line_spot", spot)
+    monkeypatch.setattr(box_spots_module, "_foreign_hits", hits)
+    routed: list[int] = []
+
+    def route(bs: Any, ls: Any) -> list[Any]:
+        routed.append(1)
+        return []
+
+    out, _, _ = box_spots_module._line_up(cast(Any, None), [a, b], [], [], route, set())
+    assert [x.anchor.node for x in out] == [second, b.anchor.node]
+    assert asked[0] == ("a", ()) and asked[-1] == ("a", (first,)) and len(routed) == 2
+    # Moved by hand: stays diagonal
+    kept, _, _ = box_spots_module._line_up(cast(Any, None), [a, b], [], [], route, {"box:a"})
+    assert [x.anchor.node for x in kept] == [a.anchor.node, b.anchor.node]

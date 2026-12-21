@@ -24,7 +24,8 @@ docs/wiring-variants.md). Fewer lines on the ceiling instead of the shortest cab
   room the axes do not join up), so there is always a route. Lines to ceiling lights and from
   light to light are routed as before (wiring_routes);
 - a box stands BOX_ROWS grid steps beside the box line, off every lane, nearest to the centre of
-  its points along the line; all its cables leave it from one side, towards the line, through
+  its points along the line, in the row of a box near it by a small shift (decision 2026-12-21,
+  boxes.pick_in_line); all its cables leave it from one side, towards the line, through
   one lead (RoomAxes.lead, box_leads.one_side), and there go along the line both ways.
 
 An open-plan room whose zones split its floor (rooms[].zones, model/zones.room_floors) has axes per
@@ -67,7 +68,13 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.anchors import Anchor
-from floorplan_engine.electrical.boxes import BOX_SPACING, box_square
+from floorplan_engine.electrical.boxes import (
+    BOX_SPACING,
+    LINE_UP_REACH,
+    box_square,
+    in_line,
+    pick_in_line,
+)
 from floorplan_engine.electrical.route_bands import room_area
 from floorplan_engine.electrical.route_grid import (
     CLEARANCE,
@@ -530,8 +537,10 @@ def place_line_box(
     """A box spot beside the box line (decision 2026-12-18): a free cell BOX_ROWS steps from it
     (nearest row first), within the line's length, off every lane by clear (the box square), at
     least BOX_SPACING from the boxes taken and off avoid; of equal rows the one nearest to the
-    centre of the targets along the line, then nearest to that centre, then by x and y. None
-    when no cell is so."""
+    centre of the targets along the line, then nearest to that centre, then by x and y. A cell
+    in line with a box of the zone taken near it is taken by a small shift (boxes.pick_in_line,
+    decision 2026-12-21): in its row on the same side of the line first, else on one plan axis
+    with it, so the boxes of a room stand in a row, not diagonally. None when no cell is so."""
     if not targets:
         return None
     mid = Vec(sum(t.x for t in targets) / len(targets), sum(t.y for t in targets) / len(targets))
@@ -540,7 +549,9 @@ def place_line_box(
     lanes = shapely.unary_union(list(ax.lanes)).buffer(clear)
     keep_off = lanes if avoid is None else shapely.unary_union([lanes, avoid])
     shapely.prepare(keep_off)
-    best: tuple[tuple[float, ...], Vec] | None = None
+    mine = [t for t in taken if ax.area.contains(Point(t.x, t.y))]
+    sides = [ax.across(t) for t in mine]  # signed: a row on the same side of the line
+    spots: list[tuple[tuple[float, ...], Vec]] = []
     for p in Grid.of(room_area(g)).free_points():
         if not ax.area.contains(Point(p.x, p.y)):  # in its zone
             continue
@@ -559,9 +570,23 @@ def place_line_box(
             p.x,
             p.y,
         )
-        if best is None or key < best[0]:
-            best = (key, p)
-    return None if best is None else Anchor(best[1], None, None, depth)
+        spots.append((key, p))
+
+    def rank(p: Vec) -> int:
+        """0: in the row of a box near it, on the same side of the line; 1: on one plan axis with
+        it; 2: neither."""
+        side = ax.across(p)
+        if any(abs(side - s) < 1.0 and _near(p, t) for s, t in zip(sides, mine, strict=True)):
+            return 0
+        return 1 if in_line(p, mine) else 2
+
+    found = pick_in_line(spots, rank)
+    return None if found is None else Anchor(found, None, None, depth)
+
+
+def _near(p: Vec, t: Vec) -> bool:
+    """Boxes close enough to stand in a row (boxes.LINE_UP_REACH, Manhattan)."""
+    return abs(p.x - t.x) + abs(p.y - t.y) <= LINE_UP_REACH
 
 
 def _square(v: Vec) -> bool:

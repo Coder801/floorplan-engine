@@ -30,6 +30,9 @@ from floorplan_engine.model.scale import sheet
 BOX_STEP = 100.0  # mm: step for trying box spots along the wall
 BOX_CLEARANCE = 150.0  # mm: from a corner and from an opening to the box
 BOX_SPACING = 200.0  # mm: boxes of different groups in a room are at least this far apart
+# mm (Manhattan): boxes of a room this close stand in a row, not diagonally (decision 2026-12-21)
+LINE_UP_REACH = 1200.0
+LINE_UP_SHIFT = 500.0  # mm (Manhattan): a box is put in a row by a shift this small at most
 BOX_SIZE_MM = 5.5  # box square side, sheet mm: "К123" at BOX_TEXT_MM fits inside (2026-11-28)
 # Box sizes and how many lines (entries) to bring into each, at the low end of common
 # practice (decision 2026-10-25); 190×140 only as a last resort
@@ -73,6 +76,30 @@ def _clear(a: Anchor, avoid: BaseGeometry | None) -> bool:
 
 def _manhattan(a: Vec, b: Vec) -> float:
     return abs(a.x - b.x) + abs(a.y - b.y)
+
+
+def in_line(p: Vec, others: Sequence[Vec]) -> bool:
+    """p stands on one plan axis with one of the other boxes near it (same x or same y, at most
+    LINE_UP_REACH away, decision 2026-12-21): boxes side by side in a row, not diagonally."""
+    return any(
+        (abs(p.x - t.x) < 1.0 or abs(p.y - t.y) < 1.0) and _manhattan(p, t) <= LINE_UP_REACH
+        for t in others
+    )
+
+
+def pick_in_line(
+    spots: Sequence[tuple[tuple[float, ...], Vec]], rank: Callable[[Vec], int]
+) -> Vec | None:
+    """The spot a box takes (decision 2026-12-21): the best by key, or of the spots at most
+    LINE_UP_SHIFT from it (Manhattan) the one in line with a box near it, rank(p) < 2 (lower
+    first), then by key: a small shift so two boxes do not stand diagonally, never away from
+    the points. None when there are no spots."""
+    if not spots:
+        return None
+    _, best = min(spots, key=lambda s: s[0])
+    near = [(rank(p), k, p) for k, p in spots if _manhattan(p, best) <= LINE_UP_SHIFT]
+    lined = [(r, k, p) for r, k, p in near if r < 2]
+    return min(lined, key=lambda s: (s[0], s[1]))[2] if lined else best
 
 
 def anchor_end(a: Anchor) -> End:
@@ -189,22 +216,25 @@ def place_ceiling_door_box(
     ceiling of g (at least CLEARANCE from its walls) at most reach from the door span (its ends on
     the wall of g), BOX_SPACING from the boxes taken, not on avoid; the one nearest to the door,
     of equal ones the shortest way to the points (targets, Manhattan), then by x and y. Returns
-    the distance from the door and the spot."""
+    the distance from the door and the spot. A spot in line with a box already by this door (at
+    most reach from it) is taken by a small shift (pick_in_line, decision 2026-12-21)."""
     a, b = door
     span = LineString([a.as_tuple(), b.as_tuple()])
     depth = sheet(BOX_SIZE_MM)
-    best: tuple[tuple[float, float, float, float], Anchor] | None = None
+    near = [t for t in taken if span.distance(Point(t.x, t.y)) <= reach]
+    spots: list[tuple[tuple[float, float, float, float], Vec]] = []
     for p in Grid.of(room_area(g)).free_points():
         gap = span.distance(Point(p.x, p.y))
         if gap > reach or any(_manhattan(p, t) < BOX_SPACING for t in taken):
             continue
-        cand = Anchor(p, None, None, depth)
-        if not _clear(cand, avoid):
+        if not _clear(Anchor(p, None, None, depth), avoid):
             continue
-        key = (round(gap, 3), round(sum(_manhattan(p, t) for t in targets), 3), p.x, p.y)
-        if best is None or key < best[0]:
-            best = (key, cand)
-    return None if best is None else (best[0][0], best[1])
+        way = round(sum(_manhattan(p, t) for t in targets), 3)
+        spots.append(((round(gap, 3), way, p.x, p.y), p))
+    found = pick_in_line(spots, lambda p: 0 if in_line(p, near) else 2)
+    if found is None:
+        return None
+    return round(span.distance(Point(found.x, found.y)), 3), Anchor(found, None, None, depth)
 
 
 def box_size(lines: int) -> str:
@@ -308,8 +338,9 @@ def place_ceiling_box(
     points.
     Among spots whose route branches to the points are at most CENTER_SLACK longer than the
     shortest, take the one closest to the middle of the points: the path from the panel does not
-    choose the spot (one feed line does not pull the box towards the panel's wall). Spots whose
-    square touches avoid are left out."""
+    choose the spot (one feed line does not pull the box towards the panel's wall); a spot in
+    line with a box of the room taken is taken by a small shift (pick_in_line, decision
+    2026-12-21). Spots whose square touches avoid are left out."""
     spots = [
         (reach(p), p)
         for p in Grid.of(room_area(g)).free_points()
@@ -323,9 +354,9 @@ def place_ceiling_box(
         sum(t.node.x for t in targets) / len(targets),
         sum(t.node.y for t in targets) / len(targets),
     )
-    _, best = min(
-        ((c, p) for c, p in spots if c <= limit), key=lambda s: ((s[1] - mid).length(), s[0])
-    )
+    keyed = [(((p - mid).length(), c), p) for c, p in spots if c <= limit]
+    best = pick_in_line(keyed, lambda p: 0 if in_line(p, taken) else 2)
+    assert best is not None
     return Anchor(best, None, None, depth)
 
 

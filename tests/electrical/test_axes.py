@@ -15,6 +15,7 @@ from floorplan_engine.electrical.axes import (
     Drop,
     align_path,
     on_lane,
+    place_line_box,
     room_axes,
     settle_path,
     snap_path,
@@ -421,3 +422,29 @@ def test_lanes_go_round_a_ledge() -> None:
         (Vec(2950 - o, 600 + o), Vec(3050 + o, 600 + o)),
     }
     assert len(out.lanes) == len(ax.lanes) + 3
+
+
+def test_place_line_box_stands_in_the_row_of_a_box_near_it() -> None:
+    """Decision 2026-12-21: of the spots beside the box line, a box takes the row of a box near it
+    (the same side of the line) by a small shift, not the diagonal spot nearest to its points."""
+    plan = _plan()
+    _, contours = validate_plan(plan)
+    g = room_geometries(plan, contours)[0]
+    drops = [
+        Drop(Vec(0, 500), Vec(1, 0)),
+        Drop(Vec(2000, 3000), Vec(0, -1)),  # the box line x = 2000
+        Drop(Vec(4000, 600), Vec(-1, 0)),
+        Drop(Vec(4000, 2400), Vec(-1, 0)),
+    ]
+    ax = room_axes(g, drops)
+    assert ax is not None and ax.box_line.start.x == pytest.approx(2000)
+    targets = [Vec(3940, 1700), Vec(3940, 1900)]  # on the right wall
+    size = sheet(BOX_SIZE_MM)
+    alone = place_line_box(g, ax, targets, [], size)
+    assert alone is not None and alone.node.x > 2000  # on the side of its points
+    mate = Vec(2 * 2000 - alone.node.x, alone.node.y - 400)  # across the line, 400 lower
+    lined = place_line_box(g, ax, targets, [mate], size)
+    assert lined is not None
+    assert lined.node.x == mate.x and abs(lined.node.y - alone.node.y) <= 500
+    far = Vec(mate.x, alone.node.y - 2000)  # beyond LINE_UP_REACH: no row to keep
+    assert place_line_box(g, ax, targets, [far], size) == alone
