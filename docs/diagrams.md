@@ -155,7 +155,7 @@ flowchart TB
     widgets["widgets/ — блоки экрана: листы, карточки, окна, вход"]
     ui["ui/ — атомы без знания о проекте, у каждого сторис"]
     engine["engine/ — холсты вне React: sheet, panel, elevation, three"]
-    shared["shared/ — store, types (.epd), api, auth, domains, mode, i18n, styles"]
+    shared["shared/ — store, types (.epd), api, auth, domains, i18n, styles"]
     pages --> widgets & ui & engine & shared
     widgets --> ui & engine & shared
     ui --> shared
