@@ -1,3 +1,11 @@
+## v0.39.0 (2026-12-21)
+
+### Feat
+
+- **viewer**: one interface for all roles, pick list and box schemes
+- **electrical**: check ceiling lines running over other lights
+- **electrical**: put junction boxes of a room in a row
+
 ## v0.38.0 (2026-12-21)
 
 ### Feat
