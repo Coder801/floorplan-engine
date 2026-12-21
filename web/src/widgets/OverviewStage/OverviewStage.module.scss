@@ -32,7 +32,10 @@
 .scroll { overflow-x: auto; }
 .error { color: var(--major); }
 .on td { background: var(--hl-row); font-weight: 600; }
-.cheaper { color: var(--ok); }  // the neighbour saves money
+// Against the chosen set: less is better (green), more is worse (red); the difference in its own column
+.better { color: var(--ok); }
+.worse { color: var(--critical); }
+.table td.diff { padding-left: 0; font-size: 0.9em; }  // the difference column hugs its value
 .tag { margin-left: 6px; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .total {

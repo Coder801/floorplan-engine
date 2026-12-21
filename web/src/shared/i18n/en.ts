@@ -598,6 +598,8 @@ export const en: Messages = {
   projects: { title: "Projects", empty: "No built projects." },
   source: { noPreview: "No preview — open the file in a new tab", back: "← Back to sheet" },
   sheet: {
+    lineColors: "Line colour", lineColorsMono: "Mono", lineColorsGroup: "Colour",
+    lineColorsMonoTitle: "All wiring lines in one colour", lineColorsGroupTitle: "Wiring lines in their group colours",
     lightMode: "Lighting: what to show",
     lightModes: { wiring: "Cables", links: "Switching", wiringTitle: "Lighting cables, boxes and points, also in 3D", linksTitle: "Which switch turns on which lights, also in 3D" },
     help: "How to move the drawing",
@@ -1034,6 +1036,14 @@ export const en: Messages = {
     draftLead: "A draft from the estimate: adjust tasks and prices, then send it to the client.",
     proposedLead: "The plan is with the client, waiting for approval.",
     modelChanged: "The model changed after the plan (version {{plan}} → {{now}}): new work goes as an extra task.",
+    outdated: {
+      text: "The plan is from an older build: the drawing and the scope of work have changed.",
+      remake: "Remake the plan",
+      title: "Remake the plan?",
+      lead: "The plan is built again from the latest build. Edits to the plan are lost: tasks, work and material lines, assignees, order and the feed.",
+      ok: "Remake",
+      cancel: "Cancel",
+    },
     progress: { accepted: "Accepted {{n}} of {{m}}" },
     columnEmpty: "Empty",
     extra: "extra work",
@@ -1111,8 +1121,6 @@ export const en: Messages = {
       remove: "Delete the task", removeAsk: "Delete the task “{{title}}”?",
     },
   },
-  zoom: { label: "Zoom", in: "Zoom in", out: "Zoom out", ruler: "Scale bar: {{length}}" },
-  api: { format: "Sheets are in format version {{version}}, this page supports {{supported}} — refresh the page" },
   purchase: {
     tab: "Purchase", switch: "Tasks or purchase", title: "Purchase · electrical", loading: "Loading the purchase list…",
     empty: "First create a work plan on the “Tasks” tab", none: "Nothing here yet",
@@ -1156,4 +1164,6 @@ export const en: Messages = {
     addKey: "Material key", addKeyHint: "for example, cable.3x2.5", add: "Add",
     save: "Save the catalog", saved: "Saved",
   },
+  zoom: { label: "Zoom", in: "Zoom in", out: "Zoom out", ruler: "Scale bar: {{length}}" },
+  api: { format: "Sheets are in format version {{version}}, this page supports {{supported}} — refresh the page" },
 };

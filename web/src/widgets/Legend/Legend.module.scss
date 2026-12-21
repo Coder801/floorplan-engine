@@ -1,25 +1,34 @@
-// Legend: a badge in the top-left corner of the drawing; collapsed it shows just the heading
+// Legend: a drop-down in the top-left corner of the drawing; the list lies over the drawing
 
 @use "@/shared/styles/mixins" as *;
 
+// The wrapper only stacks the button and the list: it takes no clicks of its own
 .legend {
-  @include raised;
   position: absolute; top: 12px; left: 12px; z-index: 4;
-  max-width: 300px; max-height: calc(100% - 88px); @include scroll-box;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  max-width: 300px; max-height: calc(100% - 88px);
+  pointer-events: none;
   @include type(small);
-  box-shadow: var(--px) var(--px) 0 var(--shade);
 }
 .head {
+  @include raised;
   @include focus-ring;
-  display: flex; align-items: center; gap: 6px; width: 100%;
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 6px;
   min-height: 0; padding: 6px 10px; font: inherit; color: var(--muted); text-align: left;
+  box-shadow: var(--px) var(--px) 0 var(--shade);
   &:hover { color: var(--text); }
 }
-.open .head { color: var(--text); border-bottom: 1px solid var(--line); }
+.open .head { color: var(--text); }
 .chevron { width: 10px; font-size: 10px; }
 
 // Row: icon in its own column | label
 .rows {
+  @include raised;
+  @include scroll-box;
+  pointer-events: auto;
+  min-height: 0; max-width: 100%;
+  box-shadow: var(--px) var(--px) 0 var(--shade);
   list-style: none; margin: 0; padding: 6px 10px 8px;
   display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 4px 8px; align-items: center;
   li { display: contents; }

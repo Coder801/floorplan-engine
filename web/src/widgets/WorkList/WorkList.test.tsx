@@ -18,7 +18,7 @@ describe("WorkList", () => {
     expect(sums).toHaveTextContent(/Работы.*Материалы.*Итого/);
     expect(sums).not.toHaveTextContent("имитация");
     expect(within(sums).queryByRole("img")).toBeNull();
-    expect(screen.getByRole("button", { name: /Распаечные коробки/ })).toHaveTextContent("Примите работу →");
+    expect(screen.getByRole("button", { name: /Сверление и установка подрозетников/ })).toHaveTextContent("Примите работу →");
     expect(screen.getByRole("button", { name: /Ниша под роутер/ })).toHaveTextContent("Согласуйте доп. работу →");
     expect(screen.getByText("Ждут вашего решения: 2")).toBeInTheDocument();
     await userEvent.click(items[1]);

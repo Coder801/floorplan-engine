@@ -20,6 +20,7 @@
   // Sheet ink by layer (palette.ts, sheetColor): cables a step under the wall ink, one tone,
   // boxes the same, point symbols under the cables muted (contrast with --paper 10:1 and 4.7:1)
   --sheet-cable: #b9c0c9; --sheet-box: #b9c0c9; --sheet-symbol: #7a8089;
+  --sheet-tones: dark;  // symbols and groups in the lighter tones (palette.FAMILY_TONES)
   --critical: #f48771; --major: #cd861a; --warn: #e3b341; --warn-text: #e3b341; --minor: #8c8c8c; --ok: #86cf86;
   --note-studio: #b08cf0; --note-client: #6fcf97; --note-installer: #e5a04b; --note-gone: #6b6f75; --note-ink: #121314;
   color-scheme: dark;
@@ -34,6 +35,7 @@
   --hl: #ff6a2b; --hl-row: #3d2c33; --pin: #e3b341; --badge: #e5402f;
   --paper: #10203a; --ink: #dfe8f5; --shade: #060d18; --wall-hatch: #8fa3c0;
   --sheet-cable: #dfe8f5; --sheet-box: #dfe8f5; --sheet-symbol: #8192ab;
+  --sheet-tones: blueprint;
   --critical: #ff8f7a; --major: #e0a030; --warn: #e3b341; --warn-text: #e3b341; --minor: #8192ab; --ok: #7fd49a;
   --note-studio: #b08cf0; --note-client: #6fcf97; --note-installer: #e5a04b; --note-gone: #6b7c95; --note-ink: #0e1a2b;
   color-scheme: dark;
@@ -71,6 +73,7 @@
   // labels, junction boxes (outline and label, on paper) and point symbols on the wiring tab. The
   // same as the build writes for print; on screen they are the theme's, whatever the .epd holds
   --sheet-cable: #34465a; --sheet-box: #34465a; --sheet-symbol: #8a9099;
+  --sheet-tones: light;
   --critical: #b3261e; --major: #9a5b00; --warn: #f0b429; --warn-text: #8a5d00; --minor: #5a667e; --ok: #2e6b45;
   // Note pins by the side of the author (studio, client, installer), the element is gone, the number
   --note-studio: #6b3fc0; --note-client: #1f7a4d; --note-installer: #b0600a; --note-gone: #9aa3b1; --note-ink: #ffffff;

@@ -98,8 +98,9 @@ describe("ThreadCard", () => {
     expect(sent.find((s) => s.method === "POST")?.body).toEqual({ text: "на стене у окна" });
     expect(sent.filter((s) => s.method === "GET")).toHaveLength(1);
     // the draft is the parent's (onDraft): the field still holds it here, the feed has the message
-    expect(within(screen.getByRole("list")).getByText("на стене у окна")).toBeInTheDocument();
-    expect(screen.getByText("Иван · заказчик · вы")).toBeInTheDocument();
+    const mine = within(screen.getByRole("list", { name: "Обсуждение" })).getByText("на стене у окна").closest("li")!;
+    expect(mine.className).toMatch(/mine/);  // the caller's own: on the right, without the name
+    expect(mine).not.toHaveTextContent("Иван");
     expect(onDraft).toHaveBeenCalledWith("");
   });
 

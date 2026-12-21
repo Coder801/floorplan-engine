@@ -1,6 +1,7 @@
 // The studio's board of the "Tasks" tab (work_manage or work_do): on top — the plan state, the
-// "model changed" warning, progress "accepted N of M" without money (the sums — in the side
-// panel, WorkSummary), the domain switch and the plan buttons; below —
+// "model changed" warning, "the plan is from an older build" with "Remake" (widgets/WorkOutdated),
+// progress "accepted N of M" without money (the sums — in the side panel, WorkSummary), the domain
+// switch and the plan buttons; below —
 // columns by task status. A plan not approved yet is one column in work order. A tile opens the
 // task card (widgets/WorkCard). "Add task" opens a short form: title, description, domain, photo;
 // prices and lines are added in the card while the client has not agreed.
@@ -31,6 +32,7 @@ import { Tag } from "@/ui/Tag";
 import { Text } from "@/ui/Text";
 import { TextArea } from "@/ui/TextArea";
 import { TextField } from "@/ui/TextField";
+import { WorkOutdated } from "@/widgets/WorkOutdated";
 import { WorkPlanActions } from "@/widgets/WorkPlanActions";
 import css from "./WorkBoard.module.scss";
 
@@ -95,6 +97,7 @@ export function WorkBoard({ state, run, busy, open, onOpen }: Props) {
         {modelChanged(state) && (
           <Text size="small" tone="major">{t("work.modelChanged", { plan: plan.model_version, now: state.model_version })}</Text>
         )}
+        <WorkOutdated state={state} run={run} busy={busy} />
         <div className={css.tools}>
           {both && (
             <SegmentedControl label={t("work.filter")} value={filter} onChange={pick}

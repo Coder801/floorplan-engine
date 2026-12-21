@@ -1,9 +1,9 @@
-// An opened question thread (docs/question-threads.md, "Просмотр"): at the top a follow-up thread
-// links to the previous one and quotes the answer accepted there; then what the questions panel
-// adds (the form of a value, choice or groups question, "show on the drawing"); the state; the
-// message feed, oldest first — an AI check message with its reason and what it changed in the
-// model; the reply field — a choice asked of the client or the installer offers its options as
-// buttons that fill it. The studio (review) accepts a person's message as the answer — the thread
+// An opened question or note thread (docs/question-threads.md, "Просмотр"), as a chat (decision
+// 2026-12-20): at the top a follow-up thread links to the previous one and quotes the answer
+// accepted there; then what the panel adds (the form of a value, choice or groups question, "show
+// on the drawing"); the message feed, oldest first — an AI check message with its reason and what
+// it changed in the model; the state under it; the reply field — a choice asked of the client or
+// the installer offers its options as buttons that fill it. The studio (review) accepts a person's message as the answer — the thread
 // goes to checking, the card shows it and polls until the check ends (useThread) — or closes the
 // thread, with an optional comment. A thread that is not open only reads (decision 2026-11-28).
 // A note (kind note, docs/notes-mode.md) is the same card: accepting it makes the AI edit the
@@ -12,7 +12,7 @@
 // In a client's general thread the chat assistant answers first (docs/ai-agents.md): its message
 // carries the change request (widgets/RequestCard), «Принять» of a confirmed one accepts the
 // client's «Да»; while the assistant is answering nothing can be accepted (the server — 409).
-// The chat look (chat, the notes panel): the same thread as a messenger — the caller's messages on
+// The chat look: the thread as a messenger — the caller's messages on
 // the right on the accent fill, other people's on the left with the name over the first of a run,
 // the AI check and the system in the middle on a raised fill; the time under a bubble; the feed
 // scrolls inside the card and stands at the newest message; the state band under the feed; the
@@ -44,7 +44,6 @@ interface Props {
   onDraft: (text: string) => void;
   onChanged: () => void;        // written or checked: the list reads its rows again
   onOpen: (id: string) => void; // the previous thread of the chain
-  chat?: boolean;               // the chat look (the notes panel)
   api?: ThreadsApi;
 }
 
@@ -53,7 +52,7 @@ const when = (iso: string) => {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 };
 
-export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, onChanged, onOpen, chat = false, api = threadsApi }: Props) {
+export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, onChanged, onOpen, api = threadsApi }: Props) {
   const { t } = useTranslation();
   const th = useThread(api, projectKey, summary.id, onChanged);
   const [closing, setClosing] = useState(false);
@@ -104,23 +103,11 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
         </div>
       )}
       {extra}
-      {!chat && <StateBand state={state} note={note} studio={studio} />}
-      {!chat && <Text as="h4" size="caps" tone="muted">{t("threads.feed")}</Text>}
       {!d && !th.error && <Text size="small" tone="muted">{t("threads.loadingThread")}</Text>}
-      {d && chat && <ChatLog messages={d.messages} accepted={accepted} note={note} onAccept={onAccept} />}
-      {chat && <StateBand state={state} note={note} studio={studio} />}
-      {d && !chat && (d.messages.length === 0
-        ? <Text size="small" tone="muted">{t("threads.noMessages")}</Text>
-        : (
-          <ol className={css.feed}>
-            {d.messages.map((m) => (
-              <Message key={m.id} m={m} accepted={m.accepted || m.id === accepted} note={note}
-                       onAccept={onAccept(m)} />
-            ))}
-          </ol>
-        ))}
+      {d && <ChatLog messages={d.messages} accepted={accepted} note={note} onAccept={onAccept} />}
+      <StateBand state={state} note={note} studio={studio} />
       {thinking && studio && <Text size="small" tone="muted" role="status">{t("threads.thinking")}</Text>}
-      {rights.write && d && chat && (
+      {rights.write && d && (
         <form className={css.dock} onSubmit={(ev) => { ev.preventDefault(); void send(); }}>
           {options.length > 0 && (
             <div className={css.options} role="group" aria-label={t("threads.options")}>
@@ -134,23 +121,6 @@ export function ThreadCard({ projectKey, summary, can, extra, draft, onDraft, on
             <SendButton label={t("threads.send")} disabled={th.busy || !draft.trim()} />
           </div>
           <Text size="small" tone="muted">{hint}</Text>
-        </form>
-      )}
-      {rights.write && d && !chat && (
-        <form className={css.reply} onSubmit={(ev) => { ev.preventDefault(); void send(); }}>
-          {options.length > 0 && (
-            <div className={css.options} role="group" aria-label={t("threads.options")}>
-              {options.map((v) => (
-                <Button key={v} size="sm" onClick={() => onDraft(q?.option_labels[v] ?? v)}>{q?.option_labels[v] ?? v}</Button>
-              ))}
-            </div>
-          )}
-          <TextArea label={t("threads.message")} value={draft} maxLength={MAX} rows={3}
-                    hint={hint}
-                    onChange={(ev) => onDraft(ev.target.value)} />
-          <div className={css.actions}>
-            <Button type="submit" variant="primary" disabled={th.busy || !draft.trim()}>{t("threads.send")}</Button>
-          </div>
         </form>
       )}
       {rights.close && d && (closing ? (
@@ -264,27 +234,5 @@ function ChatLog({ messages, accepted, note, onAccept }: {
         );
       })}
     </ol>
-  );
-}
-
-function Message({ m, accepted, note, onAccept }: { m: ThreadMessage; accepted: boolean; note: boolean; onAccept?: () => void }) {
-  const { t } = useTranslation();
-  const who = useWho()(m);
-  const request = hasRequest(m);
-  return (
-    <li className={cx(css.message, m.author !== "user" && css.machine, accepted && css.accepted)}>
-      <div className={css.who}>
-        <span>{who}</span>
-        <span className="muted">{when(m.created_at)}</span>
-      </div>
-      {m.text && <div className={css.text}>{m.text}</div>}
-      <Analysis m={m} onAccept={onAccept} />
-      {accepted && <div className={css.acceptedMark}>{`✓ ${t(note ? "notes.accepted" : "threads.accepted")}`}</div>}
-      {onAccept && !accepted && !request && (
-        <div className={css.actions}>
-          <Button size="sm" onClick={onAccept}>{t(note ? "notes.accept" : "threads.accept")}</Button>
-        </div>
-      )}
-    </li>
   );
 }

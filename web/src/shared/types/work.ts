@@ -93,6 +93,9 @@ export interface WorkPlan {
   approved_by: string | null;
   approved_on_behalf: WorkOnBehalf | null;  // approved by the studio for the client
   closed_at: string | null;
+  // A draft or proposed plan not made from the draft of the latest build (the studio edited it,
+  // so the server did not remake it) while that build has a draft; false for approved and closed
+  outdated: boolean;
   totals: WorkTotals;
 }
 

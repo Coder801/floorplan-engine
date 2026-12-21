@@ -5,6 +5,9 @@
 import { useSyncExternalStore } from "react";
 import type { WallMode } from "./consts";
 import type { Note, NoteDraft } from "./notes";
+import { remember, remembered } from "./palette";
+
+const CABLE_COLORS_KEY = "cableColors";
 
 export interface Tip {
   key: string;
@@ -63,6 +66,7 @@ export interface ViewState {
   // Open this sheet right at the object (from an elevation, from a question); around: SheetView.reveal
   goto: { key: string; stage: string; around?: number } | null;
   electricalView: ElectricalView;   // what the electrical sheet shows (engine/sheet/views.ts)
+  cableColors: boolean;             // wiring lines in their group colours, not the one theme ink (remembered)
   cables: boolean;                  // full wiring layers (off in the simple interface mode, shared/mode.ts: no lines on the point views, no labels on wiring)
   wallLayers: WallLayers;           // what is visible on the elevation (the eye in the "On the wall" table)
   // Notes on sheets (shared/notes.ts; the database viewer only): the project's notes for the pins,
@@ -83,6 +87,7 @@ let state: ViewState = {
   hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null, pick: null,
   hidden: new Set(), extra: new Set(), show3d: false, wallMode: "cut",
   filter3d: { groups: null, room: null }, themeTick: 0, goto: null, electricalView: "sockets", cables: true,
+  cableColors: remembered(CABLE_COLORS_KEY) === "color",
   wallLayers: { electrical: true, water: true },
   notes: [], noteMode: false, notesClosed: false, noteOpen: null, noteDraft: null, noteGoto: null,
 };
@@ -112,6 +117,12 @@ export function resetSelection(keep3d = false) {
     hover: null, lit: null, selected: null, neighbors: null, tip: null, pinned: null, pick: null,
     ...(keep3d ? {} : { show3d: false, filter3d: { groups: null, room: null } }),
   });
+}
+
+// Wiring lines coloured by group or in the one theme ink (SheetStage): the viewer remembers it
+export function setCableColors(on: boolean) {
+  remember(CABLE_COLORS_KEY, on ? "color" : "mono");
+  view.set({ cableColors: on });
 }
 
 // The notes mode on or off (widgets/NoteMode): a pinned hint and the selection go, they do not belong to it

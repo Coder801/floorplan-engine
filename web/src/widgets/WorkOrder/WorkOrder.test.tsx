@@ -14,7 +14,7 @@ describe("WorkOrder", () => {
     const user = userEvent.setup();
     const sent = stubApi({ "PATCH /api/projects/p1/work/tasks/cable": workState() });
     render(<WorkOrder task={cable} state={workState()} run={live()} busy={false} editable />);
-    expect(screen.getByText("2 из 7")).toBeInTheDocument();
+    expect(screen.getByText("2 из 9")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Выше" }));
     expect(sent.at(-1)?.body).toEqual({ position: 0 });
     await user.click(screen.getByRole("button", { name: "Ниже" }));
@@ -31,12 +31,12 @@ describe("WorkOrder", () => {
     const user = userEvent.setup();
     const sent = stubApi({ "PATCH /api/projects/p1/work/tasks/cable": workState() });
     render(<WorkOrder task={cable} state={workState()} run={live()} busy={false} editable />);
-    expect(screen.getByText(/1\. Штробы, проходы, подрозетники/)).toBeInTheDocument();
+    expect(screen.getByText(/1\. Штробы$/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Изменить" }));
-    expect(screen.getByRole("checkbox", { name: "1. Штробы, проходы, подрозетники" })).toBeChecked();
-    await user.click(screen.getByRole("checkbox", { name: "3. Распаечные коробки" }));
+    expect(screen.getByRole("checkbox", { name: "1. Штробы" })).toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: "4. Сверление и установка подрозетников" }));
     await user.click(screen.getByRole("button", { name: "Сохранить" }));
-    expect(sent[0].body).toEqual({ after: ["chases", "boxes"] });
+    expect(sent[0].body).toEqual({ after: ["chases", "socket_boxes"] });
   });
 
   it("read-only shows only what it goes after, or nothing", () => {

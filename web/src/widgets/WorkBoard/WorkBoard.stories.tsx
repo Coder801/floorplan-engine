@@ -17,5 +17,8 @@ type Story = StoryObj<typeof meta>;
 export const Approved: Story = {};
 export const Dark: Story = { globals: { theme: "dark" } };
 export const Draft: Story = { args: { state: draftState("draft") } };
+// The studio edited the draft, the latest build has another one: the band "Remake the plan"
+export const Outdated: Story = { args: { state: draftState("draft", undefined, true) } };
+export const OutdatedDark: Story = { args: { state: draftState("proposed", undefined, true) }, globals: { theme: "dark" } };
 export const Installer: Story = { args: { state: workState({ can: INSTALLER, assignees: [] }), open: "cable" } };
 export const English: Story = { globals: { lang: "en" } };

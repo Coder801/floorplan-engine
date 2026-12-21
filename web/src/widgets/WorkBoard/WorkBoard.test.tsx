@@ -26,20 +26,20 @@ describe("WorkBoard", () => {
     expect(screen.getByText("Утверждён")).toBeInTheDocument();
     expect(screen.getByText("Утверждён студией за заказчика — по звонку: звонок 2.11, Андрей")).toBeInTheDocument();
     // Progress without money: the sums are said once, in the side panel (WorkSummary)
-    expect(screen.getByText("Принято 1 из 7")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "Принято 1 из 7" })).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.getByText("Принято 2 из 9")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Принято 2 из 9" })).toHaveAttribute("aria-valuenow", "2");
     expect(screen.queryByText(/Оплачено/)).toBeNull();
     const review = screen.getByRole("region", { name: "На приёмке" });
-    expect(within(review).getByRole("button", { name: /Распаечные коробки/ })).toBeInTheDocument();
+    expect(within(review).getByRole("button", { name: /Сверление и установка подрозетников/ })).toBeInTheDocument();
     const returned = screen.getByRole("region", { name: "Возвращено" });
     const cable = within(returned).getByRole("button", { name: /Прокладка кабеля/ });
     expect(cable).toHaveAttribute("aria-pressed", "true");
     expect(cable).toHaveTextContent("фото: 1");
     const todo = screen.getByRole("region", { name: "К работе" });
-    expect(within(todo).getByText("ждёт: Прокладка кабеля, Распаечные коробки")).toBeInTheDocument();
+    expect(within(todo).getByText("ждёт: Прокладка кабеля, коробки и кабельные проходки, Соединения в коробках")).toBeInTheDocument();
     expect(within(todo).getAllByText("нужно фото").length).toBeGreaterThan(0);
-    await userEvent.click(within(review).getByRole("button", { name: /Распаечные коробки/ }));
-    expect(onOpen).toHaveBeenCalledWith("boxes");
+    await userEvent.click(within(review).getByRole("button", { name: /Сверление и установка подрозетников/ }));
+    expect(onOpen).toHaveBeenCalledWith("socket_boxes");
   });
 
   it("filters by domain and remembers the choice", async () => {
@@ -97,11 +97,11 @@ describe("WorkBoard", () => {
       const sent = stubApi({});
       const onOpen = vi.fn();
       render(<WorkBoard state={workState()} run={live()} busy={false} open={null} onOpen={onOpen} />);
-      drag(tile("На приёмке", /Распаечные коробки/), column("Возвращено"));
+      drag(tile("На приёмке", /Сверление и установка подрозетников/), column("Возвращено"));
       expect(column("Возвращено")).toHaveAttribute("data-drop", "card");
       expect(column("Принято")).toHaveAttribute("data-drop", "card");   // the studio accepts for the client
       fireEvent.drop(column("Возвращено"));
-      expect(onOpen).toHaveBeenCalledWith("boxes", "returned");
+      expect(onOpen).toHaveBeenCalledWith("socket_boxes", "returned");
       expect(sent).toHaveLength(0);
     });
 
@@ -126,7 +126,7 @@ describe("WorkBoard", () => {
       fireEvent.drop(column("Принято"));
       expect(onOpen).not.toHaveBeenCalled();
       expect(sent).toHaveLength(0);
-      expect(tile("На приёмке", /Распаечные коробки/)).toHaveAttribute("draggable", "false");   // the installer does not accept
+      expect(tile("На приёмке", /Сверление и установка подрозетников/)).toHaveAttribute("draggable", "false");   // the installer does not accept
       expect(tile("Принято", /Штробы/)).toHaveAttribute("draggable", "false");
     });
 

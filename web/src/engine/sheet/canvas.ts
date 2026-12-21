@@ -7,8 +7,8 @@ import {
   CABLE_MIN_PX, DIM_ALPHA, LABEL_BOLD_MM, LINE_MIN_PX, NEIGHBOR_ALPHA, REDUCED_MOTION, SCREEN_BOLD, STACK_MS, SYMBOL_GROW, TEXT_GROW,
 } from "@/shared/consts";
 import { anchorKey } from "@/shared/notes";
-import { expand, filteredKeys, PageIndex } from "@/shared/page";
-import { palette, refreshPalette, sheetColor } from "@/shared/palette";
+import { colorKey, expand, filteredKeys, objectColors, PageIndex } from "@/shared/page";
+import { isGroupInkLayer, palette, refreshPalette, screenColor, sheetColor } from "@/shared/palette";
 import { notePicking, view } from "@/shared/store";
 import type { Box, Page } from "@/shared/types";
 import { zoomLabel, type Zoom } from "@/shared/zoom";
@@ -63,6 +63,7 @@ export class SheetCanvas {
   protected fades = new Map<string, number>(); protected fadeFrame = 0; protected fadeAt = 0;
   protected readonly layerOf: Map<string, string>;
   protected readonly lines: Record<string, string[]>;
+  protected readonly groupInk: Map<string, string>;  // wiring object → its group colour (store.cableColors)
   // Places with several symbols (stacks.ts): those of this view (counted once per set of shown
   // layers), a symbol or a label moved with it → its place, the open share of each place, its
   // frame and the last step time, the one the pointer holds
@@ -113,6 +114,7 @@ export class SheetCanvas {
     this.paper = floorPath(paperRings(drawing));
     this.layerOf = objectLayers(drawing);
     this.lines = wiringChains(drawing);
+    this.groupInk = objectColors(drawing.pages);
     this.setPage(page, index, false);
     this.ctx = canvas.getContext("2d")!;
   }
@@ -327,7 +329,8 @@ export class SheetCanvas {
     const o = it.o;
     // A floor under the cursor is shown by its fill: its outline (along the walls) and label stay
     const floorHover = !!o && o === view.get().hover && o in this.index.floors;
-    const c = sheetColor(it, this.page.stage);
+    const group = this.groupColorOf(it);
+    const c = group ?? sheetColor(it, this.page.stage, view.get().cableColors);
     // A white fill is a backdrop (the frame under a cable length label, the inside of a fixture):
     // lit, it keeps the paper colour, or it would cover its own text with the highlight
     // A see-through area (the heated floor) stays see-through, in the highlight colour, as a
@@ -351,8 +354,17 @@ export class SheetCanvas {
     if (!this.index.interactive(o)) return [c, 1, 1];
     // The selected line in the highlight colour: cables are one ink, their colour does not tell
     // the group (a backdrop keeps the paper, or it would cover its own text)
-    if (selected.has(o)) return isBackdrop(it) ? [c, 1, 1] : [palette.hl, 1, 1.8];
+    // Coloured by group, the selected line keeps its colour and gets bolder, as on the panel tables
+    if (selected.has(o)) return isBackdrop(it) ? [c, 1, 1] : [group ?? palette.hl, 1, 1.8];
     return neighbors && neighbors.has(o) ? [c, NEIGHBOR_ALPHA, 1] : [c, DIM_ALPHA, 1];
+  }
+
+  // The group colour of a wiring line, its length label or box when the lines are coloured
+  // (store.cableColors); null — the one theme ink (sheetColor). A backdrop stays paper
+  protected groupColorOf(it: DrawItem): string | null {
+    if (!it.o || !view.get().cableColors || !isGroupInkLayer(it.l) || isBackdrop(it)) return null;
+    const c = this.groupInk.get(colorKey(it.o));
+    return c ? screenColor(c) : null;
   }
 
   // What a pinned ceiling line keeps undimmed (laneFocus), counted once per pinned line and page

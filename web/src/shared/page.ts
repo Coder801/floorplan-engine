@@ -135,3 +135,21 @@ export function groupColors(pages: Page[]): Record<string, string> {
   }
   return colors;
 }
+
+// Colours of the wiring objects by their QF group, for the coloured lines of the canvas
+// (store.cableColors): wires, boxes and points of page.groups in their group colour
+// (groupColors); a cable length label (wire_len:…) goes with its wire. The first sheet wins
+export function objectColors(pages: Page[]): Map<string, string> {
+  const colors = groupColors(pages);
+  const out = new Map<string, string>();
+  for (const p of pages) {
+    for (const [group, keys] of Object.entries(p.groups ?? {})) {
+      const c = colors[group];
+      if (c) for (const k of keys) if (!out.has(k)) out.set(k, c);
+    }
+  }
+  return out;
+}
+
+// The object whose colour a primitive takes: a length label takes its wire's
+export const colorKey = (o: string): string => (o.startsWith("wire_len:") ? `wire:${o.slice(9)}` : o);

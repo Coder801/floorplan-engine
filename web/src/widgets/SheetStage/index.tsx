@@ -9,13 +9,14 @@ import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } 
 import { useTranslation } from "react-i18next";
 import { layerShown, objectLayers, sceneOf, type Drawing } from "@/engine/sheet/drawing";
 import type { Corner } from "@/engine/sheet/fit";
-import { legendShown, wiringLegend } from "@/engine/sheet/legend";
+import { groupLegend, legendShown, wiringLegend } from "@/engine/sheet/legend";
 import { ownLayers, viewOfLayer, wiringChains } from "@/engine/sheet/views";
 import { lightLinks } from "@/engine/three/lightLinks";
 import { SheetView } from "@/engine/sheet/SheetView";
 import { WALL_MODES } from "@/shared/consts";
 import { groupColors, PageIndex } from "@/shared/page";
-import { notePicking, useView, view } from "@/shared/store";
+import { isGroupInkLayer } from "@/shared/palette";
+import { notePicking, setCableColors, useView, view } from "@/shared/store";
 import ui from "@/shared/styles/ui.module.scss";
 import type { Page } from "@/shared/types";
 import type { Zoom } from "@/shared/zoom";
@@ -86,6 +87,19 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
     : page.legend ?? []), [drawing, page, t, language]);
   const in3d = show3d && !!scene3d;
   const colors = useMemo(() => groupColors(drawing.pages), [drawing]);
+  // Wiring lines in their group colours or in one ink (store.cableColors): where the tab shows them
+  const cableColors = useView((s) => s.cableColors);
+  const wired = useMemo(() => Object.keys(colors).length > 0
+    && [...(own ?? drawing.own.get(page) ?? [])].some(isGroupInkLayer), [colors, own, drawing, page]);
+  // Coloured lines: the legend tells the colours, one row per group (legend.groupLegend), in place
+  // of the line kinds (wires_…): a QF row already says what the line feeds
+  const groupRows = useMemo(() => groupLegend(drawing), [drawing]);
+  const [monoRows, groupedRows] = useMemo(() => {
+    const keep = (rows: typeof legend) => rows.filter((e) => !own || legendShown(e, own));
+    const mono = keep(legend);
+    return [mono, wired && groupRows.length ? keep([...legend.filter((e) => !e.key.startsWith("wires_")), ...groupRows]) : mono];
+  }, [legend, groupRows, wired, own]);
+  const legendRows = cableColors ? groupedRows : monoRows;
   // A row of a scheme in the hint opens an object only if it is seen on this view: a line of the
   // flush box scheme on the lighting sheet, where cables are off, stays text
   const hidden = useView((s) => s.hidden), extra = useView((s) => s.extra);
@@ -158,8 +172,8 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
       )}
       <Tip index={index} onWall={onWall} colors={colors} canOpen={canOpen} hoverSplice={page.stage === "wiring"} />
       <PickList index={index} page={page} colors={colors} onPick={(k) => sheet.current?.select(k)} />
-      {!in3d && legend.length > 0 && (
-        <Legend entries={legend.filter((e) => !own || legendShown(e, own))} language={language} stage={page.stage} onBox={onLegend} />
+      {!in3d && legendRows.length > 0 && (
+        <Legend entries={legendRows} language={language} stage={page.stage} onBox={onLegend} />
       )}
       <ZoomRail zoom={in3d ? zoom3d : zoom} onFit={fit} fitLabel={t("sheet.fit")}
                 onStep={(s) => (in3d ? scene.current?.zoomTo(s) : sheet.current?.zoomTo(s))} />
@@ -171,6 +185,15 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
                 <GroupButton key={m} role="radio" aria-checked={lightMode.mode === m} pressed={lightMode.mode === m}
                         title={t(`sheet.lightModes.${m}Title`)}
                         onClick={() => lightMode.mode !== m && lightMode.onMode(m)}>{t(`sheet.lightModes.${m}`)}</GroupButton>
+              ))}
+            </ButtonGroup>
+          )}
+          {wired && !in3d && (
+            <ButtonGroup role="radiogroup" label={t("sheet.lineColors")}>
+              {([false, true] as const).map((on) => (
+                <GroupButton key={String(on)} role="radio" aria-checked={cableColors === on} pressed={cableColors === on}
+                        title={t(on ? "sheet.lineColorsGroupTitle" : "sheet.lineColorsMonoTitle")}
+                        onClick={() => cableColors !== on && setCableColors(on)}>{t(on ? "sheet.lineColorsGroup" : "sheet.lineColorsMono")}</GroupButton>
               ))}
             </ButtonGroup>
           )}

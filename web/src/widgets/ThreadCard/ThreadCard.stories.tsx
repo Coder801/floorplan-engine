@@ -1,9 +1,9 @@
-// An opened thread as in the questions panel (360 px): one story per state — open for the studio
+// An opened thread as a chat, as in the questions and notes panels (360 px): one story per state — open for the studio
 // (accept on each person's message, close) and for the client (only the reply), checking (the fake
 // check ends after 4 s: the card polls and shows the AI message), resolved with the AI reason and
 // changes, superseded, a follow-up with the link and the quote, closed by the studio (a thread that
 // is not open only reads), a studio value question (no accept: it is answered by a form), a client
-// choice (options fill the reply); dark and English; the chat look of the notes panel.
+// choice (options fill the reply); dark and English.
 // The API is a fake in memory (widgets/Threads/mock.ts): clicks work, nothing is sent
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
@@ -70,7 +70,3 @@ export const DarkRequest: Story = { args: general(agreed()), globals: { theme: "
 export const Dark: Story = { args: of("t3"), globals: { theme: "dark" } };
 export const DarkChecking: Story = { args: of("t2"), globals: { theme: "dark" } };
 export const English: Story = { args: of("t5"), globals: { lang: "en" } };
-// The chat look of the notes panel: the same threads as bubbles with one growing input
-export const ChatStudio: Story = { args: { ...of("t1"), chat: true } };
-export const ChatResolved: Story = { args: { ...of("t3"), chat: true } };
-export const ChatDark: Story = { args: { ...of("t3"), chat: true }, globals: { theme: "dark" } };

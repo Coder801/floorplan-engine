@@ -101,7 +101,7 @@ describe("prices off", () => {
   it("tasks: the board, the client's list and the summary without sums", () => {
     render(<><WorkBoard state={workState({ can: STUDIO })} {...work} /><WorkList state={workState({ can: CLIENT })} {...work} />
       <WorkSummary state={workState()} /></>);
-    expect(screen.getAllByText("1 из 7").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2 из 9").length).toBeGreaterThan(0);
     noMoney();
   });
 

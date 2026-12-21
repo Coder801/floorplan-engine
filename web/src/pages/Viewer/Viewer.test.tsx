@@ -209,8 +209,8 @@ describe("Viewer", () => {
     render(<Viewer />);
     await user.click(await screen.findByRole("button", { name: "Задачи" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Работы по плану" })).toBeInTheDocument();
-    await user.click(within(screen.getByRole("region", { name: "На приёмке" })).getByRole("button", { name: /Распаечные коробки/ }));
-    expect(screen.getByRole("dialog", { name: "Распаечные коробки" })).toBeInTheDocument();
+    await user.click(within(screen.getByRole("region", { name: "На приёмке" })).getByRole("button", { name: /Сверление и установка подрозетников/ }));
+    expect(screen.getByRole("dialog", { name: "Сверление и установка подрозетников" })).toBeInTheDocument();
   });
 
   it("an older revision from the address: its sheets, read only, back to the current state", async () => {

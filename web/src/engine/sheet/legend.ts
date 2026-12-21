@@ -2,7 +2,7 @@
 // SVG, so icons of different size (socket, panel, strip) line up in one column
 
 import type { Box, Item, LegendEntry, Page } from "@/shared/types";
-import type { Drawing } from "./drawing";
+import { objectLayers, type Drawing } from "./drawing";
 import { bbox } from "./paint";
 import { spliceIcon, splicePoints } from "./splices";
 import { systemOf, type System } from "./views";
@@ -51,6 +51,35 @@ export function wiringLegend(d: Drawing, page: Page, texts: WiringLegendTexts): 
   }
   return out;
 }
+
+// Legend rows of the groups when the lines are coloured by group (store.cableColors): a line in
+// the group colour and "QF1 · what it feeds" (the hint of its row in the groups table). The line
+// is on the layer of the group's first cable, so the row follows what the view shows
+// (legendShown); a group without cables on the drawing has no row
+export function groupLegend(d: Drawing): LegendEntry[] {
+  const layerOf = objectLayers(d);
+  const sample = d.pages.flatMap((p) => p.legend ?? []).find((e) => e.key.startsWith("wires_"));
+  const len = sample ? symbolBox(sample.items, 0)[2] - symbolBox(sample.items, 0)[0] : LINE_W;
+  const out: LegendEntry[] = [];
+  const seen = new Set<string>();
+  for (const p of d.pages) {
+    for (const table of p.tables ?? []) {
+      for (const r of table.rows) {
+        if (!r.group || !r.color || seen.has(r.group)) continue;
+        const keys = p.groups?.[r.group] ?? r.keys ?? [];
+        const layer = keys.map((k) => layerOf.get(k)).find((l) => l?.startsWith("W-CABLE"));
+        if (!layer) continue;
+        seen.add(r.group);
+        out.push({ key: `group:${r.group}`, text: r.hint ? `${r.group} · ${r.hint}` : r.group,
+                   items: [{ k: "s", c: r.color, w: 0.3, l: layer, d: `M0 0L${len} 0` }] });
+      }
+    }
+  }
+  return out;
+}
+
+// A group row of the legend (groupLegend): its line keeps the group colour, not the layer ink
+export const isGroupEntry = (key: string) => key.startsWith("group:");
 
 // The system of a legend row: a colour family row has no layer of its own (the sheet draws it on
 // W-TEXT), so it follows the lines of its system

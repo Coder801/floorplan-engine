@@ -13,13 +13,14 @@ import type { Page } from "@/shared/types";
 import { clampStep, Glide, LAST_STEP, PinchSteps, RAIL_PX, stepBelow, WheelSteps, ZOOM_STEPS } from "@/shared/zoom";
 import { freeArea, place, type Corner } from "./fit";
 import { shiftOf, type Drawing } from "./drawing";
-import { candidates, HIT_TIERS_PX, type Hit } from "./hits";
+import { candidates, HIT_TIERS_PX, isRoute, type Hit } from "./hits";
 import { inBox } from "./paint";
 import { pinAt } from "./notes";
 import { Pinch } from "./pinch";
 import { inPlace, isSymbol, nearestMember } from "./stacks";
 import { onView, SheetCanvas } from "./canvas";
 
+const STROKE_STEPS = 10;  // halvings of the distance from the pointer to a line (strokeDistance)
 const TIP_WIDTH = 320;  // pinned hint (max-width in CSS): room on the right when they overlap
 
 interface Drag {
@@ -51,7 +52,7 @@ export class SheetView extends SheetCanvas {
     let seen: unknown[] = [];
     this.cleanup.push(view.subscribe(() => {
       const s = view.get();
-      const now = [s.hover, s.lit, s.selected, s.neighbors, s.hidden, s.extra, s.show3d, s.themeTick, s.filter3d, s.electricalView, s.cables, s.pinned,
+      const now = [s.hover, s.lit, s.selected, s.neighbors, s.hidden, s.extra, s.show3d, s.themeTick, s.filter3d, s.electricalView, s.cables, s.cableColors, s.pinned,
                    s.notes, s.notesClosed, s.noteMode, s.noteOpen, s.noteDraft];
       if (now.some((v, i) => v !== seen[i])) { seen = now; this.applyView(); this.draw(); }
     }));
@@ -335,6 +336,20 @@ export class SheetView extends SheetCanvas {
     return null;
   }
 
+  // From the pointer (device px, the transform set) to a stroked path, sheet mm: the half of the
+  // thinnest stroke that still covers the pointer, within max; canvas has no distance to a curve,
+  // so it is halved down (STROKE_STEPS, max / 2^10 is far below a lane step)
+  private strokeDistance(path: Path2D, px: number, py: number, max: number): number {
+    const { ctx } = this;
+    let lo = 0, hi = max;
+    for (let i = 0; i < STROKE_STEPS; i++) {
+      const mid = (lo + hi) / 2;
+      ctx.lineWidth = 2 * mid;
+      if (ctx.isPointInStroke(path, px, py)) hi = mid; else lo = mid;
+    }
+    return hi;
+  }
+
   // Objects under the cursor (hits.ts): candidates by bounding box, then an exact path check at
   // growing tolerances; the smaller one wins, lines side by side come all, closest first. Nothing
   // drawn there: the wall area or the floor
@@ -360,7 +375,10 @@ export class SheetView extends SheetCanvas {
         ctx.lineWidth = 2 * HIT_TIERS_PX[i] / this.scale;
         if (ctx.isPointInStroke(it.path, px, py)) tier = i;
       }
-      if (tier >= 0) hits.push({ o: it.o, tier, area, order });
+      if (tier < 0) return;
+      // A line: how far it is, to offer only the line closest to the pointer (hits.candidates)
+      const dist = isRoute(it.o) && it.k === "s" ? this.strokeDistance(it.path, px, py, HIT_TIERS_PX[tier] / this.scale) : undefined;
+      hits.push({ o: it.o, tier, area, order, ...(dist === undefined ? {} : { dist }) });
     });
     if (hits.length) return candidates(hits);
     const area = this.shown("A-WALL") ? this.index.areaAt(mx, my) : null;

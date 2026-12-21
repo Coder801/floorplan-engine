@@ -1,5 +1,5 @@
-// An opened thread under its row: the chain link and quote, the state band, the message feed (a
-// person's message plain, the AI check and the system on a raised background), the reply form
+// An opened thread under its row: the chain link and quote, the chat feed, the state band, the
+// reply dock and the close form
 
 @use "@/shared/styles/mixins" as *;
 
@@ -30,14 +30,6 @@
 }
 @keyframes ring { to { transform: rotate(360deg); } }
 
-.feed { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.message {
-  display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  &.machine { background: var(--raise); }  // the AI check and the system
-  &.accepted { border-color: var(--ok); border-width: 2px; }
-}
-.who { @include type(small); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-2); color: var(--muted); }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .verdict { @include type(small); font-weight: 500; }
 .satisfied { color: var(--ok); }
@@ -46,13 +38,13 @@
   @include type(small);
   margin: var(--space-1) 0 0; padding-left: var(--space-4); font-family: $mono; overflow-wrap: anywhere;
 }
-.acceptedMark { @include type(small); color: var(--ok); font-weight: 500; }
+.acceptedMark { color: var(--ok); font-weight: 500; }
 
 .reply { display: grid; gap: var(--space-2); }
 .options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .failure { margin-top: var(--space-1); }
 
-// The chat look (the notes panel), as ClientFeed: plain bubbles with stepped corners, no frames.
+// The chat, as ClientFeed: plain bubbles with stepped corners, no frames.
 // The caller on the right on the accent fill, other people on the left on a soft fill, the AI check
 // and the system in the middle on a raised fill; a run of one side sits close
 .chat {

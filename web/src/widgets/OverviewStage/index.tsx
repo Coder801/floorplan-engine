@@ -91,20 +91,21 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
     const d = cents(s.total - base.total);
     return d === 0 ? cash(0, "") : `${d > 0 ? "+" : "−"}${cash(Math.abs(d), s.currency)}`;
   };
-  // Without prices: the quantities of a set, under each how much it differs from the chosen one; a
+  // Less than the chosen set is good (green), more is bad (red): cost, cable, chases and devices alike
+  const trend = (d: number) => (cents(d) < 0 ? css.better : cents(d) > 0 ? css.worse : undefined);
+  // Without prices: the quantities of a set, beside each how much it differs from the chosen one; a
   // neighbour that changes none of them says nothing here and is left out
   const QUANTITIES = [(s: VariantSummary) => s.cable_m, (s: VariantSummary) => s.chases_m, (s: VariantSummary) => s.devices];
   const gap = (of: (s: VariantSummary) => number, s: VariantSummary, base: VariantSummary) => Math.round(of(s)) - Math.round(of(base));
   const others = !variants || !current ? []
     : neighbours(variants).filter((n) => PRICES.shown || QUANTITIES.some((of) => gap(of, n.summary, current) !== 0));
+  // Each quantity takes two columns, the value and its difference, so the numbers line up
   const quantities = (s: VariantSummary, base: VariantSummary | null) => QUANTITIES.map((of, i) => {
     const d = base ? gap(of, s, base) : 0;
-    return (
-      <td key={i} className={css.num}>
-        {num(of(s), 0)}
-        {d !== 0 && <div className="muted small">{d > 0 ? "+" : "−"}{num(Math.abs(d), 0)}</div>}
-      </td>
-    );
+    return [
+      <td key={`v${i}`} className={css.num}>{num(of(s), 0)}</td>,
+      <td key={`d${i}`} className={cx(css.num, css.diff, trend(d))}>{d !== 0 && `${d > 0 ? "+" : "−"}${num(Math.abs(d), 0)}`}</td>,
+    ];
   });
   const say = anyKey(t);  // a key built from a step, as in Wizard
   const compareRow = (s: VariantSummary, name: ReactNode, base: VariantSummary | null, key: string) => (
@@ -112,7 +113,7 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
       <td tabIndex={0} {...on(t("overview.rowTip", { cable: num(s.cable_m, 0), devices: s.devices, chases: num(s.chases_m, 0) }))}>{name}{s.key === variants?.default && !base && <Tag variant="outline" className={css.tag}>{t("variant.asProject")}</Tag>}</td>
       {PRICES.shown ? (
         <>
-          <td className={cx(css.num, base && s.total < base.total && css.cheaper)}>{base ? delta(s, base) : ""}</td>
+          <td className={cx(css.num, base && trend(s.total - base.total))}>{base ? delta(s, base) : ""}</td>
           <td className={css.num}>{s.material === undefined ? "—" : cash(s.material, s.currency)}</td>
           <td className={css.num}>{s.work === undefined ? "—" : cash(s.work, s.currency)}</td>
           <td className={css.num}>{money(s)}</td>
@@ -258,9 +259,9 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
                           </>
                         ) : (
                           <>
-                            <th className={css.num}>{t("overview.qtyCol.cable")}</th>
-                            <th className={css.num}>{t("overview.qtyCol.chases")}</th>
-                            <th className={css.num}>{t("overview.qtyCol.devices")}</th>
+                            <th className={css.num} colSpan={2}>{t("overview.qtyCol.cable")}</th>
+                            <th className={css.num} colSpan={2}>{t("overview.qtyCol.chases")}</th>
+                            <th className={css.num} colSpan={2}>{t("overview.qtyCol.devices")}</th>
                           </>
                         )}
                       </tr>

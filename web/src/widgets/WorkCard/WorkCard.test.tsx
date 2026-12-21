@@ -33,7 +33,7 @@ describe("WorkCard", () => {
       [`PATCH ${W}/tasks/cable/lines/l4`]: workState(), [`POST ${W}/tasks/cable/comments`]: workState(),
     });
     open(task("cable"), INSTALLER);
-    expect(screen.getByRole("dialog", { name: "Прокладка кабеля" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Прокладка кабеля, коробки и кабельные проходки" })).toBeInTheDocument();
     expect(screen.getByText("Возвращено")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Сдать" }));
     expect(sent.at(-1)?.body).toEqual({ to: "review" });
@@ -73,7 +73,7 @@ describe("WorkCard", () => {
     const { unmount } = open({ ...task("insulation") }, INSTALLER);
     const take = screen.getByRole("button", { name: "Взять в работу" });
     expect(take).toBeDisabled();
-    expect(take).toHaveAccessibleDescription("Ждёт: Прокладка кабеля, Распаечные коробки. Начать раньше может только студия.");
+    expect(take).toHaveAccessibleDescription("Ждёт: Прокладка кабеля, коробки и кабельные проходки, Соединения в коробках. Начать раньше может только студия.");
     unmount();
     open({ ...task("insulation"), status: "in_progress", waiting: [] }, INSTALLER);
     expect(screen.getByRole("button", { name: "Сдать" })).toHaveAccessibleDescription("Сначала добавьте фото: без него задачу не сдать.");
@@ -81,8 +81,8 @@ describe("WorkCard", () => {
 
   it("the studio accepts for the client after saying how the client confirmed", async () => {
     const user = userEvent.setup();
-    const sent = stubApi({ [`POST ${W}/tasks/boxes/status`]: workState() });
-    open(task("boxes"), STUDIO);
+    const sent = stubApi({ [`POST ${W}/tasks/socket_boxes/status`]: workState() });
+    open(task("socket_boxes"), STUDIO);
     expect(screen.getByText("Примите работу")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Принять" }));
     expect(sent).toHaveLength(0);
@@ -93,8 +93,8 @@ describe("WorkCard", () => {
 
   it("returning asks what to fix first", async () => {
     const user = userEvent.setup();
-    const sent = stubApi({ [`POST ${W}/tasks/boxes/status`]: workState() });
-    open(task("boxes"), CLIENT, { me: null });
+    const sent = stubApi({ [`POST ${W}/tasks/socket_boxes/status`]: workState() });
+    open(task("socket_boxes"), CLIENT, { me: null });
     await user.click(screen.getByRole("button", { name: "Вернуть" }));
     const send = screen.getByRole("button", { name: "Вернуть с комментарием" });
     expect(send).toBeDisabled();
@@ -181,7 +181,7 @@ describe("WorkCard", () => {
     const pay = screen.getByRole("button", { name: "Отметить оплату" });
     expect(pay).toBeDisabled();
     await user.click(screen.getByRole("button", { name: /^Остаток:/ }));
-    expect(screen.getByRole("textbox", { name: "Сумма" })).toHaveValue("37320,20");
+    expect(screen.getByRole("textbox", { name: "Сумма" })).toHaveValue("40050,20");
     await user.type(screen.getByRole("textbox", { name: "Примечание" }), "остаток");
     await user.click(pay);
     expect(sent.at(-1)?.body).toMatchObject({ amount: expect.any(Number), note: "остаток" });
@@ -251,7 +251,7 @@ describe("WorkCard", () => {
     expect(screen.getByRole("tablist", { name: "Разделы карточки" })).toBeInTheDocument();
     const names = screen.getAllByRole("tab").map((x) => x.textContent);
     expect(names[0]).toBe("Работа");
-    expect(names[1]).toMatch(/^Позиции47\s320,20\sгрн$/);   // the task sum
+    expect(names[1]).toMatch(/^Позиции50\s050,20\sгрн$/);   // the task sum
     expect(names[2]).toBe("Лента3");                        // the number of entries
     expect(names).toHaveLength(3);
     expect(screen.queryByRole("tab", { name: "Настройки" })).toBeNull();
@@ -265,7 +265,7 @@ describe("WorkCard", () => {
     expect(screen.getByText("Закреплю завтра утром, пришлю фото.")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "концы промаркированы" })).toBeNull();
     // the top is still there
-    expect(screen.getByRole("heading", { level: 1, name: "Прокладка кабеля" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Прокладка кабеля, коробки и кабельные проходки" })).toBeInTheDocument();
     expect(screen.getByText("Исполнитель").parentElement).toHaveTextContent("ИсполнительПетро");
   });
 
@@ -288,13 +288,13 @@ describe("WorkCard", () => {
   });
 
   it("an intent from the board opens the return form, or the confirm dialog for the studio", async () => {
-    const sent = stubApi({ [`POST ${W}/tasks/boxes/status`]: workState() });
-    const { onIntent, unmount } = open(task("boxes"), CLIENT, { me: null, intent: "returned", onIntent: vi.fn() });
+    const sent = stubApi({ [`POST ${W}/tasks/socket_boxes/status`]: workState() });
+    const { onIntent, unmount } = open(task("socket_boxes"), CLIENT, { me: null, intent: "returned", onIntent: vi.fn() });
     expect(screen.getByRole("textbox", { name: "Что исправить" })).toBeInTheDocument();
     expect(onIntent).toHaveBeenCalledOnce();
     expect(sent).toHaveLength(0);
     unmount();
-    open(task("boxes"), STUDIO, { intent: "accepted" });
+    open(task("socket_boxes"), STUDIO, { intent: "accepted" });
     expect(screen.getByRole("dialog", { name: "Как заказчик подтвердил?" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "По звонку" }));
     await userEvent.click(screen.getByRole("button", { name: "Подтвердить за заказчика" }));

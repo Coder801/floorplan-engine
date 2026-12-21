@@ -9,7 +9,7 @@ describe("WorkSummary", () => {
     expect(screen.getByText("Утверждён", { selector: "dd" })).toBeInTheDocument();
     expect(screen.getByText(/Ирина \(студия\)/)).toBeInTheDocument();
     expect(screen.getByText("Утверждён студией за заказчика — по звонку: звонок 2.11, Андрей")).toBeInTheDocument();
-    expect(screen.getByText("1 из 7")).toBeInTheDocument();
+    expect(screen.getByText("2 из 9")).toBeInTheDocument();
     expect(screen.getByText("Осталось оплатить")).toBeInTheDocument();
     expect(screen.getByText(/Строк без цены: 1/)).toBeInTheDocument();
   });

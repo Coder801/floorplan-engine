@@ -5,7 +5,7 @@ import type { WorkCan, WorkPhoto, WorkPlan, WorkPlanState, WorkState, WorkStatus
 import {
   actsForClient, afterOf, allDone, behalfText, boardColumns, byColumn, byDomain, canDeletePhoto, canDrag, canMoveLines, cardRights,
   checksLeft, day, dropTargets, emptyOf, feedOf, layoutOf, mergeBlock, mergeTargets, modelChanged, needsBehalf, numberOf,
-  planActions, planNeed, progressOf, shiftTo, splitText, statusButtons, taskNeed, ticked, today,
+  planActions, planNeed, progressOf, shiftTo, showOutdated, splitText, statusButtons, taskNeed, ticked, today,
 } from "./work";
 
 const CAN = {
@@ -19,7 +19,7 @@ const totals = (over: Partial<WorkTotals> = {}): WorkTotals =>
   ({ work: 100, material: 50, total: 150, paid: 0, tasks: 2, accepted: 0, settled: 0, unpriced: 0, ...over });
 const plan = (state: WorkPlanState, over: Partial<WorkPlan> = {}): WorkPlan => ({
   id: "p", state, currency: "грн", model_version: 3, created_at: null, approved_at: null, approved_by: null,
-  approved_on_behalf: null, closed_at: null, totals: totals(), ...over,
+  approved_on_behalf: null, closed_at: null, outdated: false, totals: totals(), ...over,
 });
 const photo = (over: Partial<WorkPhoto> = {}): WorkPhoto => ({
   id: "ph", url: "/x", file_name: "a.jpg", content_type: "image/jpeg", size: 1, caption: "", author: "Петро",
@@ -52,6 +52,19 @@ describe("кто что видит", () => {
     expect(emptyOf(state({ plan: plan("draft"), can: CAN.client }))).toBe("preparing");
     expect(emptyOf(state({ plan: plan("draft") }))).toBeNull();
     expect(emptyOf(state({ plan: plan("proposed"), can: CAN.client }))).toBeNull();
+  });
+});
+
+describe("план из старой сборки", () => {
+  it("плашка — только студии с work_manage и только при outdated", () => {
+    const old = plan("draft", { outdated: true });
+    expect(showOutdated(state({ plan: old }))).toBe(true);
+    expect(showOutdated(state({ plan: plan("proposed", { outdated: true }) }))).toBe(true);
+    expect(showOutdated(state({ plan: plan("draft") }))).toBe(false);
+    expect(showOutdated(state({ plan: null, tasks: [] }))).toBe(false);
+    expect(showOutdated(state({ plan: old, can: CAN.installer }))).toBe(false);
+    expect(showOutdated(state({ plan: old, can: CAN.client }))).toBe(false);
+    expect(showOutdated(state({ plan: old, can: CAN.viewer }))).toBe(false);
   });
 });
 

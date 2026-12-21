@@ -22,6 +22,19 @@ describe("screenColor", () => {
   });
 });
 
+describe("the Families palette by theme", () => {
+  it("a symbol or group colour of the print takes the lighter tone of the theme", () => {
+    expect(screenColor("#2f63ad")).toBe("#2f63ad");  // light: the print colour itself
+    palette.tones = "dark";
+    expect(screenColor("#2f63ad")).toBe("#7ea7e0");
+    expect(screenColor("#A06A12")).toBe("#d9a650");
+    expect(screenColor("#2f63ad80")).toBe("#7ea7e080");  // the alpha of the sheet stays
+    palette.tones = "blueprint";
+    expect(screenColor("#2f63ad")).toBe("#9cc0f0");
+    expect(screenColor("#e53935")).toBe("#e53935");  // not of the palette: as it is
+  });
+});
+
 describe("screenItemColor", () => {
   const hatch = { c: "#ff7f00", l: "A-WALL", k: "s" };
 
@@ -64,6 +77,8 @@ describe("sheetColor", () => {
     const socket = { c: "#ff0000", l: "E-SOCKET", k: "s" };
     expect(sheetColor(socket, "wiring")).toBe("#8a9099");
     expect(sheetColor(socket, "electrical")).toBe("#ff0000");
+    // coloured lines (store.cableColors): the points keep their colours on the wiring tab too
+    expect(sheetColor(socket, "wiring", true)).toBe("#ff0000");
     dark();
     expect(sheetColor(socket, "wiring")).toBe("#7a8089");
   });

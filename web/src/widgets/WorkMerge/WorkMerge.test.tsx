@@ -14,8 +14,8 @@ describe("WorkMerge", () => {
   it("merges into the picked task after a question and opens it", async () => {
     const user = userEvent.setup();
     const state = draftState("draft");
-    const from = state.tasks.find((t) => t.id === "boxes")!;
-    const sent = stubApi({ "POST /api/projects/p1/work/tasks/boxes/merge": state });
+    const from = state.tasks.find((t) => t.id === "socket_boxes")!;
+    const sent = stubApi({ "POST /api/projects/p1/work/tasks/socket_boxes/merge": state });
     const onMerged = vi.fn();
     render(<WorkMerge task={from} state={state} run={live()} busy={false} onMerged={onMerged} />);
     await user.click(screen.getByRole("button", { name: "Объединить с…" }));
@@ -25,7 +25,7 @@ describe("WorkMerge", () => {
     await user.click(screen.getByRole("button", { name: "Объединить" }));
     expect(sent).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Объединить" }));
-    expect(ask).toHaveBeenLastCalledWith(expect.stringContaining("Влить «Распаечные коробки» в «Установка корпуса щита»?"));
+    expect(ask).toHaveBeenLastCalledWith(expect.stringContaining("Влить «Сверление и установка подрозетников» в «Установка корпуса щита»?"));
     expect(sent[0].body).toEqual({ into: "board" });
     expect(onMerged).toHaveBeenCalledWith("board");
   });

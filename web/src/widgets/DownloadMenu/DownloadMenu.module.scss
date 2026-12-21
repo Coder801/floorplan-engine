@@ -4,7 +4,6 @@
 
 // It is the frame for the menu itself (absolute), menu.wrap is not needed
 .download { position: relative; }
-.button { box-shadow: var(--px) var(--px) 0 var(--shade); }
 .icon {
   width: 16px; height: 16px;
   fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;

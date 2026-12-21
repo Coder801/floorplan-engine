@@ -62,6 +62,10 @@ export function planActions(state: WorkState): PlanAction[] {
   return out;
 }
 
+// The plan is from an older build (plan.outdated, decision 2026-12-21): the studio is offered to
+// remake it from the latest draft (discard, then create). Only work_manage: the others cannot
+export const showOutdated = (state: WorkState) => !!state.plan?.outdated && state.can.work_manage;
+
 // The empty screen: what to say when there is nothing to show yet. The client does not see a
 // draft the studio has not sent: for them it is the same "the studio is preparing the plan"
 export type WorkEmpty = "create" | "noDraft" | "preparing" | null;

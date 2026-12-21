@@ -221,7 +221,7 @@ function EstimateTotals({ table: built }: { table: SideTable }) {
 
 function Layers({ page, drawing }: { page: Page | null; drawing: Drawing | null }) {
   const { t } = useTranslation();
-  const { hidden, extra, electricalView } = useView((s) => s);
+  const { hidden, extra, electricalView, cableColors } = useView((s) => s);
   useView((s) => s.themeTick);
   if (!page || !drawing) return <div className="muted">{t("side.noSheet")}</div>;
   refreshPalette();
@@ -252,7 +252,7 @@ function Layers({ page, drawing }: { page: Page | null; drawing: Drawing | null 
     return (
       <div key={l} className={cx(css.layer, grouped && css.grouped, !shown && css.hiddenLayer)} onClick={() => setShown([l], !shown)}>
         <EyeToggle on={shown} what={label("layer", l)} onToggle={() => setShown([l], !shown)} />
-        <span className={css.swatch} aria-hidden="true" style={{ background: sheetColor({ c: rows.get(l)!, l, k: "s" }, page?.stage) }} />
+        <span className={css.swatch} aria-hidden="true" style={{ background: sheetColor({ c: rows.get(l)!, l, k: "s" }, page?.stage, cableColors) }} />
         {label("layer", l)}
         <span className={cx(css.code, "mono")}>{l}</span>
       </div>

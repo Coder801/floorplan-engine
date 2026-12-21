@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { briefCard, filteredKeys, groupColors, inRings, PageIndex, rowPicked, rowSelection } from "./page";
+import { briefCard, colorKey, filteredKeys, groupColors, objectColors, inRings, PageIndex, rowPicked, rowSelection } from "./page";
 import type { Page, TableRow, XY } from "./types";
 
 const square = (a: number, b: number): XY[] => [[a, a], [b, a], [b, b], [a, b], [a, a]];
@@ -122,5 +122,23 @@ describe("цвета групп для схем вне холста", () => {
       {},
     ] as Page[];
     expect(groupColors(pages)).toEqual({ QF1: "#f28e2b", QF2: "#d4a72c" });
+  });
+});
+
+describe("цвета линий проводки по группам", () => {
+  it("объекты page.groups берут цвет своей группы, группа без цвета пропускается", () => {
+    const table = { title: "Группы", columns: [], align: [], rows: [{ cells: ["QF1"], group: "QF1", color: "#f28e2b" }] };
+    const pages = [
+      { tables: [table], groups: { QF1: ["wire:w1", "box:b1"], QF9: ["wire:w9"] } },
+    ] as unknown as Page[];
+    const colors = objectColors(pages);
+    expect(colors.get("wire:w1")).toBe("#f28e2b");
+    expect(colors.get("box:b1")).toBe("#f28e2b");
+    expect(colors.has("wire:w9")).toBe(false);
+  });
+
+  it("подпись длины идёт с цветом своей линии", () => {
+    expect(colorKey("wire_len:wire_3")).toBe("wire:wire_3");
+    expect(colorKey("box:b1")).toBe("box:b1");
   });
 });

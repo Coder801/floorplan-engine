@@ -52,3 +52,23 @@ it("routes are cables, lanes and pipes", () => {
   expect(["wire:w1", "lane:k.ceiling.wire_1", "pipe:cold_1"].every(isRoute)).toBe(true);
   expect(["point:s1", "box:b1", "vbox:k.ceiling.box_1", "label:a"].some(isRoute)).toBe(false);
 });
+
+describe("candidates: one line of a bundle", () => {
+  const line = (o: string, tier: number, dist: number, order: number): Hit => ({ o, tier, area: 50, order, dist });
+
+  it("a stack drawn as one line: its cables, not the lanes beside it", () => {
+    const out = candidates([
+      line("wire:s1", 0, 0.3, 0), line("wire:s2", 0, 0.3, 1), line("wire:s3", 0, 0.3, 2),
+      line("wire:next", 1, 1.2, 3), line("wire:far", 2, 2.7, 4),
+    ]);
+    expect(out).toEqual(["wire:s1", "wire:s2", "wire:s3"]);
+  });
+
+  it("a lone lane: only itself", () => {
+    expect(candidates([line("wire:a", 0, 0.1, 0), line("wire:b", 1, 1.6, 1)])).toEqual(["wire:a"]);
+  });
+
+  it("lines without a distance are all offered, as before", () => {
+    expect(candidates([hit("wire:a", 0, 50, 0), line("wire:b", 1, 1.6, 1)])).toEqual(["wire:a", "wire:b"]);
+  });
+});
