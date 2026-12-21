@@ -346,15 +346,15 @@
   работ» в `out/estimate.xlsx`; в просмотре — ключ `scope` строки сметы (`epd/side.py`,
   `estimate_side_table`), строка работы раскрывается во вкладке «Смета». Сантехника состава
   пока не имеет;
+- `electrical/purchase.py` — закупка материалов (решение 2026-12-21, `docs/purchasing.md`): запас
+  по группам материалов из `electrical/purchase.yaml` (каждый материал `LINES` — ровно в одной
+  группе по базовому ключу, `ReserveCatalog`; все разложены — `unreserved`, тест) и `to_buy` —
+  к покупке: нужно × (1 + запас), вверх до 0,1 м или до штуки, затем до целых упаковок (Decimal).
 - `electrical/stages.py` — этапы монтажа (решение 2026-11-11, `docs/work-tasks.md`): шаблон
   `electrical/stages.yaml` (у сантехники — `plumbing/stages.py` и `plumbing/stages.yaml`) —
   этапы по порядку работ: название на двух языках, позиции сметы по базовому ключу
   (`split_key`; «prefix.*» — все ключи с началом), фото при сдаче (`required`, `optional`,
   `none`), после каких этапов, критерий приёмки. Код проверяет: позиция в одном этапе, лишних
-- `electrical/purchase.py` — закупка материалов (решение 2026-12-21, `docs/purchasing.md`): запас
-  по группам материалов из `electrical/purchase.yaml` (каждый материал `LINES` — ровно в одной
-  группе по базовому ключу, `ReserveCatalog`; все разложены — `unreserved`, тест) и `to_buy` —
-  к покупке: нужно × (1 + запас), вверх до 0,1 м или до штуки, затем до целых упаковок (Decimal).
   ключей нет (`StageCatalog`), все ключи `LINES` разложены (`unstaged`, тест). Черновик задач
   сметы (`draft_tasks`, `electrical_draft`, `plumbing_draft`): этап без позиций выпадает, его
   `after` переходит к следующим; критерий — `result` этапа, иначе `result` его работ из
@@ -774,6 +774,12 @@
   (задачи: своя и доп. работа, правка, порядок без пропусков, `after` без самой себя и круга,
   объединение задач и перенос строк, пока деньги открыты, удаление) и `db/work_records.py`
   (фото и протоколы в хранилище, комментарии, оплаты);
+  закупка материалов (решение 2026-12-21, `docs/purchasing.md`) — `api/purchase.py` (маршруты
+  `/api/projects/{key}/purchase…`, выгрузка XLSX/CSV, каталог студии `/api/catalog`; только в
+  режиме базы и при включённой функции `work`), правила — `db/purchase.py` (потребность из
+  строк материалов электрических задач плана, товар слоями проект → студия → главная студия,
+  запас и упаковки — `electrical/purchase.py`, кто что правит — `side_of`, доп. материалы,
+  каталог), таблицы — `db/models/purchase.py`;
   отчёт для PDF сметы — `api/report.py` (`GET /api/projects/{key}/result`, оба режима
   просмотра, право `view`; HTML строит `epd/report.py`); тот же отчёт файлом PDF —
   `GET …/result.pdf`: `api/pdf.py` (`render_pdf`) шлёт HTML страницы во внешний
@@ -798,12 +804,6 @@
   pro`, `set_plan` — админка с журналом, `can_export` — для шагов 2–3 `docs/free-plan.md`,
   `check_invite` — на `free` приглашений нет, `403 plan_required`); права, которые пространство
   снимает с роли, — `db/access/core.py` (`withheld`, `allowed`: `review` в «Моём ремонте» —
-  закупка материалов (решение 2026-12-21, `docs/purchasing.md`) — `api/purchase.py` (маршруты
-  `/api/projects/{key}/purchase…`, выгрузка XLSX/CSV, каталог студии `/api/catalog`; только в
-  режиме базы и при включённой функции `work`), правила — `db/purchase.py` (потребность из
-  строк материалов электрических задач плана, товар слоями проект → студия → главная студия,
-  запас и упаковки — `electrical/purchase.py`, кто что правит — `side_of`, доп. материалы,
-  каталог), таблицы — `db/models/purchase.py`;
   только оператору, `invite` на `free` — только суперпользователю; их же читает `can` карточки
   через `viewer_common.permitted`); регистрация только «Мой ремонт» — `SHTROBA_SIGNUP`
   (`api/auth.py`, `Auth.signs_up_personal`);
