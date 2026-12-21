@@ -1,3 +1,9 @@
+## v0.37.1 (2026-12-21)
+
+### Fix
+
+- **viewer**: take a typed ceiling height as the answer in setup chat
+
 ## v0.37.0 (2026-12-20)
 
 ### Feat

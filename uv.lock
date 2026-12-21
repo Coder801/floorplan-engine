@@ -996,7 +996,7 @@ wheels = [
 
 [[package]]
 name = "floorplan-engine"
-version = "0.37.0"
+version = "0.37.1"
 source = { editable = "." }
 default-groups = ["dev", "service"]
 dependencies = [
