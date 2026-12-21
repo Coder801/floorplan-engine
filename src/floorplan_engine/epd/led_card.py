@@ -55,7 +55,7 @@ def strip_cards(
         f.strip: (ld, f) for ld in loads for f in ld.feeds if f.strip is not None
     }
     switches: dict[str, list[str]] = {}
-    for lk in switch_links(elec):
+    for lk in switch_links(elec, plan):
         for t in lk.targets:
             switches.setdefault(t, []).append(lk.switch)
     out: dict[str, ObjectInfo] = {}

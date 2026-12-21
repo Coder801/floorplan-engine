@@ -14,6 +14,8 @@ def test_the_built_variant_is_checked(tmp_path: Path) -> None:
     (result,) = check_rules(_project(tmp_path))
     assert result.variant == "" and result.skipped is None
     assert result.lines and result.violations == ()
+    # Jogs held on purpose or mid-route are warnings: listed apart, never violations
+    assert all(w.warning and w.rule == "jog" for w in result.warnings)
 
 
 def test_neighbours_are_checked_each_by_its_option(tmp_path: Path) -> None:

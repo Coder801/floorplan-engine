@@ -247,7 +247,7 @@ def test_light_chains_bundle_switches_that_share_a_light() -> None:
             ],
         }
     )
-    chains = light_chains(elec)
+    chains = light_chains(elec, None)
     both = chains["point:sw1"]
     assert both == [
         "point:sw1", "point:sw2", "switch_link:sw1", "switch_link:sw2",
@@ -267,5 +267,5 @@ def test_a_strip_lights_its_switch_and_the_output_that_feeds_it() -> None:
             "led_strips": [{"id": "s1", "room": "r", "wall": "w3", "start": 0, "end": 1000}],
         }
     )
-    chains = light_chains(elec)
+    chains = light_chains(elec, None)
     assert chains["led_strip:s1"] == ["point:sw", "switch_link:sw", "point:o1", "led_strip:s1"]

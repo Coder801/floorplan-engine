@@ -3,7 +3,9 @@ the wiring of the estimate (estimate_wiring, scale 1:25 as on the sheets) for th
 (variant.yaml) with the manual edits of wiring.yaml, checked by electrical/wiring_checks.py,
 without building the DXF or needing a price list. With neighbours, also every neighbour of the
 chosen variant (variants.neighbour_variants: one option changed, as the viewer summaries route
-them), with the edits of that variant."""
+them), with the edits of that variant. Jogs and hooks the build keeps on purpose or has not learnt
+to remove yet (wiring_checks.shape_warnings, decision 2026-12-21) come as warnings: listed, not
+violations."""
 
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ from floorplan_engine.electrical.variants import (
     variant_electrical,
 )
 from floorplan_engine.electrical.wiring import estimate_wiring
-from floorplan_engine.electrical.wiring_checks import Violation, wiring_violations
+from floorplan_engine.electrical.wiring_checks import Violation, shape_warnings, wiring_violations
 from floorplan_engine.model.intake import Stage
 from floorplan_engine.model.schema import WiringFile
 from floorplan_engine.pipeline.assessment import assess_project
@@ -26,13 +28,15 @@ from floorplan_engine.pipeline.assessment import assess_project
 @dataclass(frozen=True)
 class RulesResult:
     """One checked wiring: its variant key ("" — as built), the violations, what was checked;
-    skipped says why nothing was checked (for the user)."""
+    skipped says why nothing was checked (for the user); warnings are to be looked at and do not
+    fail the check."""
 
     variant: str = ""
     violations: tuple[Violation, ...] = ()
     lines: int = 0
     boxes: int = 0
     skipped: str | None = None
+    warnings: tuple[Violation, ...] = ()
 
 
 def check_rules(project: Path, neighbours: bool = False) -> list[RulesResult]:
@@ -51,7 +55,8 @@ def check_rules(project: Path, neighbours: bool = False) -> list[RulesResult]:
         if wiring is None:
             return [RulesResult(skipped="проводки через коробки нет: нет щита или точек с группой")]
         found = wiring_violations(plan, contours, elec, wiring)
-        out = [RulesResult("", tuple(found), len(wiring.runs), len(wiring.boxes))]
+        notes = tuple(shape_warnings(wiring))
+        out = [RulesResult("", tuple(found), len(wiring.runs), len(wiring.boxes), None, notes)]
         source, chosen, default = report.source_electrical, report.variant, report.default_variant
         if not neighbours or source is None or chosen is None or default is None:
             return out
@@ -65,7 +70,12 @@ def check_rules(project: Path, neighbours: bool = False) -> list[RulesResult]:
                 continue
             vfound = wiring_violations(plan, contours, velec, vwiring)
             label = _label(variant.model_dump(), base.model_dump())
-            out.append(RulesResult(label, tuple(vfound), len(vwiring.runs), len(vwiring.boxes)))
+            vnotes = tuple(shape_warnings(vwiring))
+            out.append(
+                RulesResult(
+                    label, tuple(vfound), len(vwiring.runs), len(vwiring.boxes), None, vnotes
+                )
+            )
     return out
 
 

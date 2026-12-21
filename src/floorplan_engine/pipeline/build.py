@@ -23,6 +23,7 @@ from floorplan_engine.electrical.price_list import PriceSource
 from floorplan_engine.electrical.pricing import Prices
 from floorplan_engine.electrical.route_search import search_memo
 from floorplan_engine.electrical.splices import DEFAULT_SPLICE
+from floorplan_engine.electrical.stages import DEFAULT_PLASTER
 from floorplan_engine.electrical.wiring import box_wiring, estimate_wiring
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.electrical.work_scope import WORK_SCOPE_MD
@@ -371,10 +372,15 @@ def _export(
             run.report.source_electrical,
         ),
         plan_chains=plan_chains(plan, contours),
-        light_chains=light_chains(elec) if elec is not None else None,
+        light_chains=light_chains(elec, plan) if elec is not None else None,
         plan_areas=plan_areas(plan, contours),
         plan_floors=plan_floor_rings(plan, contours),
-        work_plan=work_plan(estimate, plumbing_estimate, plan.language),
+        work_plan=work_plan(
+            estimate,
+            plumbing_estimate,
+            plan.language,
+            elec.plaster if elec is not None else DEFAULT_PLASTER,
+        ),
         ceilings=ceiling_data(plan, contours, elec, wiring, group_colors(elec))
         if elec is not None and wiring is not None
         else None,

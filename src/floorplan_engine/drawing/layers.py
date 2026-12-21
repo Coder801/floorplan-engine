@@ -191,18 +191,28 @@ A_SILL = LayerSpec("A-SILL", 4, "Высота подоконника в проё
 # Room outline for area fields: not printed and not visible on sheets; delete it and the
 # area fields show "####"
 A_AREA = LayerSpec("A-AREA", 8, "Контуры площади помещений (не печатается)", plot=False)
-E_SOCKET = LayerSpec("E-SOCKET", 1, "Розетки")
-E_SWITCH = LayerSpec("E-SWITCH", 5, "Выключатели")
-E_LIGHT = LayerSpec("E-LIGHT", 6, "Светильники")
-E_BOARD = LayerSpec("E-BOARD", 1, "Электрощит")
+# Point symbols in the "Families" palette (decision 2026-12-21): each system one muted tone,
+# shared with its groups (electrical/colors.FAMILIES), one lightness, at least 3:1 on white;
+# red-orange is left to the viewer's selection. The ACI colour stays the nearest fallback for CAD
+# that ignores true color; the viewer's dark themes lighten the same tones (web palette.ts)
+SOCKET_INK = 0x2F63AD  # sockets: blue, as the socket groups
+SWITCH_INK = 0x1F7A72  # switches and switch links: teal
+LIGHT_INK = 0xA06A12  # lights: ochre, as the lighting groups
+LED_INK = 0xA3478C  # LED strips and their feeds: plum
+DATA_INK = 0x6A52B0  # comms: violet, as the low-voltage groups
+BOARD_INK = 0x34465A  # the panel: graphite, the ink of the cables it feeds (WIRE_INK)
+E_SOCKET = LayerSpec("E-SOCKET", 5, "Розетки", rgb=SOCKET_INK)
+E_SWITCH = LayerSpec("E-SWITCH", 4, "Выключатели", rgb=SWITCH_INK)
+E_LIGHT = LayerSpec("E-LIGHT", 42, "Светильники", rgb=LIGHT_INK)
+E_BOARD = LayerSpec("E-BOARD", 250, "Электрощит", rgb=BOARD_INK)
 # Labels are dark (7); only symbols and groups are coloured on sheets (feedback 2026-10-28:
 # red labels blended into red sockets)
 E_TEXT = LayerSpec("E-TEXT", 7, "Группы, высоты, сечения")
-E_DATA = LayerSpec("E-DATA", 140, "Связь: интернет и TV")
-E_LED = LayerSpec("E-LED", 221, "LED-подсветка и выводы под неё", LED_LINETYPE)
+E_DATA = LayerSpec("E-DATA", 190, "Связь: интернет и TV", rgb=DATA_INK)
+E_LED = LayerSpec("E-LED", 221, "LED-подсветка и выводы под неё", LED_LINETYPE, rgb=LED_INK)
 # Wiring sheet in one ink, "Graphite" (decision 2026-12-10): cables, boxes and their labels; the
 # kind of a line is told by its weight and pattern (drawing/wire_style.py), a group by its mark
-WIRE_INK = 0x34465A
+WIRE_INK = BOARD_INK
 W_BOX = LayerSpec("W-BOX", 7, "Распаечные коробки (проводка через коробки)", rgb=WIRE_INK)
 # Cables: a layer per line purpose, protection (-RCD: RCBO or RCD) and route (-FLOOR: in the screed)
 CABLE_PURPOSES = {"light": "свет", "socket": "розетки", "device": "приборы", "low": "связь"}
@@ -259,11 +269,15 @@ R_CUT = LayerSpec("R-CUT", 7, "Разметка: линия разрыва по�
 # number, the wall rulers of the row axes, the chain to every spot along a row
 R_COORD = LayerSpec("R-COORD", 7, "Разметка: координаты рядов и линейки", rgb=WIRE_INK)
 ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK, R_CUT, R_COORD)
-E_LINK = LayerSpec("E-LINK", 5, "Освещение: что чем включает выключатель", CABLE_LINETYPE)
+E_LINK = LayerSpec(
+    "E-LINK", 4, "Освещение: что чем включает выключатель", CABLE_LINETYPE, rgb=SWITCH_INK
+)
 L_TEXT = LayerSpec("L-TEXT", 7, "Освещение: номера светильников и выключателей")
 LW_LINK = 18  # switch link line weight, 1/100 mm
 # LED on the lighting sheet (decision 2026-12-21): feed points, strip class, supply at the strip
-L_LED = LayerSpec("L-LED", 221, "Освещение: подача на LED-ленту, класс ленты, блок питания у ленты")
+L_LED = LayerSpec(
+    "L-LED", 221, "Освещение: подача на LED-ленту, класс ленты, блок питания у ленты", rgb=LED_INK
+)
 LIGHTING_LAYERS = (E_LINK, L_TEXT, L_LED)
 E_ELEV = LayerSpec("E-ELEV", 7, "Развёртки стен: стена, проёмы, точки, коробки, штробы, размеры")
 P_COLD = LayerSpec("P-COLD", 5, "Холодная вода (В1)")

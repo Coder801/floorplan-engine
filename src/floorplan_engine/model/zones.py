@@ -41,9 +41,16 @@ def zone_outline(contour: Contour, zone: Zone) -> list[Vec]:
     return [v for seg in walls for v in (seg.start, seg.end)]
 
 
-def _ceiling_zone(room: Room, plan: Plan, at: tuple[float, float]) -> str:
-    contour = trace_contour(room, plan.default_wall_thickness)
-    p = Vec(*room.origin) + Vec(*at)
+def point_spot(room: Room, contour: Contour, point: ElectricalPoint) -> Vec:
+    """Where the point is on the plan, mm: a ceiling point by its coordinates, a wall point at
+    its offset on the inner face of its wall."""
+    if point.wall is None and point.ceiling is not None:
+        return Vec(*room.origin) + Vec(*point.ceiling)
+    assert point.wall is not None
+    return contour.segment(point.wall).point_at(point.offset or 0.0)
+
+
+def _ceiling_zone(room: Room, contour: Contour, p: Vec) -> str:
     inside = next(
         (z.name for z in room.zones if point_in_polygon(p, zone_outline(contour, z))), None
     )
@@ -53,6 +60,16 @@ def _ceiling_zone(room: Room, plan: Plan, at: tuple[float, float]) -> str:
     return next((z.name for z in room.zones if wall in z.walls), room.name)
 
 
+def zone_of(room: Room, contour: Contour, point: ElectricalPoint) -> str:
+    """Zone name of a point of the room (its contour traced once by the caller), or the room
+    name."""
+    if not room.zones:
+        return room.name
+    if point.wall is None and point.ceiling is not None:
+        return _ceiling_zone(room, contour, point_spot(room, contour, point))
+    return next((z.name for z in room.zones if point.wall in z.walls), room.name)
+
+
 def place_of(plan: Plan, point: ElectricalPoint) -> str:
     """Zone name of the point, or its room name; an unknown room gives its id."""
     room = next((r for r in plan.rooms if r.id == point.room), None)
@@ -60,9 +77,7 @@ def place_of(plan: Plan, point: ElectricalPoint) -> str:
         return point.room
     if not room.zones:
         return room.name
-    if point.wall is None and point.ceiling is not None:
-        return _ceiling_zone(room, plan, point.ceiling)
-    return next((z.name for z in room.zones if point.wall in z.walls), room.name)
+    return zone_of(room, trace_contour(room, plan.default_wall_thickness), point)
 
 
 def point_places(plan: Plan, points: Iterable[ElectricalPoint]) -> dict[str, str]:

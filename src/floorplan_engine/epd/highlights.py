@@ -123,13 +123,13 @@ def plan_chains(plan: Plan, contours: dict[str, Contour]) -> dict[str, list[str]
     return out
 
 
-def light_chains(elec: Electrical) -> dict[str, list[str]]:
+def light_chains(elec: Electrical, plan: Plan | None) -> dict[str, list[str]]:
     """What to highlight on click on the lighting sheet: the whole switch bundle. Switches that
     share a light (pass switches of one light) are one bundle: the switches, their links to the
     lights (switch_link), the links between the lights (light_set, keyed as the sheet draws them)
     and the lights. Every key of a bundle maps to all of it, the switches first: a link has no card
     of its own, the hint shows the switch. A strip also lights the LED output that feeds it."""
-    links = [lk for lk in switch_links(elec) if lk.targets]
+    links = [lk for lk in switch_links(elec, plan) if lk.targets]
     strips = {s.id for s in elec.led_strips}
     parent = {lk.switch: lk.switch for lk in links}
 

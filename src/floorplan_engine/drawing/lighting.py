@@ -171,7 +171,7 @@ def draw_lighting(
     inside = unary_union(
         [Polygon([v.as_tuple() for v in g.contour.vertices]) for g in geoms_list]
     ).buffer(ALIGNED_MM)
-    links = switch_links(elec)
+    links = switch_links(elec, plan)
     attribs = {"layer": E_LINK.name, "lineweight": LW_LINK}
     drawn: set[frozenset[str]] = set()
     for link in links:
@@ -243,7 +243,7 @@ def switch_rows(plan: Plan, elec: Electrical) -> list[SwitchRow]:
     by_id = {p.id: p for p in elec.points}
     strips = {s.id: s for s in elec.led_strips}
     rows: list[SwitchRow] = []
-    for link in sorted(switch_links(elec), key=lambda lk: numbers[lk.switch]):
+    for link in sorted(switch_links(elec, plan), key=lambda lk: numbers[lk.switch]):
         s = by_id[link.switch]
         nums = [numbers[t] for t in link.targets if t in numbers]
         named = [text("strip", lang, name=strips[t].note or t) for t in link.targets if t in strips]
