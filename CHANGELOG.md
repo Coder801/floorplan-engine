@@ -1,3 +1,10 @@
+## v0.43.0 (2026-12-22)
+
+### Feat
+
+- **viewer**: download DXF per room (ZIP) from the drawing menu
+- **drawing,service**: DXF per room for the installer in rooms.zip
+
 ## v0.42.0 (2026-12-22)
 
 ### Feat
