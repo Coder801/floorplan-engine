@@ -1,3 +1,10 @@
+## v0.41.0 (2026-12-22)
+
+### Feat
+
+- **viewer**: device face and box placement in the wall and ceiling views
+- **drawing**: show fixing rows on ceiling views, drop rough-in sheet
+
 ## v0.40.0 (2026-12-22)
 
 ### Feat
