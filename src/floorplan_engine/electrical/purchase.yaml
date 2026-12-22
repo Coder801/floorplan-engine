@@ -1,11 +1,11 @@
-# Запас при закупке материалов электрики (docs/purchasing.md, «К покупке: запас и упаковка»).
-# Каждый материал сметы (ключ LINES без work.) входит ровно в одну группу; ключ — базовый
-# (split_key: cable.3x2.5 идёт как cable). Тест сверяет: все материалы разложены, лишних нет.
-#   key     — ключ группы;
-#   reserve — запас, доля: 0.1 — 10 %; от 0 до 0.5;
-#   lines   — базовые ключи материалов группы.
-# К покупке = нужно × (1 + запас), вверх до 0,1 м или до штуки, затем до целой упаковки.
-# Значения утверждены 2026-12-21; запас студии и проекта (позже, в базе) — поверх этих.
+# Purchase reserve of electrical materials (docs/purchasing.md, "К покупке: запас и упаковка").
+# Every estimate material (a LINES key without work.) is in exactly one group; the key is the base
+# one (split_key: cable.3x2.5 counts as cable). A test checks: all materials placed, none extra.
+#   key     — the group key;
+#   reserve — the reserve as a share: 0.1 is 10 %; from 0 to 0.5;
+#   lines   — base material keys of the group.
+# To buy = need × (1 + reserve), rounded up to 0.1 m or a whole piece, then to a whole pack.
+# Values approved 2026-12-21; the studio's and project's reserve (in the database) override them.
 
 groups:
   - key: cable
@@ -20,8 +20,8 @@ groups:
   - key: boxes
     reserve: 0.05
     lines: [socket_box, junction_box, junction_box_ip]
-  # Штучное по проекту — без запаса: щит и аппараты, механизмы и рамки, светильники, блоки
-  # питания, тёплый пол (секции кабеля продаются готовыми, решение 2026-12-21), черновой свет
+  # Counted pieces of the project — no reserve: panel and devices, mechanisms and frames, lights,
+  # power supplies, floor heating (cable sections are sold ready-made, 2026-12-21), rough light
   - key: exact
     reserve: 0
     lines:

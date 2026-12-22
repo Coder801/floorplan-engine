@@ -1,8 +1,8 @@
-# Этапы монтажа сантехники (docs/work-tasks.md, «Черновик из сметы»): каждая позиция сметы
-# (LINES в plumbing/estimate.py) входит ровно в один этап. Поля — как в electrical/stages.yaml;
-# «prefix.*» — все ключи LINES с этим началом. У сантехники нет состава работ (work_scope.yaml),
-# поэтому критерий приёмки (result) записан у каждого этапа здесь.
-# Электрика и сантехника друг от друга не зависят: after — только этапы этого файла.
+# Plumbing installation stages (docs/work-tasks.md, "Черновик из сметы"): every estimate line
+# (LINES in plumbing/estimate.py) is in exactly one stage. Fields as in electrical/stages.yaml;
+# "prefix.*" — all LINES keys with that start. Plumbing has no work scope (work_scope.yaml), so
+# each stage here carries its acceptance criterion (result).
+# Electrical and plumbing do not depend on each other: after names only stages of this file.
 
 stages:
   - key: chases
@@ -25,7 +25,7 @@ stages:
   - key: water
     title: { ru: "Водопровод", uk: "Водопровід" }
     lines: [work.input, work.water_pipe, work.water_outlet, water.*]
-    photo: required  # трубы до стяжки: то, что потом в полу и в стене
+    photo: required  # pipes before the screed: what ends up in the floor and walls
     after: [chases]
     result:
       - ru: "трубы уложены по трассе и закреплены, водорозетки выставлены по чертежу, узел ввода и коллекторы смонтированы; трубы не закрыты до опрессовки"
@@ -34,7 +34,7 @@ stages:
   - key: pressure
     title: { ru: "Опрессовка водопровода", uk: "Опресування водопроводу" }
     lines: [work.pressure_test]
-    photo: required  # манометр под давлением
+    photo: required  # the pressure gauge under pressure
     after: [water]
     result:
       - ru: "водопровод выдержал испытание давлением: давление по манометру не упало, течей нет"

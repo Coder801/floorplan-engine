@@ -1,8 +1,8 @@
-# Состав работ электрики: что входит в цену позиции сметы и чем работа сдаётся.
-# Ключи — работы `work.*` из LINES (electrical/estimate/items.py), у каждой работы должен быть состав.
-#   includes — операции, которые входят в цену позиции;
-#   result   — в каком виде работа сдаётся (то, что клиент может проверить).
-# Цен здесь нет: цена — в prices.yaml. Поменяли состав — проверьте, что цена ему отвечает.
+# Electrical work scope: what an estimate line's price includes and how the work is handed over.
+# Keys are `work.*` works from LINES (electrical/estimate/items.py); every work must have a scope.
+#   includes — operations included in the line's price;
+#   result   — the state the work is handed over in (what the client can check).
+# No prices here: prices are in prices.yaml. Changed a scope — check the price still matches it.
 
 work.cable:
   includes:
@@ -50,8 +50,8 @@ work.chase_wide:
     ru: "штроба выбрана по разметке, кабели помещаются в неё ниже плоскости стены"
     uk: "штроба вибрана за розміткою, кабелі вміщуються в неї нижче площини стіни"
 
-# Кабельная проходка (решение 2026-11-28): одна проходка — одна гильза; большого отверстия
-# коронкой нет — кабели, которые не входят в одну Ø40, идут в следующую проходку рядом
+# A cable pass (decision 2026-11-28): one pass — one sleeve; no large core-drilled hole — cables
+# that do not fit in one Ø40 go into the next pass beside it
 work.cable_pass:
   includes:
     - ru: "разметка места проходки"

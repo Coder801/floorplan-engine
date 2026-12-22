@@ -48,7 +48,7 @@ describe("кто что видит", () => {
     expect(emptyOf(state({ plan: null, tasks: [], draft_available: false }))).toBe("noDraft");
     expect(emptyOf(state({ plan: null, tasks: [], can: CAN.client }))).toBe("preparing");
     expect(emptyOf(state({ plan: null, tasks: [], can: CAN.installer }))).toBe("preparing");
-    // Черновик, который студия не отправила, заказчик не видит
+    // The client does not see a draft the studio has not sent
     expect(emptyOf(state({ plan: plan("draft"), can: CAN.client }))).toBe("preparing");
     expect(emptyOf(state({ plan: plan("draft") }))).toBeNull();
     expect(emptyOf(state({ plan: plan("proposed"), can: CAN.client }))).toBeNull();
@@ -179,7 +179,7 @@ describe("кнопки статуса — по таблице переходов
     expect(checksLeft(task({ status: "review" }))).toBe(0);
     const [accept, ret] = statusButtons(task({ ...three, checked: [0, 2] }), plan("approved"), CAN.client);
     expect(accept.blocked).toBe("checks");
-    expect(ret.blocked).toBeNull();   // вернуть можно всегда
+    expect(ret.blocked).toBeNull();   // returning is always allowed
     expect(statusButtons(task({ ...three, checked: [2, 1, 0] }), plan("approved"), CAN.studio)[0].blocked).toBeNull();
     expect(statusButtons(task({ status: "review" }), plan("approved"), CAN.client)[0].blocked).toBeNull();
   });
@@ -274,7 +274,7 @@ describe("студия за заказчика (решение 2026-11-12)", () 
   it("канал спрашивают у студии, у заказчика и кода — никогда", () => {
     expect(actsForClient(CAN.studio)).toBe(true);
     expect(actsForClient(CAN.client)).toBe(false);
-    expect(actsForClient(CAN.installer)).toBe(false);   // нет work_accept: действия заказчика ему не даны
+    expect(actsForClient(CAN.installer)).toBe(false);   // no work_accept: the client's actions are not given to them
     expect(actsForClient(CAN.viewer)).toBe(false);
   });
   it("нужен канал: утвердить план, согласовать, принять, вернуть; взять и сдать — нет", () => {

@@ -10,7 +10,7 @@ describe("текст отзыва", () => {
     expect(textOk("кнопка не жмётся")).toBe(true);
     expect(textOk("a".repeat(TEXT_MAX))).toBe(true);
     expect(textOk("a".repeat(TEXT_MAX + 1))).toBe(false);
-    expect(textOk(`  ${"a".repeat(TEXT_MAX)}  `)).toBe(true);  // пробелы по краям не считаются
+    expect(textOk(`  ${"a".repeat(TEXT_MAX)}  `)).toBe(true);  // edge spaces do not count
   });
 });
 
@@ -25,7 +25,7 @@ describe("скриншоты", () => {
     const got = addPhotos(have, [file("3.png", "image/png"), file("4.png", "image/png")]);
     expect(got.photos).toHaveLength(PHOTOS_MAX);
     expect(got.refused).toEqual([{ name: "4.png", reason: "count" }]);
-    expect(have).toHaveLength(2);  // исходный список не меняется
+    expect(have).toHaveLength(2);  // the source list is unchanged
   });
   it("большой файл — отказ по размеру", () => {
     const big = { name: "big.png", type: "image/png", size: PHOTO_MAX + 1 } as File;
@@ -60,6 +60,6 @@ describe("отказ сервера", () => {
     expect(failureOf(413)).toBe("tooBig");
     expect(failureOf(415)).toBe("type");
     expect(failureOf(500)).toBe("failed");
-    expect(failureOf(null)).toBe("failed");  // сеть
+    expect(failureOf(null)).toBe("failed");  // network
   });
 });

@@ -126,7 +126,7 @@ describe("Confirm", () => {
     await user.tab();  // Нет → дальше: out of the question
     expect(screen.queryByRole("dialog")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Отозвать" }));
-    await user.tab({ shift: true });  // Нет → Да
+    await user.tab({ shift: true });  // "Нет" → "Да"
     await user.keyboard("{Enter}");
     expect(onYes).toHaveBeenCalledOnce();
   });

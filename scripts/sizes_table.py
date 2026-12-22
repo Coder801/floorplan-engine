@@ -1,12 +1,12 @@
-"""Таблицы перед генерацией (CLAUDE.md, правило 2) кодом, а не руками сессии
-(docs/automation-plan.md, шаг 2): «стена → длина → источник», проёмы и открытые вопросы
-`intake.yaml` с весом. Markdown в консоль.
+"""The tables before generation (CLAUDE.md, rule 2) by code, not by the session's hands
+(docs/automation-plan.md, step 2): "wall → length → source", openings and the open `intake.yaml`
+questions with their weight. Markdown to the console.
 
-    uv run python scripts/sizes_table.py <имя> [--all-questions]
+    uv run python scripts/sizes_table.py <name> [--all-questions]
 
-Источник размера берётся из комментария в строке `room.yaml` (их пишет анализатор и сессия:
-`# лист 08, подпись 3070`, `# допущение`, `# PDF, масштаб`, `# расчёт 7245 − 5462`, `# со слов
-заказчика`). Нет комментария — «не указан».
+The source of a size comes from the comment on its `room.yaml` line (the analyzer and the session
+write them: `# лист 08, подпись 3070`, `# допущение`, `# PDF, масштаб`, `# расчёт 7245 − 5462`,
+`# со слов заказчика`). No comment — "не указан".
 """
 
 from __future__ import annotations
@@ -22,12 +22,12 @@ import yaml
 
 PROJECTS = Path("projects")
 
-# Строка элемента в потоковой записи: `- { id: w1, length: 1220 }   # комментарий`
+# An element line in flow style: `- { id: w1, length: 1220 }   # comment`
 ITEM = re.compile(r"^\s*-\s*\{\s*id:\s*([\w.-]+)[^}]*\}\s*(?:#\s*(.*))?$")
-# Строка помещения: `  - id: bath` (элементы внутри — с отступом больше)
+# A room line: `  - id: bath` (its elements are indented deeper)
 ROOM = re.compile(r"^(\s*)-\s*id:\s*([\w.-]+)\s*(?:#.*)?$")
 
-# Порядок важен: первое совпадение решает
+# Order matters: the first match wins
 SOURCES: tuple[tuple[str, str], ...] = (
     (r"допущен", "допущение"),
     (r"масштаб", "PDF по масштабу (допущение)"),
@@ -48,7 +48,7 @@ def source_kind(comment: str | None) -> str:
 
 
 def comments(text: str) -> dict[tuple[str, str], str]:
-    """Комментарии элементов по (помещение, id): стены и проёмы в потоковой записи."""
+    """Element comments by (room, id): walls and openings in flow style."""
     found: dict[tuple[str, str], str] = {}
     room: str | None = None
     room_indent = -1
@@ -126,7 +126,7 @@ def questions_table(project: Path, all_questions: bool) -> list[str]:
 
 
 def header(text: str) -> list[str]:
-    """Комментарий в начале файла — общий источник для строк без своего."""
+    """The comment at the top of the file — the common source for lines without their own."""
     lines = []
     for line in text.splitlines():
         if not line.startswith("#"):

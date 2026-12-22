@@ -278,7 +278,7 @@ describe("что уходит на сервер", () => {
     const was = setup({ answers: { panel_backup: { accept: true }, panel_battery: 24 } });
     expect(initialPicks(was).standby).toBe("later");
     expect(wizardBody(was, initialPicks(was)).answers).toBeUndefined();
-    // «Просчитать сейчас» после него: вид резерва выбирается заново, шаги открываются
+    // "Просчитать сейчас" after it: the backup kind is picked again, the steps open
     const now = applyPick(initialPicks(was), "standby", "yes");
     expect(now.backup).toBeUndefined();
     expect(ids(was, now)).toContain("backup");

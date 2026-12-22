@@ -1,12 +1,13 @@
-"""Допущения кодом для YAML, написанного сессией вручную (docs/automation-plan.md, шаг 9): то же,
-что анализатор делает после ответа модели (`service/analysis/defaults.py`) — типовые высоты
-розеток, выключателей и щита с `# допущение`, высота точки рамки по соседу и вопросы кода
-`typical_…` в `intake.yaml` (высоты, материал стен, слаботочный щит, врезка в стояк).
+"""Assumptions by code for YAML a session wrote by hand (docs/automation-plan.md, step 9): the same
+the analyzer does after the model's reply (`service/analysis/defaults.py`) — typical heights of
+sockets, switches and the panel marked `# допущение`, the height of a frame point from its
+neighbour and the code questions `typical_…` in `intake.yaml` (heights, wall material,
+low-voltage panel, riser tie-in).
 
-    uv run python scripts/fill_defaults.py projects/<имя> [--write]
+    uv run python scripts/fill_defaults.py projects/<name> [--write]
 
-Без `--write` только печатает, что добавил бы (файлы не меняются). Значения из источника не
-перезаписываются; повторный запуск ничего не меняет. Код выхода 0.
+Without `--write` it only prints what it would add (files are unchanged). Values from a source are
+never overwritten; a second run changes nothing. Exit code 0.
 """
 
 from __future__ import annotations

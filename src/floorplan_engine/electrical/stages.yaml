@@ -1,25 +1,25 @@
-# Этапы монтажа электрики (docs/work-tasks.md, «Черновик из сметы»): каждая позиция сметы входит
-# ровно в один этап. Ключи — базовые ключи LINES (electrical/estimate/items.py, split_key): позиция с
-# параметром (`work.chase.brick`, `breaker.C16`, `cable.3x1.5`) идёт по ключу без параметра.
-# «prefix.*» — все ключи LINES с этим началом. Тест сверяет: все ключи разложены, лишних нет.
-#   key    — ключ этапа; у задачи — «electrical.<key>»;
-#   title  — название задачи на языке проекта;
-#   lines  — позиции сметы этапа: работы и материалы; без lines — бесплатный этап (в смете его
-#            нет, в черновике он всегда, критерий — его result);
-#   photo  — фото при сдаче: required — без фото не сдать, optional — по желанию, none — не нужно;
-#   after  — этапы, после которых (мягкая зависимость); этапа нет в смете — берутся его after;
-#            список — в обоих вариантах монтажа, или по варианту { before: […], after: […] }:
-#            before — кабель до штукатурки, after — после неё (electrical.yaml / variant.yaml
-#            plaster, решение 2026-12-21);
-#   result — критерий приёмки; пусто — поле result работ этапа из work_scope.yaml; тоже список
-#            или по варианту { before: […], after: […] }.
-# Порядок работ — порядок этого списка, переставленный по after варианта: этап идёт сразу, как
-# готовы все его after (устойчивая топологическая сортировка); номер этапа — его место в этом
-# порядке. Вариант before — ровно порядок списка.
+# Electrical installation stages (docs/work-tasks.md, "Черновик из сметы"): every estimate line is
+# in exactly one stage. Keys are base LINES keys (electrical/estimate/items.py, split_key): a line
+# with a parameter (`work.chase.brick`, `breaker.C16`, `cable.3x1.5`) goes by its key without it.
+# "prefix.*" — all LINES keys with that start. A test checks: all keys placed, none extra.
+#   key    — the stage key; a task's is "electrical.<key>";
+#   title  — the task title in the project language;
+#   lines  — estimate lines of the stage: work and materials; no lines — a free stage (not in
+#            the estimate, always in the draft, its criterion is its result);
+#   photo  — photos on hand-over: required — no hand-over without, optional, none — not needed;
+#   after  — stages it follows (a soft dependency); a stage missing from the estimate passes on
+#            its own after; a list — for both installation variants, or per variant
+#            { before: […], after: […] }: before — cable before plaster, after — after it
+#            (electrical.yaml / variant.yaml plaster, decision 2026-12-21);
+#   result — acceptance criterion; empty — the result of the stage's work from work_scope.yaml;
+#            also a list or per variant { before: […], after: […] }.
+# Work order is the order of this list rearranged by the variant's after: a stage goes as soon as
+# all its after are done (stable topological sort); the stage number is its place in that order.
+# The before variant is exactly the list order.
 
 stages:
-  # Бесплатно (решение 2026-11-22): позиции в смете нет, выезд до начала работ. Расхождения
-  # с чертежом не правятся на месте — их вносит студия, чертёж меняется по исходникам.
+  # Free (decision 2026-11-22): no estimate line, a visit before work starts. Mismatches with the
+  # drawing are not fixed on site — the studio enters them, the drawing changes from the sources.
   - key: survey
     title: { ru: "Осмотр объекта и сверка с чертежом", uk: "Огляд об'єкта і звірка з кресленням" }
     photo: optional
@@ -39,8 +39,8 @@ stages:
       - ru: "расхождения с чертежом переданы студии списком до начала работ"
         uk: "розбіжності з кресленням передано студії списком до початку робіт"
 
-  # Кабель до штукатурки штроб почти не даёт (только линии в гофре); после штукатурки штробят
-  # по готовой стене (решение 2026-12-21)
+  # Cable before plaster needs almost no chases (only lines in conduit); after plaster the chases
+  # are cut in the finished wall (decision 2026-12-21)
   - key: chases
     title: { ru: "Штробы", uk: "Штроби" }
     lines: [work.chase, work.chase_wide]
@@ -49,22 +49,22 @@ stages:
 
   - key: cable
     title: { ru: "Прокладка кабеля, коробки и кабельные проходки", uk: "Прокладання кабелю, коробки і кабельні проходи" }
-    # кабельные проходки — здесь (решение 2026-11-28): пена в гильзе — после протяжки кабелей;
-    # распаечные коробки и их установка — здесь (решение 2026-12-21), соединения в них — этап splices
+    # cable passes are here (decision 2026-11-28): foam in the sleeve goes after pulling cables;
+    # junction boxes and their mounting are here (2026-12-21), the joints in them — stage splices
     lines: [work.cable, work.conduit, work.cable_pass, cable, conduit, conduit_joint,
             conduit_clip, cable_pad, cable_tie, dowel_clamp, sleeve, firestop_foam,
             work.junction_box, junction_box, junction_box_ip]
-    photo: required  # трассы до штукатурки или до заделки штроб: то, что потом в стене
+    photo: required  # routes before plaster or chase filling: what ends up inside the wall
     after: [chases]
 
   - key: floor_heating
     title: { ru: "Тёплый пол: кабель и датчик", uk: "Тепла підлога: кабель і датчик" }
     lines: [work.floor_heating, heating_cable, heating_sensor, heating_conduit]
-    photo: required  # змейка до стяжки: то, что потом в полу
+    photo: required  # the loop before the screed: what ends up inside the floor
     after: [cable]
 
-  # Бесплатная веха (решение 2026-12-21): штукатурку делает другая бригада, в смете её нет.
-  # before — кабель уже в стене, веха закрывает черновую электрику; after — с неё всё начинается
+  # A free milestone (decision 2026-12-21): another crew plasters, it is not in the estimate.
+  # before — the cable is already in the wall, the milestone closes rough-in; after — all starts here
   - key: plaster
     title: { ru: "Штукатурка (выполняет другая бригада)", uk: "Штукатурка (виконує інша бригада)" }
     photo: optional
@@ -87,16 +87,16 @@ stages:
         - ru: "уровень чистового пола известен: от него отмеряются высоты точек"
           uk: "рівень чистової підлоги відомий: від нього відміряються висоти точок"
 
-  # Всегда после прокладки кабеля (решение 2026-12-21): сверлить коронкой до штукатурки нельзя —
-  # подрозетник встаёт в плоскость готовой стены
+  # Always after cable laying (decision 2026-12-21): no core drilling before plaster — the socket
+  # box sits flush with the finished wall
   - key: socket_boxes
     title: { ru: "Сверление и установка подрозетников", uk: "Свердління і встановлення підрозетників" }
     lines: [work.socket_box, socket_box]
     photo: optional
     after: { before: [plaster], after: [cable] }
 
-  # Соединения в коробках и в подрозетниках выключателей (N и PE, свет цепочкой, с 2026-11-25):
-  # работа, клеммы и гильзы отдельной строкой не идут; нужны установленные подрозетники
+  # Joints in junction boxes and switch boxes (N and PE, chained lights, since 2026-11-25): work,
+  # terminals and sleeves are not separate lines; the socket boxes must be mounted
   - key: splices
     title: { ru: "Соединения в коробках", uk: "З'єднання в коробках" }
     lines: [crimp, work.splice, work.splice_crimp]
@@ -111,7 +111,7 @@ stages:
   - key: insulation
     title: { ru: "Замер изоляции", uk: "Вимірювання ізоляції" }
     lines: [work.insulation_test]
-    photo: required  # протокол замера: фото или PDF
+    photo: required  # the measurement report: a photo or PDF
     after: [cable, splices]
 
   - key: rough_light
@@ -135,12 +135,12 @@ stages:
             led_strip, led_profile, led_profile_cap, work.led_strip, work.led_cable,
             led_psu, led_psu_din]
     photo: optional
-    # розетки, выключатели и светильники — только по готовой стене и в установленные подрозетники
-    # (решение 2026-12-21): явно, а не через сборку щита — держится без промежуточных этапов
+    # sockets, switches and lights — only on the finished wall and into mounted socket boxes
+    # (decision 2026-12-21): explicit, not via the panel assembly — holds without stages between
     after: [plaster, socket_boxes, assembly]
 
   - key: protection
     title: { ru: "Проверка защиты прибором", uk: "Перевірка захисту приладом" }
     lines: [work.protection_test]
-    photo: required  # протокол проверки: фото или PDF
+    photo: required  # the test report: a photo or PDF
     after: [assembly, devices]

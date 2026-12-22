@@ -248,21 +248,21 @@ describe("общее УЗО", () => {
     expect(runs.map((r) => [r.rcd, ids(r)])).toEqual([
       [null, ["QF1", "QD1"]], ["QD1", ["QF12", "QF14"]], [null, ["QF2"]],
     ]);
-    // Кусок под УЗО — ровно над его автоматами
+    // The piece under the RCD — exactly over its breakers
     const [qf12, , qf2] = row(l, 1).slice(2);
     expect(runs[1].x0).toBe(qf12.x);
     expect(runs[1].x1).toBe(qf2.x);
-    // Перемычка шины рейки — через блок, к продолжению; подача шины — в первый кусок
+    // The rail busbar jumper goes across the block to the continuation; the busbar feed — into the first piece
     expect(busBridges(runs).map(([a, b]) => [ids(a), ids(b)])).toEqual([[["QF1", "QD1"], ["QF2"]]]);
     expect(busSegments(row(l, 1), rcdOf(l.placed.map((p) => p.dev)))[0][0]).toBe(runs[0].x0);
-    // Скобка — над УЗО и его автоматами
+    // The bracket — over the RCD and its breakers
     expect(rcdBlocks(runs, row(l, 1))).toEqual([{ rcd: "QD1", x0: runs[0].devs[1].x, x1: runs[1].x1 }]);
   });
 
   it("над рейкой с блоком: N выхода, перемычка, скобка — по уровням, выше подач; рейка выше — без наезда", () => {
     const l = layout(data(rowed([groups(12), [qd("QD1", ["QF12", "QF14"]), br("QF12"), br("QF14"), qd("QD2", ["QF15"]), br("QF15")]]), golf(2, 12)));
     const h = l.rows[1].rcd!;
-    // N — между гребёнкой и подачами, перемычка — над подачами, скобка с подписью — выше
+    // N — between the comb and the feeds, the jumper — over the feeds, the labelled bracket — higher
     expect(h.n).toBe(RCD_LANE.low);
     expect(h.entry).toEqual([]);
     expect(h.bridge).toEqual([RCD_LANE.first]);
@@ -289,7 +289,7 @@ describe("общее УЗО", () => {
     expect(l.rows[0].runs.map((r) => [r.rcd, ids(r)])).toEqual([[null, ["QF1", "QF2", "QD2"]], ["QD2", ["QF10"]]]);
     expect(l.rows[1].runs.map((r) => [r.rcd, ids(r)])).toEqual([["QD2", ["QF11", "QF16"]], [null, ["QD3"]], ["QD3", ["QF8"]]]);
     const h = l.rows[1].rcd!;
-    // Шина рейки начинается после продолжения: подача — своей дорожкой над ним
+    // The rail busbar starts after the continuation: the feed runs in its own lane above it
     expect(h.entry).toHaveLength(1);
     expect(h.tornN).not.toBeNull();
     expect(h.tornL!).toBeGreaterThan(h.tornN!);

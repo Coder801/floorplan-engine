@@ -1,29 +1,29 @@
-"""Работа с боевым сервером из терминала (railway ssh): ядро не трогает, команды — те же
-`floorplan-engine project …`, но внутри контейнера: файлы сборок лежат на его volume, а `push`
-с ноутбука оставил бы их на ноутбуке.
+"""The production server from the terminal (railway ssh): the core is untouched, the commands are
+the same `floorplan-engine project …`, but run inside the container: build files live on its
+volume, and a `push` from the laptop would leave them on the laptop.
 
-    uv run python scripts/server.py check                       # что в контейнере, без секретов
-    uv run python scripts/server.py rebuild [имена…] [--wait]   # пересобрать текущим кодом
-    uv run python scripts/server.py send <проект> room.yaml …   # файлы модели — новой версией
-    uv run python scripts/server.py studio-prices [--yes]       # прайсы студии — с сервера в папку
-    uv run python scripts/server.py backup [--to папка]         # копия базы и файлов на ноутбук
+    uv run python scripts/server.py check                       # what the container has, no secrets
+    uv run python scripts/server.py rebuild [names…] [--wait]   # rebuild with the current code
+    uv run python scripts/server.py send <project> room.yaml …  # model files as a new version
+    uv run python scripts/server.py studio-prices [--yes]       # studio prices: server → folder
+    uv run python scripts/server.py backup [--to folder]        # copy of the database and files
 
-Модель на сервере — правда (docs/database.md), поэтому send сначала показывает разницу с тем, что
-лежит в базе: там могут быть правки, которых нет в папке. Шлётся любой файл модели, кроме
-wiring.yaml; answers.yaml и variant.yaml пишет и просмотр — перед их разницей send предупреждает,
-что ответы и выбор, записанные на сервере и отсутствующие в папке, пропадут.
+The model on the server is the truth (docs/database.md), so send first shows the diff against what
+is in the database: it may hold edits the folder does not have. Any model file is sent except
+wiring.yaml; answers.yaml and variant.yaml are also written by the viewer, so before their diff send
+warns that answers and choices stored on the server and missing from the folder will be lost.
 
-studio-prices: прайс студии владельца ($SHTROBA_OWNER) с сервера — в projects/prices.yaml, а прайс
-главной студии под ним — в projects/prices.core.yaml (если владелец — не главная студия; решение
-2026-12-05), после разницы с ними: рабочая копия для сборки из папки (в git её нет). Обратно на
-сервер прайс не шлётся: правда — база, прайс правится на странице прайса (решение 2026-11-27);
-прайс проекта — тоже.
+studio-prices: the owner's ($SHTROBA_OWNER) studio price list from the server goes to
+projects/prices.yaml, and the core studio's list under it to projects/prices.core.yaml (if the
+owner is not the core studio; decision 2026-12-05), after a diff with them: a working copy for
+folder builds (not in git). The price list is never sent back: the database is the truth, prices
+are edited on the price list page (decision 2026-11-27); the project's price list too.
 
-backup: база — pg_dump здесь, в Docker, по публичному адресу сервиса Postgres (в контейнере
-сервиса pg_dump нет); файлы хранилища (volume или бакет R2) — через ssh пачками tar. Ключ
-файла после записи не меняется (источник — по sha256, сборка — по своему id), поэтому файлы
-докачиваются: в папке копии лежит зеркало хранилища, а дамп базы и список файлов на тот
-момент — с датой.
+backup: the database — pg_dump here, in Docker, over the public address of the Postgres service
+(the service container has no pg_dump); storage files (volume or R2 bucket) — over ssh in tar
+batches. A file's key never changes after it is written (a source — by sha256, a build — by its
+id), so files are fetched incrementally: the backup folder holds a mirror of the storage, and the
+database dump and the file list of that moment are dated.
 """
 
 from __future__ import annotations
@@ -43,13 +43,13 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# Скрипт — одним аргументом и в base64: CLI склеивает аргументы и отдаёт их sh -c, stdin у него
-# рвёт соединение (railway 4.x, WebSocket), кавычки не страдают
+# The script goes as one base64 argument: the CLI joins arguments and hands them to sh -c, and its
+# stdin drops the connection (railway 4.x, WebSocket); quotes survive this way
 SSH = ("railway", "ssh", "--")
-DONE = "__shtroba_done__"  # код выхода через CLI не проверен: дошёл ли скрипт до конца — по метке
+DONE = "__shtroba_done__"  # the CLI exit code is unreliable: the marker shows the script ended
 FILE_START, FILE_END = "__shtroba_file__", "__shtroba_end__"
-# Файлы модели, которые шлёт папка: все, что хранит база (repositories.MODEL_COLUMNS), кроме
-# wiring.yaml — правки трасс старого образца, их никто больше не пишет (CLAUDE.md, «wiring.yaml»)
+# Model files a folder sends: everything the database stores (repositories.MODEL_COLUMNS) except
+# wiring.yaml — old-style route edits nobody writes any more (CLAUDE.md, "wiring.yaml")
 MODEL_FILES = (
     "room.yaml",
     "electrical.yaml",
@@ -59,22 +59,23 @@ MODEL_FILES = (
     "answers.yaml",
     "variant.yaml",
 )
-# Их пишет и просмотр: на сервере могут быть ответы и выбор, которых нет в папке
+# The viewer writes these too: the server may hold answers and choices the folder lacks
 VIEWER_FILES = ("answers.yaml", "variant.yaml")
-# Прайс — только в базе (решение 2026-11-27): send его не шлёт, studio-prices только забирает
+# Prices live only in the database (decision 2026-11-27): send never sends them, studio-prices
+# only fetches
 PRICES_FILE = "prices.yaml"
-CORE_PRICES_FILE = "prices.core.yaml"  # прайс главной студии — нижний слой (решение 2026-12-05)
+CORE_PRICES_FILE = "prices.core.yaml"  # core studio prices — the bottom layer (2026-12-05)
 STUDIO_PRICES = (PRICES_FILE, CORE_PRICES_FILE)
-FILE_NEXT = "__shtroba_next__"  # между файлами в одном ответе
+FILE_NEXT = "__shtroba_next__"  # between files in one reply
 SEND_FILES = MODEL_FILES
-# Студия и проекты на сервере — владельца из переменной контейнера
+# The studio and projects on the server belong to the owner from the container's variable
 OWNER = '--owner "${SHTROBA_OWNER:?не задан владелец}"'
-DB_SERVICE = "Postgres"  # сервис базы в проекте Railway
-PG_IMAGE = "postgres:18"  # pg_dump не старше сервера быть не может, 18 снимает и 17
-BACKUP_DIR = Path.home() / "shtroba-backups"  # данные клиентов: вне репозитория
-BATCH_BYTES = 8 * 1024 * 1024  # файлов за один ssh: ответ идёт base64 в памяти
-# Хранилище — папка на volume или бакет R2 (s3://…). Папку читаем без CLI: backup идёт и перед
-# выкладкой, когда на сервере ещё версия без `objects`
+DB_SERVICE = "Postgres"  # the database service of the Railway project
+PG_IMAGE = "postgres:18"  # pg_dump must not be older than the server; 18 dumps 17 too
+BACKUP_DIR = Path.home() / "shtroba-backups"  # clients' data: outside the repository
+BATCH_BYTES = 8 * 1024 * 1024  # files per ssh call: the reply is base64 in memory
+# Storage is a folder on the volume or an R2 bucket (s3://…). The folder is read without the CLI:
+# backup also runs before a deploy, while the server still has a version without `objects`
 LIST_OBJECTS = (
     f"echo {FILE_START}\n"
     'case "$SHTROBA_OBJECTS" in\n'
@@ -82,10 +83,10 @@ LIST_OBJECTS = (
     "*) (cd \"$SHTROBA_OBJECTS\" && find . -type f -printf '%s %P\\n') ;;\n"
     f"esac\necho {FILE_END}\n"
 )
-WAIT_S = 900.0  # выкладка не дольше этого
+WAIT_S = 900.0  # a deploy takes no longer than this
 POLL_S = 20.0
-# Как в deploy/start.sh и Dockerfile: сессия ssh не обязана их наследовать, а без хранилища на
-# volume файлы сборок уйдут мимо него
+# As in deploy/start.sh and the Dockerfile: an ssh session need not inherit these, and without
+# the storage on the volume build files would miss it
 PRELUDE = (
     "set -eu\n"
     'export SHTROBA_OBJECTS="${SHTROBA_OBJECTS:-/data/objects}"\n'
@@ -110,11 +111,11 @@ echo "команда: $(command -v floorplan-engine || echo НЕТ)"
 
 
 class ServerError(Exception):
-    """Ошибка для человека, без трассировки."""
+    """An error for a person, without a traceback."""
 
 
 def remote(script: str, capture: bool = False) -> str:
-    """Скрипт в контейнере; capture — вернуть вывод, иначе показать его."""
+    """Run a script in the container; capture — return the output, otherwise print it."""
     packed = base64.b64encode(f"{PRELUDE}{script}echo {DONE}\n".encode()).decode("ascii")
     command = [*SSH, f"echo {packed}|base64 -d|sh"]
     r = subprocess.run(command, stdin=subprocess.DEVNULL, text=True, capture_output=True)
@@ -138,7 +139,7 @@ def server_version() -> str:
 
 
 def wait_for_version(version: str, timeout: float = WAIT_S, poll: float = POLL_S) -> None:
-    """Пока идёт выкладка, контейнер старый или недоступен: ждём версию, которую выпустили."""
+    """While a deploy runs the container is old or down: wait for the released version."""
     deadline = time.monotonic() + timeout
     last = "нет ответа"
     while True:
@@ -158,7 +159,7 @@ def wait_for_version(version: str, timeout: float = WAIT_S, poll: float = POLL_S
 
 
 def rebuild(names: list[str], wait: bool = False) -> None:
-    """Новая сборка текущим кодом; модель не меняется. Без имён — все проекты владельца."""
+    """A new build with the current code; the model is unchanged. No names — all owner projects."""
     version = local_version()
     if wait:
         wait_for_version(version)
@@ -169,7 +170,8 @@ def rebuild(names: list[str], wait: bool = False) -> None:
 
 
 def _pulled(project: str, body: str) -> str:
-    """Скрипт: проект из базы во временную папку $w, затем body; папка удаляется в любом случае."""
+    """Script: the project from the database into a temp folder $w, then body; the folder is always
+    removed."""
     name = shlex.quote(project)
     return (
         "w=$(mktemp -d)\ntrap 'rm -rf \"$w\"' EXIT\n"
@@ -178,21 +180,22 @@ def _pulled(project: str, body: str) -> str:
 
 
 def read_file(project: str, name: str) -> str:
-    """Файл модели на сервере; нет такого файла — пустая строка."""
+    """A model file on the server; no such file — an empty string."""
     path = f'"$w"/{shlex.quote(project)}/{shlex.quote(name)}'
     body = f"echo {FILE_START}\nif [ -f {path} ]; then base64 < {path}; fi\necho {FILE_END}\n"
     return base64.b64decode(between(remote(_pulled(project, body), capture=True))).decode("utf-8")
 
 
 def between(out: str) -> str:
-    """Вывод скрипта между метками: до них — то, что печатают сами команды."""
+    """Script output between the markers: before them is what the commands print themselves."""
     if FILE_START not in out or FILE_END not in out:
         raise ServerError(f"в ответе нет данных:\n{out[-2000:]}")
     return out.split(FILE_START, 1)[1].split(FILE_END, 1)[0]
 
 
 def write_files(project: str, files: dict[str, str]) -> None:
-    """Файлы — в папку проекта с сервера и push оттуда: новая версия модели и её сборка."""
+    """Files into the project folder on the server and push from there: a new model version and
+    its build."""
     folder = f'"$w"/{shlex.quote(project)}'
     body = ""
     for name, text in files.items():
@@ -204,7 +207,7 @@ def write_files(project: str, files: dict[str, str]) -> None:
 
 
 def send(project: str, names: list[str], yes: bool = False) -> None:
-    """Файлы модели из projects/<проект> — на сервер новой версией, разница — до записи."""
+    """Model files from projects/<project> to the server as a new version; diff before writing."""
     if bad := sorted(set(names) - set(SEND_FILES)):
         raise ServerError(f"{', '.join(bad)}: можно только {', '.join(SEND_FILES)}")
     folder = ROOT / "projects" / project
@@ -250,8 +253,8 @@ def _diff(old: str, new: str, old_name: str, new_name: str) -> str:
 
 
 def read_studio_prices() -> dict[str, str]:
-    """Прайсы студии владельца на сервере одним ssh: свой и главной студии (STUDIO_PRICES);
-    нет файла — пустая строка."""
+    """The owner studio's price lists on the server in one ssh call: its own and the core studio's
+    (STUDIO_PRICES); no file — an empty string."""
     files = "".join(
         f'if [ -f "$w"/{name} ]; then base64 < "$w"/{name}; fi\necho {FILE_NEXT}\n'
         for name in STUDIO_PRICES
@@ -269,9 +272,9 @@ def read_studio_prices() -> dict[str, str]:
 
 
 def studio_prices(yes: bool = False) -> None:
-    """Прайсы студии с сервера — в projects/ (рабочая копия): prices.yaml и prices.core.yaml
-    главной студии; разница и вопрос — до записи. Файла на сервере нет, а в папке есть — он
-    удаляется: иначе сборка из папки считала бы по устаревшему слою."""
+    """Studio price lists from the server into projects/ (a working copy): prices.yaml and the core
+    studio's prices.core.yaml; diff and confirmation before writing. A file missing on the server
+    but present in the folder is deleted: otherwise a folder build would use a stale layer."""
     folder = ROOT / "projects"
     theirs = read_studio_prices()
     if not any(theirs.values()):
@@ -301,7 +304,7 @@ def studio_prices(yes: bool = False) -> None:
 
 
 def database_url(service: str = DB_SERVICE) -> str:
-    """Публичный адрес базы из переменных сервиса; на экран не выводится."""
+    """The public database address from the service variables; never printed."""
     r = subprocess.run(
         ["railway", "variables", "--service", service, "--kv"],
         stdin=subprocess.DEVNULL,
@@ -320,8 +323,8 @@ def database_url(service: str = DB_SERVICE) -> str:
 
 
 def dump_database(url: str, dest: Path) -> int:
-    """pg_dump в формате custom; адрес — через окружение, не аргументом (виден в ps).
-    Возвращает число таблиц с данными в дампе: pg_restore --list читает его целиком."""
+    """pg_dump in custom format; the address goes through the environment, not an argument (ps
+    shows arguments). Returns the number of tables with data: pg_restore --list reads it whole."""
     env = {**os.environ, "DATABASE_URL": url}
     dump = ("sh", "-c", 'exec pg_dump --format=custom --dbname="$DATABASE_URL"')
     part = dest.with_name(dest.name + ".part")
@@ -354,7 +357,7 @@ def dump_database(url: str, dest: Path) -> int:
 
 
 def server_objects() -> dict[str, int]:
-    """Файлы хранилища сервера (volume или бакет): ключ → размер."""
+    """Server storage files (volume or bucket): key → size."""
     found: dict[str, int] = {}
     for line in between(remote(LIST_OBJECTS, capture=True)).splitlines():
         size, _, key = line.strip().partition(" ")
@@ -364,7 +367,7 @@ def server_objects() -> dict[str, int]:
 
 
 def missing(objects: dict[str, int], mirror: Path) -> list[str]:
-    """Ключи, которых в зеркале нет или размер другой (оборванная прошлая копия)."""
+    """Keys missing from the mirror or with another size (an interrupted earlier copy)."""
     return [
         key
         for key, size in sorted(objects.items())
@@ -373,7 +376,7 @@ def missing(objects: dict[str, int], mirror: Path) -> list[str]:
 
 
 def batches(keys: list[str], sizes: dict[str, int], limit: int = BATCH_BYTES) -> list[list[str]]:
-    """Ключи пачками не больше limit байт; файл крупнее — пачкой из одного."""
+    """Keys in batches of at most limit bytes; a larger file is a batch of its own."""
     out: list[list[str]] = []
     total = 0
     for key in keys:
@@ -387,9 +390,9 @@ def batches(keys: list[str], sizes: dict[str, int], limit: int = BATCH_BYTES) ->
 
 
 def fetch(keys: list[str], mirror: Path) -> None:
-    """Пачка файлов хранилища — tar через ssh — в зеркало; из бакета сервер сначала берёт их во
-    временную папку: ключи R2 на ноутбуке не нужны. Имена ключей без переводов строки
-    (objects.check_key), поэтому список — построчно."""
+    """A batch of storage files into the mirror as tar over ssh; from a bucket the server first
+    fetches them into a temp folder, so the laptop needs no R2 keys. Key names have no newlines
+    (objects.check_key), so the list is one key per line."""
     listing = base64.b64encode("".join(f"{k}\n" for k in keys).encode()).decode("ascii")
     script = (
         'l=$(mktemp)\nd=$(mktemp -d)\ntrap \'rm -rf "$l" "$d"\' EXIT\n'
@@ -405,7 +408,7 @@ def fetch(keys: list[str], mirror: Path) -> None:
 
 
 def backup(to: Path, service: str = DB_SERVICE) -> None:
-    """Дамп базы и список файлов с датой, затем докачка зеркала хранилища."""
+    """A dated database dump and file list, then an incremental fetch of the storage mirror."""
     stamp = time.strftime("%Y-%m-%d-%H%M")
     db_dir, mirror = to / "db", to / "objects"
     db_dir.mkdir(parents=True, exist_ok=True)

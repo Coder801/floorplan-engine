@@ -1,4 +1,4 @@
-"""Короткий итог после сборки (scripts/after_build.py): что попадает в вывод из каждого шага."""
+"""The short summary after a build (scripts/after_build.py): what each step puts in the output."""
 
 from __future__ import annotations
 

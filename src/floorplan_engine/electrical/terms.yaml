@@ -1,12 +1,12 @@
-# Пункты, которые обговариваются с заказчиком отдельно от работ сметы (electrical/terms.py).
-# По каждому до начала работ договариваются: кто делает (студия или заказчик) и как это
-# оплачивается. Решения студии — в разделе terms прайса (prices.yaml), здесь только каталог.
-#   name    — название пункта;
-#   about   — о чём договариваются;
-#   unit    — единица для оплаты «по факту» (prices.yaml может задать свою);
-#   percent — от чего считается процент, если так платят: materials — от материалов сметы
-#             (сумма считается), work — надбавка к работам в это время (сумма по факту).
-# Цен здесь нет. Порядок пунктов — порядок в смете и в составе работ.
+# Items agreed with the client apart from the estimate work (electrical/terms.py). For each one,
+# before work starts, they agree who does it (the studio or the client) and how it is paid. The
+# studio's decisions are in the terms section of its price list (prices.yaml); this is the catalog.
+#   name    — the item name;
+#   about   — what is agreed;
+#   unit    — the unit for "as done" payment (prices.yaml may set its own);
+#   percent — what a percentage is taken of, if paid that way: materials — the estimate materials
+#             (the sum is computed), work — a surcharge on work done meanwhile (sum as done).
+# No prices here. The item order is the order in the estimate and the work scope.
 
 delivery:
   name: { ru: "Доставка материалов", uk: "Доставка матеріалів" }

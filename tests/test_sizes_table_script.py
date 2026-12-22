@@ -1,4 +1,4 @@
-"""Таблицы перед генерацией (scripts/sizes_table.py): источник размера — из комментария строки."""
+"""The tables before generation (scripts/sizes_table.py): a size's source from its line comment."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def test_source_kind() -> None:
     assert sizes.source_kind("допущение") == "допущение"
     assert sizes.source_kind("PDF, масштаб") == "PDF по масштабу (допущение)"
     assert sizes.source_kind("расчёт 7245 − 5462") == "расчёт"
-    # дата — не расчёт
+    # a date is not a calculation
     assert sizes.source_kind("со слов заказчика 2026-11-24") == "текст / со слов"
     assert sizes.source_kind("левая наружная") == "комментарий"
 

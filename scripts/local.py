@@ -1,20 +1,21 @@
-"""Локальная копия боевых данных (docs/development.md, «Локально как на сервере»).
+"""A local copy of the production data (docs/development.md, "Локально как на сервере").
 
-    uv run python scripts/local.py restore [--from ~/shtroba-backups] [--dump файл] [--yes]
-    uv run python scripts/local.py update     # после релиза: миграции и пересборка всех проектов
+    uv run python scripts/local.py restore [--from ~/shtroba-backups] [--dump file] [--yes]
+    uv run python scripts/local.py update     # after a release: migrations, rebuild of all
 
-Берёт копию из `scripts/server.py backup`: последний дамп базы — в локальную базу из
-`docker compose` (DATABASE_URL из .env, только localhost; база стирается целиком), затем
-миграции до текущего кода; зеркало хранилища — в SHTROBA_OBJECTS: папка (по умолчанию
-data/objects) или бакет разработки (s3://…-dev); содержимое заменяется, в другой бакет не пишем.
-Зеркало копии не трогается: локальные правки пишутся в своё хранилище.
+Takes the copy made by `scripts/server.py backup`: the latest database dump goes into the local
+`docker compose` database (DATABASE_URL from .env, localhost only; the database is wiped whole),
+then migrations up to the current code; the storage mirror goes into SHTROBA_OBJECTS: a folder
+(data/objects by default) or a development bucket (s3://…-dev); its contents are replaced, no
+other bucket is written. The backup mirror itself is untouched: local edits go to their own storage.
 
-`update` — локальная копия догоняет новый код (его в конце зовёт `flow.py ship`): поднимает базу
-из `docker compose`, применяет миграции и пересобирает все проекты базы (`project build --all`).
-Без него после релиза просмотр падает на новой колонке или показывает сборку старым кодом.
+`update` brings the local copy up to the new code (`flow.py ship` calls it at the end): starts the
+`docker compose` database, applies migrations and rebuilds every project of the database
+(`project build --all`). Without it, after a release the viewer fails on a new column or shows a
+build made by the old code.
 
-pg_restore — из образа postgres:18, как и pg_dump в backup: локальный клиент может быть старше
-дампа. Пароль — через окружение, не аргументом (виден в ps).
+pg_restore comes from the postgres:18 image, like pg_dump in backup: the local client may be older
+than the dump. The password goes through the environment, not an argument (ps shows arguments).
 """
 
 from __future__ import annotations
@@ -42,16 +43,16 @@ ROOT = Path(__file__).resolve().parents[1]
 BACKUP_DIR = Path.home() / "shtroba-backups"  # как в scripts/server.py
 PG_IMAGE = "postgres:18"  # как на Railway
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
-DOCKER_HOST = "host.docker.internal"  # хост из контейнера; на Linux — через --add-host
+DOCKER_HOST = "host.docker.internal"  # the host as seen from a container; on Linux via --add-host
 RESET = "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
 
 
 class LocalError(RuntimeError):
-    """Восстановление невозможно; текст — для человека."""
+    """Restore is impossible; the text is for a person."""
 
 
 def local_url(raw: str) -> URL:
-    """Адрес локальной базы; боевую или чужую стереть нельзя."""
+    """The local database address; the production or anyone else's database cannot be wiped."""
     url = make_url(raw)
     if url.host not in LOCAL_HOSTS:
         raise LocalError(f"DATABASE_URL — {url.host}: стирать можно только локальную базу")
@@ -61,7 +62,8 @@ def local_url(raw: str) -> URL:
 
 
 def latest_dump(folder: Path) -> Path:
-    """Последний дамп копии: в имени дата shtroba-ГГГГ-ММ-ДД-ЧЧММ, сортировка по имени."""
+    """The latest dump of the backup: the name carries the date shtroba-YYYY-MM-DD-HHMM, sorted by
+    name."""
     dumps = sorted((folder / "db").glob("shtroba-*.dump"))
     if not dumps:
         raise LocalError(f"в {folder / 'db'} нет дампов — сначала scripts/server.py backup")
@@ -69,7 +71,7 @@ def latest_dump(folder: Path) -> Path:
 
 
 def pg(url: URL, *command: str) -> list[str]:
-    """Команда клиента Postgres в контейнере, нацеленная на локальную базу по url."""
+    """A Postgres client command in a container, aimed at the local database by url."""
     return [
         "docker", "run", "-i", "--rm", f"--add-host={DOCKER_HOST}:host-gateway",
         "-e", "PGPASSWORD", PG_IMAGE, *command,
@@ -96,7 +98,7 @@ def restore_database(url: URL, dump: Path) -> None:
 
 
 def restore_objects(mirror: Path, dest: Path) -> int:
-    """Зеркало хранилища — в локальную папку файлов; возвращает число файлов."""
+    """The storage mirror into the local files folder; returns the number of files."""
     if not mirror.is_dir():
         raise LocalError(f"нет зеркала файлов {mirror}")
     if dest.resolve() == mirror.resolve():
@@ -108,7 +110,7 @@ def restore_objects(mirror: Path, dest: Path) -> int:
 
 
 def dev_bucket(where: str) -> ObjectStore:
-    """Бакет для копии; боевой заменить нельзя — только с именем на -dev."""
+    """The bucket for the copy; never the production one — only a name ending in -dev."""
     if not where.rstrip("/").endswith("-dev"):
         raise LocalError(f"{where}: копия пишется только в бакет разработки (имя на -dev)")
     try:
@@ -118,7 +120,8 @@ def dev_bucket(where: str) -> ObjectStore:
 
 
 def restore_bucket(mirror: Path, store: ObjectStore) -> int:
-    """Зеркало — в бакет: новое докачивается, лишнее удаляется; возвращает число файлов."""
+    """The mirror into the bucket: new files are uploaded, extra ones deleted; returns the number of
+    files."""
     if not mirror.is_dir():
         raise LocalError(f"нет зеркала файлов {mirror}")
     source = LocalObjectStore(mirror)
@@ -130,7 +133,7 @@ def restore_bucket(mirror: Path, store: ObjectStore) -> int:
 
 
 def update_steps() -> list[tuple[str, list[str]]]:
-    """Шаги update по порядку: база, миграции, пересборка; команда CLI — из того же окружения."""
+    """The update steps in order: database, migrations, rebuild; the CLI from this environment."""
     cli = str(Path(sys.executable).with_name("floorplan-engine"))
     return [
         ("база", ["docker", "compose", "up", "-d", "--wait", "db"]),
@@ -140,7 +143,7 @@ def update_steps() -> list[tuple[str, list[str]]]:
 
 
 def update() -> None:
-    """Миграции и пересборка всех проектов локальной базы текущим кодом; только локальная база."""
+    """Migrations and a rebuild of every local project with the current code; local only."""
     load_env(ROOT / ".env")
     local_url(database_url())
     for name, command in update_steps():
@@ -158,7 +161,7 @@ def restore(folder: Path, dump: Path | None, yes: bool) -> None:
     dump = dump or latest_dump(folder)
     where = os.environ.get("SHTROBA_OBJECTS", "data/objects")
     bucket = dev_bucket(where) if where.startswith(S3_SCHEME) else None
-    dest = ROOT / where  # абсолютный путь остаётся собой
+    dest = ROOT / where  # an absolute path stays as is
     print(f"дамп: {dump}\nбаза: {url.database} на {url.host}:{url.port} — будет стёрта")
     mirror = folder / "objects"
     print(f"файлы: {mirror} → {dest if bucket is None else where} — содержимое будет заменено")

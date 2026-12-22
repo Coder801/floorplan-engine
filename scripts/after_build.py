@@ -1,19 +1,19 @@
-"""Сборка проекта и все проверки после неё одной командой, итог — несколько строк
-(docs/automation-plan.md, шаг 1): чтобы сессия Claude не читала длинный вывод и не открывала
-картинки листов, когда код и так знает, что всё в порядке.
+"""Build a project and run every check after it in one command, with a summary of a few lines
+(docs/automation-plan.md, step 1): so a Claude session neither reads long output nor opens sheet
+images when the code already knows all is well.
 
-    uv run python scripts/after_build.py <имя> [<имя>…] [--db] [--png] [--diff]
-    uv run python scripts/after_build.py --all [--db] [--jobs 3]   # все проекты (шаг 4)
+    uv run python scripts/after_build.py <name> [<name>…] [--db] [--png] [--diff]
+    uv run python scripts/after_build.py --all [--db] [--jobs 3]   # all projects (step 4)
 
-По порядку: `floorplan-engine build projects/<имя>`, затем одновременно — раскладка листов
-(`check_layout.py`), правила монтажа (`check_rules.py`) и с `--db` пересборка проекта в
-локальной базе (`project build <имя>`: просмотр на 5173 читает базу, а не out/). С `--png` —
-ещё PNG листов (`render-artifact`), если их всё-таки нужно открыть.
+In order: `floorplan-engine build projects/<name>`, then in parallel the sheet layout check
+(`check_layout.py`), the mounting rules (`check_rules.py`) and, with `--db`, a rebuild of the
+project in the local database (`project build <name>`: the viewer on 5173 reads the database, not
+out/). With `--png` also sheet PNGs (`render-artifact`), if they do have to be opened.
 
-Полный вывод каждого шага — в `projects/<имя>/out/debug/after-build/<шаг>.log` (в git не идёт).
-С `--all` (или `--diff`) — ещё список файлов `out/`, которые отличаются от git: после правки
-кода видно, у каких проектов поменялись листы и сметы. Проекты идут одновременно (`--jobs`).
-Код выхода 1 — ошибка сборки, переполненный лист, таблица на плане или нарушение правил.
+The full output of each step goes to `projects/<name>/out/debug/after-build/<step>.log` (not in
+git). With `--all` (or `--diff`) also the list of `out/` files that differ from git: after a code
+change it shows which projects got new sheets and estimates. Projects run in parallel (`--jobs`).
+Exit code 1 — a build error, an overflowing sheet, a table on the plan or a rule violation.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def run(name: str, cmd: Sequence[str], logs: Path) -> Step:
 
 
 def build_summary(step: Step) -> list[str]:
-    """Итог сборки: строка «OK/ошибки», этапы и ошибки; предупреждения — только числом."""
+    """Build summary: the "OK/errors" line, stages and errors; warnings only as a count."""
     lines = step.output.splitlines()
     verdict = [ln for ln in lines if re.match(r"^(OK: |Ошибок: )", ln)]
     errors = [ln for ln in lines if ln.startswith("[ошибка]")]
@@ -64,7 +64,7 @@ def build_summary(step: Step) -> list[str]:
 
 
 def layout_summary(step: Step) -> list[str]:
-    """Раскладка листов: только листы не «ok», иначе одна строка."""
+    """Sheet layout: only sheets that are not "ok", otherwise one line."""
     lines = [ln for ln in step.output.splitlines() if ln.strip()]
     sheets = [ln for ln in lines if " — " in ln]
     bad = [ln for ln in sheets if not ln.endswith("— ok")]
@@ -76,7 +76,7 @@ def layout_summary(step: Step) -> list[str]:
 
 
 def rules_summary(step: Step) -> list[str]:
-    """Правила монтажа — вывод check_rules как есть: он уже короткий (нарушения по строке)."""
+    """Mounting rules: check_rules output as is; it is already short (one violation per line)."""
     lines = [ln for ln in step.output.splitlines() if ln.strip()]
     if step.code and not any("нарушен" in ln or ln.startswith("  [") for ln in lines):
         return [f"правила: код {step.code}", *lines[-5:]]
@@ -93,7 +93,7 @@ def tail_summary(label: str, step: Step) -> list[str]:
 
 
 def out_changes(name: str) -> list[str]:
-    """Файлы out/ проекта, которые отличаются от git: что поменяла сборка или не закоммичено."""
+    """The project's out/ files that differ from git: what the build changed or is uncommitted."""
     done = subprocess.run(
         ["git", "status", "--porcelain", "--", str(PROJECTS / name / "out")],
         capture_output=True,
@@ -112,8 +112,8 @@ def changes_summary(files: Sequence[str]) -> list[str]:
 
 
 def check(name: str, db: bool, png: bool, diff: bool = False) -> tuple[bool, list[str]]:
-    """Сборка и проверки одного проекта; итог — строками (печатает main: проекты идут
-    одновременно, вывод не перемешивается)."""
+    """Build and check one project; the summary as lines (main prints them: projects run in
+    parallel, so their output does not interleave)."""
     project = PROJECTS / name
     logs = project / LOGS
     cli = ["uv", "run", "floorplan-engine"]

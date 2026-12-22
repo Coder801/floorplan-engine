@@ -5,11 +5,11 @@ import { gridLines, gridStep, paperRings, planeRing } from "./grid";
 
 describe("gridStep", () => {
   it("круглый шаг 1-2-5, квадрат не мельче минимума", () => {
-    expect(gridStep(0.1, 12)).toBe(200);    // 120 мм нужно → 200
+    expect(gridStep(0.1, 12)).toBe(200);    // 120 mm needed → 200
     expect(gridStep(0.05, 12)).toBe(500);   // 240 → 500
     expect(gridStep(0.02, 12)).toBe(1000);  // 600 → 1000
     expect(gridStep(1, 12)).toBe(20);
-    expect(gridStep(0.12, 12)).toBe(100);   // ровно 100
+    expect(gridStep(0.12, 12)).toBe(100);   // exactly 100
   });
 });
 

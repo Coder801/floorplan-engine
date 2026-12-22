@@ -43,7 +43,7 @@ CHECKS = (  # the verify skill, step 1; admin/ is checked by CI
     "uv run lint-imports",
     "cd web && npm run check && npm test && npm run build",
 )
-MIGRATIONS = "migrations"  # новая миграция с прошлого тега — бэкап сервера перед пушем
+MIGRATIONS = "migrations"  # a new migration since the last tag — back up the server before the push
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 
 
@@ -356,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="только показать план и версию")
     p.add_argument("--increment", choices=("patch", "minor"), help="шаг версии")
     p.add_argument("--yes", action="store_true", help="пушить, не спрашивая")
-    p.add_argument("--rebuild", action="store_true", help=argparse.SUPPRESS)  # теперь по умолчанию
+    p.add_argument("--rebuild", action="store_true", help=argparse.SUPPRESS)  # now the default
     p.add_argument("--no-rebuild", action="store_true", help="не пересобирать на сервере")
     p.add_argument("--no-backup", action="store_true", help="без бэкапа при новой миграции")
     p.add_argument("--no-local", action="store_true", help="не обновлять локальную копию")

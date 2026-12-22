@@ -44,7 +44,7 @@ describe("быстрый выбор резерва", () => {
     expect(lightOnly(groups)).toEqual(["QF1", "QF5"]);
   });
   it("максимум по мощности: свет, затем розетки, затем тяжёлые, пока влезает в источник", () => {
-    expect(mostByPower(groups)).toEqual(["QF1", "QF2", "QF3", "QF5"]);  // 2800 из 3000, кухня 2500 не влезла
+    expect(mostByPower(groups)).toEqual(["QF1", "QF2", "QF3", "QF5"]);  // 2800 of 3000, the 2500 kitchen did not fit
     expect(reservePower(groups, mostByPower(groups))).toBeLessThanOrEqual(3000);
   });
   it("мощность источника неизвестна: всё, кроме тяжёлых", () => {
@@ -75,6 +75,6 @@ describe("пик резерва", () => {
     expect(peakOf([{ id: "QF1", purpose: "", power: 700, on: true }])).toBe(700);
   });
   it("максимум по мощности считает пик: спальня и кухня влезают, стиралка — нет", () => {
-    expect(mostByPower(groups)).toEqual(["QF1", "QF2", "QF3"]);  // 2300 из 3000; со стиралкой 3300
+    expect(mostByPower(groups)).toEqual(["QF1", "QF2", "QF3"]);  // 2300 of 3000; with the washer 3300
   });
 });
