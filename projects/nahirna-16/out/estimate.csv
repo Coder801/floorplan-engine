@@ -15,7 +15,8 @@ material_rough;junction_box.100x100;Коробка розподільча 100×1
 material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;7
 material_rough;junction_box.190x140;Коробка розподільча 190×140;шт;1
 material_rough;crimp;Гільза і термоусадка (опресування);шт;68
-material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом і стяжкою;шт;644
+material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом;шт;644
+material_rough;cable_tie;Стяжка кабельна;шт;644
 material_rough;dowel_clamp;Дюбель-хомут для кабелю;шт;438
 material_rough;board_enclosure;Корпус щита 5×12, 60 мод.;шт;1
 material_rough;rough_holder;Патрон E27 чорновий;шт;6
