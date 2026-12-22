@@ -301,7 +301,7 @@ describe("Viewer: the client's chat", () => {
     expect(screen.queryByRole("radio", { name: /Вопросы/ })).toBeNull();
     await user.click(button);
     const chat = screen.getByRole("dialog", { name: "Чат" });
-    expect(await within(chat).findByText("ИИ-ассистент · решения принимает студия")).toBeInTheDocument();
+    expect(await within(chat).findByText("Ассистент", { selector: "span" })).toBeInTheDocument();
     expect(within(chat).getByRole("textbox", { name: "Сообщение студии" })).toBeInTheDocument();
     expect(button).toHaveAttribute("aria-expanded", "true");
     await user.click(button);
@@ -555,7 +555,7 @@ describe("Viewer: the first visit", () => {
     await user.click(await screen.findByRole("button", { name: /^Три фазы/ }));
     await user.click(screen.getByRole("button", { name: "Собрать проект" }));
     expect(await screen.findByRole("navigation", { name: "Листы" })).toBeInTheDocument();
-    expect(sent.find((r) => r.path === `${P}/wizard`)?.body).toEqual({ answers: { panel_phases: 3 } });
+    expect(sent.find((r) => r.path === `${P}/wizard`)?.body).toEqual({ answers: { panel_phases: 3 }, talk: expect.arrayContaining([{ who: "client", text: "Собрать проект" }]) });
     expect(localStorage.getItem("sketch:p1")).toBe("done");
   });
 
@@ -605,7 +605,7 @@ describe("Viewer: the first visit", () => {
     await user.click(await screen.findByRole("button", { name: /^Три фазы/ }));
     await user.click(screen.getByRole("button", { name: "Собрать проект" }));
     expect(await screen.findByRole("navigation", { name: "Листы" })).toBeInTheDocument();
-    expect(sent.find((r) => r.path === `${P}/wizard`)?.body).toEqual({ answers: { panel_phases: 3 } });
+    expect(sent.find((r) => r.path === `${P}/wizard`)?.body).toEqual({ answers: { panel_phases: 3 }, talk: expect.arrayContaining([{ who: "client", text: "Собрать проект" }]) });
   });
 
   it("nothing to reset: the chat opens all the same, and may be left for the project", async () => {

@@ -8,7 +8,8 @@
 // answer first, then the next question and its options one after another. It reads as a chat: a
 // frame, the assistant with its mark in the head and beside its messages, and the dots of typing
 // before each of its messages (typed.ts): the options come with the question, a click on the dots
-// ends the wait.
+// ends the wait. With the answers goes the talk as text (transcript.ts): the server keeps it as the
+// start of the client's chat history (widgets/ClientFeed); nothing of it is sent in preview.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,16 +29,13 @@ import { TextField } from "@/ui/TextField";
 import { ReserveList } from "@/widgets/ReserveList";
 import { reserveOn } from "@/widgets/ReserveList/reserve";
 import { CEILING_MAX, CEILING_MIN, typedCeiling } from "@/widgets/Wizard/ceiling";
-import { UNKNOWN, initialPicks, invalid, isPicked, optionKey, wizardBody, type Setup, type Step, type StepId } from "@/widgets/Wizard/steps";
+import { UNKNOWN, initialPicks, invalid, isPicked, wizardBody, type Setup, type Step, type StepId } from "@/widgets/Wizard/steps";
 import { answer, askedSteps, currentStep, decideRest, keep, loadTalk, newTalk, progressOf, reopen, saveTalk, settled, shownLog, type Talk } from "./talk";
+import { answerName, stepOf, transcript } from "./transcript";
 import { useTyping } from "./typed";
 import css from "./SetupChat.module.scss";
 
 const MAX = 2000;  // characters of a message
-// How an answer of the history is named: a step gone from the wizard is no longer at hand
-const NUMBERS: ReadonlySet<StepId> = new Set(["ceiling", "input", "power"]);
-const LISTS: ReadonlySet<StepId> = new Set(["reserve", "masterOff"]);
-const kindOf = (id: StepId): Step["kind"] => (LISTS.has(id) ? "groups" : NUMBERS.has(id) ? "number" : "cards");
 
 interface Props {
   project: Project;
@@ -79,12 +77,7 @@ export function SetupChat({ project: p, setup, onBuild, onAsIs, api = threadsApi
   const change = (next: Talk) => { setTalk(next); setDraft(""); setGroups(null); setProblem(null); setRefused(null); };
   const choose = (id: StepId, value: string) => change(answer(talk, id, value));
 
-  const optionName = (s: Step, value: string): string => {
-    if (value === UNKNOWN) return t("wizard.unknown");
-    if (s.kind === "groups") return t("sketch.groups", { n: value ? value.split(",").length : 0 });
-    if (s.kind === "number") return `${plainNumber(value)} ${t("units.mm")}`;
-    return say(optionKey(s.id, value));
-  };
+  const optionName = (s: Step, value: string): string => answerName(s, value, t);
   const assumed = (s: Step) => s.question?.assumption ?? s.assumed;
   const unknownNote = (s: Step) => {
     const value = assumed(s);
@@ -127,7 +120,9 @@ export function SetupChat({ project: p, setup, onBuild, onAsIs, api = threadsApi
   const build = () => {
     setBusy(true);
     setRefused(null);
-    onBuild(wizardBody(setup, settled(setup, talk.picks))).catch((e: Error) => setRefused(e.message)).finally(() => setBusy(false));
+    // The talk goes with the answers: the server keeps it as the start of the chat history
+    const body = wizardBody(setup, settled(setup, talk.picks));
+    onBuild(preview ? body : { ...body, talk: transcript(setup, talk, t, p.personal === true) }).catch((e: Error) => setRefused(e.message)).finally(() => setBusy(false));
   };
 
   const progress = progressOf(setup, talk);
@@ -155,7 +150,7 @@ export function SetupChat({ project: p, setup, onBuild, onAsIs, api = threadsApi
               <Typed key={`noted${i}`} after text={t("sketch.noted", { context: p.personal ? "personal" : undefined })} />,
             ];
           }
-          const s = steps.find((x) => x.id === e.id) ?? ({ id: e.id, kind: kindOf(e.id), options: [] } as unknown as Step);
+          const s = stepOf(steps, e.id);
           return [
             <Bubble key={`q${i}`} still>{say(`wizard.steps.${s.id}.title`)}</Bubble>,
             <Bubble key={`a${i}`} mine old={e.state !== "live"}>

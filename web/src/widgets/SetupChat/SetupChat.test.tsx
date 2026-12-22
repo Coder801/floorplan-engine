@@ -60,7 +60,13 @@ describe("SetupChat", () => {
     expect(onBuild).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("group", { name: MASTER })).getByRole("button", { name: /^Не нужен/ }));
     await user.click(screen.getByRole("button", { name: "Собрать проект" }));
-    expect(onBuild).toHaveBeenCalledWith({ answers: { panel_phases: 3, panel_input: { accept: true }, panel_master: "no" } });
+    expect(onBuild).toHaveBeenCalledWith({ answers: { panel_phases: 3, panel_input: { accept: true }, panel_master: "no" }, talk: expect.any(Array) });
+    // The talk goes along as the client saw it: the start of the chat history
+    const talk = (onBuild.mock.calls[0][0] as { talk: { who: string; text: string }[] }).talk;
+    expect(talk.map((l) => `${l.who}: ${l.text}`).slice(1, 5)).toEqual([
+      "assistant: Сколько фаз на вводе?", "client: Три фазы, 400 В", `assistant: ${MASTER}`, "client: Не нужен",
+    ]);
+    expect(talk.at(-1)).toEqual({ who: "client", text: "Собрать проект" });
   });
 
   it("the ceiling height: a typed number within the limits", async () => {
@@ -91,12 +97,15 @@ describe("SetupChat", () => {
 
   it("the studio's preview keeps and sends nothing", async () => {
     const user = userEvent.setup();
-    const p = client(), api = { general: vi.fn() };
-    render(<SetupChat project={p} setup={setupOf(p, null, null, null)} onBuild={vi.fn()} onAsIs={vi.fn()} api={api} preview />);
+    const p = client(), api = { general: vi.fn() }, onBuild = vi.fn().mockResolvedValue(undefined);
+    render(<SetupChat project={p} setup={setupOf(p, null, null, null)} onBuild={onBuild} onAsIs={vi.fn()} api={api} preview />);
     await user.type(screen.getByRole("textbox"), "Добавьте розетку{Enter}");
     expect(await screen.findByText("Записал и передал студии.")).toBeInTheDocument();
     expect(api.general).not.toHaveBeenCalled();
     expect(localStorage.getItem("sketch:p1")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Дальше решите сами" }));
+    await user.click(screen.getByRole("button", { name: "Собрать проект" }));
+    expect(onBuild).toHaveBeenCalledWith({ answers: expect.anything() });  // no talk: the studio's preview
   });
 
   it("an option may be typed; other words go to the studio and the question stays", async () => {
@@ -158,7 +167,7 @@ describe("SetupChat", () => {
     onBuild.mockRejectedValue(new Error("занято"));
     await user.click(screen.getByRole("button", { name: "Дальше решите сами" }));
     await user.click(screen.getByRole("button", { name: "Собрать проект" }));
-    expect(onBuild).toHaveBeenCalledWith({ answers: { panel_phases: { accept: true }, panel_input: { accept: true }, panel_master: { accept: true } } });
+    expect(onBuild).toHaveBeenCalledWith({ answers: { panel_phases: { accept: true }, panel_input: { accept: true }, panel_master: { accept: true } }, talk: expect.any(Array) });
     expect(await screen.findByRole("alert")).toHaveTextContent("Не сохранено — занято");
     await user.click(screen.getByRole("button", { name: "Открыть проект без этих ответов" }));
     expect(onAsIs).toHaveBeenCalledOnce();
@@ -183,6 +192,6 @@ describe("SetupChat", () => {
     await user.click(screen.getByRole("button", { name: "Готово" }));
     expect(screen.getByText("Отмечено групп: 1")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Собрать проект" }));
-    await waitFor(() => expect(onBuild).toHaveBeenCalledWith({ answers: { panel_backup: "plug", panel_reserve: ["QF1"] } }));
+    await waitFor(() => expect(onBuild).toHaveBeenCalledWith({ answers: { panel_backup: "plug", panel_reserve: ["QF1"] }, talk: expect.any(Array) }));
   });
 });

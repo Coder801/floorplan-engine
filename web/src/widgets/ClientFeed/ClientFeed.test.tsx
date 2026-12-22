@@ -85,7 +85,7 @@ describe("ClientFeed", () => {
     expect(screen.getByText("1800 мм")).toBeInTheDocument();
     expect(screen.getByText("2 из 2")).toBeInTheDocument();
     // The studio's words on the current thread are relayed by the assistant
-    expect(screen.getByText("Студия уточняет: «Если не знаете модель — выберите, как вам удобнее мыть пол.»")).toBeInTheDocument();
+    expect(screen.getByText("Уточню: Если не знаете модель — выберите, как вам удобнее мыть пол.")).toBeInTheDocument();
     // A choice question: the input is text again
     expect(screen.getByRole("textbox", { name: "Ваш ответ" })).toBeInTheDocument();
 
@@ -354,16 +354,42 @@ describe("ClientFeed", () => {
     expect(invite.compareDocumentPosition(screen.getByText(GREET)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("the heading says who is in the chat; the count goes to the button", async () => {
+  it("the heading is the assistant, on or off; the count goes to the button", async () => {
     const onWaiting = vi.fn();
     const base = clientThreadsApi(CLIENT_THREADS, { delay: 0 });
     const api: ThreadsApi = { ...base, list: async (key, kind) => ({ ...(await base.list(key, kind)), assistant: { on: true } }) };
     const on = setup({ api, onWaiting }, project({ ...CLIENT, side: "client" }));
-    expect(await screen.findByText("ИИ-ассистент · решения принимает студия")).toBeInTheDocument();
+    expect(await screen.findByText("Ассистент", { selector: "span" })).toBeInTheDocument();
     await waitFor(() => expect(onWaiting).toHaveBeenLastCalledWith(2));  // told by an effect after the draw
     on.unmount();
     setup({}, project({ ...CLIENT, side: "client" }));
-    expect(await screen.findByText("Чат со студией")).toBeInTheDocument();
+    expect(await screen.findByText("Ассистент", { selector: "span" })).toBeInTheDocument();
+    expect(screen.queryByText(/Чат со студией/)).toBeNull();
+  });
+
+  it("the setup chat is the start of the history: read only, before the questions, the same bubbles", async () => {
+    const user = userEvent.setup();
+    const setup_talk = [
+      { who: "assistant" as const, text: "Сколько фаз на вводе?", at: "2026-12-01T10:00:00Z" },
+      { who: "client" as const, text: "Три фазы, 400 В", at: "2026-12-01T10:00:00Z" },
+    ];
+    const { container } = setup({}, project({ ...CLIENT, side: "client", setup_talk }));
+    await user.click(await screen.findByRole("button", { name: "Показать раньше" }));
+    const phases = screen.getByText("Сколько фаз на вводе?");
+    const answer = screen.getByText("Три фазы, 400 В");
+    // First of all, before the oldest question («850 мм»), with a day divider after it
+    expect(phases.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(answer.compareDocumentPosition(screen.getByText("850 мм")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("10 декабря")).toBeInTheDocument();
+    expect(phases.closest("div")?.querySelector("button")).toBeNull();
+    expect(container).toHaveTextContent("Сколько фаз на вводе?");
+  });
+
+  it("no setup chat: nothing before the questions", async () => {
+    const user = userEvent.setup();
+    setup({}, project({ ...CLIENT, side: "client", setup_talk: null }));
+    await user.click(await screen.findByRole("button", { name: "Показать раньше" }));
+    expect(screen.queryByText("Сколько фаз на вводе?")).toBeNull();
   });
 
   it("«Написать своё» writes to the studio while a question is asked, then back to the question", async () => {
@@ -387,7 +413,7 @@ describe("ClientFeed", () => {
 
   it("«Мой ремонт»: the specialist everywhere, never the studio", async () => {
     const { container } = setup({}, project({ ...CLIENT, side: "client", personal: true }));
-    expect(await screen.findByText("Чат со специалистом")).toBeInTheDocument();
+    expect(await screen.findByText("Ассистент", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText(/у специалиста 2 вопроса/)).toBeInTheDocument();
     expect(screen.getByText(/^передано специалисту/)).toBeInTheDocument();
     expect(screen.getByText(/передам специалисту/)).toBeInTheDocument();

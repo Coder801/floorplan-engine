@@ -103,7 +103,7 @@ export const uk: Messages = {
     changes: "Що змінилося в моделі",
     roles: { owner: "власник", designer: "проєктувальник", superuser: "Shtroba", installer: "монтажник", client: "замовник", client_code: "замовник", viewer: "перегляд" },
     readOnly: "Лише перегляд.", options: "Варіанти відповіді", you: "ви",
-    general: "Повідомлення студії", generalFrom: "Повідомлення від {{who}}",
+    general: "Асистент", generalFrom: "Асистент · {{who}}",
     assistant: "Асистент", thinking: "Асистент відповідає замовнику — прийняти можна після відповіді.",
     assistantSpent: "Асистент за місяць: {{spent}} з {{limit}}",
     assistantOver: "Ліміт проєкту вичерпано: замовнику відповідаєте ви", assistantOverStudio: "Ліміт студії вичерпано: замовнику відповідаєте ви",
@@ -148,14 +148,12 @@ export const uk: Messages = {
   // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
   feed: {
     // _personal — "Мой ремонт": the specialist instead of the studio (i18next context)
-    withAssistant_personal: "ШІ-асистент · рішення ухвалює фахівець", withStudio_personal: "Чат із фахівцем", generalMessage_personal: "Повідомлення фахівцю",
-    withAssistant: "ШІ-асистент · рішення ухвалює студія", withStudio: "Чат зі студією", own: "Написати своє", backToQuestion: "Повернутися до питання",
+    generalMessage_personal: "Повідомлення фахівцю",
+    own: "Написати своє", backToQuestion: "Повернутися до питання",
     assistant: "Асистент", you: "Ви", typing: "Асистент друкує…", progress: "{{n}} з {{total}}",
     say: {
       invite_personal: "Напишіть, що змінити в проєкті: додати розетку, перенести вимикач. Я запишу й передам фахівцю.",
       greet_personal: "За вашим проєктом у фахівця {{questions}}, це {{time}}. Почнемо?",
-      relay_personal: "Фахівець уточнює: «{{text}}»",
-      relayNote_personal: "Фахівець уточнює щодо нотатки №{{n}}: «{{text}}»",
       relayGeneral_personal: "Фахівець відповів: «{{text}}»",
       done_personal: "На всі питання є відповіді. Напишу, коли фахівець відповість.",
       none_personal: "Питань від фахівця поки немає. Напишу, коли вони з'являться.",
@@ -164,7 +162,7 @@ export const uk: Messages = {
       later: "Добре, питання зачекають. Натисніть «Почати», коли буде зручно.",
       ask: "{{text}}", askAgain: "Ви відповіли: «{{quote}}» — цього не вистачило. {{text}}",
       ack: "Дякую!",
-      relay: "Студія уточнює: «{{text}}»", relayNote: "Студія уточнює щодо нотатки №{{n}}: «{{text}}»",
+      relay: "Уточню: {{text}}", relayNote: "Щодо нотатки №{{n}}: {{text}}",
       relayGeneral: "Студія відповіла: «{{text}}»",
       done: "На всі питання є відповіді. Напишу, коли студія відповість.",
       none: "Питань від студії поки немає. Напишу, коли вони з'являться.",

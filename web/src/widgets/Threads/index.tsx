@@ -9,7 +9,7 @@
 // (resolved — a new model version and a build) makes the page read the project again (onSettled).
 // GET /threads answering 404 — no threads on this server: onUnavailable, the panel goes back to
 // answers.yaml. General threads (kind general: a message to the studio without a question, GET
-// ?kind=general) are rows too, named «Сообщение от <author>», on the tab of the author's side; their
+// ?kind=general) are rows too, named «Ассистент · <author>», on the tab of the author's side; their
 // card is the note's (accept — the AI edits, applied, close). For the studio the strip also says what
 // the chat assistant has spent this month out of its limit (nothing while it is off for the project).
 

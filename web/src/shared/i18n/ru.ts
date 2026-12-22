@@ -103,7 +103,7 @@ export const ru = {
     changes: "Что изменилось в модели",
     roles: { owner: "владелец", designer: "проектировщик", superuser: "Shtroba", installer: "монтажник", client: "заказчик", client_code: "заказчик", viewer: "просмотр" },
     readOnly: "Только просмотр.", options: "Варианты ответа", you: "вы",
-    general: "Сообщение студии", generalFrom: "Сообщение от {{who}}",
+    general: "Ассистент", generalFrom: "Ассистент · {{who}}",
     assistant: "Ассистент", thinking: "Ассистент отвечает заказчику — принять можно после ответа.",
     assistantSpent: "Ассистент за месяц: {{spent}} из {{limit}}",
     assistantOver: "Лимит проекта исчерпан: заказчику отвечаете вы", assistantOverStudio: "Лимит студии исчерпан: заказчику отвечаете вы",
@@ -148,14 +148,12 @@ export const ru = {
   // assistant's lines (templates; a later LLM step may replace one), feed.status — under an answer
   feed: {
     // _personal — "Мой ремонт": the specialist instead of the studio (i18next context)
-    withAssistant_personal: "ИИ-ассистент · решения принимает специалист", withStudio_personal: "Чат со специалистом", generalMessage_personal: "Сообщение специалисту",
-    withAssistant: "ИИ-ассистент · решения принимает студия", withStudio: "Чат со студией", own: "Написать своё", backToQuestion: "Вернуться к вопросу",
+    generalMessage_personal: "Сообщение специалисту",
+    own: "Написать своё", backToQuestion: "Вернуться к вопросу",
     assistant: "Ассистент", you: "Вы", typing: "Ассистент печатает…", progress: "{{n}} из {{total}}",
     say: {
       invite_personal: "Напишите, что изменить в проекте: добавить розетку, перенести выключатель. Я запишу и передам специалисту.",
       greet_personal: "По вашему проекту у специалиста {{questions}}, это {{time}}. Начнём?",
-      relay_personal: "Специалист уточняет: «{{text}}»",
-      relayNote_personal: "Специалист уточняет по заметке №{{n}}: «{{text}}»",
       relayGeneral_personal: "Специалист ответил: «{{text}}»",
       done_personal: "Все вопросы отвечены. Напишу, когда специалист ответит.",
       none_personal: "Вопросов от специалиста пока нет. Напишу, когда они появятся.",
@@ -164,7 +162,7 @@ export const ru = {
       later: "Хорошо, вопросы подождут. Нажмите «Начать», когда будет удобно.",
       ask: "{{text}}", askAgain: "Вы ответили: «{{quote}}» — этого не хватило. {{text}}",
       ack: "Спасибо!",
-      relay: "Студия уточняет: «{{text}}»", relayNote: "Студия уточняет по заметке №{{n}}: «{{text}}»",
+      relay: "Уточню: {{text}}", relayNote: "По заметке №{{n}}: {{text}}",
       relayGeneral: "Студия ответила: «{{text}}»",
       done: "Все вопросы отвечены. Напишу, когда студия ответит.",
       none: "Вопросов от студии пока нет. Напишу, когда они появятся.",

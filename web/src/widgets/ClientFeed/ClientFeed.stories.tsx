@@ -2,7 +2,7 @@
 // body scrolls; 360 px — a phone, Wide — the desktop panel, 420 px): Client — a short conversation
 // in progress (an answer in the drawing, one with the studio, the current question with its
 // chips); Greeting — the whole history behind "Показать раньше", the greeting with "Начать" /
-// "Позже"; a general message to the studio and its reply; all answered, read only, empty, a server
+// "Позже"; the setup chat of the first visit at the start of the history; a general message to the studio and its reply; all answered, read only, empty, a server
 // error; dark, English and Ukrainian. The API is a fake in memory (mock.ts): a reply is added and
 // the assistant asks the next question, nothing is sent
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 import type { QuestionsMemory } from "@/shared/questions";
 import type { Project } from "@/shared/types";
 import { ClientFeed } from ".";
-import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi, requestThread, thinkingThread } from "./mock";
+import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, SETUP_TALK, clientThreadsApi, requestThread, thinkingThread } from "./mock";
 
 const base: Project = {
   id: "kv42", name: "kv42", title: "Квартира", built: 1, stale: false, stages: [], open_questions: 2, preview: false,
@@ -59,6 +59,9 @@ export const Understood: Story = { args: { api: clientThreadsApi([CLIENT_THREADS
 export const Thinking: Story = { args: { api: clientThreadsApi([CLIENT_THREADS[0], thinkingThread()]), notes: [] } };
 export const AllAnswered: Story = { args: { api: clientThreadsApi(CLIENT_THREADS.filter((d) => !d.waiting_for_you)) } };
 export const ReadOnly: Story = { args: { project: { ...base, can: { choose_variant: false, answer: false, review: false } } } };
+// The setup chat of the first visit opens the history (read only), then the questions; and in the dark
+export const SetupTalk: Story = { args: { project: { ...base, side: "client", setup_talk: SETUP_TALK }, api: clientThreadsApi(SHORT), notes: [] } };
+export const SetupTalkDark: Story = { ...SetupTalk, globals: { theme: "dark" } };
 // "Мой ремонт": the specialist instead of the studio
 export const Personal: Story = { args: { project: { ...base, side: "client", personal: true } } };
 export const Empty: Story = { args: { api: clientThreadsApi([]), notes: [] } };

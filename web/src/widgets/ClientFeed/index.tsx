@@ -16,7 +16,8 @@
 // general thread, the right note; a view code has no input). After an answer the assistant
 // "types" (none with reduced motion and in tests), thanks and asks the next. Every reply is only a
 // message to the studio: nothing goes into the model until the studio accepts it. Lines are
-// derived from the threads (shared/feed.ts, dialog): a reload rebuilds the same chat; the session
+// derived from the threads (shared/feed.ts, dialog), after the setup chat of the first visit
+// (project.setup_talk: read only, first in the history): a reload rebuilds the same chat; the session
 // (started, "ask later", answered) lives in QuestionsMemory. A line linked to the drawing (a note's
 // pin; a question's element, question.object, else its target — only when it is on the drawing of
 // the page, present) has a small "Показать на чертеже" link and lights the element on hover; the
@@ -139,7 +140,7 @@ export function ClientFeed({
   const [dropped, setDropped] = useState<string | null>(null);  // the selection × took off the message
 
   const items = list ? feedItems(list.threads, notes) : [];
-  const d = dialog(items, answers ? session : {}, full);
+  const d = dialog(items, answers ? session : {}, full, p.setup_talk);
   const currentId = d.current?.thread.id ?? null;
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -184,7 +185,7 @@ export function ClientFeed({
   };
   const go = (next: DialogSession, after: (d: Dialog) => string | null) => {
     setSession(next);
-    pause(after(dialog(items, next, full)));
+    pause(after(dialog(items, next, full, p.setup_talk)));
   };
 
   // A reply goes out (to a thread, or as a general message); then the list is read again and the
@@ -205,7 +206,7 @@ export function ClientFeed({
         : session;
       const fresh = await reload();
       setSession(next);
-      const lines = dialog(feedItems(fresh?.threads ?? list.threads, notes), next).lines;
+      const lines = dialog(feedItems(fresh?.threads ?? list.threads, notes), next, {}, p.setup_talk).lines;
       pause(lines.filter((l) => l.kind === "client" && l.thread === id).at(-1)?.id ?? null);
     } catch (e) {
       setFailure((e as Error).message);
@@ -289,8 +290,8 @@ export function ClientFeed({
   }
 
   const context = p.personal ? "personal" : undefined;
-  // The client reads who is in the chat; the installer's feed keeps the plain name
-  const title = p.side !== "client" ? t("feed.assistant") : t(list.assistant?.on ? "feed.withAssistant" : "feed.withStudio", { context });
+  // The chat is the assistant's for everyone (decision 2026-12-22): a person answers only when it cannot
+  const title = t("feed.assistant");
   return (
     <div className={css.chat}>
       <div className={css.head}>

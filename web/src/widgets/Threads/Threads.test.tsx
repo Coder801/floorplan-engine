@@ -136,7 +136,7 @@ describe("Threads", () => {
     stubApi({ [`GET ${T}`]: listOf([]), [`GET ${T}?kind=general`]: listOf([general]), [`GET ${T}/g1`]: general });
     const user = userEvent.setup();
     setup(STUDIO);
-    const row = await screen.findByRole("button", { name: /Сообщение от Иван/ });
+    const row = await screen.findByRole("button", { name: /Ассистент · Иван/ });
     expect(screen.getByRole("tab", { name: /Заказчику/ })).toHaveAttribute("aria-selected", "true");
     await user.click(row);
     expect(await screen.findByRole("button", { name: "Внести в проект" })).toBeInTheDocument();

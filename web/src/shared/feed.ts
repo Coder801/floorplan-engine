@@ -1,8 +1,11 @@
 // The client's dialog with the assistant (widgets/ClientFeed): the question threads and notes of
 // the database viewer told as a conversation. The assistant asks one question at a time; what was
-// asked and answered before is the history. Nothing of the dialog is stored: every line is derived
-// from the threads (docs/question-threads.md, docs/notes-mode.md), so a reload rebuilds the same
-// dialog. Only the session's choices come from outside (DialogSession: started, "ask later").
+// asked and answered before is the history. The history starts with the setup chat of the first
+// visit, kept by the server as the client saw it (Project.setup_talk, widgets/SetupChat/transcript.ts;
+// decision 2026-12-22); every other line is derived from the threads (docs/question-threads.md,
+// docs/notes-mode.md), so a reload rebuilds the same dialog. A question the client never spoke in
+// (the studio closed it or answered it by form) is not part of the client's conversation and stays
+// out of the history. Only the session's choices come from outside (DialogSession: started, "ask later").
 // The assistant's lines are templates (Say: an i18n key under feed.say and its parameters); a later
 // LLM step may give a line its own text (Say.text) without changing the layout. Pure functions;
 // the data — shared/threads.ts, shared/notes.ts.
@@ -12,6 +15,7 @@ import { isNote, type Note } from "./notes";
 import { objectOf, plainNumber } from "./questions";
 import { acceptedIn, byAssistant, isThinking, latestRequest } from "./threadList";
 import type { Thread, ThreadMessage } from "./threads";
+import type { SetupLine } from "./types";
 
 // The state of a thread as the client reads it (i18n feed.state.*): an open thread waits for the
 // client or has gone to the studio; checking — the studio accepted the answer and it is checked;
@@ -166,6 +170,22 @@ function threadLines(x: FeedItem, messages: ThreadMessage[], asking: boolean, wh
   return asking ? out : markLatest(out, t);
 }
 
+// The client side of a question thread spoke in it: a message of the reader or of a client. When
+// some messages are not read yet (the list carries the last ones) it cannot be told: kept
+const CLIENT_ROLES: ReadonlySet<string> = new Set(["client", "client_code"]);
+export function clientSpoke(t: Thread, messages: ThreadMessage[]): boolean {
+  if (t.messages_count > messages.length) return true;
+  return messages.some((m) => m.author === "user" && (m.mine || CLIENT_ROLES.has(m.role)));
+}
+
+// The setup chat as the first lines of the history: the assistant's words and the client's, read
+// only (no thread behind them); empty lines go
+export function setupLines(talk: SetupLine[] | null | undefined): Line[] {
+  return (talk ?? []).filter((l) => l.text.trim() !== "").map((l, i): Line => (l.who === "client"
+    ? { id: `setup:${i}`, kind: "client", text: l.text, at: l.at }
+    : { id: `setup:${i}`, kind: "assistant", say: { key: "ask", text: l.text }, at: l.at }));
+}
+
 // A block of the history: lines that go together, at the time they belong to
 interface Block { at: string; id: string; lines: Line[]; waiting?: boolean }
 
@@ -207,8 +227,12 @@ function thank(lines: Line[], thinking: boolean): Line[] {
 // the general threads message by message, by time; a studio reply waiting for the client last),
 // then the greeting with the number of questions; once started — "Начнём", the threads answered in
 // this session in their order, the general messages newer than them, and the one current
-// question, or "all answered" at the end. full — threads read whole ("show earlier")
-export function dialog(items: FeedItem[], session: DialogSession = {}, full: Record<string, ThreadMessage[]> = {}): Dialog {
+// question, or "all answered" at the end. full — threads read whole ("show earlier"); setup — the
+// setup chat (Project.setup_talk), the very first lines. A question thread not waiting for the
+// client and with no word of the client (clientSpoke) is left out
+export function dialog(
+  items: FeedItem[], session: DialogSession = {}, full: Record<string, ThreadMessage[]> = {}, setup: SetupLine[] | null = null,
+): Dialog {
   const queue = queueOf(items, session.later);
   const started = session.started === "yes";
   const byId = new Map(items.map((x) => [x.thread.id, x]));
@@ -224,12 +248,12 @@ export function dialog(items: FeedItem[], session: DialogSession = {}, full: Rec
   const after = general.filter((b) => mark && b.at > mark).sort(byTime);
   const past = general.filter((b) => !(mark && b.at > mark));
   const history: Block[] = [
-    ...items.filter((x) => !waits(x.thread) && !isGeneral(x.thread) && !told.has(x.thread.id))
+    ...items.filter((x) => !waits(x.thread) && !isGeneral(x.thread) && !told.has(x.thread.id) && (x.note || clientSpoke(x.thread, read(x))))
       .map((x): Block => ({ at: movedAt(x.thread), id: x.thread.id, lines: threadLines(x, read(x), false, !!full[x.thread.id]) })),
     ...past,
   ].sort((a, b) => Number(!!a.waiting) - Number(!!b.waiting) || byTime(a, b));
   const replyWaits = general.some((b) => b.waiting);
-  let lines: Line[] = history.flatMap((b) => b.lines);
+  let lines: Line[] = [...setupLines(setup), ...history.flatMap((b) => b.lines)];
   const total = ofSession.length + queue.length;
   const told1 = history.length || ofSession.length || after.length;
   const thinking = items.some((x) => x.thread.state === "open" && isThinking(x.thread));

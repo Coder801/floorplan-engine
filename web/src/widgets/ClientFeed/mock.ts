@@ -8,6 +8,7 @@
 import type { Note } from "@/shared/notes";
 import { note, noteMessage } from "@/shared/testData";
 import type { ChangeRequest, ThreadsApi } from "@/shared/threads";
+import type { SetupLine } from "@/shared/types";
 import { ask, fakeThreadsApi, message, thread, summaryOf } from "@/widgets/Threads/mock";
 
 const mine = (id: string, text: string, at: string, accepted = false) =>
@@ -141,3 +142,15 @@ export function clientThreadsApi(start = CLIENT_THREADS, opts?: { delay?: number
     },
   };
 }
+
+// The setup chat of the first visit as the server keeps it (Project.setup_talk): the start of the history
+const SETUP_AT = "2026-12-08T18:30:00Z";
+export const SETUP_TALK: SetupLine[] = [
+  { who: "assistant", text: "Это предварительный скетч электрики по вашему проекту. Ответьте на несколько вопросов, и я соберу проект: технические детали возьмём типовыми." },
+  { who: "assistant", text: "Какая высота потолка?" }, { who: "client", text: "2700 мм" },
+  { who: "assistant", text: "Сколько фаз на вводе?" }, { who: "client", text: "Три фазы, 400 В" },
+  { who: "client", text: "Хочу кондиционер в спальне" }, { who: "assistant", text: "Записал и передал студии." },
+  { who: "client", text: "Дальше решите сами." },
+  { who: "assistant", text: "Спасибо, это всё. Соберу проект по вашим ответам: это займёт несколько минут." },
+  { who: "client", text: "Собрать проект" },
+].map((l) => ({ ...l, at: SETUP_AT }) as SetupLine);

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { dialog, feedItems, feedWord, linkOf, optionText, queueOf, quoteOf, RECENT, sayText, valueText, type Line } from "./feed";
+import { clientSpoke, dialog, feedItems, feedWord, linkOf, optionText, queueOf, quoteOf, RECENT, sayText, setupLines, valueText, type Line } from "./feed";
 import i18n from "./i18n";
 import { note, noteMessage } from "./testData";
 import type { Thread, ThreadMessage, ThreadQuestion } from "./threads";
@@ -129,6 +129,51 @@ describe("диалог", () => {
     const long = { ...sent, messages_count: 5 };
     expect(dialog(feedItems([long])).lines.map((l) => l.kind)).toContain("earlier");
     expect(dialog(feedItems([long]), {}, { c: sent.messages }).lines.map((l) => l.kind)).not.toContain("earlier");
+  });
+});
+
+describe("история заказчика", () => {
+  // Closed by the studio with no word of the client; answered by the studio's form; with a client's word
+  const stale = thread({ id: "s1", state: "closed", waiting_for: null, waiting_for_you: false, created_at: "2026-12-09T09:00:00Z",
+                         closed_at: "2026-12-11T09:00:00Z", messages_count: 0, messages: [] });
+  const byForm = thread({ id: "s2", state: "resolved", waiting_for: null, waiting_for_you: false, created_at: "2026-12-09T09:00:00Z",
+                          closed_at: "2026-12-11T09:00:00Z", messages_count: 1,
+                          messages: [message({ id: "s21", author_label: "Олег", role: "designer", mine: false, text: "1800 мм" })] });
+  const byCode = thread({ id: "s3", state: "resolved", waiting_for: null, waiting_for_you: false, created_at: "2026-12-09T09:00:00Z",
+                          closed_at: "2026-12-11T09:00:00Z", messages_count: 1,
+                          messages: [message({ id: "s31", role: "client_code", mine: false, text: "2700" })] });
+  const unread = thread({ ...stale, id: "s4", messages_count: 4 });
+
+  it("вопрос, в котором заказчик не сказал ни слова, в историю не идёт; ждущие и общие — как были", () => {
+    const d = dialog(feedItems([stale, byForm, byCode, unread, ...[resolved, old, follow, sent, asked, last]], [pin]));
+    const threads = new Set(d.lines.flatMap((l) => ("thread" in l && l.thread ? [l.thread] : [])));
+    expect(threads.has("s1")).toBe(false);
+    expect(threads.has("s2")).toBe(false);
+    expect(threads.has("s3")).toBe(true);   // another client's word (a code) counts
+    expect(threads.has("s4")).toBe(true);   // not all messages read: cannot tell, kept
+    expect(d.queue.map((x) => x.thread.id)).toEqual(["b", "d", "e"]);
+  });
+
+  it("начинается со стартового чата: строки ассистента и заказчика, пустые — мимо; нет его — ничего", () => {
+    const setup = [
+      { who: "assistant" as const, text: "Сколько фаз?", at: "2026-12-01T10:00:00Z" },
+      { who: "client" as const, text: "Три фазы", at: "2026-12-01T10:00:00Z" },
+      { who: "client" as const, text: " " },
+    ];
+    expect(setupLines(setup)).toEqual([
+      { id: "setup:0", kind: "assistant", say: { key: "ask", text: "Сколько фаз?" }, at: "2026-12-01T10:00:00Z" },
+      { id: "setup:1", kind: "client", text: "Три фазы", at: "2026-12-01T10:00:00Z" },
+    ]);
+    const d = dialog(items, {}, {}, setup);
+    expect(ids(d.lines).slice(0, 3)).toEqual(["setup:0", "setup:1", "a:ask"]);
+    expect(sayText((d.lines[0] as Extract<Line, { kind: "assistant" }>).say)).toBe("Сколько фаз?");
+    expect(ids(dialog(items, {}, {}, null).lines)).toEqual(ids(dialog(items).lines));
+  });
+
+  it("заказчик сказал своё — тред его; только студия — нет", () => {
+    expect(clientSpoke(stale, [])).toBe(false);
+    expect(clientSpoke(byForm, byForm.messages)).toBe(false);
+    expect(clientSpoke(resolved, resolved.messages)).toBe(true);
   });
 });
 

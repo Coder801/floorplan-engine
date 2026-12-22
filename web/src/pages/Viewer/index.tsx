@@ -352,8 +352,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                 page={drawn.find((pg) => pg.stage === "electrical") ?? null} drawing={sheetDrawing}
                 onProjects={list.length > 1 ? () => { location.hash = ""; } : undefined} onAsIs={openProject} onLeave={reopened ? openProject : undefined}
                 onBuild={async (body) => {
-                  // Everything left as it is in the project: nothing to write, nothing to rebuild
-                  if (!preview && (body.variant || body.answers)) await applyWizard(body);
+                  // Everything left as it is in the project: only the talk is kept (the server does not rebuild for it)
+                  if (!preview && (body.variant || body.answers || body.talk?.length)) await applyWizard(body);
                   openProject();
                 }} />
       </>

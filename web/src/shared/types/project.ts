@@ -76,6 +76,10 @@ export interface ProjectSummary {
   plan?: Plan;                    // plan of the project's space; missing on an old server
 }
 
+// A line of the setup chat: who said it and the words in the language of the page; at — when the
+// server kept it (ISO; missing in the wizard body)
+export interface SetupLine { who: "assistant" | "client"; text: string; at?: string }
+
 export interface Project extends ProjectSummary {
   // Missing on an old server: everything allowed, except answers (they write nothing there)
   // review: take a client answer into account or send it back (the studio)
@@ -88,6 +92,9 @@ export interface Project extends ProjectSummary {
   // chat says "the specialist"
   side?: "client" | "installer" | "studio";
   personal?: boolean;
+  // The setup chat of the first visit as the client saw it (POST …/wizard, talk): the start of the
+  // client's chat history (widgets/ClientFeed). Database viewer only: missing or null — none kept
+  setup_talk?: SetupLine[] | null;
   // Notes whose edit is in the model and waits for the redraw, of the caller's side (database only)
   notes_applied?: number;
   report: Report | null;

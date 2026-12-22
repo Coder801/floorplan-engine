@@ -6,7 +6,7 @@ import type { Answer } from "./questions";
 import type {
   AccessCodeRole, AccessDays, CatalogEntry, CatalogPage, FeedbackBody, Manifest, Page, PricePage, Project, ProjectGuestRole, ProjectSummary, Revision, RevisionList, SpliceMethod,
   Product, PurchaseBuyer, PurchaseExtra, PurchaseRow, PurchaseState, PurchaseStatus,
-  StudioAccess, WorkDomain, WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
+  SetupLine, StudioAccess, WorkDomain, WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
 } from "./types";
 import { upload, type UploadOptions } from "./upload";
 import { FORMAT_VERSION } from "./version";
@@ -146,6 +146,8 @@ export async function reviewAnswer(name: string, id: string, outcome: ReviewOutc
 export interface WizardBody {
   variant?: { mode: string; route: string; distribution: string; path: string; conduit: string | null; light_wiring: string; led_supply: string; plaster: string; rough_light: boolean; panel_labels: boolean; insulation_test: boolean; protection_test: boolean; loop_conduit: string; ceiling_height?: number };
   answers?: Record<string, Answer | null>;
+  // The setup chat as the client saw it (widgets/SetupChat/transcript.ts): kept as the start of the chat history
+  talk?: SetupLine[];
 }
 
 export async function saveWizard(name: string, body: WizardBody): Promise<AnswerResult> {
