@@ -6,8 +6,10 @@ from __future__ import annotations
 from typing import Any
 
 from ezdxf.layouts.layout import Paperspace
+from shapely.geometry import LineString
 
-from floorplan_engine.drawing.ceilings import ceiling_panel
+from floorplan_engine.drawing.ceilings import _Pen, _place, ceiling_panel
+from floorplan_engine.drawing.clashes import hit, view_clashes
 from floorplan_engine.drawing.elevations import ElevationPanel
 from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.drawing.layers import E_ELEV, M_FIX, WIRE_INK, new_document
@@ -148,3 +150,64 @@ def test_conduit_clips_are_rings() -> None:
     rings = [e for e in psp.query("CIRCLE") if (object_id(e) or ("",))[0] == "fix"]
     assert rings and len(rings) == sum(len(r.spots) for r in rough.rows)
     assert not [e for e in psp.query("HATCH") if (object_id(e) or ("",))[0] == "fix"]
+
+
+def test_labels_never_clash_and_radii_go_only_where_free() -> None:
+    """Decision 2026-12-22: no text of the view lies on another text, a box, a line end or a
+    fixing mark (drawing/clashes.py), at the set's scale and crowded at 1:100; a turn radius is
+    signed only where it is free, so crowded there are fewer of them; the box labels go over every
+    white square, not under the next box, and the scales under them."""
+    for scale in (40.0, 100.0):
+        _, _, _, _, _, psp = _drawn(scale=scale)
+        assert view_clashes(psp) == [], scale
+    radii = {
+        scale: [e for e in _drawn(scale=scale)[5].query("TEXT") if e.dxf.text.startswith("R")]
+        for scale in (40.0, 100.0)
+    }
+    assert radii[40.0] and len(radii[100.0]) <= len(radii[40.0])
+    _, _, _, _, _, psp = _drawn()
+    order = list(psp)
+    squares = [
+        k
+        for k, e in enumerate(order)
+        if (object_id(e) or ("",))[0] == "vbox" and e.dxftype() == "HATCH"
+    ]
+    labels = [
+        k
+        for k, e in enumerate(order)
+        if (object_id(e) or ("",))[0] == "vbox" and e.dxftype() == "TEXT"
+    ]
+    assert squares and labels and max(squares) < min(labels)
+    # the scales under the boxes: their dashes and spots do not cross a "К3"
+    dims = [k for k, e in enumerate(order) if (object_id(e) or ("",))[0] == "dim"]
+    assert dims and max(dims) < min(squares)
+
+
+def test_end_label_goes_out_on_a_leader_or_not_at_all() -> None:
+    """A line end label: beside its symbol if free; with the near places taken farther out on a
+    thin leader; with nowhere free not drawn at all (never over another label)."""
+    doc = new_document()
+    psp = doc.layouts.new("t")
+    pen = _Pen(psp, Vec(0, 0), 0.0, 0.0, 1.0)
+    c = Vec(50.0, 50.0)
+    assert _place("↓5 · QF1", c, 0.7, [], pen, LineString([(0, 0), (1, 1)]))
+    assert len(psp.query("TEXT")) == 1 and not psp.query("LINE")
+    near: list[tuple[float, float, float, float]] = [(c.x - 4, c.y - 4, c.x + 4, c.y + 4)]
+    taken = [*near]
+    assert _place("↓5 · QF1", c, 0.7, taken, pen, LineString([(0, 0), (1, 1)]))
+    assert len(psp.query("TEXT")) == 2 and len(psp.query("LINE")) == 1  # the leader
+    assert not any(hit(taken[-1], b) for b in near)
+    crowded = [(-1e3, -1e3, 1e3, 1e3)]
+    assert not _place("↓5 · QF1", c, 0.7, crowded, pen, LineString([(0, 0), (1, 1)]))
+    assert len(psp.query("TEXT")) == 2 and crowded == [(-1e3, -1e3, 1e3, 1e3)]
+
+
+def test_end_label_stays_on_the_room() -> None:
+    """A line end by the wall: its label does not go out over the scales (out of the frame)."""
+    doc = new_document()
+    psp = doc.layouts.new("t")
+    pen = _Pen(psp, Vec(0, 0), 0.0, 0.0, 1.0)
+    c = Vec(50.0, 50.0)
+    taken: list[tuple[float, float, float, float]] = []
+    assert _place("↓67 · QF8", c, 0.7, taken, pen, LineString([(0, 0), (1, 1)]), (0, 0, 51, 100))
+    assert taken[-1][2] <= 51

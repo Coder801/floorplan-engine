@@ -1,9 +1,10 @@
-"""Sheet layout of built projects, checked by code without images: paper size, scale, overflow
-and tables placed over the plan.
+"""Sheet layout of built projects, checked by code without images: paper size, scale, overflow,
+tables placed over the plan and, on the ceiling and floor views of the built out/project.dxf,
+labels over other labels, boxes, line ends or fixing marks (drawing/clashes.py).
 
     uv run python scripts/check_layout.py nahirna-16 vavilovykh-11
 
-Exit code 1 means an overflowing sheet or a table on top of the plan.
+Exit code 1 means an overflowing sheet, a table on top of the plan or a label clash.
 """
 
 from __future__ import annotations
@@ -11,6 +12,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from ezdxf.filemanagement import readfile
+
+from floorplan_engine.drawing.clashes import view_clashes
 from floorplan_engine.model.scale import drawing_scale
 from floorplan_engine.pipeline import (
     assess_project,
@@ -73,7 +77,20 @@ def check(project: Path) -> bool:
             ok = ok and fine
             state = "ok" if fine else ("переполнен" if not p.layout.fits else "таблица на плане")
             print(f"{project.name}: {spec.tab_key} — {paper[0]} 1:{scale:g} — {state}")
-    return ok
+    return clashes(project) and ok
+
+
+def clashes(project: Path) -> bool:
+    """Labels that clash on the ceiling and floor views of the last build (out/project.dxf)."""
+    dxf = project / "out" / "project.dxf"
+    if not dxf.exists():
+        print(f"{project.name}: виды потолка — нет {dxf}, наложения не проверены")
+        return True
+    found = [c for layout in readfile(dxf).layouts for c in view_clashes(layout)]
+    print(f"{project.name}: виды потолка — наложений подписей: {len(found)}")
+    for c in found:
+        print(f"  {c}")
+    return not found
 
 
 if __name__ == "__main__":

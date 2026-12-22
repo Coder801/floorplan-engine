@@ -11,10 +11,19 @@ ring, "×2" where the number side by side changes, the row number "Р3"; a wall 
 the wall; the binding of the rows in a table beside the view (ceiling_rows.rows_table), not on
 the drawing. A turn is drawn round with the radius the cable takes
 (drawing/mounting.lane_turns; the lanes of a bundle concentric), signed at a bundle turn with the
-radii of the inner and the outer line, "R130–160", at a single line's turn with its radius, "R115",
-where there is room for it. Boxes "К3". Line ends: a ring with a dot is a drop down a wall (its
-cable is on that wall's elevation), a ring with a cross a point on the ceiling, a square the panel;
-the point numbers of the electrical sheet and the group beside. Below: offsets from the left wall,
+radii of the inner and the outer line, "R130–160", at a single line's turn with its radius, "R115".
+Boxes "К3", each label over all the white squares. Line ends: a ring with a dot is a drop down a
+wall (its cable is on that wall's elevation), a ring with a cross a point on the ceiling, a square
+the panel; the point numbers of the electrical sheet and the group beside.
+
+No label lies on another label, a box, a line end or a fixing mark (decision 2026-12-22, counted by
+drawing/clashes.py in the tests and scripts/check_layout.py): a label goes only where it is free,
+else it is not drawn. A radius goes inside its turn off the cables too; without room it is left
+out — the smallest bend radius is in the table of the sheet ("Наименьший радиус изгиба"). A line
+end label goes beside its symbol, a step farther, then farther on a thin leader; without room it
+is left out — the point numbers are on the electrical sheet and on the wall elevation the drop goes
+down, the line with its groups and points is the card of its lane in the viewer (lane_key) and its
+row in the side panel. Below: offsets from the left wall,
 on the right: from the bottom wall (ordinate dimensions as on the elevations), a dashed leader from
 every dimensioned spot to its value; a value with its leaders and spots is its own object,
 "dim:<room>.ceiling.x1450": hovering it in the viewer lights what it measures.
@@ -28,7 +37,7 @@ layers.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 from ezdxf.colors import RGB
 from ezdxf.entities.dxfgfx import DXFGraphic
@@ -36,6 +45,8 @@ from ezdxf.entities.lwpolyline import LWPolyline
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
 from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import box as shape_box
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from floorplan_engine.drawing.ceiling_rows import draw_labels, draw_marks
@@ -96,7 +107,9 @@ END_R = 0.7  # line end marker radius, sheet mm
 SOLID = "Continuous"  # whatever the layer: the cable layers are dashed in the screed
 DEFAULT_LOOK = WireLook(SOLID, 25)  # a line without a look of its own
 LW_OUTLINE = 70  # the room's inner outline: thicker than the cables
-BEND_GAP = 2.0  # from the corner to the radius label, sheet mm
+BEND_GAPS = (2.0, 3.0, 4.5)  # from the corner to the radius label, nearest first, sheet mm
+END_GAPS = (0.5, 1.8, 3.5, 5.5)  # from a line end to its label; the last two with a leader, mm
+DIAGONAL = 0.7071  # a diagonal step: the same distance from the symbol as a straight one
 SAME_RADIUS_MM = 12.0  # a single line's radius is not signed again this close, sheet mm
 Box = tuple[float, float, float, float]  # x0, y0, x1, y1 in sheet mm
 
@@ -131,6 +144,9 @@ def ceiling_panel(
 
     def draw(psp: Paperspace, top_left: Vec) -> None:
         origin = Vec(top_left.x + CODE_PAD, top_left.y - HEAD - CODE_PAD - h)
+        # The scales first: their light dashes and spots go under the cables, the boxes and the
+        # labels (2026-12-22: over a box they crossed its "К3")
+        _draw_dims(psp, view, wiring, scale, origin, (xs, ys))
         with tagged(psp, "elevation", f"{view.room}.{view.plane}"):
             lanes = _draw(
                 psp, view, wiring, paths, turns, cable_layers, looks, rows, drops, scale,
@@ -142,7 +158,6 @@ def ceiling_panel(
         # and wall drop (fixing_layout keys): hovering one shows its binding
         for entity, key in lanes:
             set_object_id(entity, *key.split(":", 1))
-        _draw_dims(psp, view, wiring, scale, origin, (xs, ys))
 
     return ElevationPanel(width, height, draw)
 
@@ -286,10 +301,12 @@ def _draw(
     # radii, which keep off the marks; the row numbers and "×2" last, off everything signed
     lanes += draw_marks(psp, at, rows, drops, M_FIX.name, taken)
 
+    # Boxes: every white square first, then the labels, so no square hides another box's label
     pen.layer = W_BOX.name
+    half = BOX_SIZE_MM / 2  # one square for every size, as on the wiring sheet (2026-11-17)
+    squares = []
     for b in view.boxes:
         c = at(b.at)
-        half = BOX_SIZE_MM / 2  # one square for every size, as on the wiring sheet (2026-11-17)
         rect = (c.x - half, c.y - half, c.x + half, c.y + half)
         start = len(psp)
         # White over the lines, with the label inside, as on the wiring sheet (2026-11-18)
@@ -297,18 +314,33 @@ def _draw(
         back.set_solid_fill(rgb=RGB(255, 255, 255))
         back.paths.add_polyline_path([p.as_tuple() for p in _corners(rect)], is_closed=True)
         pen.poly(_corners(rect), LW_BOX, BOX, close=True)
+        taken.append(rect)
+        squares.append((b, c))
+        lanes += [(psp[k], box_key(view, b.id)) for k in range(start, len(psp))]
+    for b, c in squares:
+        start = len(psp)
         centred = TextEntityAlignment.MIDDLE_CENTER
         add_text(psp, b.label, c, BOX_TEXT_MM, pen.layer, align=centred, color=BOX, scale=1.0)
-        taken.append(rect)
         lanes += [(psp[k], box_key(view, b.id)) for k in range(start, len(psp))]
 
+    # What the labels keep off if they can: the cables and the room's outline
+    lines = unary_union([*wires, LineString([(p.x, p.y) for p in _ring_of(pen, view)])])
+    # The labels stay on the room with its walls: not out over the scales
+    lo, hi = at(Vec(bx0, by0)), at(Vec(*view.clip.bounds[2:]))
+    frame = (lo.x, lo.y, hi.x, hi.y)
+    # Every line end symbol first, then the labels: a label keeps off the ends drawn after it too
     for end in view.ends:
         first = end.runs[0] if end.runs else ""
         pen.layer = W_BOX.name if end.kind == "board" else cable_layers.get(first, E_ELEV.name)
         _draw_end(pen, end, at(end.at), taken)
+    for end in view.ends:
+        first = end.runs[0] if end.runs else ""
+        pen.layer = W_BOX.name if end.kind == "board" else cable_layers.get(first, E_ELEV.name)
+        _place(_end_label(end), at(end.at), END_R, taken, pen, lines, frame)
 
-    # Turn radii inside the turn: a bundle's always; a single line's where there is room and the
-    # same radius is not signed close by
+    # Turn radii inside the turn, only where they are free of everything signed and of the
+    # cables (2026-12-22): else not at all, the smallest radius is in the table of the sheet
+    # ("Наименьший радиус изгиба"); a single line's radius is not signed again close by
     pen.layer = M_FIX.name
     signed: list[tuple[Vec, str]] = []
     for bend in sorted(turns.bends, key=lambda b: -len(b.radii)):
@@ -316,17 +348,18 @@ def _draw(
             continue
         s = bend_label(bend)
         tw, th = text_width(s, LABEL_MM), max(LABEL_MM, MIN_TEXT_MM)
-        c = at(bend.at) + bend.inside * (BEND_GAP + tw / 2)
-        box = (c.x - tw / 2, c.y - th / 2, c.x + tw / 2, c.y + th / 2)
-        if len(bend.radii) == 1 and (
-            any(_hit(box, t) for t in taken)
-            or any(s == t and (c - p).length() < SAME_RADIUS_MM for p, t in signed)
-        ):
+        corner = at(bend.at)
+        if any(s == t and (corner - p).length() < SAME_RADIUS_MM for p, t in signed):
             continue
+        spots = [corner + bend.inside * (gap + tw / 2) for gap in BEND_GAPS]
+        boxes = [(c.x - tw / 2, c.y - th / 2, c.x + tw / 2, c.y + th / 2) for c in spots]
+        box = next((b for b in boxes if _free(b, taken, lines)), None)
+        if box is None:
+            continue
+        c = Vec((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
         taken.append(box)
-        signed.append((c, s))
+        signed.append((corner, s))
         pen.label(s, c, align=TextEntityAlignment.MIDDLE_CENTER)
-    lines = unary_union(wires) if wires else None
     lanes += draw_labels(psp, at, rows, M_FIX.name, taken, lines)
     return lanes
 
@@ -397,7 +430,7 @@ def _dashed(pen: _Pen, a: Vec, b: Vec) -> None:
 
 def _draw_end(pen: _Pen, end: CeilingEnd, c: Vec, taken: list[Box]) -> None:
     """A drop: a ring with a dot (the cable goes down); a ceiling point: a ring with a cross;
-    the panel: a square. The label is the point numbers and the groups."""
+    the panel: a square."""
     color = WIRE_INK if end.groups else DARK
     r = END_R
     if end.kind == "board":
@@ -410,40 +443,95 @@ def _draw_end(pen: _Pen, end: CeilingEnd, c: Vec, taken: list[Box]) -> None:
             d = r * 0.7
             pen.line(Vec(c.x - d, c.y - d), Vec(c.x + d, c.y + d), LW_THIN, color)
             pen.line(Vec(c.x - d, c.y + d), Vec(c.x + d, c.y - d), LW_THIN, color)
-    arrow = "↓" if end.kind == "drop" else ""
-    nums = ranges(list(end.numbers)) if end.numbers else ""
-    groups = ", ".join(end.groups)
-    _place(f"{arrow}{nums} · {groups}" if nums else groups, c, r, taken, pen.label, WIRE_INK)
     taken.append((c.x - r, c.y - r, c.x + r, c.y + r))
 
 
+def _end_label(end: CeilingEnd) -> str:
+    """The point numbers and the groups, "↓5 · QF1"; the panel its name. Placed where it is free
+    (_place); with nowhere free it is not drawn: the point numbers are on the electrical sheet and
+    on the wall elevation the drop goes down, the line with its groups and points is the card of
+    its lane in the viewer (lane_key) and its row in the side panel."""
+    arrow = "↓" if end.kind == "drop" else ""
+    nums = ranges(list(end.numbers)) if end.numbers else ""
+    groups = ", ".join(end.groups)
+    return f"{arrow}{nums} · {groups}" if nums else groups
+
+
 def _place(
-    s: str, c: Vec, half: float, taken: list[Box], label: Callable[..., None], color: int
-) -> None:
-    """A label next to a symbol: right, left, above or below, wherever is free; then a step
-    farther out (the fixing marks by the line end, 2026-12-22); else where it covers the least."""
+    s: str,
+    c: Vec,
+    half: float,
+    taken: list[Box],
+    pen: _Pen,
+    lines: BaseGeometry,
+    frame: Box | None = None,
+) -> bool:
+    """A label next to a symbol: right, left, above, below, then diagonally; then a step farther
+    out (the fixing marks by the line end, 2026-12-22); then farther still with a thin leader to
+    the symbol. The first place free of taken and off the lines (cables, room outline), else the
+    free one crossing the least of the lines; nowhere free — no label (2026-12-22: never over
+    another label or mark). A place out of the frame (the room with its walls on the sheet) does
+    not count. Returns whether it is drawn."""
     tw, th = text_width(s, LABEL_MM), max(LABEL_MM, MIN_TEXT_MM)
-    options: list[Box] = []
-    for gap in (0.5, 1.8):
+    options: list[tuple[Box, bool]] = []
+    for gap in END_GAPS:
+        far = gap > END_GAPS[1]
+        g = half + gap
         options += [
-            (c.x + half + gap, c.y - th / 2, c.x + half + gap + tw, c.y + th / 2),
-            (c.x - half - gap - tw, c.y - th / 2, c.x - half - gap, c.y + th / 2),
-            (c.x - tw / 2, c.y + half + gap, c.x + tw / 2, c.y + half + gap + th),
-            (c.x - tw / 2, c.y - half - gap - th, c.x + tw / 2, c.y - half - gap),
+            ((c.x + g, c.y - th / 2, c.x + g + tw, c.y + th / 2), far),
+            ((c.x - g - tw, c.y - th / 2, c.x - g, c.y + th / 2), far),
+            ((c.x - tw / 2, c.y + g, c.x + tw / 2, c.y + g + th), far),
+            ((c.x - tw / 2, c.y - g - th, c.x + tw / 2, c.y - g), far),
         ]
-    free = next((b for b in options if not any(_hit(b, t) for t in taken)), None)
-    choice = free if free is not None else min(options, key=lambda b: _covered(b, taken))
-    taken.append(choice)
-    label(s, Vec(choice[0], (choice[1] + choice[3]) / 2), color=color)
+        d = g * DIAGONAL
+        options += [
+            ((c.x + d, c.y + d, c.x + d + tw, c.y + d + th), far),
+            ((c.x - d - tw, c.y + d, c.x - d, c.y + d + th), far),
+            ((c.x + d, c.y - d - th, c.x + d + tw, c.y - d), far),
+            ((c.x - d - tw, c.y - d - th, c.x - d, c.y - d), far),
+        ]
+    if frame is not None:
+        options = [o for o in options if _within(o[0], frame)]
+    found = next((o for o in options if _free(o[0], taken, lines)), None)
+    if found is None:
+        # Free of taken but on the lines: where it crosses the least of them, the nearest first
+        free = [o for o in options if _free(o[0], taken, lines, strict=False)]
+        if not free:
+            return False
+        found = min(free, key=lambda o: lines.intersection(shape_box(*o[0])).length)
+    box, far = found
+    taken.append(box)
+    if far:
+        _leader(pen, c, half, box)
+    pen.label(s, Vec(box[0], (box[1] + box[3]) / 2), color=WIRE_INK)
+    return True
 
 
-def _covered(b: Box, taken: Sequence[Box]) -> float:
-    """How much of taken the box covers, sheet mm²."""
-    out = 0.0
-    for t in taken:
-        w, h = min(b[2], t[2]) - max(b[0], t[0]), min(b[3], t[3]) - max(b[1], t[1])
-        out += w * h if w > 0 and h > 0 else 0.0
-    return out
+def _leader(pen: _Pen, c: Vec, half: float, box: Box) -> None:
+    """A thin leader from the symbol's edge to the nearest point of its label."""
+    near = Vec(min(max(c.x, box[0]), box[2]), min(max(c.y, box[1]), box[3]))
+    d = near - c
+    n = d.length()
+    if n <= half:
+        return
+    pen.line(c + d * (half / n), near, LW_THIN, LIGHT)
+
+
+def _free(box: Box, taken: Sequence[Box], lines: BaseGeometry | None, strict: bool = True) -> bool:
+    """Free of every taken box and, if strict, of the lines."""
+    if any(_hit(box, t) for t in taken):
+        return False
+    return not (strict and lines is not None and lines.intersects(shape_box(*box)))
+
+
+def _within(a: Box, b: Box) -> bool:
+    return b[0] <= a[0] and b[1] <= a[1] and a[2] <= b[2] and a[3] <= b[3]
+
+
+def _ring_of(pen: _Pen, view: CeilingView) -> list[Vec]:
+    """The room's inner outline on the sheet, closed."""
+    pts = [pen.at(v) for v in view.outline]
+    return [*pts, pts[0]]
 
 
 def _hit(a: Box, b: Box) -> bool:
