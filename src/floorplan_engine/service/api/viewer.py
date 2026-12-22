@@ -259,6 +259,7 @@ def _read_routes(
             ],
             "model": [f for f in SHOWN_FILES if (path / f).exists()],
             "work": False,  # installation by tasks lives in the database (viewer_db, api/work.py)
+            "setup_talk": None,  # the setup chat is kept only in the database (db/setup_talk.py)
             # What the caller may do: choose a variant (studio, "Мой ремонт", a studio client),
             # answer, review client answers
             "can": {
@@ -377,7 +378,8 @@ def _edit_routes(
     def wizard(
         request: Request, name: str, data: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
-        """The setup wizard: {variant?, answers?} → variant.yaml and answers.yaml, one rebuild."""
+        """The setup wizard: {variant?, answers?} → variant.yaml and answers.yaml, one rebuild.
+        talk (the setup chat) is kept only with the database: here it is ignored."""
         path = project_dir(request, name)
         variant, items = wizard_body(data, lambda action: _allowed(auth, request, action))
         saved = save_wizard(

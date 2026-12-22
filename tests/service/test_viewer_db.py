@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, func, select
 
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
@@ -19,7 +19,7 @@ from floorplan_engine.service.api.viewer import create_viewer
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import questions
 from floorplan_engine.service.db import repositories as repo
-from floorplan_engine.service.db.models import PriceList, Project
+from floorplan_engine.service.db.models import Build, PriceList, Project, QuestionThread
 from floorplan_engine.service.db.session import make_sessions
 from floorplan_engine.service.objects import LocalObjectStore
 from tests.electrical.test_variants import _project
@@ -405,6 +405,74 @@ def test_wizard_is_one_new_version_by_the_studio_client(
     assert "panel_input" not in client.get(f"/api/projects/{pid}").json()["answers"]
     assert client.post(f"{url}/reset").json() == {"built": False, "rebuilt": False}
     assert version() == start + 2  # nothing to reset, no version
+
+
+def test_wizard_keeps_the_setup_talk(
+    setup: tuple[TestClient, LocalObjectStore, dict[str, str]], auth: Auth
+) -> None:
+    """POST /wizard with talk (decision 2026-12-22, db/setup_talk.py): kept on the project once
+    the save went through, one `at` for all lines, shown to the client and the studio; a new talk
+    replaces it, none leaves it, a refused save or a broken talk keeps nothing, the reset leaves
+    it. Not a chat message: no thread."""
+    client, _, tokens = setup
+    pid = tokens["id"]
+    url = f"/api/projects/{pid}/wizard"
+    talk = [
+        {"who": "assistant", "text": "Какой у вас потолок?"},
+        {"who": "client", "text": "Натяжной"},
+    ]
+
+    def stored() -> Any:
+        return client.get(f"/api/projects/{pid}").json()["setup_talk"]
+
+    def threads() -> int:
+        with auth.db() as db:
+            return int(db.scalar(select(func.count()).select_from(QuestionThread)) or 0)
+
+    def latest() -> tuple[int, int]:
+        """The latest model version and the number of builds."""
+        with auth.db() as db:
+            v = repo.latest_model(db, uuid.UUID(pid))
+            assert v is not None
+            builds = select(func.count()).select_from(Build)  # the setup has one project
+            return v.version, int(db.scalar(builds) or 0)
+
+    client.cookies.set(COOKIE, tokens["client"])
+    assert stored() is None
+    saved = client.post(url, json={"answers": {"panel_input": 40}, "talk": talk})
+    assert saved.json() == {"built": True, "rebuilt": True}
+    first = stored()
+    assert [(t["who"], t["text"]) for t in first] == [(t["who"], t["text"]) for t in talk]
+    assert len({t["at"] for t in first}) == 1 and first[0]["at"]
+    client.cookies.set(COOKIE, tokens["a"])  # the studio sees it too
+    assert stored() == first
+
+    client.cookies.set(COOKIE, tokens["client"])
+    assert client.post(url, json={"variant": {"mode": "economy"}}).status_code == 200
+    assert stored() == first  # no talk — untouched
+    refused = client.post(url, json={"answers": {"panel_input": -1}, "talk": talk[:1]})
+    assert refused.status_code == 422 and stored() == first  # the save failed: nothing kept
+    # Only a talk (nothing else chosen): kept, no new version and no rebuild
+    before, version = threads(), latest()
+    assert client.post(url, json={"talk": talk[1:]}).json() == {"built": False, "rebuilt": False}
+    assert latest() == version
+    assert [t["text"] for t in stored()] == ["Натяжной"]
+    for bad, field in (
+        ("x", "talk:"),
+        ([{"who": "studio", "text": "a"}], "talk[0].who"),
+        ([talk[0], {"who": "client", "text": " "}], "talk[1].text"),
+        ([{"who": "client", "text": "a" * 2001}], "talk[0].text"),
+        ([talk[0]] * 301, "не больше 300"),
+        ([1], "talk[0]:"),
+    ):
+        r = client.post(url, json={"talk": bad})
+        assert r.status_code == 422 and field in r.json()["detail"], (bad, r.text)
+    assert [t["text"] for t in stored()] == ["Натяжной"]
+    assert client.post(f"{url}/reset").status_code == 200
+    assert [t["text"] for t in stored()] == ["Натяжной"]  # the reset leaves it
+    client.cookies.set(COOKIE, tokens["b"])  # another firm: the project does not exist for it
+    assert client.post(url, json={"talk": talk}).status_code == 404
+    assert threads() == before  # not a chat message
 
 
 def test_answers_need_the_right(

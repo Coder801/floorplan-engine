@@ -81,8 +81,8 @@ class World(Setup):
             assistant=self.assistant,
         )
         self.client = TestClient(app)
-        with auth.db() as db:  # off by default: the admin switches it on
-            db.get_one(Project, uuid.UUID(self.pid)).assistant_on = True
+        with auth.db() as db:  # on by default (decision 2026-12-22)
+            assert db.get_one(Project, uuid.UUID(self.pid)).assistant_on is True
 
     def say(self, who: str, text: str, about: str | None = None) -> dict[str, Any]:
         sent = self.act(who).post(self.url(), json={"text": text, "about": about})
@@ -181,6 +181,22 @@ def test_a_failure_forwards_to_the_studio(world: World) -> None:
     assert answer.text == asst.FORWARDED and answer.meta[ac.META] == ac.FORWARDED
     assert ac.REQUEST not in answer.meta
     thread = world.act("a").get(world.url(f"/{tid}")).json()
+    assert thread["waiting_for"] == "studio"
+
+
+def test_on_by_default_without_the_assistant_on_the_server(pg: Engine, tmp_path: Path) -> None:
+    """No SHTROBA_ASSISTANT on the server (no queue): a project on by default (decision
+    2026-12-22) changes nothing — the client's message waits for the studio, the chat heading
+    says nobody answers by itself."""
+    plain = Setup(Auth(AuthConfig(SECRET, "http://t"), make_sessions(pg)), tmp_path)
+    with plain.auth.db() as db:
+        assert db.get_one(Project, uuid.UUID(plain.pid)).assistant_on is True
+    sent = plain.act("client").post(plain.url(), json={"text": "Когда будет готово?"})
+    assert sent.status_code == 201, sent.text
+    tid = sent.json()["id"]
+    assert plain.act("client").get(plain.url("?kind=general")).json()["assistant"] == {"on": False}
+    thread = plain.act("a").get(plain.url(f"/{tid}")).json()
+    assert [m["author"] for m in thread["messages"]] == ["user"]
     assert thread["waiting_for"] == "studio"
 
 

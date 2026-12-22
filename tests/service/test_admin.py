@@ -246,9 +246,9 @@ def test_studio_detail_shows_prices_and_profile(auth: Auth, tmp_path: Path) -> N
 
 
 def test_assistant_limits_from_admin(auth: Auth, tmp_path: Path) -> None:
-    """The chat assistant (db/assistant_limits.py): off by default, the admin switches it
-    on for a project and sets the sum per month of a project and of a studio; null — the default;
-    the spend is shown."""
+    """The chat assistant (db/assistant_limits.py): on by default (decision 2026-12-22), the
+    admin switches it off for a project and sets the sum per month of a project and of a studio;
+    null — the default; the spend is shown."""
     owner = _login(auth, "owner")
     with auth.db() as db:
         o = acc.session_user(db, owner)
@@ -261,7 +261,7 @@ def test_assistant_limits_from_admin(auth: Auth, tmp_path: Path) -> None:
     boss = _client(auth, tmp_path, _login(auth, "boss"))
     of_project, of_studio = f"/api/admin/projects/{pid}", f"/api/admin/studios/{sid}"
     assert boss.get(of_project).json()["assistant"] == {
-        "on": False, "limit_usd": None, "default_usd": 1.0, "month_usd": 0.125, "over": None
+        "on": True, "limit_usd": None, "default_usd": 1.0, "month_usd": 0.125, "over": None
     }  # fmt: skip
     assert boss.get(of_studio).json()["assistant"] == {
         "limit_usd": None, "default_usd": 5.0, "month_usd": 0.125
@@ -269,9 +269,9 @@ def test_assistant_limits_from_admin(auth: Auth, tmp_path: Path) -> None:
     summary = boss.get("/api/admin/summary").json()
     assert summary["assistant_today_usd"] == summary["assistant_month_usd"] == 0.125
 
-    r = boss.put(f"{of_project}/assistant", json={"on": True, "limit_usd": 2.5})
+    r = boss.put(f"{of_project}/assistant", json={"on": False, "limit_usd": 2.5})
     assert r.status_code == 200
-    assert r.json()["assistant"]["on"] is True and r.json()["assistant"]["limit_usd"] == 2.5
+    assert r.json()["assistant"]["on"] is False and r.json()["assistant"]["limit_usd"] == 2.5
     r = boss.put(f"{of_studio}/assistant", json={"limit_usd": 0})
     assert r.json()["assistant"]["limit_usd"] == 0
     r = boss.put(f"{of_studio}/assistant", json={"limit_usd": None})

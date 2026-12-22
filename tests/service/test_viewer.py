@@ -391,6 +391,10 @@ def test_wizard_saves_everything_with_one_rebuild(tmp_path: Path) -> None:
     assert client.post("/api/projects/kv/wizard", json={"answers": []}).status_code == 422
     assert client.post("/api/projects/kv/wizard", json={"variant": 1}).status_code == 422
     assert client.post("/api/projects/kv/wizard", json={}).json()["rebuilt"] is False
+    # The setup chat is kept only with the database: here it is accepted and ignored
+    with_talk = {"talk": [{"who": "client", "text": "Натяжной"}]}
+    assert client.post("/api/projects/kv/wizard", json=with_talk).json()["rebuilt"] is False
+    assert client.get("/api/projects/kv").json()["setup_talk"] is None
 
     # "Reset the setup": back to the project as drawn, the answer about the flat stays
     assert client.post("/api/projects/kv/wizard/reset").json() == {"built": True, "rebuilt": True}

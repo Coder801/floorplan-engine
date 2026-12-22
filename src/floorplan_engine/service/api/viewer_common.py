@@ -18,6 +18,7 @@ from floorplan_engine.model.intake import AnswerNote, Stage
 from floorplan_engine.pipeline import AnswerSaved
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db.models import Project
+from floorplan_engine.service.db.setup_talk import TalkError, TalkLine, parse_talk
 from floorplan_engine.validation.answers_file import with_pending_text
 
 
@@ -180,3 +181,21 @@ def wizard_body(
     ):
         raise HTTPException(403, "нет права на это действие")
     return variant, answers
+
+
+def wizard_talk(
+    data: dict[str, Any], allowed: Callable[[acc.Action], bool]
+) -> list[TalkLine] | None:
+    """`talk` of POST /wizard (decision 2026-12-22, db/setup_talk.py): the setup chat as the viewer
+    rendered it; None — not sent. Kept by the one who sets the project up: either right of the
+    wizard is enough."""
+    raw = data.get("talk")
+    if raw is None:
+        return None
+    try:
+        lines = parse_talk(raw)
+    except TalkError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not (allowed("choose_variant") or allowed("answer")):
+        raise HTTPException(403, "нет права на это действие")
+    return lines

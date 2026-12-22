@@ -743,6 +743,9 @@
   карточки сборки `BuildCards`, `meta.by = code`, без `usage`); лимиты до вызова —
   `service/db/assistant_limits.py`: `reached` (выключен, сервер, студия, проект, человек), суммы
   `spent`, виды для админки и студии `project_view`, `studio_view`;
+  `service/db/setup_talk.py` — стартовый чат заказчика на проекте (`project.setup_talk`, решение
+  2026-12-22): проверка `parse_talk` (поле в сообщении), запись `set_setup_talk` (замена, одно
+  `at`), чтение `setup_talk`; пишет `POST /wizard` с `talk` (`viewer_common.wizard_talk`);
   `service/answer_check.py` — очередь проверок (`AnswerChecks`: `check_thread` после принятия,
   одна проверка на проект на всех серверах — advisory-блокировка Postgres, работа из базы;
   `recover` и обход тредов `checking`): папка модели из таблиц, ответ модели, проверка ядром,

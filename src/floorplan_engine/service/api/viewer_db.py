@@ -67,6 +67,7 @@ from floorplan_engine.service.api.viewer_common import (
     review_body,
     shown,
     wizard_body,
+    wizard_talk,
 )
 from floorplan_engine.service.api.viewer_revisions import shown_build
 from floorplan_engine.service.api.work import install_work_routes
@@ -76,6 +77,7 @@ from floorplan_engine.service.db import notes, plans
 from floorplan_engine.service.db import repositories as repo
 from floorplan_engine.service.db.models import Build, ModelVersion, PriceList, Project, Source
 from floorplan_engine.service.db.services import WORK, enabled, normalize
+from floorplan_engine.service.db.setup_talk import set_setup_talk, setup_talk
 from floorplan_engine.service.objects import ObjectStore
 from floorplan_engine.validation.answers_file import build_digest
 from floorplan_engine.validation.issues import WIRING_FILE, Issue
@@ -175,6 +177,7 @@ def waiting_card(session: Session, project: Project) -> dict[str, Any]:
         "model": [],
         "work": False,
         "notes_applied": 0,
+        "setup_talk": None,
         "can": {
             "choose_variant": False,
             "answer": False,
@@ -274,6 +277,9 @@ def _read_routes(
                 # of «Мой ремонт» too; personal — no studio there: the words say «специалист»
                 "side": chat_side(getattr(request.state, "role", None), p),
                 "personal": p.studio.kind == "personal",
+                # The setup chat of the first visit (db/setup_talk.py): the chat history starts
+                # with it; None — none was kept
+                "setup_talk": setup_talk(p),
                 "can": {
                     "choose_variant": allowed(request, "choose_variant"),
                     "answer": allowed(request, "answer"),
@@ -467,18 +473,26 @@ def _edit_routes(
     def wizard(
         request: Request, key: str, data: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
-        """The setup wizard: {variant?, answers?} → one new model version, one rebuild."""
+        """The setup wizard: {variant?, answers?, talk?} → one new model version, one rebuild;
+        talk — the setup chat, kept on the project once the save went through (db/setup_talk.py:
+        no thread, no assistant, no notice)."""
         variant, items = wizard_body(data, lambda action: allowed(request, action))
+        talk = wizard_talk(data, lambda action: allowed(request, action))
         if variant is None and not items:  # no new version for an empty call
-            return {"built": False, "rebuilt": False}
-        client, installer = client_side(request), installer_side(request)
-        return rewrite_answers(
-            request,
-            key,
-            lambda folder, note: save_wizard(
-                folder, variant, items, note, client=client, installer=installer
-            ),
-        )
+            result: dict[str, Any] = {"built": False, "rebuilt": False}
+        else:
+            client, installer = client_side(request), installer_side(request)
+            result = rewrite_answers(
+                request,
+                key,
+                lambda folder, note: save_wizard(
+                    folder, variant, items, note, client=client, installer=installer
+                ),
+            )
+        if talk is not None:
+            with auth.db() as db:
+                set_setup_talk(db, project_of(db, request, key), talk)
+        return result
 
     @app.post("/api/projects/{key}/wizard/reset")
     def reset(request: Request, key: str) -> dict[str, Any]:

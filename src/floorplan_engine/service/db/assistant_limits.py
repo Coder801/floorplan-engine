@@ -4,9 +4,9 @@ assistant's calls; the edit by the AI after «Принять» and the analysis 
 work and do not count here. Days and months are UTC.
 
 Defaults are those of the free plan; the admin sets another sum for a project or a studio
-(project.assistant_usd, studio.assistant_usd) and switches the assistant on for a project
-(project.assistant_on, off by default). With studio.plan (docs/free-plan.md) the defaults will
-depend on it.
+(project.assistant_usd, studio.assistant_usd) and switches the assistant off for a project
+(project.assistant_on, on by default since 2026-12-22). With studio.plan (docs/free-plan.md)
+the defaults will depend on it.
 """
 
 from __future__ import annotations

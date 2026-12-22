@@ -58,10 +58,17 @@ class Project(Base):
     # Enabled services (decision 2026-11-23, db/services.py): keys of services.SERVICES;
     # None — all of them (projects made before the column lose nothing)
     services: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
-    # The chat assistant (db/assistant_limits.py): answers the client by itself — off until the
-    # admin switches it on; its spend per month, $ (None — the default)
-    assistant_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # The chat assistant (db/assistant_limits.py): answers the client by itself — on by default
+    # (decision 2026-12-22; off until then), the admin switches it off; its spend per month, $
+    # (None — the default)
+    assistant_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     assistant_usd: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False))
+    # The client's setup chat of the first visit (decision 2026-12-22, db/setup_talk.py):
+    # [{who: assistant | client, text, at}], as the viewer rendered it; None — none was kept.
+    # Loaded on first use: the project lists do not need it
+    setup_talk: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True, deferred=True
+    )
     # The operator's queue for a project uploaded in «Мой ремонт» (decision 2026-12-05,
     # db/intake_queue.py): queued → in_progress → ready | needs_input. None — the project is not
     # in the intake flow (studio projects, everything made before): it behaves as always,

@@ -28,6 +28,7 @@ from floorplan_engine.service.db.models import (
     Studio,
     UserSession,
 )
+from floorplan_engine.service.db.setup_talk import TalkLine, set_setup_talk
 from floorplan_engine.service.objects import project_prefix, sources_prefix
 from tests.service.test_uploads import URL, Env, _model
 
@@ -177,6 +178,33 @@ def test_a_busy_firm_owner_and_a_superuser_are_refused(env: Env) -> None:
     assert r.status_code == 204
     with env.auth.db() as db:
         assert db.get(Studio, studio_id) is None
+
+
+def test_the_setup_talk_of_a_studio_client_goes_with_the_account(env: Env) -> None:
+    """The setup chat (project.setup_talk) holds the client's words: deleting their account
+    clears it in the studio's project, which itself stays; another project's talk stays."""
+    owner, client = env.login("firm", "pro"), env.login("cli", kind=None)
+    talk: list[TalkLine] = [{"who": "client", "text": "Натяжной потолок"}]
+    with env.auth.db() as db:
+        firm_owner = acc.session_user(db, owner)
+        assert firm_owner is not None
+        mine = acc.create_project_for(db, firm_owner, "Кв 1", "kv1")
+        other = acc.create_project_for(db, firm_owner, "Кв 2", "kv2")
+        invite = acc.create_invite(db, firm_owner, "client", project=mine)
+        set_setup_talk(db, mine, talk)
+        set_setup_talk(db, other, talk)
+        ids = mine.id, other.id
+    with env.auth.db() as db:
+        user = acc.session_user(db, client)
+        assert user is not None
+        acc.accept_invite(db, user, invite)
+    r = env.act(client).request("DELETE", "/api/auth/me", json={"confirm": "cli@example.com"})
+    assert r.status_code == 204
+    with env.auth.db() as db:
+        kept, untouched = db.get_one(Project, ids[0]), db.get_one(Project, ids[1])
+        assert kept.setup_talk is None
+        assert untouched.setup_talk is not None
+        assert untouched.setup_talk[0]["text"] == talk[0]["text"]
 
 
 def test_a_telegram_account_confirms_with_its_phone(env: Env) -> None:

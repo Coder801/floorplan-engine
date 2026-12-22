@@ -6,7 +6,8 @@ the admin deletes a project's sources, a person deletes their own account.
   rebuilt, not parsed again. Journal: `admin_sources_delete` with the file count.
 - `delete_account` — the person, after typing their e-mail or phone (`confirm`): their sessions,
   login accounts, «Мой ремонт» with its projects and every file of those under
-  `projects/<id>/` (project_store.delete_project), their login codes and Telegram tickets. A
+  `projects/<id>/` (project_store.delete_project), their login codes and Telegram tickets, the
+  setup chat (`project.setup_talk`) of the projects where they are the client. A
   firm owner whose firm has other people or projects is refused: that is the admin's work.
   What other rows say about them loses the link by the schema (`ON DELETE SET NULL`: the
   journal, thread messages and answers in other studios' projects, product feedback), and the
@@ -34,6 +35,7 @@ from floorplan_engine.service.db.models import (
     Membership,
     OAuthAccount,
     Project,
+    ProjectMember,
     Source,
     Studio,
 )
@@ -136,6 +138,15 @@ def _blank_labels(session: Session, user: AppUser) -> None:
             )
 
 
+def _forget_setup_talk(session: Session, user: AppUser) -> None:
+    """The setup chat (project.setup_talk, db/setup_talk.py) of the projects where the person is
+    the client: their words, with no link to them to lose — so it goes."""
+    clients = select(ProjectMember.project_id).where(
+        ProjectMember.user_id == user.id, ProjectMember.role == "client"
+    )
+    session.execute(update(Project).where(Project.id.in_(clients)).values(setup_talk=None))
+
+
 def delete_account(session: Session, store: ObjectStore, user: AppUser, confirm: str) -> Erased:
     """Delete the person's account and what is theirs (module docstring). confirm is not their
     e-mail or phone — ErasureError 422; a superuser — 409 (the platform's own accounts go by
@@ -166,6 +177,7 @@ def delete_account(session: Session, store: ObjectStore, user: AppUser, confirm:
     )
     _forget_login(session, user)
     _blank_labels(session, user)
+    _forget_setup_talk(session, user)
     for project in projects:
         ps.delete_project(session, store, project)
     if space is not None:
