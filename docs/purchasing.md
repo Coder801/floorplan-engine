@@ -72,7 +72,7 @@ to_buy       = packs × pack_qty
 | --- | --- | --- |
 | кабель | `cable` | 10 % |
 | гофра, гильзы, LED-профиль | `conduit`, `heating_conduit`, `sleeve`, `led_strip`, `led_profile` | 10 % |
-| крепёж, соединения | `conduit_clip`, `cable_pad`, `dowel_clamp`, `crimp`, `conduit_joint` | 5 % |
+| крепёж, соединения | `conduit_clip`, `cable_pad`, `cable_tie`, `dowel_clamp`, `crimp`, `conduit_joint` | 5 % |
 | коробки | `socket_box`, `junction_box`, `junction_box_ip` | 5 % |
 | штучное по проекту: щит и аппараты, механизмы, рамки, светильники, блоки питания, тёплый пол (секции кабеля продаются готовыми — поштучно, без запаса), черновой свет | остальное, списком | 0 % |
 
