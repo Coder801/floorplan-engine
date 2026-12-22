@@ -90,7 +90,9 @@ export function screenItemColor(it: { c: string; l: string; k: string }): string
 // and under the cables of the wiring tab they step back to the muted ink. colored: the wiring
 // lines are coloured by group (store.cableColors), so the points keep their own colours there too
 export function sheetColor(it: { c: string; l: string; k: string }, stage?: string, colored = false): string {
-  const token = sheetToken(it.l, stage, colored);
+  // Fixings on a ceiling view (M-FIX): the marks and row numbers are in the cable ink (WIRE_INK),
+  // the row axes keep their grey
+  const token = it.l === "M-FIX" ? (isGrey(it.c) ? null : palette.sheetCable) : sheetToken(it.l, stage, colored);
   if (!token || (it.k === "f" && /^#ffffff/i.test(it.c))) return screenItemColor(it);
   return token;
 }
@@ -107,8 +109,6 @@ function sheetToken(l: string, stage?: string, colored = false): string | null {
   // W-TEXT: box captions, rises at the panel and the cable samples of the legend
   if (CABLE_LAYER.test(l) || l === "W-TEXT") return palette.sheetCable;
   if (l === "W-BOX") return palette.sheetBox;
-  // The rough-in sheet: fixing marks, row labels and coordinates are in the cable ink (WIRE_INK), the axes grey
-  if (l === "R-FIX" || l === "R-MARK" || l === "R-COORD") return palette.sheetCable;
   if (stage === "wiring" && !colored && SYMBOL_LAYERS.has(l)) return palette.sheetSymbol;
   return null;
 }

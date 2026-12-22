@@ -74,31 +74,6 @@ describe("placeAmongViews", () => {
   });
 });
 
-describe("лист разметки (fixings)", () => {
-  const rough = [
-    page(2, "02 Электрика", "electrical"),
-    page(4, "04 Проводка", "wiring"),
-    page(5, "05 Разметка — Кухня", "fixings"),
-    page(6, "06 Разметка — Спальня", "fixings"),
-    page(7, "07 Щит", "panel"),
-  ];
-
-  it("в разделе электрики; страницы по помещениям — одна вкладка", () => {
-    expect(domainOf("fixings")).toBe("electrical");
-    const [electrical] = sections(sheetTabs(rough));
-    expect(electrical.tabs.map((t) => [t.stage, t.pages])).toEqual([["electrical", [2, 4]], ["fixings", [5, 6]], ["panel", [7]]]);
-    expect(sections(sheetTabs(rough.slice(0, 3)))[0].tabs.map((t) => t.stage)).toEqual(["electrical", "fixings"]);
-  });
-
-  it("в меню — сразу за «Проводкой», где бы ни стоял лист", () => {
-    const views = ["lighting", "electrical", "low", "wiring"].map((v) => ({ key: `view:${v}`, view: v }));
-    const fix = { key: "tab:9", stage: "fixings" }, panel = { key: "tab:5", stage: "panel" }, heat = { key: "tab:6", stage: "floor_heating" };
-    expect(placeAmongViews([...views, panel, heat, fix]).map((it) => it.key))
-      .toEqual(["view:lighting", "view:electrical", "view:low", "tab:6", "view:wiring", "tab:9", "tab:5"]);
-    expect(placeAmongViews([views[0], panel, fix]).map((it) => it.key)).toEqual(["view:lighting", "tab:5", "tab:9"]);
-  });
-});
-
 describe("withComingSoon", () => {
   const soon = (stage: string) => ({ key: `soon:${stage}`, stage });
   const panel = { key: "tab:5", stage: "panel" };

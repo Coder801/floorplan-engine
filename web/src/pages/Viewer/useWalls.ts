@@ -1,5 +1,5 @@
 // Elevations in the viewer: pages of the elevations tab are walls, not sheets. The open wall,
-// the "All walls" overview, the wall layers of the open section and the jumps to a wall.
+// the "All walls" overview, the wall layers of the open section and the jumps to a wall and back.
 
 import { useCallback, useEffect, useState } from "react";
 import type { WallPage } from "@/engine/sheet/walls";
@@ -46,11 +46,22 @@ export function useWalls(a: Walls) {
   };
   // From a hint to a wall elevation. Elevation pages load on the way, so the wall's own sheet is
   // known only then: the effect below moves there
-  const toWall = pointWallSheet !== undefined ? (key: string) => { if (openSheet(pointWallSheet)) setWallKey(key); } : undefined;
+  // "Back" (decision 2026-12-22) returns to the sheet the hint was on, right at its object, pinned
+  // again; any other way off the elevations (another tab) forgets it
+  const [from, setFrom] = useState<{ sheet: number; stage: string | undefined; key: string | null } | null>(null);
+  const toWall = pointWallSheet !== undefined ? (key: string) => {
+    const back = sheet !== null && !elevSheets.includes(sheet) ? { sheet, stage: sheetStage, key: view.get().pinned } : null;
+    if (openSheet(pointWallSheet)) { setWallKey(key); setFrom(back); }
+  } : undefined;
+  useEffect(() => { if (sheet === null || !elevSheets.includes(sheet)) setFrom(null); }, [sheet, elevSheets]);
+  const backFromWall = from ? () => {
+    setFrom(null);
+    if (openSheet(from.sheet) && from.key && from.stage) view.set({ goto: { key: from.key, stage: from.stage } });
+  } : undefined;
   useEffect(() => {
     const target = walls.find((w) => w.key === wallKey);
     if (target && elevSheets.includes(sheet ?? -1) && target.sheet !== sheet) setSheet(target.sheet);
   }, [walls, wallKey, sheet, elevSheets]);
 
-  return { wallAt, allWalls, setAllWalls, closeAllWalls, wallsHave, openWall, toWall };
+  return { wallAt, allWalls, setAllWalls, closeAllWalls, wallsHave, openWall, toWall, backFromWall };
 }

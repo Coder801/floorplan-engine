@@ -41,4 +41,16 @@ describe("WallPager", () => {
     await userEvent.click(screen.getByRole("button", { name: "Все стены" }));
     expect(onAll).toHaveBeenCalledOnce();
   });
+
+  it("opened from a point: \"Back\" returns there; opened from the pager itself — no button", async () => {
+    const onBack = vi.fn();
+    render(<WallPager walls={walls} at={0} onTurn={vi.fn()} onPick={vi.fn()} onBack={onBack} />);
+    await userEvent.click(screen.getByRole("button", { name: "‹ Назад" }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it("no way back without onBack", () => {
+    open(0);
+    expect(screen.queryByRole("button", { name: /Назад/ })).toBeNull();
+  });
 });

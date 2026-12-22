@@ -1,4 +1,4 @@
-// Where to shoot a fixing, in a pinned hint on the rough-in sheet (stage "fixings"): a row (its
+// Where to shoot a fixing, in a pinned hint on a ceiling (floor) view of the elevations: a row (its
 // axis from a wall, the first fixing, the step and the count), a spot (X and Y from the walls,
 // what stands there, the cables split on the pads) or a wall drop (the wall, the heights, the
 // clamps at each). Words from the fixing data of the card (binding.ts); a wall drop opens its

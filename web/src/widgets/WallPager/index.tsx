@@ -1,6 +1,7 @@
 // Elevation pager: "[▦ Все стены] ‹ Кухня — стена 3 · 5 / 32 ›"; the wall name is a dropdown button listing
 // all walls by room for quick jumps (Esc and a click outside close it); "▦" opens the "All walls"
-// overview with thumbnails (WallGrid).
+// overview with thumbnails (WallGrid). Opened from a point's hint, "‹ Back" stands first: it returns
+// to that sheet and point.
 
 import { useEffect, useMemo, useRef } from "react";
 import { wallRooms } from "@/engine/sheet/walls";
@@ -21,9 +22,10 @@ interface Props {
   onTurn: (step: number) => void;
   onPick: (index: number) => void;
   onAll?: () => void;  // the "All walls" overview
+  onBack?: () => void; // back to the sheet the wall was opened from
 }
 
-export function WallPager({ walls, at, onTurn, onPick, onAll }: Props) {
+export function WallPager({ walls, at, onTurn, onPick, onAll, onBack }: Props) {
   const { open, closing, setOpen, toggle, ref } = usePopover<HTMLDivElement>();
   const { t } = useTranslation();
   const list = useRef<HTMLDivElement>(null);
@@ -37,6 +39,9 @@ export function WallPager({ walls, at, onTurn, onPick, onAll }: Props) {
   const wall = walls[at];
   return (
     <div ref={ref} className={css.at}>
+      {onBack && (
+        <Button className={css.all} onClick={onBack}>‹ {t("pager.back")}</Button>
+      )}
       {onAll && (
         <Button className={css.all} title={t("pager.overview")} onClick={onAll} icon={<Icon name="grid" />}>
           <span className={css.allLabel}>{t("pager.overview")}</span>

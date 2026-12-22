@@ -1,0 +1,20 @@
+// The place of a box at the top of its hint: two small lines and the room sketch under them
+
+@use "@/shared/styles/mixins" as *;
+
+.place { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.head { @include type(small); margin: 0; font-weight: 600; }
+.at { @include type(small); margin: 0; color: var(--muted); }
+
+.sketch { display: block; max-width: 100%; height: auto; overflow: visible; margin-top: var(--space-1); }
+.room { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+.dim { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.box { fill: var(--accent); stroke: var(--text); stroke-width: 1; }
+
+.num, .code {
+  @include type(small);
+  font-size: 10px; fill: var(--muted);
+}
+.num { fill: var(--text); }  // anchor and baseline come from place.ts
+.code { text-anchor: end; dominant-baseline: central; }
+.below { text-anchor: middle; dominant-baseline: hanging; }

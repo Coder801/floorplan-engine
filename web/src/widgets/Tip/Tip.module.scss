@@ -11,6 +11,13 @@
   b { display: block; margin-bottom: var(--space-2); @include type(subheading); }
   dl { @include pairs(var(--space-1) var(--space-3)); }
 }
+// LED strip: long labels and values, so each row is a paragraph, label above its value
+.tip dl.paragraphs {
+  display: block;
+  dt { white-space: normal; }
+  dd { margin-bottom: var(--space-2); }
+  dd:last-child { margin-bottom: 0; }
+}
 // Below both rows of drawing options: the second one appears with 3D or Edit
 // A long box scheme scrolls inside the card, not past the drawing
 .docked {
@@ -18,5 +25,11 @@
   max-height: calc(100% - 120px); overflow-y: auto;
 }
 @media (max-width: $phone) { .docked { left: 8px; right: 8px; top: 104px; max-width: none; } }
+// A group name in a value: a dot of its drawing colour before it
+.group { white-space: nowrap; }
+.dot {
+  display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.3em;
+  border-radius: 50%; vertical-align: -0.05em; box-shadow: 0 0 0 1px var(--line);
+}
 .wall { margin-top: var(--space-2); }
 .close { position: absolute; top: var(--space-1); right: var(--space-1); }

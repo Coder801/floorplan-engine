@@ -8,7 +8,7 @@ import { boxData } from "@/widgets/BoxScheme/mock";
 import { routeCards } from "@/widgets/CableRoute/mock";
 import { drop, spot } from "@/widgets/FixingBinding/mock";
 import { hallSwitch } from "@/widgets/SpliceScheme/mock";
-import { Tip } from "./index";
+import { Tip, withDots } from "./index";
 
 const index = new PageIndex(page({
   stage: "wiring",
@@ -20,6 +20,7 @@ const index = new PageIndex(page({
     "point:sw": { title: "Вимикач · № 59", rows: [["З'єднання", "Wago 3×413, глиб. ≥60"]], splice: hallSwitch() },
     "fix:k.ceiling.Р3.2": { title: "Кріплення Р3.2 — Кухня, стеля", rows: [["Де", "X 800 від 1.A, Y 1450 від 1.B"]], fixing: spot() },
     "clamp:k.w3.1200": { title: "Спуск по стіні 1.C — Кухня", rows: [], fixing: drop() },
+    "led_strip:L1": { title: "LED · L1", rows: [["Блок питания", "60 Вт, 24 В, в щите, загрузка 70 %"]] },
     "wire:w1": { title: "Линия QF4", rows: [["Кабель", "3×2,5"], ["Длина", "12 м"]], brief: { title: "Линия QF4", rows: [["Откуда", "щит"]] } },
   },
 }));
@@ -36,11 +37,18 @@ describe("Tip", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("hovered point: its frame on the wall too, no buttons", () => {
+    view.set({ tip: { key: "point:s1", x: 0, y: 0 } });
+    render(<div><Tip index={index} /></div>);
+    expect(screen.getByRole("img", { name: "Рамка на стене: постов 1, 86 × 86 мм, 400 мм от начала стены, 300 мм от пола" })).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("pinned: the socket frame and a way to its wall; × and Esc unpin", async () => {
     const onWall = vi.fn();
     view.set({ pinned: "point:s1", selected: new Set(["point:s1"]) });
     render(<Tip index={index} onWall={onWall} />);
-    expect(screen.getByRole("img", { name: /Блок: постов 1/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Рамка на стене: постов 1/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Развёртка стены" }));
     expect(onWall).toHaveBeenCalledWith("elevation:k.w1");
     await userEvent.click(screen.getByRole("button", { name: "Закрыть подсказку" }));
@@ -99,6 +107,24 @@ describe("Tip", () => {
     render(<Tip index={index} />);
     expect(screen.getByText("100×100")).toBeInTheDocument();
     expect(screen.queryByRole("group")).toBeNull();
+  });
+
+  it("an LED strip: rows as paragraphs, label above its value; other cards stay in two columns", () => {
+    view.set({ tip: { key: "led_strip:L1", x: 0, y: 0 } });
+    const { container, rerender } = render(<Tip index={index} />);
+    expect(screen.getByText("60 Вт, 24 В, в щите, загрузка 70 %")).toBeInTheDocument();
+    expect(container.querySelector("dl")?.className).toMatch(/paragraphs/);
+    act(() => view.set({ tip: { key: "wire:w1", x: 0, y: 0 } }));
+    rerender(<Tip index={index} />);
+    expect(container.querySelector("dl")?.className ?? "").not.toMatch(/paragraphs/);
+  });
+
+  it("group names in the values get a dot of their colour, whole words only", () => {
+    expect(withDots("QF4", {})).toBe("QF4");
+    const { container } = render(<p>{withDots("группа QF4 · QF41 · QF1", { QF4: "#f00", QF1: "#0f0" })}</p>);
+    const dots = [...container.querySelectorAll("i")].map((d) => (d as HTMLElement).style.background);
+    expect(dots).toEqual(["rgb(255, 0, 0)", "rgb(0, 255, 0)"]);
+    expect(container.textContent).toBe("группа QF4 · QF41 · QF1");
   });
 
   it("an unknown object gets its kind and id", () => {

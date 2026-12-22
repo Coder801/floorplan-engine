@@ -109,6 +109,29 @@ describe("ceiling pages", () => {
     expect(ceiling.box[2]).toBeGreaterThanOrEqual(40);
     expect(wallSheet(page, ceiling).items.map((it) => it.o)).toContain("lane:bath.ceiling.wire_3");
   });
+  it("fixing rows, spots and wall drops page with their ceiling view, its rows table with them", () => {
+    expect(ownerOf("frow:bath.ceiling.Р1")).toBe("elevation:bath.ceiling");
+    expect(ownerOf("fix:bath.floor.Р2.3")).toBe("elevation:bath.floor");
+    expect(ownerOf("clamp:bath.w1.130")).toBeNull();  // a drop names its wall: the page knows its view
+    expect(ownerOf("clamp:bath.w1.130", new Set(["elevation:bath.floor"]))).toBe("elevation:bath.floor");
+    const items = [
+      { k: "s", d: "M0 0L10 10", o: "elevation:bath.ceiling" },
+      { k: "s", d: "M0 5L40 5", o: "frow:bath.ceiling.Р1" },
+      { k: "f", d: "M2 5L3 5L3 6Z", o: "fix:bath.ceiling.Р1.1" },
+      { k: "f", d: "M0 50L1 52L2 50Z", o: "clamp:bath.w1.130" },
+      { k: "s", d: "M100 0L110 10", o: "elevation:hall.ceiling" },
+      { k: "s", d: "M100 5L105 5", o: "frow:hall.ceiling.Р1" },
+    ] as unknown as Item[];
+    const table = (title: string, keys?: string[]) => ({ title, columns: [], rows: keys ? [{ cells: [], keys }] : [] });
+    const tables = [table("Ряди — Санвузол", ["frow:bath.ceiling.Р1", "fix:bath.ceiling.Р1.1"]), table("Ряди — Хол", ["frow:hall.ceiling.Р1"]), table("Пам'ятка")];
+    const page = { items, tables } as unknown as Page;
+    const [bath, hall] = wallPages([{ index: 7, page }]);
+    expect(bath.box[3]).toBeGreaterThanOrEqual(52);  // the drop is inside the view box
+    const sheet = wallSheet(page, bath);
+    expect(sheet.items.map((it) => it.o)).toEqual(["elevation:bath.ceiling", "frow:bath.ceiling.Р1", "fix:bath.ceiling.Р1.1", "clamp:bath.w1.130"]);
+    expect(sheet.tables?.map((t) => t.title)).toEqual(["Ряди — Санвузол", "Пам'ятка"]);
+    expect(wallSheet(page, hall).tables?.map((t) => t.title)).toEqual(["Ряди — Хол", "Пам'ятка"]);
+  });
   it("a pinned line keeps its lane and the scale values measuring it; other pins keep everything", () => {
     const line = (run: string, dims?: string[]) => ({ key: `lane:bath.ceiling.${run}`, group: "QF1", color: null,
       from: "ЩР", to: "К1", mark: "3x1.5", length: 1000, ...(dims ? { dims } : {}) });

@@ -263,7 +263,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   // A header panel opened from "Overview": only one the header offers (an older revision has no questions)
   const openDrawer = (k: DrawerTab) => { if (drawerTabs.includes(k)) { setDrawer(k); setClosing(false); } };
   const onWalls = sheet !== null && elevSheets.includes(sheet) && !info && !estimate && !workTab && !source;
-  const { wallAt, allWalls, setAllWalls, closeAllWalls, wallsHave, openWall, toWall } = useWalls({
+  const { wallAt, allWalls, setAllWalls, closeAllWalls, wallsHave, openWall, toWall, backFromWall } = useWalls({
     walls, wall, wallKey, setWallKey, sheet, setSheet, elevSheets, sheetStage, services: project?.services, onWalls,
     openSheet, pointWallSheet,
   });
@@ -530,7 +530,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                         onPick={(index) => { setAllWalls(false); openWall(index); }} />
             ) : (
               <>
-                <WallPager walls={walls} at={wallAt} onTurn={turn} onPick={openWall} onAll={() => setAllWalls(true)} />
+                <WallPager walls={walls} at={wallAt} onTurn={turn} onPick={openWall} onAll={() => setAllWalls(true)} onBack={backFromWall} />
                 {scene && <WallMap scene={scene} elevation={wall.key} title={wall.title} face={wall.data?.face} />}
               </>
             )}
@@ -538,7 +538,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
         ) : tab && !tab.views && tab.pages.length > 1 && page && (
           <ButtonGroup className={css.pager} label={t("app.sheetPages")}>
             <GroupButton aria-label={t("app.prevPage")} title="PageUp" disabled={at <= 0} onClick={() => turn(-1)}>‹</GroupButton>
-            {/* A page per room (the rough-in sheet): its room before the number */}
+            {/* A page per room: its room before the number (pageSubject) */}
             <span className="mono">{pagerTitle ? `${pagerTitle} · ` : ""}{at + 1} / {tab.pages.length}</span>
             <GroupButton aria-label={t("app.nextPage")} title="PageDown" disabled={at >= tab.pages.length - 1}
                     onClick={() => turn(1)}>›</GroupButton>

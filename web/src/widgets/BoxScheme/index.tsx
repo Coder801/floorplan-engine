@@ -1,4 +1,5 @@
-// Scheme of a junction box in a pinned hint: the box square with its label, the feed coming down
+// Scheme of a junction box in a pinned hint: on top where the box stands (BoxPlace: the binding
+// from the walls and a sketch of the room), then the box square with its label, the feed coming down
 // from the source on the left and the cables out of it fanning to the right, one row each — point
 // number (or a box mark), where it goes, cable and length; a cable of another group shows its
 // group. Lines take the group colours of the sheet. A row under the cursor lights its cable and
@@ -16,6 +17,7 @@ import { cx } from "@/shared/cx";
 import type { BoxCable, BoxData, CoreRole, ObjectCard } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { Text } from "@/ui/Text";
+import { BoxPlace } from "@/widgets/BoxPlace";
 import { BoxWires } from "@/widgets/BoxWires";
 import { CableBadge } from "@/widgets/CableBadge";
 import { CableLine } from "@/widgets/CableLine";
@@ -61,6 +63,7 @@ export function BoxScheme({ box, colors = {}, onOpen, canOpen, cards }: Props) {
   return (
     <div className={css.scheme} role="group"
          aria-label={t("tip.box.aria", { label: box.label, n: box.out.length })}>
+      {box.place && <BoxPlace place={box.place} label={box.label} />}
       {source || <span className={css.none}>{t("tip.box.noFeed")}</span>}
       <div className={css.fan} style={{ height: h }}>
         <svg className={css.wires} width={W} height={h} viewBox={`0 0 ${W} ${h}`} aria-hidden="true">
@@ -155,7 +158,7 @@ function Joints({ box, list, colors, light, cards }: JointsProps) {
           {list.warnings.map((w, i) => <li key={i}><Text as="span" size="small" tone="major">{warningText(t, w)}</Text></li>)}
         </ul>
       )}
-      <Button size="sm" onClick={() => setOpen(true)}>{t("tip.wires.more")}</Button>
+      <Button size="sm" block onClick={() => setOpen(true)}>{t("tip.wires.more")}</Button>
       {open && <BoxWires start={{ kind: "box", box }} colors={colors} cards={cards} onClose={() => setOpen(false)} />}
     </div>
   );

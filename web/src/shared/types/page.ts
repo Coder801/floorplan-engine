@@ -28,6 +28,7 @@ export interface BlockItem {
   type: string;
   posts: number;
   own: boolean;
+  keys?: number;  // a switch with two keys; absent — one (and in builds before 2026-12-22)
 }
 
 // Frame on a wall: posts in all, mm from the wall start and the floor, key of the wall elevation
@@ -36,6 +37,7 @@ export interface PointBlock {
   x: number;
   y: number;
   wall: string;
+  length?: number;     // the wall, mm: the distance to its end; absent in builds before 2026-12-22
   items?: BlockItem[];  // every point of the frame, left to right; absent in older builds
 }
 
@@ -70,6 +72,23 @@ export interface BoxData {
   in: BoxFeed | null;
   out: BoxBranch[];
   wires?: BoxWires | null;  // what core joins what; null — not worked out, absent in older builds
+  place?: BoxPlace;         // where the box stands; absent in older builds and without a room view
+}
+
+// Where a junction box stands (key place of box, docs/epd-format.md, decision 2026-12-22), model
+// mm: the centre x and y from the walls x_from (left) and y_from (bottom) as the fixing rows
+// (FixingData), null — from the room's edge; the inner outline of the room from the same origin, Y up;
+// wall — the wall code of a box on a wall, else null
+export interface BoxPlace {
+  room: string;
+  surface: "ceiling" | "floor" | "wall";
+  wall: string | null;
+  x: number;
+  y: number;
+  x_from: string | null;
+  y_from: string | null;
+  outline: [number, number][];
+  side: number;
 }
 
 // Core insulation colour and what the core does: L phase, N neutral, PE earth, SW the switched
@@ -160,10 +179,11 @@ export interface ObjectCard {
   box?: BoxData;       // junction box (box:<id>): its cables; absent in older builds
   splice?: SpliceData; // point (point:<id>) whose flush box joins wires; absent in older builds
   brief?: ObjectCard;  // wiring line or box: the short card, its title names the row of the stack chooser (PickList)
-  fixing?: FixingData; // row, spot or wall drop of the rough-in sheet (stage "fixings"); absent in older builds
+  fixing?: FixingData; // fixing row, spot or wall drop on a ceiling (floor) view of the elevations; absent in older builds
 }
 
-// Binding of a fixing on the rough-in sheet (key fixing, docs/epd-format.md, decision 2026-12-20),
+// Binding of a fixing on a ceiling (floor) view (key fixing, docs/epd-format.md, decisions
+// 2026-12-20 and 2026-12-22: the rough-in sheets merged into the ceiling views of the elevations),
 // model mm. A row (frow:) and a spot (fix:) are on the ceiling or the floor: the row axis is
 // offset from a wall across the row, the first spot from a wall along it; x and y are counted
 // from the walls x_from (left) and y_from (bottom), null — from the room's edge. axis: "h" (along

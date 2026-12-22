@@ -1,4 +1,4 @@
-// The binding block as in a pinned hint on the rough-in sheet (320 px card): a row, a spot with
+// The binding block as in a pinned hint on a ceiling view (320 px card): a row, a spot with
 // cables split on two pads, a spot with conduit clips on the floor, a wall drop with dowel clamps
 // (its button logs the elevation in Actions), a slanted row of one spot, dark and English
 import type { Meta, StoryObj } from "@storybook/react-vite";

@@ -2,7 +2,7 @@
 
 import { isWallStage } from "@/shared/consts";
 import { label } from "@/shared/i18n";
-import type { ObjectCard, Page, XY } from "./types";
+import type { ObjectCard, Page, PointBlock, XY } from "./types";
 
 // Object keys for matching with tables: a shared label of points means its points
 export const expand = (o: string): string[] =>
@@ -20,9 +20,9 @@ export function inRings(rings: XY[][], x: number, y: number): boolean {
   return inside;
 }
 
-// On the electrics sheets (floor heating and the rough-in sheet too) the building is a backdrop:
+// On the electrics sheets (floor heating too) the building is a backdrop:
 // walls, doors, rooms and dimensions are not selected there, even on a layer switched on from the plan
-const ELECTRIC_STAGES = new Set(["electrical", "lighting", "wiring", "floor_heating", "fixings"]);
+const ELECTRIC_STAGES = new Set(["electrical", "lighting", "wiring", "floor_heating"]);
 const BUILDING = new Set(["room", "zone", "wall", "opening", "dimension"]);
 // On the elevations sheet every primitive of a wall is tagged with the wall itself
 // (elevation:<room>.<wall>): under the cursor it would light the whole drawing, so it is a backdrop
@@ -114,6 +114,13 @@ export class PageIndex {
     if (info) return info;
     const i = o.indexOf(":");
     return { title: `${label("object", o.slice(0, i))} · ${o.slice(i + 1)}`, rows: [] };
+  }
+
+  // Frame of a point (block): on the wiring sheet a point shows the card of its line, so the frame
+  // comes from the point's own card, of this sheet or another sheet of the drawing (2026-12-22)
+  blockOf(o: string): PointBlock | undefined {
+    if (!o.startsWith("point:")) return undefined;
+    return this.objects?.[o]?.block ?? this.other[o]?.block;
   }
 }
 

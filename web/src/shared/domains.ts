@@ -12,7 +12,7 @@ import type { ManifestPage, Overview } from "./types";
 
 // Domains in menu order; stages are tab topics (SheetTab.stage). A new domain is a row here
 export const DOMAINS: readonly { key: string; stages: readonly string[] }[] = [
-  { key: "electrical", stages: ["electrical", "fixings", "panel", "floor_heating", "elevations"] },
+  { key: "electrical", stages: ["electrical", "panel", "floor_heating", "elevations"] },
   { key: "plumbing", stages: ["plumbing", "plumbing_elevations"] },
 ];
 
@@ -20,9 +20,6 @@ export const DOMAINS: readonly { key: string; stages: readonly string[] }[] = [
 // before the named view (floor heating — after "Low voltage", before "Wiring"). The printed
 // sheets keep their order; only the menu changes
 export const BEFORE_VIEW: Readonly<Record<string, string>> = { floor_heating: "wiring" };
-// …and after the named view: the rough-in sheet (boxes and fixings, decision 2026-12-20) right
-// after "Wiring", whatever stands between them in print
-export const AFTER_VIEW: Readonly<Record<string, string>> = { fixings: "wiring" };
 
 // A second-row item: a view of the "Electrical" tab (view) or a sheet tab (stage)
 export interface SubItemPlace { view?: string; stage?: string }
@@ -42,18 +39,13 @@ export function withComingSoon<T extends SubItemPlace>(items: readonly T[], doma
   return [...items.filter((it) => !held.includes(it.stage ?? "")), ...held.map(soon)];
 }
 
-// Second-row items with the tabs of BEFORE_VIEW moved before their view and those of AFTER_VIEW
-// after it (in their own order); without that view the item stays where it is
+// Second-row items with the tabs of BEFORE_VIEW moved before their view (in their own order);
+// without that view the item stays where it is
 export function placeAmongViews<T extends SubItemPlace>(items: readonly T[]): T[] {
-  const anchor = (it: T) => (it.stage ? BEFORE_VIEW[it.stage] ?? AFTER_VIEW[it.stage] : undefined);
+  const anchor = (it: T) => (it.stage ? BEFORE_VIEW[it.stage] : undefined);
   const moved = items.filter((it) => { const v = anchor(it); return !!v && items.some((x) => x.view === v); });
   const out = items.filter((it) => !moved.includes(it));
-  for (const it of moved) {
-    const v = anchor(it)!;
-    let at = out.findIndex((x) => x.view === v);
-    if (!BEFORE_VIEW[it.stage!]) do at++; while (at < out.length && out[at].stage && AFTER_VIEW[out[at].stage!] === v);
-    out.splice(at, 0, it);
-  }
+  for (const it of moved) out.splice(out.findIndex((x) => x.view === anchor(it)), 0, it);
   return out;
 }
 

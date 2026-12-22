@@ -76,9 +76,9 @@ export const tabOf = (tabs: readonly SheetTab[], sheet: number | null) =>
   tabs.find((t) => sheet !== null && t.pages.includes(sheet)) ?? null;
 
 // What a page of a tab of several pages is about, for its pager: the part of its name the
-// pages do not share. The rough-in sheet is a page per room (decision 2026-12-20): "05 Розмітка
-// — Кухня", "06 Розмітка — Спальня" → "Кухня", "Спальня"; a page named like the tab (the first
-// continuation sheet), or a tab of one page, has none. From the names only: the build writes them
+// pages do not share: a page per room ("05 Лист — Кухня", "06 Лист — Спальня" → "Кухня",
+// "Спальня"), a continuation; a page named like the tab (the first continuation sheet), or a tab
+// of one page, has none. From the names only: the build writes them
 const SEPARATORS = /^[\s—–\-:·,(]+|[\s—–\-:·,)]+$/g;
 export function pageSubject(names: readonly string[], at: number): string | null {
   if (names.length < 2 || !names[at]) return null;

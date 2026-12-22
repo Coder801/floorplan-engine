@@ -1,15 +1,18 @@
 // Object hint: at the cursor (right and below; if it does not fit, on the other side) or, pinned
 // by a click, in the top-right corner, not over the drawing; closed by ×, Esc (on the sheet and
-// in 3D) and by switching sheets (store.resetSelection). A pinned socket block also shows its
-// scheme and a link to the elevation of the whole wall, a pinned junction box — its cables
+// in 3D) and by switching sheets (store.resetSelection). A pinned point in a frame also gets a
+// link to the elevation of the whole wall, a pinned junction box — its cables
 // (BoxScheme: a row opens the next box or the point), a point whose flush box joins wires — its
 // joints (SpliceScheme: a row opens the line; on the wiring sheet also at the cursor, it is what
 // the mark on the symbol is about). A pinned line, point or box that the box
 // cards of the page reach gets "Route from the panel": the dialog of BoxWires with the route from
 // the panel to it (CableRoute), the boxes on the way and their forks. A pinned row, spot or wall
-// drop of the rough-in sheet shows where to shoot it (FixingBinding), a wall drop opens its wall
+// drop of a ceiling view shows where to shoot it (FixingBinding), a wall drop opens its wall.
+// A point in a frame shows the frame from the front where it stands on the wall, at the cursor
+// too (DeviceFace). The rows of an LED strip go as paragraphs: label above, value below.
+// A group name in a row gets a dot of its colour (withDots)
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/cx";
 import type { PageIndex } from "@/shared/page";
@@ -19,10 +22,22 @@ import { IconButton } from "@/ui/IconButton";
 import { BoxScheme } from "@/widgets/BoxScheme";
 import { BoxWires } from "@/widgets/BoxWires";
 import { cableRoute } from "@/widgets/CableRoute/route";
+import { DeviceFace } from "@/widgets/DeviceFace";
 import { FixingBinding } from "@/widgets/FixingBinding";
-import { PointBlock } from "@/widgets/PointBlock";
 import { SpliceScheme } from "@/widgets/SpliceScheme";
 import css from "./Tip.module.scss";
+
+// A group name in a value ("QF4", "группа QF4 · выключатель № 5") gets a dot of its colour on the
+// drawing before it; only names the drawing colours, as whole words
+export function withDots(value: string, colors: Record<string, string> = {}): ReactNode {
+  const names = Object.keys(colors).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!names.length) return value;
+  const parts = value.split(new RegExp(`(?<![\\p{L}\\p{N}])(${names.join("|")})(?![\\p{L}\\p{N}])`, "u"));
+  if (parts.length === 1) return value;
+  return parts.map((part, i) => (i % 2 === 1
+    ? <span key={i} className={css.group}><i className={css.dot} style={{ background: colors[part] }} aria-hidden />{part}</span>
+    : part));
+}
 
 const unpin = () => view.set({ selected: null, neighbors: null, pinned: null });
 
@@ -62,7 +77,8 @@ export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Pro
 
   if (!key) return null;
   const card = index.card(key);
-  const { block, box, splice, fixing } = card;
+  const { box, splice, fixing } = card;
+  const block = card.block ?? index.blockOf(key);  // a point on the wiring sheet: its frame, not the line's
   const openable = canOpen ?? ((o: string) => index.interactive(o));
   const cards = index.objects ?? undefined;
   const route = pinned && cards && /^(wire|point|box):/.test(pinned) ? cableRoute(cards, pinned) : null;
@@ -79,12 +95,15 @@ export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Pro
       {pinned && <IconButton variant="close" size="sm" className={css.close} label={t("tip.close")} onClick={unpin} />}
       <b>{card.title}</b>
       {card.rows.length > 0 && (
-        <dl>{card.rows.map(([k, v], i) => [<dt key={`t${i}`}>{k}</dt>, <dd key={`d${i}`}>{v}</dd>])}</dl>
+        // An LED strip has long labels and long values: label above, value below it, full width
+        <dl className={cx(key.startsWith("led_strip:") && css.paragraphs)}>
+          {card.rows.map(([k, v], i) => [<dt key={`t${i}`}>{k}</dt>, <dd key={`d${i}`}>{withDots(v, colors)}</dd>])}
+        </dl>
       )}
       {(pinned || hoverSplice) && splice && (
         <SpliceScheme key={key} splice={splice} colors={colors} onOpen={open} canOpen={openable} />
       )}
-      {pinned && block && <PointBlock block={block} />}
+      {block && <DeviceFace block={block} />}
       {pinned && fixing && <FixingBinding fixing={fixing} onWall={onWall} />}
       {pinned && box && <BoxScheme box={box} colors={colors} onOpen={open} canOpen={openable} cards={cards} />}
       {route && (

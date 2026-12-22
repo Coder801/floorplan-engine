@@ -23,8 +23,9 @@ export function wallPages(sheets: readonly { index: number; page: Page }[]): Wal
   const out: WallPage[] = [];
   for (const { index, page } of sheets) {
     const boxes = new Map<string, Box>();
+    const planes = pagePlanes(page);
     for (const it of page.items) {
-      const key = it.o ? ownerOf(it.o) : null;
+      const key = it.o ? ownerOf(it.o, planes) : null;
       if (!key) continue;
       const [x0, y0, x1, y1] = bbox(it.d);
       const b = boxes.get(key);
@@ -32,13 +33,13 @@ export function wallPages(sheets: readonly { index: number; page: Page }[]): Wal
         : [x0, y0, x1, y1]);
     }
     const data = new Map((page.elevations ?? []).map((e) => [e.key, e]));
-    const planes = new Map((page.ceilings ?? []).map((c) => [c.key, c]));
+    const lines = new Map((page.ceilings ?? []).map((c) => [c.key, c]));
     for (const [key, [x0, y0, x1, y1]] of boxes) {
       out.push({
         sheet: index, key, box: [x0 - PAD_MM, y0 - PAD_MM, x1 + PAD_MM, y1 + PAD_MM],
         title: data.get(key)?.title ?? page.objects?.[key]?.title ?? key.slice("elevation:".length),
         ...(data.has(key) ? { data: data.get(key) } : {}),
-        ...(planes.has(key) ? { ceiling: planes.get(key) } : {}),
+        ...(lines.has(key) ? { ceiling: lines.get(key) } : {}),
       });
     }
   }
@@ -52,11 +53,21 @@ export const MAP_ROOM = 0.32;
 // A one-elevation sheet: only its primitives (the margin on the left would show the
 // neighbouring elevation), the viewport is its bounding box plus the mini map margin. The album
 // PNG comes from the original sheet. A ceiling (floor) view gets its lanes by group (page.groups),
-// so the group eyes of its side panel hide them (filter3d.groups)
+// so the group eyes of its side panel hide them (filter3d.groups). The tables are those of this
+// view: a table whose rows all point at objects of other views ("Fixing rows — Kitchen, ceiling"
+// on the bedroom ceiling) is left out; a table without objects (installer notes) stays
 export function wallSheet(page: Page, w: WallPage): Page {
   const [x0, y0, x1, y1] = w.box;
   const room = MAP_ROOM * Math.max(x1 - x0, y1 - y0);
-  const out: Page = { ...page, items: page.items.filter((it) => !!it.o && ownerOf(it.o) === w.key), view: [x0 - room, y0, x1, y1] };
+  const planes = pagePlanes(page);
+  const mine = (o: string) => { const owner = ownerOf(o, planes); return owner === null || owner === w.key; };
+  const out: Page = { ...page, items: page.items.filter((it) => !!it.o && ownerOf(it.o, planes) === w.key), view: [x0 - room, y0, x1, y1] };
+  if (page.tables) {
+    out.tables = page.tables.filter((t) => {
+      const keys = t.rows.flatMap((r) => r.keys ?? []);
+      return !keys.length || keys.some(mine);
+    });
+  }
   if (w.ceiling) out.groups = laneGroups(w.ceiling);
   return out;
 }
@@ -107,12 +118,30 @@ export function wallRooms(walls: readonly { title: string }[]): WallRoom[] {
 // page of the pager, "elevation:<room>.ceiling" / ".floor"; it has no wall data
 export const isPlane = (key: string): boolean => /\.(ceiling|floor)$/.test(key);
 
+// The ceiling (floor) views of a page: elevation:<room>.ceiling / .floor drawn on it
+export function pagePlanes(page: Page): Set<string> {
+  const out = new Set((page.ceilings ?? []).map((c) => c.key));
+  for (const it of page.items) if (it.o?.startsWith("elevation:") && isPlane(it.o)) out.add(it.o);
+  return out;
+}
+
 // The elevation page an object belongs to: an elevation itself, or a ceiling scale value
 // (dim:bath.ceiling.x1450, decision 2026-11-12), a box on a ceiling (vbox:bath.ceiling.box_2,
 // 2026-11-18) or a line on a ceiling (lane:bath.ceiling.wire_3,
-// decision 2026-11-17) — its ceiling (elevation:bath.ceiling); null otherwise
-export function ownerOf(o: string): string | null {
+// decision 2026-11-17) — its ceiling (elevation:bath.ceiling); null otherwise.
+// Fixings on a view (decision 2026-12-22): a row frow:<room>.<plane>.Р3 and a spot
+// fix:<room>.<plane>.Р3.2 — their plane; a wall drop clamp:<room>.<wall>.<x> names its wall,
+// not the view: it is on the view of its room among planes (the ceiling, else the floor)
+export function ownerOf(o: string, planes?: ReadonlySet<string>): string | null {
   if (o.startsWith("elevation:")) return o;
+  if (o.startsWith("frow:") || o.startsWith("fix:")) {
+    const [room, plane] = o.slice(o.indexOf(":") + 1).split(".");
+    return room && (plane === "ceiling" || plane === "floor") ? `elevation:${room}.${plane}` : null;
+  }
+  if (o.startsWith("clamp:")) {
+    const room = o.slice("clamp:".length).split(".")[0];
+    return [`elevation:${room}.ceiling`, `elevation:${room}.floor`].find((k) => planes?.has(k)) ?? null;
+  }
   const kind = o.startsWith("dim:") ? 4 : o.startsWith("lane:") || o.startsWith("vbox:") ? 5 : 0;
   if (!kind) return null;
   const id = o.slice(kind), k = id.lastIndexOf(".");

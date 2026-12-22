@@ -72,7 +72,7 @@ describe("buildDrawing", () => {
 describe("DRAWING_STAGES", () => {
   it("тёплый пол и сантехника — листы общего чертежа, щит и развёртки — свои", () => {
     expect(["plan", "electrical", "wiring", "plumbing", "floor_heating"].every((st) => DRAWING_STAGES.has(st))).toBe(true);
-    expect(["panel", "elevations", "points", "fixings"].some((st) => DRAWING_STAGES.has(st))).toBe(false);
+    expect(["panel", "elevations", "points"].some((st) => DRAWING_STAGES.has(st))).toBe(false);
   });
 });
 
@@ -129,9 +129,8 @@ describe("layerGroup", () => {
     expect(["E-FLOORHEAT", "E-FLOORHEAT-LEAD", "E-FLOORHEAT-SENSOR", "E-FLOORHEAT-ZONE"].map(layerGroup)).toEqual(Array(4).fill("heating"));
     expect(layerGroup("E-FLOORHEAT-TEXT")).toBe("labels");
     expect(layerGroup("F-FURN")).toBe("furniture");
-    expect(["0", "M-FIX"].map(layerGroup)).toEqual(["other", "other"]);
-    // The rough-in sheet: axes and spots are fixings, the row bindings are labels
-    expect(["R-ROW", "R-FIX", "R-MARK", "R-COORD"].map(layerGroup)).toEqual(["fixings", "fixings", "labels", "coords"]);
+    expect(layerGroup("0")).toBe("other");
+    expect(layerGroup("M-FIX")).toBe("fixings");  // rows, spots and wall drops on a ceiling view
   });
 });
 
@@ -141,12 +140,11 @@ describe("isLabel", () => {
     expect(isLabel(item("f", "A-DIMS"))).toBe(true);
     expect(isLabel(item("f", "A-TEXT"))).toBe(true);
     expect(isLabel(item("f", "E-TEXT"))).toBe(true);
-    expect(isLabel(item("f", "R-COORD"))).toBe(true);  // row binding and ruler numbers grow like dimensions
   });
   it("is not a line or a fill elsewhere", () => {
     expect(isLabel(item("s", "A-DIMS"))).toBe(false);
     expect(isLabel(item("f", "E-SOCKET"))).toBe(false);
-    expect(isLabel(item("s", "R-COORD"))).toBe(false);
+    expect(isLabel(item("f", "M-FIX"))).toBe(false);  // a row number stays the size of its mark
     expect(isLabel(item("f", "A-SHEET"))).toBe(false);
   });
 });

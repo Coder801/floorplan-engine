@@ -1,4 +1,4 @@
-// Words of a fixing binding (key fixing of a card on the rough-in sheet, docs/epd-format.md):
+// Words of a fixing binding (key fixing of a card on a ceiling view, docs/epd-format.md):
 // where to shoot a row, a spot or the clamps of a wall drop, in the interface language. Only the
 // numbers and wall codes of the build are put together, nothing is computed from the sheet;
 // the card rows of the build (project language) stay as they are

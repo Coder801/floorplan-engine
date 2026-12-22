@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSelection, view } from "@/shared/store";
 import { BoxScheme } from "./index";
+import { place } from "@/widgets/BoxPlace/mock";
 import { boxData, COLORS, crossBox, lightBox, manyOuts, twoGangBox } from "./mock";
 
 beforeEach(() => resetSelection());
@@ -24,6 +25,14 @@ describe("BoxScheme", () => {
     expect(paths).toHaveLength(5);
     expect(paths[0]).toHaveStyle({ stroke: COLORS.QF1 });
     expect(paths[4]).toHaveStyle({ stroke: COLORS.QF5 });
+  });
+
+  it("a box with its place: the binding from the walls on top; an older build without it — none", () => {
+    const { rerender } = render(<BoxScheme box={boxData({ place: place() })} />);
+    expect(screen.getByRole("region", { name: /^Коробка К1 в помещении/ })).toBeInTheDocument();
+    expect(screen.getByText("X 3750 мм от стены 1.A · Y 1350 мм от стены 1.D")).toBeInTheDocument();
+    rerender(<BoxScheme box={boxData()} />);
+    expect(screen.queryByRole("region", { name: /в помещении/ })).toBeNull();
   });
 
   it("without a feed: says so and draws only the cables out", () => {

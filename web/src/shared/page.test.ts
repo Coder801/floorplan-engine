@@ -61,7 +61,7 @@ describe("what is selected on a sheet", () => {
   const onStage = (stage: string) =>
     new PageIndex({ stage, objects: { "point:p": { title: "", rows: [] } } } as unknown as Page, other);
 
-  it.each(["electrical", "lighting", "wiring", "floor_heating", "fixings"])("%s: electrics only, the building is a backdrop", (stage) => {
+  it.each(["electrical", "lighting", "wiring", "floor_heating"])("%s: electrics only, the building is a backdrop", (stage) => {
     const index = onStage(stage);
     for (const o of ["wall:a.w1", "opening:d", "room:a", "dimension:a.w1"]) expect(index.interactive(o)).toBe(false);
     expect(index.interactive("point:p")).toBe(true);
@@ -90,6 +90,18 @@ describe("what is selected on a sheet", () => {
     expect(index.card("point:j")).toBe(joint);
     expect(index.interactive("point:j")).toBe(true);
     expect(index.chainOf("point:j")).toEqual(new Set(["point:j", "wire:w1", "wire:w2"]));
+  });
+
+  it("wiring: a point shows the line card but its own frame, from the electrical sheet", () => {
+    const wire = { title: "QF2: К1 → Розетка", rows: [] };
+    const block = { posts: 2, x: 400, y: 300, wall: "elevation:a.w1" };
+    const index = new PageIndex(
+      { stage: "wiring", objects: { "wire:w1": wire }, chains: { "point:a": ["wire:w1", "point:a"] } } as unknown as Page,
+      { "point:a": { title: "Розетка", rows: [], block } },
+    );
+    expect(index.card("point:a")).toBe(wire);
+    expect(index.blockOf("point:a")).toBe(block);
+    expect(index.blockOf("wire:w1")).toBeUndefined();  // a line has no frame
   });
 
   it("keeps the building selectable on other sheets", () => {

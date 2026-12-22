@@ -4,6 +4,7 @@
 // the target in Actions; "Details" opens the dialog
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { BoxScheme } from ".";
+import { place } from "@/widgets/BoxPlace/mock";
 import { boxData, COLORS, crossBox, lightBox, manyOuts, manyWires, socketBox, twoGangBox } from "./mock";
 
 const meta = {
@@ -17,6 +18,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const WithPlace: Story = { args: { box: boxData({ place: place() }) } };
 
 export const TenCables: Story = { args: { box: manyOuts() } };
 

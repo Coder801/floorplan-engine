@@ -43,8 +43,11 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 type XY = [number, number];
 const LEADER_GAP = 0.4;  // sheet mm between the end of a leader and its symbol
 
-// Objects of a ceiling (floor) view pinned by a click without selecting a line: its lanes and boxes
-export const onView = (o: string) => o.startsWith("lane:") || o.startsWith("vbox:");
+// Objects of a ceiling (floor) view pinned by a click without selecting a line: its lanes, boxes
+// and fixings (a row, a spot, a wall drop: the hint shows where to shoot it, FixingBinding)
+export const onView = (o: string) => /^(lane|vbox|frow|fix|clamp):/.test(o);
+// A spot of a fixing row (fix:bath.ceiling.Р3.2 of frow:bath.ceiling.Р3): lit with its row
+export const ofRow = (row: string | null, o: string) => !!row?.startsWith("frow:") && o.startsWith(`fix:${row.slice(5)}.`);
 
 export class SheetCanvas {
   readonly items: DrawItem[];
@@ -277,7 +280,7 @@ export class SheetCanvas {
   protected isLit(o: string | undefined): boolean {
     if (!o) return false;
     const { hover, lit, pinned } = view.get();
-    if (o === hover || (o === pinned && onView(o))) return true;
+    if (o === hover || (o === pinned && onView(o)) || ofRow(hover, o) || ofRow(pinned, o)) return true;
     if (!lit) return false;
     // A question about a room (room:hall) also lights the zones of it on the plan
     const room = o.startsWith("zone:") ? `room:${o.slice(5, o.lastIndexOf("."))}` : null;
