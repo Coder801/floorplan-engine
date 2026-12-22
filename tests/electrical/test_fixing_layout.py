@@ -1,11 +1,13 @@
-"""The rough-in sheet data (decision 2026-12-20, electrical/fixing_layout.py): fixing rows with
-their binding, the wall drops, out/fixings.csv — the same spots as the estimate."""
+"""The fixing rows of the ceiling views (decisions 2026-12-20 and 2026-12-22,
+electrical/fixing_layout.py): rows with their binding and their table line, the wall drops,
+out/fixings.csv — the same spots as the estimate."""
 
 from __future__ import annotations
 
 import itertools
 import re
 from collections import Counter
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -18,7 +20,7 @@ from floorplan_engine.electrical.fixing_layout import (
     clamp_total,
     csv_rows,
     fixing_layout,
-    ruler_ticks,
+    row_titles,
 )
 from floorplan_engine.electrical.mounting_fixings import (
     CLAMP,
@@ -98,7 +100,6 @@ def test_rows_are_numbered_per_room_and_bound_to_its_walls() -> None:
             gaps = {round((b.at - a.at).length()) for a, b in itertools.pairwise(row.spots)}
             assert row.step is not None and all(abs(g - row.step) <= 1 for g in gaps)
         assert row.guide
-    assert {w.code for w in rough.walls} == {view.left, view.bottom}
 
 
 def _row(axis: str | None, n: int, step: float | None = 500.0) -> FixingRow:
@@ -124,38 +125,36 @@ def test_binding_reads_axis_first_step_count() -> None:
     assert "X 300 от края" in edge.binding("ru")
 
 
-def test_chain_runs_from_the_wall_to_every_spot_and_adds_up() -> None:
-    """The chain ruler along a row (2026-12-20): the first spot from its wall, then the gaps, from
-    the same coordinates as out/fixings.csv; a slanted row has none."""
-    assert _row("h", 4).chain() == (300.0, 500.0, 500.0, 500.0)
-    plan, contours, elec, wiring = _room()
-    rough = fixing_layout(plan, contours, elec, wiring)
-    straight = [r for r in rough.rows if r.axis in ("h", "v")]
-    assert straight
-    for row in straight:
-        chain = row.chain()
-        assert chain[0] == row.first
-        assert sum(chain) == row.along(row.spots[-1])
-        assert len(chain) == len(row.spots)
-        if len(row.spots) > 1:  # a share of the row (a fragment): still from the wall
-            assert row.chain(row.spots[1:])[0] == row.along(row.spots[1])
-    assert _row(None, 3).chain() == ()
-
-
-def test_ruler_ticks_merge_rows_on_one_axis() -> None:
-    """A wall ruler tick per axis offset, the rows on it named together; "h" rows on the left
-    ruler, "v" rows on the bottom one, slanted rows nowhere."""
-    a, b = _row("h", 2), FixingRow(**{**_row("h", 3).__dict__, "label": "Р7"})
-    c = FixingRow(**{**_row("h", 1).__dict__, "label": "Р9", "offset": 600.0})
-    v = _row("v", 2)
-    ticks = ruler_ticks([a, b, c, v, _row(None, 2)], "h")
-    assert [(t.value, t.label("ru")) for t in ticks] == [
-        (600.0, "600 · Р9"),
-        (1450.0, "1450 · Р3, Р7"),
-    ]
-    assert [t.label("ru") for t in ruler_ticks([a, v], "v")] == ["1450 · Р3"]
+def test_table_line_splits_the_binding_into_columns() -> None:
+    """The rows table beside a ceiling view (2026-12-22): the row, its axis from a wall, the first
+    spot from the other wall, the step, the spots and what stands there, short."""
+    assert row_titles("ru") == ("Ряд", "Ось ряда", "Первое", "Шаг", "Мест", "Что")
+    assert _row("h", 8).cells("ru") == (
+        "Р3",
+        "Y 1450 от 1.B",
+        "X 300 от 1.A",
+        "500",
+        "8",
+        "площадка",
+    )
+    assert _row("v", 2).cells("uk")[1:3] == ("X 1450 від 1.A", "Y 300 від 1.B")
+    assert _row("h", 1, None).cells("ru")[3] == "—"
+    slanted = _row(None, 2)
+    assert slanted.place("ru") == ("X 300 от 1.A", "Y 1450 от 1.B")
     floor = FixingRow(**{**_row("h", 2).__dict__, "plane": "floor"})
-    assert ruler_ticks([floor], "h")[0].label("uk") == "1450 · Р3 (підлога)"
+    assert floor.cells("ru")[0] == "Р3 (пол)"
+
+
+def test_items_say_how_many_side_by_side() -> None:
+    """One pad at every spot: "площадка"; two to three along the row: "площадка ×2–3"; clips by
+    their conduit Ø."""
+    row = _row("h", 3)
+    two = replace(row.spots[1], keys=(PAD, PAD))
+    three = replace(row.spots[2], keys=(PAD, PAD, PAD))
+    assert replace(row, spots=(row.spots[0], two, three)).items("ru") == "площадка ×1–3"
+    assert replace(row, spots=(two, two)).items("ru") == "площадка ×2"
+    clips = replace(row.spots[0], keys=(f"{CLIP}.20", f"{CLIP}.16"))
+    assert replace(row, spots=(clips,)).items("uk") == "кліпса Ø16 + кліпса Ø20"
 
 
 @pytest.mark.parametrize(("conduit", "item"), [("none", CLAMP), ("walls", CLIP)])
@@ -172,31 +171,34 @@ def test_wall_drops_are_dowel_clamps_or_clips(conduit: str, item: str) -> None:
         assert d.runs
     if conduit == "none":
         assert clamp_total(rough.drops) == sum(d.total for d in rough.drops) > 0
-        assert all(d.mark == str(d.total) and not d.clips for d in rough.drops)
+        assert not any(d.clips for d in rough.drops)
     else:
         assert clamp_total(rough.drops) == 0
-        # The clip by the conduit Ø, signed on the sheet: "4 · Ø20"
+        # The clip by the conduit Ø, as the estimate counts it
         for d in rough.drops:
             assert d.clips and all(k.startswith(f"{CLIP}.") for k in d.clips)
-            sizes = "/".join(k.partition(".")[2] for k in d.clips)
-            assert d.mark == f"{d.total} · Ø{sizes}"
             if len(d.clips) == 1:
                 assert d.item == d.clips[0]
 
 
-def test_a_sheet_per_room_with_fixings_or_boxes() -> None:
-    """One rough-in sheet per room (decision 2026-12-20): the room's plane view, its rows and
-    drops."""
+def test_the_ceiling_view_holds_the_rows_and_the_wall_drops() -> None:
+    """The plane view of a room (the ceiling, else the floor) shows its rows and marks its wall
+    drops (2026-12-22); another plane of the room marks no drops."""
     plan, contours, elec, wiring = _room()
     rough = fixing_layout(plan, contours, elec, wiring)
-    assert rough.rooms == ("r",)
-    assert rough.views["r"].plane == "ceiling"
+    assert list(rough.views) == ["r"]
+    view = rough.views["r"]
+    assert view.plane == "ceiling"
     assert rough.room_rows("r") == rough.rows and rough.room_drops("r") == rough.drops
+    assert rough.room_rows("r", "ceiling") == rough.rows and rough.room_rows("r", "floor") == ()
     assert rough.room_rows("nowhere") == ()
+    assert rough.view_drops(view) == rough.drops
+    floor = replace(view, plane="floor")
+    assert rough.view_drops(floor) == ()
 
 
 def test_a_floor_row_says_so() -> None:
-    """Ceiling and floor rows of a room share its sheet: a floor row is "Р3 (пол)"."""
+    """Ceiling and floor rows of a room share one count: a floor row is "Р3 (пол)"."""
     row = FixingRow(**{**_row("h", 2).__dict__, "plane": "floor"})
     assert row.binding("ru").startswith("Р3 (пол): Y 1450")
     assert row.name("uk") == "Р3 (підлога)"

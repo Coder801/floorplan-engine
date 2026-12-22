@@ -52,7 +52,7 @@ stages:
     # кабельные проходки — здесь (решение 2026-11-28): пена в гильзе — после протяжки кабелей;
     # распаечные коробки и их установка — здесь (решение 2026-12-21), соединения в них — этап splices
     lines: [work.cable, work.conduit, work.cable_pass, cable, conduit, conduit_joint,
-            conduit_clip, cable_pad, dowel_clamp, sleeve, firestop_foam,
+            conduit_clip, cable_pad, cable_tie, dowel_clamp, sleeve, firestop_foam,
             work.junction_box, junction_box, junction_box_ip]
     photo: required  # трассы до штукатурки или до заделки штроб: то, что потом в стене
     after: [chases]

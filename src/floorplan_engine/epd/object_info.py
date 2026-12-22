@@ -22,6 +22,27 @@ TEXT: dict[str, dict[str, str]] = {
     "ceiling": {"ru": "по потолку", "uk": "по стелі"},
     "floor": {"ru": "по полу, в стяжке", "uk": "по підлозі, у стяжці"},
     "length": {"ru": "Длина", "uk": "Довжина"},
+    # How a line is fixed (decision 2026-12-22): by surface, as the rows and the estimate count
+    "fixing": {"ru": "Крепление", "uk": "Кріплення"},
+    "fix_plan_ceiling": {"ru": "потолок", "uk": "стеля"},
+    "fix_plan_floor": {"ru": "пол", "uk": "підлога"},
+    "fix_wall": {"ru": "спуски по стенам", "uk": "спуски по стінах"},
+    "fix_clip": {
+        "ru": "{where}: в гофре — клипса по диаметру гофры, шаг {step} мм",
+        "uk": "{where}: у гофрі — кліпса за діаметром гофри, крок {step} мм",
+    },
+    "fix_pad": {
+        "ru": "{where}: без гофры — площадка с дюбель-гвоздём и стяжкой, шаг {step} мм",
+        "uk": "{where}: без гофри — площадка з дюбель-цвяхом і стяжкою, крок {step} мм",
+    },
+    "fix_clamp": {
+        "ru": "{where}: без гофры — дюбель-хомут, шаг {step} мм",
+        "uk": "{where}: без гофри — дюбель-хомут, крок {step} мм",
+    },
+    "fix_offset": {
+        "ru": "первое крепление — {o} мм от поворота, коробки и щита",
+        "uk": "перше кріплення — {o} мм від повороту, коробки й щита",
+    },
     "size": {"ru": "Размер", "uk": "Розмір"},
     "ceiling_lines": {"ru": "Линий через помещение", "uk": "Ліній через приміщення"},
     "in_room": {"ru": "В этом помещении", "uk": "У цьому приміщенні"},
@@ -176,8 +197,8 @@ class ObjectInfo:
     box: dict[str, object] | None = None
     # Flush box of a chain point: its joints (box_card.splice_card, decision 2026-11-25)
     splice: dict[str, object] | None = None
-    # A fixing row, spot or wall drop of the rough-in sheet: its binding as data (fixing_cards,
-    # decision 2026-12-20)
+    # A fixing row, spot or wall drop on a ceiling view: its binding as data (fixing_cards,
+    # decisions 2026-12-20 and 2026-12-22)
     fixing: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, object]:

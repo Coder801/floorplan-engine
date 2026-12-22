@@ -3,16 +3,14 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from typing import Any
 
 import pytest
-from ezdxf.document import Drawing
 
 from floorplan_engine.drawing.layers import W_BOX, WIRE_INK
 from floorplan_engine.drawing.wire_style import SYMBOL_GREY
 from floorplan_engine.epd.artifact import record_page
 from floorplan_engine.model.scale import DEFAULT_SCALE, SCALES
-from floorplan_engine.model.schema import Electrical, Plan
+from floorplan_engine.model.schema import Plan
 from floorplan_engine.sheets.document import build_project_document, choose_paper_and_scale
 from floorplan_engine.sheets.preview import sheet_layouts
 from floorplan_engine.validation.plan import validate_plan
@@ -89,111 +87,16 @@ def test_wiring_sheet_is_graphite_with_grey_symbols_and_dashes_in_sheet_mm() -> 
     assert weights == {"W-CABLE-LIGHT": 0.25, "W-CABLE-SOCKET-RCD": 0.3, "W-CABLE-LOW": 0.18}
 
 
-def test_a_tab_note_keeps_the_sheet_topic() -> None:
-    """A rough-in sheet per room (2026-12-20): "05 Разметка — Кухня" is still the fixings
-    topic and its PNG is NN-fixings."""
-    from floorplan_engine.sheets.document import LAYOUT_FORBIDDEN, sheet_png_name, sheet_slug
-
-    assert sheet_slug("05 Разметка — Кухня") == "fixings"
-    assert sheet_slug("06 Розмітка — Зал + коридор") == "fixings"
-    assert sheet_png_name("07 Розмітка — Санвузол") == "07-fixings.png"
-    assert sheet_slug("02 Электрика") == "electrical"
-    assert LAYOUT_FORBIDDEN.sub(" ", 'С/у "1": душ') == "С у  1   душ"
-
-
-# A 9000 × 4000 L room with a 4000 × 1200 wing: too wide for A1 at 1:10, cut where it narrows
-WIDE_L = [
-    {"length": 4000},
-    {"length": 9000},
-    {"length": 1200},
-    {"length": 4000, "turn": 270},
-    {"length": 2800},
-    {"length": 5000},
-]
-
-
-# The same, 400 mm lower: on A3 its fragments fit beside the wall rulers (fixing_rulers.py)
-LOW_L = [
-    {"length": 3600},
-    {"length": 9000},
-    {"length": 1200},
-    {"length": 4000, "turn": 270},
-    {"length": 2400},
-    {"length": 5000},
-]
-
-
-def _wide_l(fmt: str, walls: list[dict[str, Any]] = WIDE_L) -> Drawing:
-    """The set of the L room (WIDE_L) on paper fmt: a light in the square, one in the wing."""
-    plan = make_plan(walls, [{"wall": "w6", "type": "door", "offset": 1000, "width": 900}])
-    plan = plan.model_copy(update={"sheet": plan.sheet.model_copy(update={"format": fmt})})
-    _, contours = validate_plan(plan)
-    light = {"room": "r", "type": "downlight", "group": "QF1"}
-    points = [{"id": "l1", "ceiling": [1000, 1000], **light}]
-    points.append({"id": "l2", "ceiling": [8000, 3400], **light})
-    board = {"room": "r", "wall": "w1", "offset": 500, "height": 1700}
-    return build_project_document(
-        plan, contours, Electrical.model_validate({"points": points, "board": board})
-    )
-
-
-def test_a_room_too_large_at_1_10_goes_on_consecutive_fragment_sheets() -> None:
-    """Fragments of a room (fixing_parts, decision 2026-12-20): consecutive sheets that share the
-    room's name and differ in the part, each with the match line naming its neighbour's sheet."""
-    doc = _wide_l("A1")
-    names = [layout.name for layout in sheet_layouts(doc)]
-    parts = [n for n in names if n.split(" ", 1)[1].startswith("Разметка — ")]
-    assert [n.split(" ", 1)[1] for n in parts] == [
-        "Разметка — Комната, часть 1 из 2",
-        "Разметка — Комната, часть 2 из 2",
-    ]
-    numbers = [int(n.split(" ", 1)[0]) for n in parts]
-    assert numbers[1] == numbers[0] + 1 and "Проводка" in names[numbers[0] - 2]
-    for k, name in enumerate(parts):
-        texts = " ".join(
-            e.dxf.text for e in doc.layouts.get(name) if e.dxftype() in ("TEXT", "ATTRIB")
-        )
-        assert f"часть {k + 1} из 2" in texts
-        assert f"линия разрыва — продолжение на л. {numbers[1 - k]}" in texts
-
-
-def test_a_match_line_names_the_fragment_sheet_not_its_continuation() -> None:
-    """On A3 the legend and notes of a fragment go to a continuation sheet after it: the match
-    line names the neighbour fragment's own sheet."""
-    doc = _wide_l("A3", LOW_L)
-    names = [layout.name for layout in sheet_layouts(doc)]
-    parts = [n for n in names if ", часть " in n]
-    numbers = [int(n.split(" ", 1)[0]) for n in parts]
-    assert len(parts) == 2
-    for k, name in enumerate(parts):
-        texts = [e.dxf.text for e in doc.layouts.get(name) if e.dxftype() == "TEXT"]
-        assert f"линия разрыва — продолжение на л. {numbers[1 - k]}" in texts
-
-
-def test_a_small_sheet_does_not_cut_a_room_into_many_parts() -> None:
-    """At most three parts: on A2 the 4000 × 3000 room would need four at 1:10, it stays whole."""
-    plan = make_plan(RECT, [DOOR])
-    plan = plan.model_copy(update={"sheet": plan.sheet.model_copy(update={"format": "A2"})})
-    _, contours = validate_plan(plan)
-    doc = build_project_document(plan, contours, base_elec())
-    names = [layout.name for layout in sheet_layouts(doc)]
-    assert [n.split(" ", 1)[1] for n in names if "Разметка" in n] == ["Разметка — Комната"]
-
-
-def test_a_sheet_per_room_for_the_rough_in() -> None:
-    """Each room with fixings or boxes has its own rough-in sheet; the title block names the
-    room and the scale it is drawn at."""
+def test_no_rough_in_sheets_the_rows_are_on_the_ceiling_views() -> None:
+    """Decision 2026-12-22: no sheet per room "Разметка"; the fixing rows are on the ceiling views
+    of the electrical elevations, the binding in a table beside the view."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
     doc = build_project_document(plan, contours, base_elec())
     names = [layout.name for layout in sheet_layouts(doc)]
-    rough = [n for n in names if " — " in n]
-    assert rough and all(n.split(" ", 1)[1].startswith("Разметка — ") for n in rough)
-    first = names.index(rough[0])
-    assert "Проводка" in names[first - 1]
-    for name in rough:
-        texts = " ".join(
-            e.dxf.text for e in doc.layouts.get(name) if e.dxftype() in ("TEXT", "ATTRIB")
-        )
-        room = name.split(" — ", 1)[1]
-        assert room in texts and re.search(r"М 1:\d+", texts)
+    assert not any("Разметка" in n or " — " in n for n in names)
+    elevations = [n for n in names if "Развёртки" in n]
+    assert elevations
+    texts = [e.dxf.text for n in elevations for e in doc.layouts.get(n) if e.dxftype() == "TEXT"]
+    assert any(t.startswith("Ряды креплений — Комната") for t in texts)
+    assert "Ось ряда" in texts and "Р1" in texts

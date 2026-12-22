@@ -123,8 +123,9 @@ def describe_objects(
                 rows.append((text("sill", lang), mm(op.sill)))
             out[f"opening:{op.id}"] = ObjectInfo(f"{text(name, lang)} {op.id}", tuple(rows))
     if elec is not None:
-        out.update(electrical_cards(plan, elec, wiring, codes, splice))
+        out.update(electrical_cards(plan, elec, wiring, codes, splice, contours))
         # Elevations: name (viewer pager and hint) and what is behind the wall
+        keys = {p.id: p.keys for p in elec.points}  # two-key switches on the frame illustration
         for e in wall_elevations(plan, contours, elec, wiring, water=water):
             rows = [
                 (text("length", lang), mm(e.length)),
@@ -148,8 +149,11 @@ def describe_objects(
                     "x": round(pv.x),
                     "y": round(pv.y),
                     "wall": f"elevation:{e.key}",
+                    "length": round(e.length),  # the wall, for the distance to its end
                     "items": [
-                        {"type": q.type.value, "posts": q.posts, "own": q.id == pv.id} for q in same
+                        {"type": q.type.value, "posts": q.posts, "own": q.id == pv.id}
+                        | ({"keys": keys[q.id]} if keys.get(q.id, 1) > 1 else {})
+                        for q in same
                     ],
                 }
                 out[f"point:{pv.id}"] = replace(out[f"point:{pv.id}"], block=block)

@@ -77,7 +77,7 @@ def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
 
 
 def write_fixings(rough: RoughIn, path: Path) -> Path:
-    """The fixings of the rough-in sheet (decision 2026-12-20, fixing_layout.csv_rows): one line
+    """Every fixing, as on the ceiling views (decision 2026-12-20, fixing_layout.csv_rows): one line
     per spot and item, plan spots by room and row, then the wall drops by height."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as fh:

@@ -5,9 +5,11 @@ ceiling_views; a floor route plane is drawn the same way).
 The room: the inner outline thick, its walls light, wall codes outside, as on the elevations. The
 lines of the plane: each on its own lane of the bundle (drawing/wiring.lay_out, as on the wiring
 sheet), in the wiring ink (layers.WIRE_INK, 2026-12-10), cut by the room with its walls (a passage
-through a wall shows up to the neighbour). Fixings: one line across the bundle — the conduit clips
-snap together, the pads stand side by side (electrical/mounting.plan_fixings) — with the number of
-fixings, "×5", once per bundle piece. A turn is drawn round with the radius the cable takes
+through a wall shows up to the neighbour). Fixings (decision 2026-12-22, drawing/ceiling_rows.py):
+the rows of electrical/fixing_layout.py — the axis dashed, a pad a filled square, a conduit clip a
+ring, "×2" where the number side by side changes, the row number "Р3"; a wall drop a triangle at
+the wall; the binding of the rows in a table beside the view (ceiling_rows.rows_table), not on
+the drawing. A turn is drawn round with the radius the cable takes
 (drawing/mounting.lane_turns; the lanes of a bundle concentric), signed at a bundle turn with the
 radii of the inner and the outer line, "R130–160", at a single line's turn with its radius, "R115",
 where there is room for it. Boxes "К3". Line ends: a ring with a dot is a drop down a wall (its
@@ -18,7 +20,9 @@ every dimensioned spot to its value; a value with its leaders and spots is its o
 "dim:<room>.ceiling.x1450": hovering it in the viewer lights what it measures.
 
 The whole view is the object "elevation:<room>.ceiling" (".floor" for a floor plane): the viewer
-pages it with the walls. Cables, fixings and boxes are on their own layers.
+pages it with the walls; a row, a spot and a wall drop are objects of their own, "frow:…",
+"fix:…", "clamp:…", as the cable lanes and the boxes. Cables, fixings and boxes are on their own
+layers.
 """
 
 from __future__ import annotations
@@ -32,7 +36,9 @@ from ezdxf.entities.lwpolyline import LWPolyline
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
 
+from floorplan_engine.drawing.ceiling_rows import draw_labels, draw_marks
 from floorplan_engine.drawing.elevations import (
     BOX,
     DARK,
@@ -64,7 +70,6 @@ from floorplan_engine.drawing.layers import (
 from floorplan_engine.drawing.mounting import Turns, bend_label, rounded
 from floorplan_engine.drawing.wire_style import LW_BOX, WireLook
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM
-from floorplan_engine.electrical.bundles import Bundle
 from floorplan_engine.electrical.ceilings import (
     CeilingEnd,
     CeilingView,
@@ -74,17 +79,11 @@ from floorplan_engine.electrical.ceilings import (
     lane_key,
     view_offsets,
 )
-from floorplan_engine.electrical.mounting import (
-    PRACTICE,
-    MountingNorms,
-    PlanFixing,
-    plan_fixings,
-    text,
-)
+from floorplan_engine.electrical.fixing_layout import FixingRow, WallDrop
+from floorplan_engine.electrical.mounting import text
 from floorplan_engine.electrical.point_numbers import ranges
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.model.geometry import Vec
-from floorplan_engine.model.schema import Conduit
 from floorplan_engine.model.texts import Language
 
 # Labels at the smallest printable height (GOST 2.304, printing.py checks it): the thin cables of
@@ -93,7 +92,6 @@ LABEL_MM = MIN_TEXT_MM
 CODE_GAP = 1.2  # from the outer face of a wall to its code, sheet mm
 CODE_PAD = CODE_GAP + 2 * LABEL_MM  # room around the walls for the codes, sheet mm
 DASH, DASH_GAP = 0.8, 0.6  # dashed leaders to the scales, sheet mm (as on the elevations)
-STROKE_HALF = 0.8  # half a fixing line beyond the outermost cables, sheet mm
 END_R = 0.7  # line end marker radius, sheet mm
 SOLID = "Continuous"  # whatever the layer: the cable layers are dashed in the screed
 DEFAULT_LOOK = WireLook(SOLID, 25)  # a line without a look of its own
@@ -101,32 +99,6 @@ LW_OUTLINE = 70  # the room's inner outline: thicker than the cables
 BEND_GAP = 2.0  # from the corner to the radius label, sheet mm
 SAME_RADIUS_MM = 12.0  # a single line's radius is not signed again this close, sheet mm
 Box = tuple[float, float, float, float]  # x0, y0, x1, y1 in sheet mm
-Spot = tuple[PlanFixing, float, float]  # a fixing spot and the bundle band across it, model mm
-
-
-def fixing_bands(
-    wiring: Wiring,
-    plane_bundles: Sequence[Bundle],
-    conduit: Conduit,
-    norms: MountingNorms = PRACTICE,
-) -> list[Spot]:
-    """The plan fixing spots (mounting.plan_fixings) with the bundle band across them: the offsets
-    of the outermost lanes there (wiring.lay_out bundles), model mm; a slanted piece has none."""
-    by_line: dict[tuple[str, int], list[Bundle]] = defaultdict(list)
-    for b in plane_bundles:
-        by_line[(b.axis, round(b.fixed))].append(b)
-    out: list[Spot] = []
-    for f in plan_fixings(wiring, conduit, norms):
-        lo = hi = 0.0
-        if f.axis is not None:
-            pos = f.at.x if f.axis == "h" else f.at.y
-            ids = set(f.runs)
-            for b in by_line.get((f.axis, round(f.fixed)), ()):
-                if b.lo - 1 <= pos <= b.hi + 1 and {wiring.runs[k].id for k in b.runs} == ids:
-                    lo, hi = b.band
-                    break
-        out.append((f, lo, hi))
-    return out
 
 
 def ceiling_panel(
@@ -136,15 +108,17 @@ def ceiling_panel(
     turns: Turns,
     cable_layers: Mapping[str, str],
     looks: Mapping[str, WireLook],
-    fixings: Sequence[Spot],
+    rows: Sequence[FixingRow],
+    drops: Sequence[WallDrop],
     scale: float,
     language: Language,
 ) -> ElevationPanel:
     """The view of one plane of one room at 1:scale; paths are the line lanes (lay_out), turns
     their radii and fillets (lane_turns), cable_layers the layer of each line (wiring.cable_layer),
-    looks its weight and pattern as on the wiring sheet (wire_style.run_looks),
-    fixings the plan fixing spots (fixing_bands), all of the whole wiring; draw is from the
-    block's top-left corner."""
+    looks its weight and pattern as on the wiring sheet (wire_style.run_looks), all of the whole
+    wiring; rows and drops the fixing rows of this view and the wall drops it marks
+    (fixing_layout: RoughIn.room_rows, RoughIn.view_drops); draw is from the block's top-left
+    corner."""
     xs, ys = view_offsets(view, wiring)
     x0, y0, x1, y1 = view.clip.bounds
     w, h = (x1 - x0) / scale, (y1 - y0) / scale
@@ -159,12 +133,13 @@ def ceiling_panel(
         origin = Vec(top_left.x + CODE_PAD, top_left.y - HEAD - CODE_PAD - h)
         with tagged(psp, "elevation", f"{view.room}.{view.plane}"):
             lanes = _draw(
-                psp, view, wiring, paths, turns, cable_layers, looks, fixings, scale, language,
-                top_left, origin,
+                psp, view, wiring, paths, turns, cable_layers, looks, rows, drops, scale,
+                language, top_left, origin,
             )  # fmt: skip
         # Each line's lanes are an object of their own (lane_key): its row in the side panel
         # lights it, the viewer pages it with the view (walls.ownerOf); so is each box with its
-        # label (box_key): a click shows its hint with the box scheme
+        # label (box_key): a click shows its hint with the box scheme; and each fixing row, spot
+        # and wall drop (fixing_layout keys): hovering one shows its binding
         for entity, key in lanes:
             set_object_id(entity, *key.split(":", 1))
         _draw_dims(psp, view, wiring, scale, origin, (xs, ys))
@@ -256,14 +231,15 @@ def _draw(
     turns: Turns,
     cable_layers: Mapping[str, str],
     looks: Mapping[str, WireLook],
-    fixings: Sequence[Spot],
+    rows: Sequence[FixingRow],
+    drops: Sequence[WallDrop],
     scale: float,
     language: Language,
     top_left: Vec,
     origin: Vec,
 ) -> list[tuple[DXFGraphic, str]]:
-    """Draw the view; returns the primitives with objects of their own: the cable lanes (lane_key)
-    and the boxes with their labels (box_key)."""
+    """Draw the view; returns the primitives with objects of their own: the cable lanes
+    (lane_key), the boxes with their labels (box_key), the fixing rows, spots and wall drops."""
     bx0, by0, _, _ = view.clip.bounds
     pen = _Pen(psp, origin, bx0, by0, scale)
     at = pen.at
@@ -280,6 +256,10 @@ def _draw(
         mid = (wall.start + wall.end) * 0.5
         spot = at(mid + wall.outward * wall.thickness) + wall.outward * (CODE_GAP + LABEL_MM / 2)
         pen.label(wall.code, spot, align=TextEntityAlignment.MIDDLE_CENTER, color=GREY)
+        # The labels by the walls keep off the codes (2026-12-22: an end label pushed off the
+        # fixing marks went over them)
+        tw, th = text_width(wall.code, LABEL_MM) / 2, max(LABEL_MM, MIN_TEXT_MM) / 2
+        taken.append((spot.x - tw, spot.y - th, spot.x + tw, spot.y + th))
 
     # Lines on their lanes, turns round, cut by the room with its walls
     index = {r.id: k for k, r in enumerate(wiring.runs)}
@@ -287,6 +267,7 @@ def _draw(
     for (k, i), r in turns.fillets.items():
         fillets[k][i] = r
     lanes: list[tuple[DXFGraphic, str]] = []
+    wires: list[LineString] = []  # the cables on the sheet: the fixing labels keep off them
     for rid in view.runs:
         k = index[rid]
         lane = rounded(paths[k], fillets.get(k, {}))
@@ -298,20 +279,13 @@ def _draw(
             pts = [at(Vec(x, y)) for x, y in part.coords]
             poly = pen.poly(pts, look.lineweight, WIRE_INK, linetype=look.linetype)
             lanes.append((poly, lane_key(view, rid)))
+            wires.append(LineString([p.as_tuple() for p in pts]))
 
-    # Fixings: one line across the bundle, the number of clips or pads once per bundle piece
-    pen.layer = M_FIX.name
-    for fx, lo, hi in fixings:
-        if not view.clip.contains(Point(fx.at.x, fx.at.y)):
-            continue
-        across = fx.along.left()
-        pad = STROKE_HALF * scale
-        p0, p1 = at(fx.at + across * (lo - pad)), at(fx.at + across * (hi + pad))
-        pen.line(p0, p1, LW_WALL, DARK)
-        if len(fx.keys) > 1 and fx.first:
-            s = f"×{len(fx.keys)}"
-            where = p1 + across * (0.4 + text_width(s, LABEL_MM) / 2)
-            pen.label(s, where, align=TextEntityAlignment.MIDDLE_CENTER)
+    # The fixing rows: the axes and the marks under the boxes (a box square is larger than the
+    # box, a spot by it hides under the white square) and before the end labels and the turn
+    # radii, which keep off the marks; the row numbers and "×2" last, off everything signed
+    lanes += draw_marks(psp, at, rows, drops, M_FIX.name, taken)
+
     pen.layer = W_BOX.name
     for b in view.boxes:
         c = at(b.at)
@@ -352,6 +326,8 @@ def _draw(
         taken.append(box)
         signed.append((c, s))
         pen.label(s, c, align=TextEntityAlignment.MIDDLE_CENTER)
+    lines = unary_union(wires) if wires else None
+    lanes += draw_labels(psp, at, rows, M_FIX.name, taken, lines)
     return lanes
 
 
@@ -444,18 +420,30 @@ def _draw_end(pen: _Pen, end: CeilingEnd, c: Vec, taken: list[Box]) -> None:
 def _place(
     s: str, c: Vec, half: float, taken: list[Box], label: Callable[..., None], color: int
 ) -> None:
-    """A label next to a symbol: right, left, above or below, wherever is free."""
+    """A label next to a symbol: right, left, above or below, wherever is free; then a step
+    farther out (the fixing marks by the line end, 2026-12-22); else where it covers the least."""
     tw, th = text_width(s, LABEL_MM), max(LABEL_MM, MIN_TEXT_MM)
-    gap = 0.5
-    options: list[Box] = [
-        (c.x + half + gap, c.y - th / 2, c.x + half + gap + tw, c.y + th / 2),
-        (c.x - half - gap - tw, c.y - th / 2, c.x - half - gap, c.y + th / 2),
-        (c.x - tw / 2, c.y + half + gap, c.x + tw / 2, c.y + half + gap + th),
-        (c.x - tw / 2, c.y - half - gap - th, c.x + tw / 2, c.y - half - gap),
-    ]
-    choice = next((b for b in options if not any(_hit(b, t) for t in taken)), options[0])
+    options: list[Box] = []
+    for gap in (0.5, 1.8):
+        options += [
+            (c.x + half + gap, c.y - th / 2, c.x + half + gap + tw, c.y + th / 2),
+            (c.x - half - gap - tw, c.y - th / 2, c.x - half - gap, c.y + th / 2),
+            (c.x - tw / 2, c.y + half + gap, c.x + tw / 2, c.y + half + gap + th),
+            (c.x - tw / 2, c.y - half - gap - th, c.x + tw / 2, c.y - half - gap),
+        ]
+    free = next((b for b in options if not any(_hit(b, t) for t in taken)), None)
+    choice = free if free is not None else min(options, key=lambda b: _covered(b, taken))
     taken.append(choice)
     label(s, Vec(choice[0], (choice[1] + choice[3]) / 2), color=color)
+
+
+def _covered(b: Box, taken: Sequence[Box]) -> float:
+    """How much of taken the box covers, sheet mm²."""
+    out = 0.0
+    for t in taken:
+        w, h = min(b[2], t[2]) - max(b[0], t[0]), min(b[3], t[3]) - max(b[1], t[1])
+        out += w * h if w > 0 and h > 0 else 0.0
+    return out
 
 
 def _hit(a: Box, b: Box) -> bool:

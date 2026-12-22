@@ -33,6 +33,7 @@ from floorplan_engine.electrical.mounting_conduits import (
 from floorplan_engine.electrical.mounting_fixings import (
     CLAMP,
     PAD,
+    TIE,
     Fixing,
     fixing_counts,
     fixings,
@@ -110,7 +111,7 @@ def test_norms_profile_changes_the_spots() -> None:
 def test_estimate_counts_the_drawn_spots(conduit: str) -> None:
     """The estimate takes the same spots as the sheet, plus the reserve (decision 2026-11-11):
     conduit gets clips by diameter, bare cable gets pads on the ceiling and dowel clamps on the
-    wall drops (decision 2026-12-20)."""
+    wall drops (decision 2026-12-20); a tie per pad on a line of its own (decision 2026-12-22)."""
     wiring, elec = _wiring()
     elec = elec.model_copy(update={"conduit": conduit})
     counts = fixing_counts(wiring, elec.conduit_level)
@@ -118,15 +119,19 @@ def test_estimate_counts_the_drawn_spots(conduit: str) -> None:
     for (key, _), n in counts.items():
         total[key] = total.get(key, 0) + n
     got = fixings(wiring, elec.conduit_level)
-    assert got == {k: math.ceil(v * (1 + PRACTICE.reserve)) for k, v in total.items()}
+    want = {k: math.ceil(v * (1 + PRACTICE.reserve)) for k, v in total.items()}
+    if PAD in want:
+        want[TIE] = want[PAD]
+    assert got == want
+    assert list(got).index(TIE) == list(got).index(PAD) + 1 if PAD in got else TIE not in got
     q = quantities(wiring, elec)
     assert {k: v for k, v in q.items() if k in got} == got
     if elec.conduit_level == "none":
-        assert set(got) == {PAD, CLAMP}
+        assert set(got) == {PAD, TIE, CLAMP}
         assert (PAD, "wall") not in counts and counts[(CLAMP, "wall")] > 0
         assert (CLAMP, "ceiling") not in counts
     elif elec.conduit_level == "walls":
-        assert not {PAD, CLAMP} & set(got) and all(k.startswith("conduit_clip.") for k in got)
+        assert not {PAD, TIE, CLAMP} & set(got) and all(k.startswith("conduit_clip.") for k in got)
     else:  # ceiling in conduit, drops along the walls without it: dowel clamps
         assert PAD not in got and CLAMP in got and any(k.startswith("conduit_clip.") for k in got)
 

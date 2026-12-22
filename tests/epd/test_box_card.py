@@ -12,10 +12,11 @@ from floorplan_engine.electrical.point_numbers import number_points
 from floorplan_engine.electrical.splices import back_box_joints
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
-from floorplan_engine.epd.box_card import box_card, splice_card
+from floorplan_engine.epd.box_card import box_card, box_places, splice_card
 from floorplan_engine.epd.objects import describe_objects
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, PointType
+from floorplan_engine.model.wall_names import wall_names
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan, room_wiring, wall_point
 
@@ -129,8 +130,39 @@ def test_box_object_card_carries_box_in_its_epd_json() -> None:
     assert [c["number"] for c in out] == sorted(c["number"] for c in out)
     assert all(c["to"] == "Розетка с заземлением, Комната" for c in out)
     assert all(c["point_type"] == "socket" and c["kind"] == "point" for c in out)
+    # Where it stands: from the walls as on the rough-in sheet, the room outline from that origin
+    place = box["place"]
+    assert place["room"] == "Комната" and place["surface"] == "ceiling" and place["wall"] is None
+    assert (place["x"], place["y"]) == (round(b.anchor.pos.x), round(b.anchor.pos.y))
+    assert place["x_from"] and place["y_from"]
+    assert sorted(map(tuple, place["outline"])) == [(0, 0), (0, 3000), (4000, 0), (4000, 3000)]
+    assert place["side"] > 0
     # other cards have no "box"
     assert "box" not in cards["point:s1"].as_dict()
+
+
+def test_box_places_box_on_a_wall_names_its_wall() -> None:
+    """A box on a wall: surface "wall" and the wall code; its centre stands off the wall by half
+    the side, as on the sheets."""
+    plan = make_plan(RECT)
+    _, contours = validate_plan(plan)
+    elec = Electrical.model_validate(
+        {"points": [{"id": "s1", "room": "r", "type": "socket", "wall": "w3", "offset": 500,
+                     "height": 300, "group": "QF2"},
+                    {"id": "s2", "room": "r", "type": "socket", "wall": "w3", "offset": 1500,
+                     "height": 300, "group": "QF2"}],
+         "board": {"room": "r", "wall": "w1", "offset": 500, "height": 1700}}
+    )  # fmt: skip
+    wiring = box_wiring(plan, contours, elec)
+    assert wiring is not None and wiring.boxes
+    seg = contours["r"].segments[0]
+    mid = seg.point_at(seg.length / 2)
+    on_wall = Anchor(mid, seg.outward * -1, seg.direction, 0.0)
+    wiring = replace(wiring, boxes=(replace(wiring.boxes[0], anchor=on_wall),))
+    place = box_places(plan, contours, elec, wiring)[wiring.boxes[0].id]
+    codes = wall_names(plan, contours)
+    assert place["surface"] == "wall" and place["wall"] == codes[("r", seg.id)].code
+    assert isinstance(place["side"], int) and place["side"] > 0
 
 
 def _chain() -> list[dict[str, object]]:

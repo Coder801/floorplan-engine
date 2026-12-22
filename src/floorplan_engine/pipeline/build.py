@@ -104,7 +104,7 @@ class BuildResult:
     artifact: Path | None = None
     journal: Path | None = None  # cable log of wiring through boxes (CSV)
     chases: Path | None = None  # chase schedule (CSV)
-    fixings: Path | None = None  # fixings of the rough-in sheet with their places (CSV)
+    fixings: Path | None = None  # every fixing with its place, as on the ceiling views (CSV)
     loads: Path | None = None  # panel load list (CSV)
     stickers: Path | None = None  # panel stickers (PDF)
     estimate: list[Path] = field(default_factory=list)  # estimate: md, csv, xlsx, as on the sheet
@@ -330,10 +330,12 @@ def _export(
         quantities = estimate_wiring(plan, contours, elec, run.report.wiring_edits)
     tables = side_tables(plan, contours, elec, wiring, prices, quantities)
     if wiring is not None and elec is not None:
-        # The rough-in sheet (decision 2026-12-20): cards of its rows, spots and drops, its tables
+        # The fixing rows of the ceiling views (decisions 2026-12-20 and 2026-12-22): cards of
+        # the rows, spots and wall drops; the rows tables go first in the elevations side panel
         rough = fixing_layout(plan, contours, elec, wiring)
         objects |= fixing_cards(rough, wiring, plan.language)
-        tables["fixings"] = fixing_tables(rough, plan.language)
+        rows = fixing_tables(rough, plan.language)
+        tables["elevations"] = [*rows, *tables.get("elevations", [])]
     if pipes is not None:
         tables |= plumbing_tables(plan, *pipes, prices)
         if scene is not None:

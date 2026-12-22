@@ -4,7 +4,7 @@ surface; a bundle is fixed in one line, a clip per conduit or a pad per bare cab
 plan routes a pad per stack of up to four flat cables (decisions 2026-12-14 and 2026-12-20,
 bundles.STACK_MAX), on the wall drops a dowel clamp per bare cable (decision 2026-12-20); the
 counts by estimate item and surface, as drawn, and the estimate with the reserve. Each plan spot
-knows its row (the stretch it is on): the rough-in sheet binds the rows (fixing_layout.py).
+knows its row (the stretch it is on): the ceiling views bind the rows (fixing_layout.py).
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Conduit
 
 PAD = "cable_pad"  # estimate key of a pad for cable without conduit, on the ceiling
+TIE = "cable_tie"  # estimate key of the cable tie that holds a stack on its pad, one per pad
 CLAMP = "dowel_clamp"  # estimate key of a dowel clamp: cable without conduit on a wall drop
 CLIP = "conduit_clip"  # estimate key of a conduit clip, conduit_clip.<Ø>
 
@@ -258,12 +259,18 @@ def fixing_counts(
 
 
 def fixings(wiring: Wiring, conduit: Conduit, norms: MountingNorms = PRACTICE) -> dict[str, int]:
-    """Fixings for the estimate by item: clips by diameter, then pads, then dowel clamps, with
-    the reserve."""
+    """Fixings for the estimate by item: clips by diameter, then pads, their ties (a line of its
+    own, one per pad: decision 2026-12-22), then dowel clamps, with the reserve."""
     total: Counter[str] = Counter()
     for (key, _), n in fixing_counts(wiring, conduit, norms).items():
         total[key] += n
-    return {k: math.ceil(total[k] * (1 + norms.reserve)) for k in fixing_order(total) if total[k]}
+    out: dict[str, int] = {}
+    for k in fixing_order(total):
+        if total[k]:
+            out[k] = math.ceil(total[k] * (1 + norms.reserve))
+            if k == PAD:
+                out[TIE] = out[k]
+    return out
 
 
 def fixing_order(keys: Iterable[str]) -> list[str]:

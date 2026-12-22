@@ -18,6 +18,7 @@ from floorplan_engine.epd.artifact import (
     FORMAT_NAME,
     FORMAT_VERSION,
     MANIFEST,
+    drawn_rows,
     export_artifact,
     parse_path,
     read_artifact,
@@ -25,6 +26,7 @@ from floorplan_engine.epd.artifact import (
 )
 from floorplan_engine.epd.object_info import ObjectInfo
 from floorplan_engine.epd.objects import describe_objects
+from floorplan_engine.epd.side import SideRow, SideTable
 from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.sheets.document import build_project_document
 from floorplan_engine.validation.issues import parse_model
@@ -240,3 +242,23 @@ def test_wiring_page_gets_cards_of_points_with_joints(tmp_path: Path) -> None:
     drawn = {item["o"] for item in page["items"] if "o" in item}
     assert cards <= drawn  # the symbol is on the sheet: the viewer marks it there
     assert all(page["objects"][k]["splice"]["method"] == "wago" for k in cards)
+
+
+def test_drawn_rows_keep_the_rows_of_the_page_and_the_notes() -> None:
+    """Elevations go page by page (2026-12-22): a page keeps the rows tables' lines of the views
+    drawn on it, a table left empty goes; a table whose rows name no objects (the installer
+    notes) stays whole."""
+    rows = SideTable(
+        "Ряды",
+        ("Ряд",),
+        ("center",),
+        (
+            SideRow(("Р1",), keys=("frow:a.ceiling.Р1",)),
+            SideRow(("Р1",), keys=("frow:b.ceiling.Р1",)),
+        ),
+    )
+    notes = SideTable("Памятка", (), (), (), notes=("Крепить пистолетом",))
+    kept = drawn_rows([rows, notes], {"frow:a.ceiling.Р1"})
+    assert [t.title for t in kept] == ["Ряды", "Памятка"]
+    assert [r.keys for r in kept[0].rows] == [("frow:a.ceiling.Р1",)]
+    assert [t.title for t in drawn_rows([rows, notes], set())] == ["Памятка"]

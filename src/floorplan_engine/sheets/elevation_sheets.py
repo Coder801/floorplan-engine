@@ -1,13 +1,15 @@
 """The elevations sheets at the end of the set (decision 2026-11-18): "Electrical elevations" (each
-room's ceiling with its lines and fixings before its walls, the installer notes) and "Plumbing
-elevations", each with only its own walls and items, page by page.
+room's ceiling with its lines and fixing rows before its walls, the table of the rows' binding
+right after the view — decision 2026-12-22, instead of the rough-in sheets — and the installer
+notes) and "Plumbing elevations", each with only its own walls and items, page by page.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
-from floorplan_engine.drawing.ceilings import ceiling_panel, fixing_bands
+from floorplan_engine.drawing.ceiling_rows import rows_table
+from floorplan_engine.drawing.ceilings import ceiling_panel
 from floorplan_engine.drawing.elevations import ElevationPanel, elevation_panel
 from floorplan_engine.drawing.mounting import bends_table, fixings_table, lane_turns
 from floorplan_engine.drawing.wire_style import WireLook, run_looks
@@ -21,6 +23,7 @@ from floorplan_engine.electrical.elevation_views import (
     plumbing_walls,
 )
 from floorplan_engine.electrical.elevations import wall_elevations
+from floorplan_engine.electrical.fixing_layout import fixing_layout
 from floorplan_engine.electrical.mounting import mounting_notes
 from floorplan_engine.electrical.mounting import text as mounting_text
 from floorplan_engine.electrical.mounting_norms import PRACTICE
@@ -129,18 +132,33 @@ def _ceiling_blocks(
     looks: Mapping[str, WireLook],
     cable_layers: Mapping[str, str],
 ) -> dict[str, list[Panel]]:
-    """Ceiling views by room (a floor route plane after the ceiling) at the set's scale."""
+    """Ceiling views by room (a floor route plane after the ceiling) at the set's scale, each with
+    its fixing rows and, right after it, the table of their binding (decision 2026-12-22): the
+    page flow puts it under the view or in the next column, never over it."""
     lang = plan.language
     conduit = elec.conduit_level
-    paths, plane_bundles = lay_out(wiring)
+    paths, _ = lay_out(wiring)
     turns = lane_turns(wiring, paths, conduit)
-    spots = fixing_bands(wiring, plane_bundles, conduit)
+    rough = fixing_layout(plan, contours, elec, wiring)
     out: dict[str, list[Panel]] = {}
     for view in ceiling_views(plan, contours, elec, wiring):
+        rows = rough.room_rows(view.room, view.plane)
         block = ceiling_panel(
-            view, wiring, paths, turns, cable_layers, looks, spots, sheet_scale(), lang
+            view,
+            wiring,
+            paths,
+            turns,
+            cable_layers,
+            looks,
+            rows,
+            rough.view_drops(view),
+            sheet_scale(),
+            lang,
         )
         out.setdefault(view.room, []).append(_panel(block))
+        table = rows_table(view, rows, lang)
+        if table is not None:
+            out[view.room].append(table_panel(table))
     return out
 
 

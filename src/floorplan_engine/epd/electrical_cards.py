@@ -12,6 +12,8 @@ from collections.abc import Callable, Mapping
 from floorplan_engine.electrical.anchors import symbol_key
 from floorplan_engine.electrical.box_joints import box_joints
 from floorplan_engine.electrical.boxes import BOX_TITLES
+from floorplan_engine.electrical.mounting_fixings import fixing_spans
+from floorplan_engine.electrical.mounting_norms import PRACTICE, MountingNorms, Surface
 from floorplan_engine.electrical.panel import BoardPanel
 from floorplan_engine.electrical.panel_text import amps, kw
 from floorplan_engine.electrical.point_numbers import block_name, number_points
@@ -24,10 +26,11 @@ from floorplan_engine.electrical.wiring_model import (
     Wiring,
     cable_parts,
 )
-from floorplan_engine.epd.box_card import box_card, splice_card
+from floorplan_engine.epd.box_card import box_card, box_places, splice_card
 from floorplan_engine.epd.led_card import strip_cards
 from floorplan_engine.epd.object_info import ObjectInfo, metres, mm, text
-from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
+from floorplan_engine.model.geometry import Contour
+from floorplan_engine.model.schema import Conduit, Electrical, ElectricalPoint, Plan
 from floorplan_engine.model.texts import Language, tr
 from floorplan_engine.model.zones import point_places
 
@@ -44,9 +47,11 @@ def electrical_cards(
     wiring: Wiring | None,
     codes: Mapping[tuple[str, str], str] | None = None,
     splice: Splice = DEFAULT_SPLICE,
+    contours: dict[str, Contour] | None = None,
 ) -> dict[str, ObjectInfo]:
     """Cards of electrical objects; codes are wall codes ("2.C") by (room, wall), else the id.
-    A point whose flush box joins wires gets the row "Joint" and the key splice (splice_card)."""
+    A point whose flush box joins wires gets the row "Joint" and the key splice (splice_card);
+    with contours a box card also says where the box stands (box_places)."""
     lang = plan.language
 
     def wall(room: str, wall_id: str | None) -> str:
@@ -123,8 +128,9 @@ def electrical_cards(
     if wiring is not None:
         # Joints by core in the boxes (box_joints, decision 2026-11-28): the same as the estimate
         box_wires = box_joints(wiring, elec, numbers)
+        box_at = box_places(plan, contours, elec, wiring) if contours is not None else {}
         for run in wiring.runs:
-            out[f"wire:{run.id}"] = _run_info(run, short, where, lang)
+            out[f"wire:{run.id}"] = _run_info(run, short, where, lang, elec.conduit_level)
         for b in wiring.boxes:
             k = sum(1 for r in wiring.runs if r.source == b.id)
             if b.on_ceiling:
@@ -144,7 +150,9 @@ def electrical_cards(
                 rows.append((text("wet", lang), text("ip44", lang)))
             title = text("box", lang, label=b.label)
             brief = ObjectInfo(title, (rows[1], rows[4]))  # room and height
-            card = box_card(b, wiring, numbers, points, short, box_wires.get(b.id))
+            card = box_card(
+                b, wiring, numbers, points, short, box_wires.get(b.id), box_at.get(b.id)
+            )
             out[f"box:{b.id}"] = ObjectInfo(title, tuple(rows), brief=brief, box=card)
 
     if elec.board is not None:
@@ -179,7 +187,11 @@ def electrical_cards(
 
 
 def _run_info(
-    run: Run, short: Callable[[str], str], where: Callable[[str], str], lang: Language
+    run: Run,
+    short: Callable[[str], str],
+    where: Callable[[str], str],
+    lang: Language,
+    conduit: Conduit = "none",
 ) -> ObjectInfo:
     route = text("floor" if run.route == "floor" else "ceiling", lang)
     shown = " + ".join(cable_parts(run.mark))  # a line of several cables: each of them
@@ -203,10 +215,36 @@ def _run_info(
             text("with_reserve", lang, pct=round(RESERVE * 100)),
             f"{metres(run.length_mm * (1 + RESERVE))} м",
         ),
+        (text("fixing", lang), fixing_text(run, conduit, lang)),
     )
     way = f"{short(run.source)} → {short(run.target)}"
     brief = ObjectInfo(way, (rows[2], rows[3], rows[4]))  # from, to, route
     return ObjectInfo(f"{run.group}: {way}", rows, brief=brief)
+
+
+def fixing_text(run: Run, conduit: Conduit, lang: Language, norms: MountingNorms = PRACTICE) -> str:
+    """What a line is fixed on, by surface (fixing_spans, as the rows and the estimate count): the
+    plan part on the ceiling or floor, then the wall drops; in conduit a clip (its Ø: a
+    conduit lines share may be wider, so the rows say it), bare cable a pad
+    on the ceiling and a dowel clamp on a wall; with the step and the offset of the first one."""
+    (plan_in, plane, plan_mm), *rises = fixing_spans(run, conduit)
+    wall_mm = sum(mm for _, _, mm in rises) + run.jump_mm
+    wall_in = rises[0][0]
+
+    def one(in_conduit: bool, surface: Surface, place: str) -> str:
+        step = f"{norms.step(surface, in_conduit):g}"
+        if in_conduit:
+            return text("fix_clip", lang, where=place, step=step)
+        key = "fix_clamp" if surface == "wall" else "fix_pad"
+        return text(key, lang, where=place, step=step)
+
+    parts: list[str] = []
+    if plan_mm > 0:
+        parts.append(one(plan_in, plane, text(f"fix_plan_{plane}", lang)))
+    if wall_mm > 0:
+        parts.append(one(wall_in, "wall", text("fix_wall", lang)))
+    parts.append(text("fix_offset", lang, o=f"{norms.offset:g}"))
+    return "; ".join(parts)
 
 
 def wire_titles(plan: Plan, elec: Electrical, wiring: Wiring) -> dict[str, str]:

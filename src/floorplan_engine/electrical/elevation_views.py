@@ -74,7 +74,7 @@ class FixingView:
     """Fixing on a cable drop along the wall (mounting.py): spot x, height y, mm; count is how
     many clips or dowel clamps stand there in one line (one per cable of the drop, decision
     2026-11-12; in conduit one per conduit). conduit: clips on conduit, else dowel clamps on bare
-    cable (decision 2026-12-20); runs: the lines of the drop, for the rough-in sheet."""
+    cable (decision 2026-12-20); runs: the lines of the drop, for its card (fixing_layout.py)."""
 
     x: float
     y: float

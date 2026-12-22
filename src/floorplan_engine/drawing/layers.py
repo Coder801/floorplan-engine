@@ -134,8 +134,6 @@ FLOOR_LINETYPE = "W_FLOOR_DASHDOT"
 SURFACE_LINETYPE = "P_SURFACE_DASH"  # sewer along the wall above the floor (in a box)
 LOW_LINETYPE = "W_LOW_DASH"  # low-voltage cable on the wiring sheet (decision 2026-12-10)
 LED_WIRE_LINETYPE = "W_LED_DASHDOTDOT"  # 12 V line from an LED supply in the panel (2026-12-10)
-ROW_LINETYPE = "R_ROW_DASH"  # the axis of a row of fixings on the rough-in sheet (2026-12-20)
-CUT_LINETYPE = "R_CUT_DASHDOT"  # the cut line of a room fragment on the rough-in (2026-12-20)
 # Line type patterns, sheet mm: dash, -gap, ... (a dot is a short dash). Sheet mm, not model mm
 # (2026-12-10): a viewport scales a model line type by its scale (AutoCAD with $PSLTSCALE = 1
 # and the ezdxf drawing engine of the preview and the .epd alike), so a pattern given in model
@@ -147,8 +145,6 @@ LINETYPES: dict[str, tuple[str, tuple[float, ...]]] = {
     FLOOR_LINETYPE: ("По полу __ . __ . __", (6.0, -1.5, 0.5, -1.5)),
     LOW_LINETYPE: ("Слаботочка - - - -", (2.0, -1.0)),
     LED_WIRE_LINETYPE: ("LED 12 В __ . . __ . .", (4.0, -1.0, 0.5, -1.0, 0.5, -1.0)),
-    ROW_LINETYPE: ("Ось ряда креплений - - -", (1.5, -1.0)),
-    CUT_LINETYPE: ("Линия разрыва __ . __ . __", (8.0, -1.5, 0.5, -1.5)),
 }
 
 TEXT_DIM_MM = 1.8  # dimensions (GOST 2.304 minimum)
@@ -257,18 +253,8 @@ ELECTRICAL_LAYERS = (
 )
 WIRING_LAYERS = (W_BOX, *W_CABLES.values(), W_TEXT, A_SHEET)
 PANEL_LAYERS = (E_PANEL, E_PANEL_WIRE, A_SHEET)
-M_FIX = LayerSpec("M-FIX", 7, "Монтаж: места креплений кабеля и гофры")
+M_FIX = LayerSpec("M-FIX", 7, "Монтаж: ряды и места креплений кабеля и гофры, спуски по стенам")
 MOUNTING_LAYERS = (M_FIX, A_SHEET)
-# The rough-in sheet (decision 2026-12-20): the row axes, the fixing marks, the row bindings
-R_ROW = LayerSpec("R-ROW", 8, "Разметка: оси рядов креплений", ROW_LINETYPE, rgb=0x8A9099)
-R_FIX = LayerSpec("R-FIX", 7, "Разметка: места креплений и спуски по стенам", rgb=WIRE_INK)
-R_MARK = LayerSpec("R-MARK", 7, "Разметка: номера рядов креплений, подписи и выноски", rgb=WIRE_INK)
-# The cut line of a room fragment on its sheet, dash-dot (2026-12-20)
-R_CUT = LayerSpec("R-CUT", 7, "Разметка: линия разрыва помещения", CUT_LINETYPE)
-# The coordinates on their own layer, to switch off (2026-12-20): the row binding without its
-# number, the wall rulers of the row axes, the chain to every spot along a row
-R_COORD = LayerSpec("R-COORD", 7, "Разметка: координаты рядов и линейки", rgb=WIRE_INK)
-ROUGH_LAYERS = (R_ROW, R_FIX, R_MARK, R_CUT, R_COORD)
 E_LINK = LayerSpec(
     "E-LINK", 4, "Освещение: что чем включает выключатель", CABLE_LINETYPE, rgb=SWITCH_INK
 )
@@ -313,7 +299,6 @@ ALL_LAYERS = tuple(
         + WIRING_LAYERS
         + PANEL_LAYERS
         + MOUNTING_LAYERS
-        + ROUGH_LAYERS
         + (E_ELEV,)
         + PLUMBING_LAYERS
         + FLOOR_HEATING_LAYERS

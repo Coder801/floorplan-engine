@@ -23,7 +23,7 @@ from floorplan_engine.pipeline import (
 )
 from floorplan_engine.plumbing.network import build_network
 from floorplan_engine.sheets.document import choose_paper_and_scale
-from floorplan_engine.sheets.layout import body_space, place, view_size
+from floorplan_engine.sheets.layout import place, view_size
 from floorplan_engine.sheets.stages import draw_stages
 
 
@@ -54,9 +54,7 @@ def check(project: Path) -> bool:
             plumbing=water,
             furniture=furniture,
         )
-        # A room in fragments: each part is its own sheet (fixing_parts, SheetSpec.split)
-        sheets = [p for s in specs for p in (s.split(*body_space(s, paper)) if s.split else [s])]
-        for spec in sheets:
+        for spec in specs:
             view = view_size(doc, spec)
             p = place(view, spec, paper)
             vx0, vy1 = p.view_at.x, p.view_at.y

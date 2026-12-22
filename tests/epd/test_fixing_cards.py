@@ -1,4 +1,5 @@
-"""Cards and side tables of the rough-in sheet (decision 2026-12-20, epd/fixing_cards.py)."""
+"""Cards and side tables of the fixing rows on the ceiling views (decisions 2026-12-20 and
+2026-12-22, epd/fixing_cards.py)."""
 
 from __future__ import annotations
 
@@ -49,12 +50,19 @@ def test_conduit_clip_spots_list_lines_and_drops_name_the_clip() -> None:
     assert drop.fixing is not None and drop.fixing["item"] == "conduit_clip.20"
 
 
-def test_side_tables_rows_then_drops() -> None:
+def test_side_tables_a_rows_table_per_view_as_on_the_sheet() -> None:
+    """The elevations side panel (2026-12-22): a rows table per plane view, its lines as beside
+    the view on the sheet; a line lights its row and spots. No wall drops table: the drops are on
+    the wall elevations."""
     plan, contours, elec, wiring = _room()
     rough = fixing_layout(plan, contours, elec, wiring)
-    rows, drops = fixing_tables(rough, "ru")
-    assert rows.title == "Ряды креплений" and len(rows.rows) == len(rough.rows)
+    (rows,) = fixing_tables(rough, "ru")
+    assert rows.title == "Ряды креплений — Комната, потолок"
+    assert rows.columns == ("Ряд", "Ось ряда", "Первое", "Шаг", "Мест", "Что")
+    assert len(rows.rows) == len(rough.rows)
     first = rows.rows[0]
-    assert first.cells[0] == rough.rows[0].label and first.keys[0] == rough.rows[0].key
-    assert len(first.keys) == 1 + len(rough.rows[0].spots)
-    assert drops.title == "Спуски по стенам" and len(drops.rows) == len(rough.drops)
+    assert first.cells == rough.rows[0].cells("ru")
+    assert first.keys == (
+        rough.rows[0].key,
+        *(rough.rows[0].spot_key(s) for s in rough.rows[0].spots),
+    )

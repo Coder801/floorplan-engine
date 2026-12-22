@@ -163,6 +163,23 @@ def test_frame_card_shows_every_point_of_the_frame() -> None:
     keys: Any = switch["items"]
     assert [i["own"] for i in keys] == [False, True, False]
     assert switch["x"] == frame["x"] and switch["wall"] == frame["wall"]
+    assert isinstance(frame["length"], int) and frame["length"] > frame["x"]  # type: ignore[operator]
+    assert all("keys" not in i for i in items)  # one key: no key in the item
+
+
+def test_frame_card_names_two_keys_of_a_switch() -> None:
+    """The face of the frame in the hint draws a two-key switch with a split key (2026-12-22)."""
+    plan, contours, elec, _ = _model()
+    s1 = next(p for p in elec.points if p.id == "s1")
+    spot = {"room": s1.room, "wall": s1.wall, "offset": s1.offset, "height": s1.height}
+    two = ElectricalPoint.model_validate(
+        {**spot, "id": "kx", "type": "switch", "group": s1.group, "keys": 2}
+    )
+    elec = elec.model_copy(update={"points": [*elec.points, two]})
+    frame = describe_objects(plan, contours, elec, None)["point:kx"].block
+    assert frame is not None
+    items: Any = frame["items"]
+    assert items[-1] == {"type": "switch", "posts": 1, "own": True, "keys": 2}
 
 
 def test_lone_thermostat_card_shows_its_frame() -> None:

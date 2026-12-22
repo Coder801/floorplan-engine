@@ -247,6 +247,7 @@ def test_works_split_into_rough_and_finish() -> None:
         "crimp",
         "conduit_clip",
         "cable_pad",
+        "cable_tie",
         "dowel_clamp",
         "board_enclosure",
         "dc_enclosure",
@@ -417,6 +418,9 @@ def test_gun_fixing_names_and_studio_prices() -> None:
     bare = build_estimate(wiring, elec.model_copy(update={"conduit": "none"}), studio_prices())
     pad = next(ln for ln in bare.lines if ln.key == "cable_pad")
     assert pad.name.startswith("Площадка под монтажный пистолет") and pad.hint is not None
+    assert "стяжк" not in pad.name  # the tie is a line of its own (decision 2026-12-22)
+    tie = next(ln for ln in bare.lines if ln.key == "cable_tie")
+    assert tie.name == "Стяжка кабельная" and tie.qty == pad.qty and tie.hint is not None
     assert unknown_keys(PriceList.model_validate({"items": {"cable_fixing": 2}})) == []
 
 

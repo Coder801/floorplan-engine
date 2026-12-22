@@ -1,13 +1,11 @@
 """Shared fixtures of the wiring tests: a 3000 × 4000 room with a door, the points of the
-base electrical model, two rooms with a partition and a door, four sockets of one group, an L room
-with its rough-in."""
+base electrical model, two rooms with a partition and a door, four sockets of one group."""
 
 from __future__ import annotations
 
 import itertools
 from typing import Any
 
-from floorplan_engine.electrical.fixing_layout import RoughIn, fixing_layout
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_model import Run
 from floorplan_engine.model.schema import Electrical, Plan, WiringEdits
@@ -179,31 +177,3 @@ def vertical_pair(sconce_offset: float = 1550, **extra: Any) -> tuple[Plan, Any,
     issues, contours = validate_plan(plan)
     assert not issues
     return plan, contours, Electrical.model_validate(data)
-
-
-# 7000 × 4000 clockwise from the bottom left; a 3000 × 1200 wing on the top right (the corridor):
-# the room narrows at x = 4000, from the reflex corner (4000, 2800) up to the top wall
-L_ROOM = [
-    {"length": 4000},
-    {"length": 7000},
-    {"length": 1200},
-    {"length": 3000, "turn": 270},
-    {"length": 2800},
-    {"length": 4000},
-]
-
-
-def l_room() -> tuple[Plan, Any, Electrical, RoughIn]:
-    """The L room with a light in the square and one in the wing: the light line crosses the
-    narrowing."""
-    plan = make_plan(L_ROOM, [{"wall": "w6", "type": "door", "offset": 1000, "width": 900}])
-    _, contours = validate_plan(plan)
-    points = [
-        {"id": "l1", "room": "r", "type": "downlight", "ceiling": [1000, 1000], "group": "QF1"},
-        {"id": "l2", "room": "r", "type": "downlight", "ceiling": [6000, 3400], "group": "QF1"},
-    ]
-    board = {"room": "r", "wall": "w1", "offset": 500, "height": 1700}
-    elec = Electrical.model_validate({"points": points, "board": board})
-    wiring = box_wiring(plan, contours, elec)
-    assert wiring is not None
-    return plan, contours, elec, fixing_layout(plan, contours, elec, wiring)

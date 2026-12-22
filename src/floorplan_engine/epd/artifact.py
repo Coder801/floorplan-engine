@@ -71,9 +71,6 @@ FORMAT_NAME = "floorplan-engine/epd"
 FORMAT_VERSION = 1
 # Sheet topics of the wall elevations: electrical and plumbing (decision 2026-11-18)
 WALL_STAGES = ("elevations", "plumbing_elevations")
-# Sheet topics with a sheet per room (the rough-in, 2026-12-20): a page keeps the side table
-# rows of its own objects
-ROOM_STAGES = ("fixings",)
 SHEET_ONLY_TAGS = frozenset({"notes"})  # tagged in the DXF, not objects in the .epd
 MANIFEST = "manifest.json"
 # Fixed zip entry date, for byte-identical output
@@ -218,7 +215,7 @@ def record_page(doc: Drawing, layout: Paperspace) -> dict[str, Any]:
     }
     stage = sheet_slug(layout.name)
     view = view_rect(layout, height)
-    if view is None and stage in ("panel", *WALL_STAGES, *ROOM_STAGES):  # a diagram: by its objects
+    if view is None and stage in ("panel", *WALL_STAGES):  # a diagram: by its objects
         view = objects_rect(recorder.items)
     if view is not None:
         page["view"] = view
@@ -246,9 +243,13 @@ def legend_items(
 
 
 def drawn_rows(tables: Sequence[SideTable], drawn: set[str]) -> list[SideTable]:
-    """The tables with only the rows of objects drawn on the page; a table left empty goes."""
+    """The tables with only the rows of objects drawn on the page; a table left empty goes. A
+    table whose rows name no objects (the installer notes) stays as it is."""
     out: list[SideTable] = []
     for table in tables:
+        if not any(r.keys for r in table.rows):
+            out.append(table)
+            continue
         rows = tuple(r for r in table.rows if drawn.intersection(r.keys))
         if rows:
             out.append(replace(table, rows=rows))
@@ -412,7 +413,7 @@ def export_artifact(
                 page["objects"] = page_objects(keys, objects, plan.language)
             if tables and stage in tables:
                 stage_tables = tables[stage]
-                if stage in ROOM_STAGES:  # a sheet per room: only the rows of its objects
+                if stage in WALL_STAGES:  # page by page: the rows of the views on this one
                     drawn = {item["o"] for item in page["items"] if "o" in item}
                     stage_tables = drawn_rows(stage_tables, drawn)
                 page["tables"] = [t.as_dict() for t in stage_tables]

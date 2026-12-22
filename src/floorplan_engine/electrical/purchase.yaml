@@ -16,7 +16,7 @@ groups:
     lines: [conduit, heating_conduit, sleeve, led_strip, led_profile]
   - key: fixings
     reserve: 0.05
-    lines: [conduit_clip, cable_pad, dowel_clamp, crimp, conduit_joint]
+    lines: [conduit_clip, cable_pad, cable_tie, dowel_clamp, crimp, conduit_joint]
   - key: boxes
     reserve: 0.05
     lines: [socket_box, junction_box, junction_box_ip]

@@ -512,9 +512,9 @@ def test_prices_off_leaves_quantities_only(
         assert not any(isinstance(c, str) and c.startswith("=") for c in cells)
 
 
-def test_build_writes_the_fixings_csv_and_the_rough_in_page(project: Path) -> None:
-    """Decision 2026-12-20: the rough-in sheet comes right after the wiring, its fixings go to
-    out/fixings.csv and to the page's cards."""
+def test_build_writes_the_fixings_csv_and_the_rows_on_the_ceiling_views(project: Path) -> None:
+    """Decisions 2026-12-20 and 2026-12-22: the fixings go to out/fixings.csv and to the ceiling
+    views of the elevations with their cards and rows table; no rough-in sheets."""
     result = build_project(project)
     assert result.fixings is not None and result.fixings.name == "fixings.csv"
     lines = result.fixings.read_text("utf-8").splitlines()
@@ -523,13 +523,10 @@ def test_build_writes_the_fixings_csv_and_the_rough_in_page(project: Path) -> No
         names = [p["file"] for p in json.loads(zf.read("manifest.json"))["pages"]]
         pages = [json.loads(zf.read(n)) for n in names]
     stages = [p.get("stage") for p in pages]
-    assert stages[stages.index("wiring") + 1] == "fixings"
-    rough = pages[stages.index("fixings")]
-    assert any(k.startswith("fix:") for k in rough["objects"]) and rough["tables"]
-    # A sheet per room: the page names its room, shows the room, its tables only its rows
-    rooms = [p for p in pages if p.get("stage") == "fixings"]
-    assert all(" — " in p["name"] and p.get("view") for p in rooms)
-    for page in rooms:
+    assert "fixings" not in stages
+    elev = [p for p in pages if p.get("stage") == "elevations"]
+    assert any(k.startswith("fix:") for p in elev for k in p["objects"])
+    for page in elev:
         drawn = {it["o"] for it in page["items"] if "o" in it}
         keys = {k for t in page["tables"] for r in t["rows"] for k in r.get("keys", [])}
-        assert keys and {k for k in keys if k.startswith("frow:")} <= drawn
+        assert {k for k in keys if k.startswith("frow:")} <= drawn

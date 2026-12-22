@@ -1,6 +1,7 @@
-"""The rough-in sheet in the viewer (decision 2026-12-20): the cards of its rows, spots and wall
-drops (a click shows where to shoot each fixing) and its side panel tables. Everything comes from
-electrical/fixing_layout.py, the same rows the sheet draws and out/fixings.csv lists.
+"""The fixings of the ceiling views in the viewer (decisions 2026-12-20 and 2026-12-22): the cards
+of the rows, spots and wall drops (hovering one on a ceiling view shows where to shoot it) and the
+rows tables of the side panel. Everything comes from electrical/fixing_layout.py, the same rows
+the views draw (drawing/ceiling_rows.py) and out/fixings.csv lists.
 
 A card is the usual title and rows (ObjectInfo) plus `fixing`, the binding as data: room,
 surface, the offsets and the walls they are counted from, the items and the lines on each pad
@@ -16,6 +17,7 @@ from floorplan_engine.electrical.fixing_layout import (
     RoughIn,
     SpotMark,
     WallDrop,
+    row_titles,
     spot_items,
 )
 from floorplan_engine.electrical.mounting import fixing_name
@@ -183,60 +185,33 @@ def _drop_card(d: WallDrop, runs: dict[str, Run], language: Language) -> ObjectI
 
 
 def fixing_tables(rough: RoughIn, language: Language) -> list[SideTable]:
-    """The side panel of the rough-in page: the rows with their binding (a row lights its axis
-    and spots), then the wall drops."""
-    rows = tuple(
-        SideRow(
-            (
-                row.name(language),
-                row.room_name,
-                row.binding(language, label=False),
-                str(sum(s.count for s in row.spots)),
-            ),
-            keys=(row.key, *(row.spot_key(s) for s in row.spots)),
-        )
-        for row in rough.rows
-    )
-    out = [
-        SideTable(
-            mounting_text("rough_rows", language),
-            (
-                mounting_text("rough_row", language),
-                mounting_text("rough_room", language),
-                mounting_text("rough_binding", language),
-                mounting_text("rough_items", language),
-            ),
-            ("center", "left", "left", "center"),
-            rows,
-            notes=(mounting_text("rough_order", language),),
-        )
-    ]
-    if rough.drops:
-        drops = tuple(
-            SideRow(
-                (
-                    d.code,
-                    d.room_name,
-                    f"{d.x:.0f}",
-                    ", ".join(f"{h:.0f}" for h in d.heights),
-                    d.mark,
-                ),
-                keys=(d.key,),
+    """The side panel of the electrical elevations (decision 2026-12-22): a table of the rows of
+    each plane view, as beside the view on the sheet (FixingRow.cells); a row lights its axis
+    and spots. The page keeps the tables of the views drawn on it (artifact.drawn_rows)."""
+    out: list[SideTable] = []
+    for room, view in rough.views.items():
+        for plane in ("ceiling", "floor"):
+            rows = rough.room_rows(room, plane)
+            if not rows:
+                continue
+            title = mounting_text(
+                "rows_title",
+                language,
+                room=view.room_name,
+                plane=mounting_text(f"plane_{plane}", language),
             )
-            for d in rough.drops
-        )
-        out.append(
-            SideTable(
-                mounting_text("rough_drops", language),
-                (
-                    mounting_text("rough_wall", language),
-                    mounting_text("rough_room", language),
-                    mounting_text("rough_drop_x", language),
-                    mounting_text("rough_heights", language),
-                    mounting_text("rough_items", language),
-                ),
-                ("center", "left", "center", "left", "center"),
-                drops,
+            out.append(
+                SideTable(
+                    title,
+                    row_titles(language),
+                    ("center", "left", "left", "center", "center", "left"),
+                    tuple(
+                        SideRow(
+                            row.cells(language),
+                            keys=(row.key, *(row.spot_key(s) for s in row.spots)),
+                        )
+                        for row in rows
+                    ),
+                )
             )
-        )
     return out

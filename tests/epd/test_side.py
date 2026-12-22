@@ -154,16 +154,16 @@ def test_legend_entries_only_symbol_and_meaning() -> None:
 def test_epd_page_has_view_stage_tables_and_theme_objects(tmp_path: Path) -> None:
     plan, contours, elec, wiring = _model()
     doc = build_project_document(plan, contours, elec)
-    # The rough-in sheet's cards and tables, as pipeline/build.py adds them (2026-12-20)
+    # The fixing rows' cards and tables, as pipeline/build.py adds them (2026-12-22)
     rough = fixing_layout(plan, contours, elec, wiring)
     objects = describe_objects(plan, contours, elec, wiring) | fixing_cards(rough, wiring, "ru")
     tables = side_tables(plan, contours, elec, wiring)
-    tables["fixings"] = fixing_tables(rough, "ru")
+    tables["elevations"] = [*fixing_tables(rough, "ru"), *tables["elevations"]]
     path = export_artifact(
         doc, plan, tmp_path / "p.epd", objects, tables, legends=side_legends(elec, plan.language)
     )
     with zipfile.ZipFile(path) as zf:
-        pages = [json.loads(zf.read(f"pages/0{k}.json")) for k in (1, 2, 3, 4, 5)]
+        pages = [json.loads(zf.read(f"pages/0{k}.json")) for k in (1, 2, 3, 4)]
     # Electrical page legend: caption and icon primitives from the sheet; on the sheet these
     # primitives are no longer objects
     legend = {e["key"]: e for e in pages[1]["legend"]}
@@ -174,7 +174,8 @@ def test_epd_page_has_view_stage_tables_and_theme_objects(tmp_path: Path) -> Non
         for e in legend.values()
     )
     assert not any(it.get("o", "").startswith("legend:") for it in pages[1]["items"])
-    assert [p["stage"] for p in pages] == ["plan", "electrical", "wiring", "fixings", "panel"]
+    # No rough-in sheets (2026-12-22): their rows are on the ceiling views of the elevations
+    assert [p["stage"] for p in pages] == ["plan", "electrical", "wiring", "panel"]
     for page in pages:
         x0, y0, x1, y1 = page["view"]
         assert 0 < x0 < x1 < page["size"][0] and 0 < y0 < y1 < page["size"][1]
@@ -183,14 +184,8 @@ def test_epd_page_has_view_stage_tables_and_theme_objects(tmp_path: Path) -> Non
         assert page["tables"]
     assert not any(k.startswith("point:") for k in pages[2]["objects"])  # wiring: no points
     assert any(k.startswith("box:") for k in pages[2]["objects"])
-    # Rough-in: the rows, their spots and the boxes, no cables
-    fixings = pages[3]
-    drawn = {it.get("o", "").partition(":")[0] for it in fixings["items"]}
-    assert {"frow", "fix", "box"} <= drawn and "wire" not in drawn
-    assert any(k.startswith("fix:") and "fixing" in v for k, v in fixings["objects"].items())
-    assert fixings["tables"][0]["rows"][0]["keys"][0].startswith("frow:")
-    assert "device:QS1" in pages[4]["objects"] and "model" not in pages[4]
-    assert "panel" not in pages[4]  # no panel data: sheet primitives only
+    assert "device:QS1" in pages[3]["objects"] and "model" not in pages[3]
+    assert "panel" not in pages[3]  # no panel data: sheet primitives only
     assert pages[2]["estimate"]["rows"]  # estimate on the wiring page
     with zipfile.ZipFile(path) as zf:
         names = [p["file"] for p in json.loads(zf.read("manifest.json"))["pages"]]
@@ -200,8 +195,19 @@ def test_epd_page_has_view_stage_tables_and_theme_objects(tmp_path: Path) -> Non
             if page.get("stage") == "elevations"
         ]
     # The room's ceiling is one more elevation (viewer pager) with its card; the installer notes
-    # for the side panel
-    assert elev and all(p["tables"][0]["notes"] for p in elev)
+    # for the side panel, after the rows table of the views on the page
+    assert elev and all(any(t.get("notes") for t in p["tables"]) for p in elev)
+    # The fixing rows on the ceiling (2026-12-22): rows, spots and drops with their binding
+    # cards, the rows table only on a page with them drawn
+    for page in elev:
+        drawn = {it["o"] for it in page["items"] if "o" in it}
+        keys = {k for t in page["tables"] for r in t["rows"] for k in r.get("keys", [])}
+        assert {k for k in keys if k.startswith("frow:")} <= drawn
+    fixed = {k: o for p in elev for k, o in p["objects"].items() if k.startswith("fix:")}
+    assert fixed and all("fixing" in o for o in fixed.values())
+    assert any(k.startswith("frow:") for p in elev for k in p["objects"])
+    rows_tables = [t for p in elev for t in p["tables"] if t["title"].startswith("Ряды креплений")]
+    assert rows_tables and rows_tables[0]["rows"][0]["keys"][0].startswith("frow:")
     keys = {it.get("o") for p in elev for it in p["items"]}
     assert "elevation:r.ceiling" in keys
     assert elev[0]["objects"]["elevation:r.ceiling"]["title"].endswith("потолок")

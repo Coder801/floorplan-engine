@@ -73,7 +73,7 @@ def build(
     if result.chases is not None:
         typer.echo(f"  {result.chases} — ведомость штроб")
     if result.fixings is not None:
-        typer.echo(f"  {result.fixings} — крепления листа «Разметка» с привязкой")
+        typer.echo(f"  {result.fixings} — все крепления с привязкой, как на видах потолков")
     if result.loads is not None:
         typer.echo(f"  {result.loads} — роспись потребителей щита")
     if result.stickers is not None:

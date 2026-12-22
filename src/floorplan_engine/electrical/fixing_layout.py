@@ -1,5 +1,5 @@
-"""The rough-in sheet "Разметка: коробки и крепления" (decision 2026-12-20): where the installer
-marks out and shoots every fixing before pulling cable, room by room.
+"""Fixing rows on the ceiling views of the elevations (decisions 2026-12-20 and 2026-12-22): where
+the installer marks out and shoots every fixing before pulling cable, room by room.
 
 No new calculations: the plan spots are mounting_fixings.plan_fixings (the estimate and the
 "Fixings by the drawing" table count the same ones), the wall drops are the fixings of the wall
@@ -11,11 +11,13 @@ spot (from the perpendicular wall), its step and count, "Y 1450 от 1.B · X 30
 leftmost wall of the room, y from the lowest, the wall codes of model/wall_names. Rows are
 numbered per room from the top left, "Р1", "Р2"…, a spot is "Р3.2"; ceiling and floor rows in
 one count (the surface tells them apart). Conduit clips are rows exactly like pads (decision
-2026-12-20): only the item differs. A wall drop is one mark on the plan at the wall, with the
-number of its fixings; the heights are on the wall elevation.
+2026-12-20): only the item differs. A wall drop is one mark on the plan at the wall; its heights
+and the number of its fixings are on the wall elevation.
 
-Pure geometry and words: drawn by drawing/fixings.py, written to out/fixings.csv by
-pipeline/build.py, carded for the viewer by epd/objects.py.
+Pure geometry and words: drawn on the ceiling views by drawing/ceiling_rows.py with the binding
+in a table beside the view (decision 2026-12-22: the separate rough-in sheets "Разметка" are
+gone, their long bindings crowded the room), written to out/fixings.csv by pipeline/build.py,
+carded for the viewer by epd/fixing_cards.py.
 """
 
 from __future__ import annotations
@@ -23,7 +25,6 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from itertools import pairwise
 
 from shapely.geometry import LineString, Point, Polygon
 
@@ -100,18 +101,22 @@ class FixingRow:
         """The object of a spot: "fix:<room>.<plane>.<Р3.2>"."""
         return f"fix:{self.room}.{self.plane}.{spot.label}"
 
-    def binding(self, language: Language, label: bool = True) -> str:
-        """The row for the installer: "Р3: Y 1450 от 1.B · X 300 от 1.A · шаг 500 · ×8"; a row of
-        one spot without the step and the count."""
+    def place(self, language: Language) -> tuple[str, str]:
+        """Where the row is: its axis from its wall and its first spot from the other one,
+        ("Y 1450 от 1.B", "X 300 от 1.A"); a slanted row: its first spot by x and by y."""
         x_from = _wall(self.left, language)
         y_from = _wall(self.bottom, language)
         if self.axis == "h":
-            parts = [f"Y {self.offset:.0f} {y_from}", f"X {self.first:.0f} {x_from}"]
-        elif self.axis == "v":
-            parts = [f"X {self.offset:.0f} {x_from}", f"Y {self.first:.0f} {y_from}"]
-        else:
-            s0 = self.spots[0]
-            parts = [f"X {s0.x:.0f} {x_from}", f"Y {s0.y:.0f} {y_from}"]
+            return f"Y {self.offset:.0f} {y_from}", f"X {self.first:.0f} {x_from}"
+        if self.axis == "v":
+            return f"X {self.offset:.0f} {x_from}", f"Y {self.first:.0f} {y_from}"
+        s0 = self.spots[0]
+        return f"X {s0.x:.0f} {x_from}", f"Y {s0.y:.0f} {y_from}"
+
+    def binding(self, language: Language, label: bool = True) -> str:
+        """The row for the installer: "Р3: Y 1450 от 1.B · X 300 от 1.A · шаг 500 · ×8"; a row of
+        one spot without the step and the count."""
+        parts = list(self.place(language))
         if self.step is not None:  # more than one spot
             parts.append(text("row_step", language, step=f"{self.step:.0f}"))
             parts.append(f"×{len(self.spots)}")
@@ -119,25 +124,45 @@ class FixingRow:
         return f"{self.name(language)}: {body}" if label else body
 
     def name(self, language: Language) -> str:
-        """ "Р3"; a floor row (in the screed) "Р3 (пол)": the rows of a room share one sheet."""
+        """ "Р3"; a floor row (in the screed) "Р3 (пол)": ceiling and floor rows share a count."""
         if self.plane == "floor":
             return f"{self.label} ({text('row_floor', language)})"
         return self.label
 
-    def along(self, spot: SpotMark) -> float:
-        """Where a spot stands along a straight row, mm from the wall its first spot is bound to:
-        x from the left wall for "h", y from the bottom wall for "v" (as in out/fixings.csv)."""
-        return spot.y if self.axis == "v" else spot.x
+    def items(self, language: Language) -> str:
+        """What stands at its spots, short: "площадка", "площадка ×1–2" (pads side by side
+        across the axis, as many as at the fullest spot), "клипса Ø20 + клипса Ø16 ×2"."""
+        least: dict[str, int] = {}
+        most: dict[str, int] = {}
+        for s in self.spots:
+            for key in dict.fromkeys(s.keys):
+                n = s.keys.count(key)
+                least[key] = min(least.get(key, n), n)
+                most[key] = max(most.get(key, 0), n)
+        out = []
+        for key in fixing_order(most):
+            if key.startswith(f"{CLIP}.") or key == CLIP:
+                name = text("row_clip", language, n=key.partition(".")[2] or "?")
+            else:
+                name = text("row_pad", language)
+            lo, hi = least[key], most[key]
+            out.append(name if hi == 1 else f"{name} ×{lo}–{hi}" if lo != hi else f"{name} ×{hi}")
+        return " + ".join(out)
 
-    def chain(self, spots: Sequence[SpotMark] | None = None) -> tuple[float, ...]:
-        """The chain ruler along a straight row (2026-12-20), mm: from the wall (the room's edge)
-        to the first spot, then each gap to the next; they add up to the last spot's distance.
-        spots: a share of the row (a room fragment), the row's own by default. Empty for a
-        slanted row."""
-        if self.axis is None:
-            return ()
-        at = [self.along(s) for s in (self.spots if spots is None else spots)]
-        return (at[0], *(b - a for a, b in pairwise(at))) if at else ()
+    def cells(self, language: Language) -> tuple[str, str, str, str, str, str]:
+        """Its line of the rows table beside the ceiling view (2026-12-22): row, axis, first spot,
+        step, spots, what."""
+        axis, first = self.place(language)
+        step = f"{self.step:.0f}" if self.step is not None else "—"
+        return (self.name(language), axis, first, step, str(len(self.spots)), self.items(language))
+
+
+ROW_COLUMNS = ("rows_row", "rows_axis", "rows_first", "rows_step", "rows_spots", "rows_what")
+
+
+def row_titles(language: Language) -> tuple[str, ...]:
+    """The headings of the rows table (FixingRow.cells)."""
+    return tuple(text(key, language) for key in ROW_COLUMNS)
 
 
 @dataclass(frozen=True)
@@ -178,74 +203,29 @@ class WallDrop:
             return CLAMP
         return self.clips[0] if len(self.clips) == 1 else CLIP
 
-    @property
-    def mark(self) -> str:
-        """The drop on the sheet: the number of its fixings, in conduit with the Ø: "6 · Ø20"."""
-        if not self.conduit or not self.clips:
-            return str(self.total)
-        sizes = "/".join(k.partition(".")[2] for k in self.clips)
-        return f"{self.total} · Ø{sizes}"
-
-
-@dataclass(frozen=True)
-class RefWall:
-    """A wall the rows of a room are bound to (its left or bottom wall): its code and its inner
-    face, model mm; inward is the normal into the room; id is the wall's id in the model."""
-
-    room: str
-    code: str
-    start: Vec
-    end: Vec
-    inward: Vec
-    id: str = ""
-
 
 @dataclass(frozen=True)
 class RoughIn:
-    """Everything on the rough-in sheets: the rows, the wall drops and the walls they are bound
-    to; views: the plane view of each room with fixings or boxes (the ceiling, else the floor:
-    its outline, walls, boxes), in plan room order — one sheet each."""
+    """Every fixing to mark out: the rows and the wall drops; views: the plane view of each room
+    that shows its rows and drops (the ceiling, else the floor), in plan room order."""
 
     rows: tuple[FixingRow, ...]
     drops: tuple[WallDrop, ...]
-    walls: tuple[RefWall, ...]
-    outlines: Mapping[str, tuple[Vec, ...]] = field(default_factory=dict)  # room → inner outline
     views: Mapping[str, CeilingView] = field(default_factory=dict)
 
-    @property
-    def rooms(self) -> tuple[str, ...]:
-        """The rooms with a sheet, in plan order."""
-        return tuple(self.views)
-
-    def room_rows(self, room: str) -> tuple[FixingRow, ...]:
-        return tuple(r for r in self.rows if r.room == room)
+    def room_rows(self, room: str, plane: Route | None = None) -> tuple[FixingRow, ...]:
+        """The rows of a room, of one plane if given."""
+        return tuple(r for r in self.rows if r.room == room and (plane is None or r.plane == plane))
 
     def room_drops(self, room: str) -> tuple[WallDrop, ...]:
         return tuple(d for d in self.drops if d.room == room)
 
-
-@dataclass(frozen=True)
-class RulerTick:
-    """A tick of a wall ruler (2026-12-20): the axis offset of its rows from the wall, mm
-    (FixingRow.offset, as in the binding), the rows on that axis; rows on one axis share a tick."""
-
-    value: float
-    rows: tuple[FixingRow, ...]
-
-    def label(self, language: Language) -> str:
-        """ "1650 · Р3, Р7"."""
-        return f"{self.value:.0f} · " + ", ".join(r.name(language) for r in self.rows)
-
-
-def ruler_ticks(rows: Sequence[FixingRow], axis: str) -> list[RulerTick]:
-    """The ticks of the rows along axis ("h": their Y from the bottom wall, on the ruler along the
-    left side; "v": their X from the left wall, on the ruler along the bottom side), ascending;
-    slanted rows have none."""
-    by_value: dict[float, list[FixingRow]] = defaultdict(list)
-    for row in rows:
-        if row.axis == axis:
-            by_value[row.offset].append(row)
-    return [RulerTick(v, tuple(by_value[v])) for v in sorted(by_value)]
+    def view_drops(self, view: CeilingView) -> tuple[WallDrop, ...]:
+        """The wall drops a view shows: the room's, on the view that holds them (views)."""
+        held = self.views.get(view.room)
+        if held is None or held.plane != view.plane:
+            return ()
+        return self.room_drops(view.room)
 
 
 def _wall(code: str | None, language: Language) -> str:
@@ -260,7 +240,7 @@ def fixing_layout(
     norms: MountingNorms = PRACTICE,
 ) -> RoughIn:
     """The fixing rows of the plan routes by room (in plan room order, numbered per room from
-    the top left), the wall drops (in elevation order) and the walls the rows are bound to."""
+    the top left) and the wall drops (in elevation order)."""
     views = ceiling_views(plan, contours, elec, wiring)
     by_row: dict[int, list[PlanFixing]] = defaultdict(list)
     for f in plan_fixings(wiring, elec.conduit_level, norms):
@@ -292,24 +272,13 @@ def fixing_layout(
         if view.plane == "floor" and view.room not in seen:
             found = sorted(parts.get(view.key, []), key=lambda p: (-_top(p[1]), _left(p[1])))
             rows += [_row(v, s, n + 1, plane_in(v, elec)) for n, (v, s) in enumerate(found)]
-    walls: dict[tuple[str, str], RefWall] = {}
-    with_rows = {r.room for r in rows}
-    for view in views:
-        if view.room not in with_rows:
-            continue
-        for w in view.walls:
-            if w.code in (view.left, view.bottom) and (view.room, w.code) not in walls:
-                walls[(view.room, w.code)] = RefWall(
-                    view.room, w.code, w.start, w.end, w.outward * -1.0, w.id
-                )
     drops = wall_drops(plan, contours, elec, wiring)
-    outlines = {v.room: v.outline for v in views}
     busy = {r.room for r in rows} | {d.room for d in drops}
-    sheets: dict[str, CeilingView] = {}
+    held: dict[str, CeilingView] = {}
     for view in views:  # the ceiling first: plan order, ceiling before floor
-        if view.room not in sheets and (view.room in busy or view.boxes):
-            sheets[view.room] = view
-    return RoughIn(tuple(rows), tuple(drops), tuple(walls.values()), outlines, sheets)
+        if view.room not in held and view.room in busy:
+            held[view.room] = view
+    return RoughIn(tuple(rows), tuple(drops), held)
 
 
 def plane_in(view: CeilingView, elec: Electrical) -> bool:

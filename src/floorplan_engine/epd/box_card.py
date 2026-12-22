@@ -16,10 +16,13 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from floorplan_engine.electrical.box_cores import BoxJoint, BoxWarning, BoxWires, Core, End
-from floorplan_engine.electrical.boxes import BOX_MM, BOX_TITLES
+from floorplan_engine.electrical.boxes import BOX_MM, BOX_TITLES, box_wall
+from floorplan_engine.electrical.ceilings import ceiling_views
 from floorplan_engine.electrical.splices import DEEP_BOX_MM, FlushBoxJoints, Splice
 from floorplan_engine.electrical.wiring_model import JunctionBox, Run, Wiring
-from floorplan_engine.model.schema import ElectricalPoint
+from floorplan_engine.model.geometry import Contour, room_geometries
+from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
+from floorplan_engine.model.wall_names import wall_names
 
 
 def box_card(
@@ -29,13 +32,15 @@ def box_card(
     points: Mapping[str, ElectricalPoint],
     short: Callable[[str], str],
     wires: BoxWires | None = None,
+    place: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Where the cables of a box come from and go to, for the box card in the viewer (decision
     2026-11-17: instead of a block of lines beside the box on the wiring sheet). "in" is the
     cable feeding the box, "out" the cables leaving it: boxes by their number, then points by
     their number on the sheets (point_numbers.number_points), then the rest. Names are as in the
     other cards (short); lengths in m to 0.1, as in the cable log. "wires" — the cores and the
-    joints (wires_card); None without a calculation."""
+    joints (wires_card); None without a calculation. "place" — where the box stands (box_places),
+    only when known."""
     labels = {x.id: x.label for x in wiring.boxes}
     feed = next((r for r in wiring.runs if r.target == b.id), None)
     cable_in = _cable_in(feed, labels, points, short) if feed is not None else None
@@ -51,7 +56,7 @@ def box_card(
         _cable_out(r, labels, numbers, points, short)
         for r in sorted((r for r in wiring.runs if r.source == b.id), key=order)
     ]
-    return {
+    card: dict[str, object] = {
         "label": b.label,
         "size": BOX_TITLES.get(b.size, b.size),
         "mm": list(BOX_MM.get(b.size, BOX_MM["100x100"])),
@@ -59,6 +64,43 @@ def box_card(
         "out": cables_out,
         "wires": wires_card(wires, numbers, short) if wires is not None else None,
     }
+    if place is not None:
+        card["place"] = place
+    return card
+
+
+def box_places(
+    plan: Plan, contours: dict[str, Contour], elec: Electrical, wiring: Wiring
+) -> dict[str, dict[str, object]]:
+    """Where each box stands, by box id, for the box card in the viewer (key "place" of "box",
+    decision 2026-12-22): the room, the surface ("ceiling", "floor" — a floor route, "wall" —
+    a box on a wall, with its wall code), the centre from the walls as on the rough-in sheet
+    (ceilings.ceiling_views: x from the leftmost wall x_from, y from the lowest y_from, None —
+    from the room's edge), the inner outline of the room from the same origin and the box side,
+    mm of the model, rounded. A box with no view of its room is left out."""
+    geoms = {g.room.id: g for g in room_geometries(plan, contours)}
+    names = wall_names(plan, contours)
+    boxes = {b.id: b for b in wiring.boxes}
+    out: dict[str, dict[str, object]] = {}
+    for view in ceiling_views(plan, contours, elec, wiring):
+        o = view.origin
+        outline = [[round(v.x - o.x), round(v.y - o.y)] for v in view.outline]
+        for vb in view.boxes:
+            b = boxes[vb.id]
+            seg = box_wall(geoms[b.room], b.anchor)
+            surface = "wall" if seg is not None else view.plane
+            out[vb.id] = {
+                "room": view.room_name,
+                "surface": surface,
+                "wall": names[(b.room, seg.id)].code if seg is not None else None,
+                "x": round(vb.at.x - o.x),
+                "y": round(vb.at.y - o.y),
+                "x_from": view.left,
+                "y_from": view.bottom,
+                "outline": outline,
+                "side": round(vb.size),
+            }
+    return out
 
 
 def wires_card(

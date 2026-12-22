@@ -89,7 +89,6 @@ from floorplan_engine.sheets.layout import (
     stacked,
     table_panel,
 )
-from floorplan_engine.sheets.rough_sheets import fixings_specs
 from floorplan_engine.sheets.stage_panels import (
     ELEV_NOTES_W,
     estimate_panel,
@@ -210,7 +209,6 @@ def electrical_specs(
         draw_wiring(msp, wiring, elec, classes, point_labels)
         quantities = estimate_wiring(plan, contours, elec, edits)
         specs.append(wiring_spec(plan, wiring, elec, prices, quantities, board, notes("wiring")))
-        specs += fixings_specs(plan, contours, elec, wiring)
     panel = panel_spec(plan, elec, board)
     if panel is not None:
         specs.append(panel)

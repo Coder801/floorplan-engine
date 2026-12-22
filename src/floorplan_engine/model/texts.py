@@ -76,11 +76,6 @@ TEXTS: dict[str, dict[Language, str]] = {
     "unit_pcs": {"ru": "шт.", "uk": "шт."},
     "unit_m": {"ru": "м", "uk": "м"},
     "tab_wiring": {"ru": "Проводка", "uk": "Проводка"},
-    "tab_fixings": {"ru": "Разметка", "uk": "Розмітка"},
-    "fixings_image": {
-        "ru": "Разметка: коробки и крепления М 1:{scale}",
-        "uk": "Розмітка: коробки і кріплення М 1:{scale}",
-    },
     "tab_panel": {"ru": "Щит", "uk": "Щит"},
     "tab_points": {"ru": "Точки", "uk": "Точки"},
     "sheet_continued": {"ru": "(продолжение)", "uk": "(продовження)"},
