@@ -1,7 +1,7 @@
 {
   "name": "floorplan-engine-admin",
   "private": true,
-  "version": "0.41.2",
+  "version": "0.42.0",
   "description": "Админка платформы Shtroba: студии, люди, проекты, доступ, журнал",
   "type": "module",
   "scripts": {

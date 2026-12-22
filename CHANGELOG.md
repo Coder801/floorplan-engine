@@ -1,3 +1,10 @@
+## v0.42.0 (2026-12-22)
+
+### Feat
+
+- **viewer**: show the setup chat as feed start, captions say Assistant
+- **service**: assistant on by default and keep the setup chat
+
 ## v0.41.2 (2026-12-22)
 
 ## v0.41.1 (2026-12-22)
