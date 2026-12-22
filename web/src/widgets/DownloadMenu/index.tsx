@@ -1,5 +1,5 @@
 // "Download" at the end of the drawing options: sheet PNG for the album, the DXF of the whole
-// project and the estimate for print (while the electrical service is on): the last one opens ReportDialog instead of a download. The sheet PNG
+// project, the DXF per room for the installer (rooms.zip, when the build has it) and the estimate for print (while the electrical service is on): the last one opens ReportDialog instead of a download. The sheet PNG
 // and the DXF are paused for now (FILES_PAUSED): the items stay in the menu, off, with a note
 
 import { useState } from "react";
@@ -18,13 +18,16 @@ export const FILES_PAUSED = true;
 interface Props {
   onPng: (() => void) | null;   // missing means no sheet is open (a source, loading)
   dxf: { href: string; name: string } | null;
+  // DXF per room for the installer (plan, ceiling and walls of each room) in one ZIP; null: the
+  // build has no rooms.zip (no electrical) — no such item. Not paused with FILES_PAUSED
+  rooms?: { href: string; name: string } | null;
   // Project key for the estimate for print; null: the project is not built; missing: no such item
   // (the electrical service is off)
   report?: string | null;
   revision?: number | null;     // an older revision the estimate is of (read only); missing — the current build
 }
 
-export function DownloadMenu({ onPng, dxf, report, revision }: Props) {
+export function DownloadMenu({ onPng, dxf, rooms, report, revision }: Props) {
   const { open, closing, setOpen, toggle, ref } = usePopover<HTMLDivElement>();
   const [reportOpen, setReportOpen] = useState(false);
   const { t } = useTranslation();
@@ -46,6 +49,10 @@ export function DownloadMenu({ onPng, dxf, report, revision }: Props) {
                       onClick={() => setOpen(false)}>{t("download.dxf")}</MenuItem>
           ) : (
             <MenuItem icon={<Tag variant="mono">DXF</Tag>} disabled>{t("download.notBuilt")}</MenuItem>
+          )}
+          {rooms && (
+            <MenuItem icon={<Tag variant="mono">ZIP</Tag>} note={t("download.roomsNote")} href={rooms.href} download={rooms.name}
+                      onClick={() => setOpen(false)}>{t("download.rooms")}</MenuItem>
           )}
           {report !== undefined && (
             <MenuItem icon={<Tag variant="mono">A4</Tag>} note={report ? "HTML" : t("download.notBuilt")} disabled={!report}

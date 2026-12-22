@@ -302,6 +302,7 @@ export const en: Messages = {
     download: "Download", sheet: "Sheet for the album", dxf: "Project for AutoCAD",
     allSheets: "all sheets", notBuilt: "Project not built",
     paused: "Temporarily unavailable",
+    rooms: "DXF per room (ZIP)", roomsNote: "plan, ceiling and walls for the installer",
     report: "Estimate for print",
   },
   report: {

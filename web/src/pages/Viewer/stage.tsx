@@ -135,7 +135,7 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
   return { main, inStage: downloadInStage };
 }
 
-// Download: sheet PNG (the whole sheet, at most A3 150 dpi), the project DXF and the estimate for
+// Download: sheet PNG (the whole sheet, at most A3 150 dpi), the project DXF, the DXF per room (rooms.zip) and the estimate for
 // print (electrical service only, widgets/ReportDialog). A drawing with
 // options puts it in their first row, any other screen gets a row of its own
 // (an older revision without a build has nothing to download)
@@ -149,6 +149,7 @@ export function downloadMenu(a: {
     <DownloadMenu
       onPng={page && !source && !loading ? () => downloadSheetPng(page, `${project.name}-${page.name}.png`) : null}
       dxf={art?.dxf ? { href: outUrl(art.dxf), name: art.dxf } : null}
+      rooms={art?.files.includes("rooms.zip") ? { href: outUrl("rooms.zip"), name: `${project.name}-rooms.zip` } : null}
       report={electricalOn ? (art?.artifact ? current : null) : undefined} revision={revision} />
   );
 }

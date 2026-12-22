@@ -304,6 +304,7 @@ export const ru = {
     download: "Скачать", sheet: "Лист для альбома", dxf: "Проект для AutoCAD",
     allSheets: "все листы", notBuilt: "Проект не собран",
     paused: "Временно недоступно",
+    rooms: "DXF по комнатам (ZIP)", roomsNote: "план, потолок и стены — для монтажника",
     report: "Смета для печати",
   },
   report: {

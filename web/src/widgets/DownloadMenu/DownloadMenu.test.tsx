@@ -53,4 +53,17 @@ describe("DownloadMenu", () => {
     rerender(<DownloadMenu onPng={null} dxf={null} />);
     expect(screen.queryByRole("menuitem", { name: /Смета для печати/ })).toBeNull();
   });
+
+  it("DXF per room: a ZIP link when the build has rooms.zip, no item without it", async () => {
+    const user = userEvent.setup();
+    const rooms = { href: "/api/projects/p1/out/rooms.zip", name: "p1-rooms.zip" };
+    const { rerender } = render(<DownloadMenu onPng={null} dxf={null} rooms={rooms} />);
+    await user.click(screen.getByRole("button", { name: "Скачать" }));
+    const item = screen.getByRole("menuitem", { name: /DXF по комнатам/ });
+    expect(item).toHaveAttribute("href", rooms.href);
+    expect(item).toHaveAttribute("download", "p1-rooms.zip");
+    expect(item).toHaveTextContent("план, потолок и стены");
+    rerender(<DownloadMenu onPng={null} dxf={null} rooms={null} />);
+    expect(screen.queryByRole("menuitem", { name: /DXF по комнатам/ })).toBeNull();
+  });
 });

@@ -302,6 +302,7 @@ export const uk: Messages = {
     download: "Завантажити", sheet: "Аркуш для альбому", dxf: "Проєкт для AutoCAD",
     allSheets: "усі аркуші", notBuilt: "Проєкт не зібрано",
     paused: "Тимчасово недоступно",
+    rooms: "DXF по кімнатах (ZIP)", roomsNote: "план, стеля і стіни — для монтажника",
     report: "Кошторис для друку",
   },
   report: {
