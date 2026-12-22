@@ -29,3 +29,5 @@ PLUMBING_ESTIMATE_FILES = (
     "plumbing-estimate.csv",
     "plumbing-estimate.xlsx",
 )
+ROOMS_DIR = "rooms"  # one DXF per room for the installer: rooms/<room id>.dxf
+ROOMS_ARCHIVE = "rooms.zip"  # all of rooms/*.dxf in one archive, for the download menu

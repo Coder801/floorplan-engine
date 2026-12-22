@@ -78,6 +78,12 @@ def build(
         typer.echo(f"  {result.loads} — роспись потребителей щита")
     if result.stickers is not None:
         typer.echo(f"  {result.stickers} — маркировка щита для печати (рядом цветная, без букв)")
+    if result.rooms_archive is not None:
+        folder = result.rooms[0].parent
+        typer.echo(
+            f"  {result.rooms_archive} — DXF по комнатам для монтажника: план, потолок, стены "
+            f"({len(result.rooms)} шт., по отдельности — {folder})"
+        )
     for path in result.estimate:
         if path.suffix == ".xlsx":
             typer.echo(f"  {path} — смета (и .md, .csv рядом)")

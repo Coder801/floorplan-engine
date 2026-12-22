@@ -65,7 +65,7 @@ from floorplan_engine.electrical.floor_heating import RELEASED as HEATING_RELEAS
 from floorplan_engine.electrical.floor_heating import heating_zones
 from floorplan_engine.electrical.general_notes import general_notes
 from floorplan_engine.electrical.panel import build_panel, line_classes
-from floorplan_engine.electrical.panel_parts import BoardPanel
+from floorplan_engine.electrical.panel_parts import BoardPanel, LineClass
 from floorplan_engine.electrical.pricing import Prices
 from floorplan_engine.electrical.splices import DEFAULT_SPLICE, splice_cells
 from floorplan_engine.electrical.wiring import box_wiring, estimate_wiring
@@ -180,13 +180,7 @@ def electrical_specs(
     wiring = box_wiring(plan, contours, elec, edits)
     classes = line_classes(plan, elec)
     board = build_panel(plan, elec)
-    # The point numbers keep off the junction boxes (white squares on the wiring sheet) and
-    # off the cable lines the views lay over them (2026-12-05)
-    size = sheet(BOX_SIZE_MM)
-    boxes = [box_square(b.anchor, size) for b in wiring.boxes] if wiring is not None else []
-    routes = route_areas(wiring, classes, light=False) if wiring is not None else []
-    lit = route_areas(wiring, classes, light=True) if wiring is not None else []
-    point_labels = draw_electrical(msp, plan, contours, elec, boxes, routes)
+    point_labels, lit = draw_points(msp, plan, contours, elec, wiring, classes)
     has_points = points_table(plan, elec) is not None
     lines = general_notes(plan, elec, board, points_sheet=has_points)
 
@@ -221,6 +215,26 @@ def electrical_specs(
     if heating is not None:
         specs.append(heating)
     return specs, wiring
+
+
+def draw_points(
+    msp: Modelspace,
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical,
+    wiring: Wiring | None,
+    classes: dict[str, LineClass],
+) -> tuple[list[BaseGeometry], list[BaseGeometry]]:
+    """The electrical points with their labels in the model (the "Electrical" sheet layers);
+    returns the point labels (the wiring labels keep off them, drawing.wiring.draw_wiring) and the
+    lighting cable areas (the "Lighting" labels keep off them). The point numbers keep off the
+    junction boxes (white squares on the wiring sheet) and off the cable lines the views lay over
+    them (2026-12-05). The set and the room files (sheets/room_files.py) draw them alike."""
+    size = sheet(BOX_SIZE_MM)
+    boxes = [box_square(b.anchor, size) for b in wiring.boxes] if wiring is not None else []
+    routes = route_areas(wiring, classes, light=False) if wiring is not None else []
+    lit = route_areas(wiring, classes, light=True) if wiring is not None else []
+    return draw_electrical(msp, plan, contours, elec, boxes, routes), lit
 
 
 def appendix_specs(

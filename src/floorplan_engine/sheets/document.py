@@ -49,8 +49,8 @@ from floorplan_engine.sheets.layout import (
     panels_fit,
     place,
     plan_region,
+    view_extents,
     view_size,
-    visible_extents,
 )
 from floorplan_engine.sheets.stages import draw_stages
 
@@ -94,7 +94,7 @@ def add_sheet(
     """Sheet on paper: frame, title block, viewport (or diagram), tables and legend."""
     if spec.body is not None:
         return _add_body_sheet(doc, spec, tab, stamp, paper)
-    box = visible_extents(doc, spec.layers)
+    box = view_extents(doc, spec)
     vw, vh = view_size(doc, spec)
     p = place((vw, vh), spec, paper)
     layout = p.layout
@@ -179,12 +179,21 @@ def choose_paper_and_scale(
     for scale in SCALES:
         with drawing_scale(scale):
             doc, specs = draw_stages(plan, contours, elec, prices, edits, plumbing, furniture)
-            for paper in papers:
-                if all(panels_fit(s, paper) for s in specs) and _plan_fits(doc, specs, paper):
-                    return paper, scale
+            paper = fitting_paper(doc, specs, papers)
+            if paper is not None:
+                return paper, scale
             if _plan_fits(doc, fit_specs(specs, largest), largest):
                 return largest, scale
     return largest, SCALES[-1]
+
+
+def fitting_paper(doc: Drawing, specs: list[SheetSpec], papers: list[Paper]) -> Paper | None:
+    """The first paper (format_candidates: smallest first) on which every sheet fits its tables,
+    legend and the plan at the current scale; None — none of them."""
+    for paper in papers:
+        if all(panels_fit(s, paper) for s in specs) and _plan_fits(doc, specs, paper):
+            return paper
+    return None
 
 
 def _plan_fits(doc: Drawing, specs: list[SheetSpec], paper: Paper) -> bool:

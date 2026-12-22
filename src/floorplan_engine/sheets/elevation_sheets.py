@@ -14,7 +14,7 @@ from floorplan_engine.drawing.elevations import ElevationPanel, elevation_panel
 from floorplan_engine.drawing.mounting import bends_table, fixings_table, lane_turns
 from floorplan_engine.drawing.wire_style import WireLook, run_looks
 from floorplan_engine.drawing.wiring import cable_layer, lay_out
-from floorplan_engine.electrical.ceilings import ceiling_views
+from floorplan_engine.electrical.ceilings import CeilingView, ceiling_views
 from floorplan_engine.electrical.colors import group_families
 from floorplan_engine.electrical.elevation_views import (
     WallElevation,
@@ -68,10 +68,9 @@ def electrical_elevations_spec(
     layers: dict[str, str] = {}
     ceilings: dict[str, list[Panel]] = {}
     if wiring is not None:
-        looks = run_looks(wiring.runs, group_families(elec))
-        classes = line_classes(plan, elec)
-        layers = {r.id: cable_layer(r, classes) for r in wiring.runs}
-        ceilings = _ceiling_blocks(plan, contours, elec, wiring, looks, layers)
+        looks, layers = cable_looks(plan, elec, wiring)
+        for view, blocks in ceiling_blocks(plan, contours, elec, wiring, looks, layers):
+            ceilings.setdefault(view.room, []).extend(blocks)
     if not walls and not ceilings:
         return None
     lang = plan.language
@@ -112,7 +111,7 @@ def _elevations_spec(
     for room in plan.rooms:
         blocks += ceilings.get(room.id, [])
         blocks += [
-            _panel(elevation_panel(e, scale, plan.language, looks, cable_layers))
+            wall_block(e, scale, plan.language, looks, cable_layers)
             for e in walls
             if e.room == room.id
         ]
@@ -124,23 +123,45 @@ def _panel(block: ElevationPanel) -> Panel:
     return Panel(block.width, block.height, block.draw)
 
 
-def _ceiling_blocks(
+def cable_looks(
+    plan: Plan, elec: Electrical, wiring: Wiring
+) -> tuple[dict[str, WireLook], dict[str, str]]:
+    """The cable lines as on the wiring sheet: the look (wire_style.run_looks) and the layer
+    (wiring.cable_layer) of each line by its id."""
+    looks = run_looks(wiring.runs, group_families(elec))
+    classes = line_classes(plan, elec)
+    return looks, {r.id: cable_layer(r, classes) for r in wiring.runs}
+
+
+def wall_block(
+    e: WallElevation,
+    scale: float,
+    language: Language,
+    looks: Mapping[str, WireLook] | None = None,
+    cable_layers: Mapping[str, str] | None = None,
+) -> Panel:
+    """The elevation of one wall as a sheet block (drawing.elevations.elevation_panel)."""
+    return _panel(elevation_panel(e, scale, language, looks, cable_layers))
+
+
+def ceiling_blocks(
     plan: Plan,
     contours: dict[str, Contour],
     elec: Electrical,
     wiring: Wiring,
     looks: Mapping[str, WireLook],
     cable_layers: Mapping[str, str],
-) -> dict[str, list[Panel]]:
-    """Ceiling views by room (a floor route plane after the ceiling) at the set's scale, each with
-    its fixing rows and, right after it, the table of their binding (decision 2026-12-22): the
-    page flow puts it under the view or in the next column, never over it."""
+) -> list[tuple[CeilingView, list[Panel]]]:
+    """Ceiling views room by room in plan order (a floor route plane after the ceiling) at the
+    set's scale, each with its fixing rows and, right after it, the table of their binding
+    (decision 2026-12-22): the page flow puts it under the view or in the next column, never over
+    it. The elevations sheets and the room files (sheets/room_files.py) share them."""
     lang = plan.language
     conduit = elec.conduit_level
     paths, _ = lay_out(wiring)
     turns = lane_turns(wiring, paths, conduit)
     rough = fixing_layout(plan, contours, elec, wiring)
-    out: dict[str, list[Panel]] = {}
+    out: list[tuple[CeilingView, list[Panel]]] = []
     for view in ceiling_views(plan, contours, elec, wiring):
         rows = rough.room_rows(view.room, view.plane)
         block = ceiling_panel(
@@ -155,10 +176,11 @@ def _ceiling_blocks(
             sheet_scale(),
             lang,
         )
-        out.setdefault(view.room, []).append(_panel(block))
+        blocks = [_panel(block)]
         table = rows_table(view, rows, lang)
         if table is not None:
-            out[view.room].append(table_panel(table))
+            blocks.append(table_panel(table))
+        out.append((view, blocks))
     return out
 
 

@@ -79,6 +79,7 @@ from floorplan_engine.pipeline.files import (
     WIRING_JOURNAL_FILE,
 )
 from floorplan_engine.pipeline.prices import sheet_inputs
+from floorplan_engine.pipeline.rooms import write_rooms
 from floorplan_engine.pipeline.variants import variant_block
 from floorplan_engine.pipeline.work_plan import work_plan
 from floorplan_engine.plumbing.estimate import build_estimate as build_plumbing_estimate
@@ -110,6 +111,8 @@ class BuildResult:
     estimate: list[Path] = field(default_factory=list)  # estimate: md, csv, xlsx, as on the sheet
     plumbing_estimate: list[Path] = field(default_factory=list)  # plumbing estimate
     sewer_routes: Path | None = None  # sewer routes (JSON, routing spec format)
+    rooms: list[Path] = field(default_factory=list)  # a DXF per room for the installer
+    rooms_archive: Path | None = None  # all of them in rooms.zip
     price_issues: list[Issue] = field(default_factory=list)  # prices.yaml could not be read
     sheets: list[Path] = field(default_factory=list)
 
@@ -434,6 +437,10 @@ def _build_project(project: Path, previews: bool, prices_from: PriceSource | Non
     panel = _panel_step(run)
     net = _plumbing_step(run)
     result.artifact = _export(run, saved, found, panel, net)
+    # Room files for the installer at the set's scale, from the same wiring (decision 2026-12-22)
+    result.rooms, result.rooms_archive = write_rooms(
+        out, report.plan, report.contours, elec, found.wiring, document_scale(saved)
+    )
     if previews:
         result.sheets = render_sheets(out)
     else:

@@ -16,7 +16,7 @@ LLM есть только в анализаторе сервиса (`service/ana
 
 ```bash
 uv run floorplan-engine check projects/<имя>                 # валидация, без файлов
-uv run floorplan-engine build projects/<имя>                 # out/project.dxf + project.epd (без PNG)
+uv run floorplan-engine build projects/<имя>                 # out/project.dxf + project.epd (без PNG) + DXF по комнатам для монтажника out/rooms/<комната>.dxf и out/rooms.zip
 uv run floorplan-engine estimate projects/<имя>              # смета электрики: out/estimate.md, .csv, .xlsx (формулы) и состав работ out/work-scope.md; смету сантехники (out/plumbing-estimate.*) пишет build
 uv run floorplan-engine render-artifact projects/<имя>       # PNG листов из project.epd — для проверки
 uv run floorplan-engine print projects/<имя> [--paper A3]    # PDF-альбом листов в натуральную величину

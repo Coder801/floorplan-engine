@@ -53,8 +53,9 @@ def _report(project: Path) -> Any:
 
 
 def _files(result: BuildResult, out: Path) -> list[str]:
-    """Ready files relative to out/: report.md, project.dxf, project.epd …"""
-    paths = [*result.report_files, result.dxf, result.artifact, *result.sheets]
+    """Ready files relative to out/: report.md, project.dxf, project.epd, rooms.zip …"""
+    paths = [*result.report_files, result.dxf, result.artifact, result.rooms_archive]
+    paths += result.sheets
     return [p.relative_to(out).as_posix() for p in paths if p is not None]
 
 

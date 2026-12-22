@@ -187,3 +187,14 @@ def test_assistant_does_not_start_without_a_working_limit(
     with pytest.raises(typer.Exit):
         cli._assistant(auth, LocalObjectStore(tmp_path))
     assert value in capsys.readouterr().err
+
+
+def test_build_names_the_room_files(tmp_path: Path) -> None:
+    """build prints the archive of the room files for the installer and their folder."""
+    from tests.pipeline.test_rooms import _flat
+
+    project = _flat(tmp_path / "kv")
+    result = runner.invoke(app, ["build", str(project)])
+    assert result.exit_code == 0, result.output
+    line = next(s for s in result.output.splitlines() if "rooms.zip" in s)
+    assert "DXF по комнатам для монтажника" in line and "1 шт." in line

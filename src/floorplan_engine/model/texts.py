@@ -81,6 +81,27 @@ TEXTS: dict[str, dict[Language, str]] = {
     "sheet_continued": {"ru": "(продолжение)", "uk": "(продовження)"},
     "tab_elevations": {"ru": "Развёртки электрики", "uk": "Розгортки електрики"},
     "tab_plumbing_elevations": {"ru": "Развёртки сантехники", "uk": "Розгортки сантехніки"},
+    # Room files for the installer (sheets/room_files.py): a tab per view, the room in the stamp
+    "room_tab_plan": {"ru": "План", "uk": "План"},
+    "room_tab_ceiling": {"ru": "Потолок", "uk": "Стеля"},
+    "room_tab_floor": {"ru": "Пол", "uk": "Підлога"},
+    "room_tab_wall": {"ru": "Стена {code}", "uk": "Стіна {code}"},
+    "room_plan_image": {
+        "ru": "{room}: электрика и проводка М 1:{scale}",
+        "uk": "{room}: електрика та проводка М 1:{scale}",
+    },
+    "room_ceiling_image": {
+        "ru": "{room}: потолок, линии и крепления",
+        "uk": "{room}: стеля, лінії та кріплення",
+    },
+    "room_floor_image": {
+        "ru": "{room}: пол, линии и крепления",
+        "uk": "{room}: підлога, лінії та кріплення",
+    },
+    "room_wall_image": {
+        "ru": "{room}: развёртка стены {code}",
+        "uk": "{room}: розгортка стіни {code}",
+    },
     "tab_lighting": {"ru": "Освещение", "uk": "Освітлення"},
     "tab_plumbing": {"ru": "Сантехника", "uk": "Сантехніка"},
     "tab_floor_heating": {"ru": "Тёплый пол", "uk": "Тепла підлога"},

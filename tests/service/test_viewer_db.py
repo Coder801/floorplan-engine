@@ -5,6 +5,8 @@ versions with a rebuild, the price list of the caller's own studio."""
 from __future__ import annotations
 
 import uuid
+import zipfile
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -500,3 +502,20 @@ def test_services_of_the_project_in_the_card(
     p = client.get(f"/api/projects/{pid}").json()
     assert p["services"] == ["electrical", "plumbing"]
     assert p["work"] is False  # tasks are a function: not ticked — no "Tasks" tab
+
+
+def test_room_files_are_served_like_project_dxf(
+    setup: tuple[TestClient, LocalObjectStore, dict[str, str]],
+) -> None:
+    """The room files for the installer (rooms.zip, rooms/*.dxf) are in the build's files and
+    are served like project.dxf, the free plan too: they close with it in step 2 of
+    docs/free-plan.md (decision 2026-12-22)."""
+    client, _, tokens = setup
+    pid = tokens["id"]
+    client.cookies.set(COOKIE, tokens["a"])
+    assert "rooms.zip" in client.get(f"/api/projects/{pid}").json()["files"]
+    archive = client.get(f"/api/projects/{pid}/out/rooms.zip")
+    assert archive.status_code == 200
+    assert zipfile.ZipFile(BytesIO(archive.content)).namelist() == ["r.dxf"]
+    assert client.get(f"/api/projects/{pid}/out/rooms/r.dxf").status_code == 200
+    assert client.get(f"/api/projects/{pid}/out/project.dxf").status_code == 200

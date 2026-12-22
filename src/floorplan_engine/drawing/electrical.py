@@ -9,7 +9,7 @@ Every point is tied to a plan wall (room + wall + offset) or to the room ceiling
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from ezdxf.enums import TextEntityAlignment
@@ -310,12 +310,15 @@ def legend_rows(elec: Electrical, language: Language = "ru") -> list[LegendRow]:
     return rows
 
 
-def wiring_legend_rows(elec: Electrical, language: Language = "ru") -> list[LegendRow]:
+def wiring_legend_rows(
+    elec: Electrical, language: Language = "ru", only: Collection[str] | None = None
+) -> list[LegendRow]:
     """Legend of the wiring sheet: line kinds present in the project (lighting, sockets, heavy
     lines, low voltage, 12 V LED), each a sample as the sheet draws it: the wiring ink, the
-    kind's weight and pattern (wire_style). Which line is which group is its mark "QF3 3×1,5"."""
+    kind's weight and pattern (wire_style). Which line is which group is its mark "QF3 3×1,5".
+    only: just these kinds (a room's plan: the lines that cross the room)."""
     rows = [LegendRow(tr("legend_wires", language), TEXT_DIM_MM, 0.0)]
-    for family in line_families(elec):
+    for family in (f for f in line_families(elec) if only is None or f in only):
         text = tr(f"wires_{family}", language)
         rows.append(LegendRow(text, TEXT_SMALL_MM, LEGEND_ROW, family=family))
     return rows

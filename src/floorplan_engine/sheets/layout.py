@@ -128,6 +128,9 @@ class SheetSpec:
     # override, the other sheets keep the layer colour (the grey point symbols of the wiring
     # sheet, 2026-12-10)
     tints: tuple[tuple[str, int], ...] = ()
+    # What the viewport shows, (x0, y0, x1, y1) in model mm; None — everything on its layers.
+    # A room file's plan shows one room with a margin (sheets/room_files.py)
+    view_box: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -142,6 +145,14 @@ def visible_extents(doc: Drawing, layers: tuple[LayerSpec, ...]) -> BoundingBox:
     return bbox.extents((e for e in doc.modelspace() if e.dxf.layer in names), fast=True)
 
 
+def view_extents(doc: Drawing, spec: SheetSpec) -> BoundingBox:
+    """What the sheet's viewport shows, model mm: its view_box or all of its layers."""
+    if spec.view_box is not None:
+        x0, y0, x1, y1 = spec.view_box
+        return BoundingBox([(x0, y0), (x1, y1)])
+    return visible_extents(doc, spec.layers)
+
+
 def view_size(
     doc: Drawing, spec: SheetSpec, layers: tuple[LayerSpec, ...] | None = None
 ) -> tuple[float, float]:
@@ -150,7 +161,7 @@ def view_size(
     """
     if spec.body is not None:
         return 0.0, 0.0
-    box = visible_extents(doc, layers or spec.layers)
+    box = visible_extents(doc, layers) if layers else view_extents(doc, spec)
     k = sheet_scale()
     return box.size.x / k + 2 * VIEW_MARGIN, box.size.y / k + 2 * VIEW_MARGIN
 
