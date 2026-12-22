@@ -1,3 +1,9 @@
+## v0.41.1 (2026-12-22)
+
+### Fix
+
+- **drawing**: keep ceiling view labels clear of each other
+
 ## v0.41.0 (2026-12-22)
 
 ### Feat
