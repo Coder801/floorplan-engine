@@ -29,8 +29,6 @@
 }
 
 .columns { display: grid; gap: var(--space-3); align-items: start; min-height: 0; }
-// A plan not approved yet: one column in work order, readable width
-.single { max-width: 720px; }
 .column {
   display: grid; grid-template-rows: auto 1fr; gap: var(--space-2); min-width: 0;
   padding: var(--space-3); border-radius: var(--radius-lg); background: var(--soft);
@@ -62,6 +60,8 @@
 // grab cursor; the dragged one fades; one whose status is being sent waits
 .tile {
   gap: var(--space-2); border-radius: var(--radius-md);
+  // Waits for the client's decision: an accent frame
+  &.asked { border-color: var(--accent); }
   &.open { border-color: var(--hl); box-shadow: inset 3px 0 var(--hl); }
   &[draggable="true"] { cursor: grab; }
   &.dragging { opacity: .4; }
@@ -103,3 +103,13 @@
 }
 // Approved by the studio for the client: the channel next to the plan state
 .behalf { @include type(small); color: var(--muted); font-style: italic; }
+
+// The client's head: the sums only on a narrow screen (the side panel has them), "Approve the plan"
+// as a card with the button
+.sums {
+  @include pairs(var(--space-1) var(--space-4));
+  max-width: 360px;
+  dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (min-width: $narrow + 1) { display: none; }
+}
+.ask { gap: var(--space-2); max-width: 560px; padding: var(--space-4); border-color: var(--accent); }

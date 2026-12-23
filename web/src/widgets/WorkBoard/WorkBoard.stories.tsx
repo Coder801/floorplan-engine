@@ -1,7 +1,7 @@
 // The studio's board: an approved plan with tasks in every status, a draft from the estimate and
-// the installer's view (no plan buttons). Writes do nothing here (mock.noRun)
+// the installer's view (no plan buttons) and the client's (the same board, nothing drags). Writes do nothing here (mock.noRun)
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { draftState, INSTALLER, noRun, workState } from "@/widgets/WorkStage/mock";
+import { CLIENT, draftState, INSTALLER, noRun, workState } from "@/widgets/WorkStage/mock";
 import { WorkBoard } from ".";
 
 const meta = {
@@ -21,4 +21,7 @@ export const Draft: Story = { args: { state: draftState("draft") } };
 export const Outdated: Story = { args: { state: draftState("draft", undefined, true) } };
 export const OutdatedDark: Story = { args: { state: draftState("proposed", undefined, true) }, globals: { theme: "dark" } };
 export const Installer: Story = { args: { state: workState({ can: INSTALLER, assignees: [] }), open: "cable" } };
+export const Client: Story = { args: { state: workState({ can: CLIENT, assignees: [] }) } };
+export const ClientToApprove: Story = { args: { state: draftState("proposed", CLIENT) } };
+export const ClientUkrainian: Story = { args: { state: workState({ can: CLIENT, assignees: [] }) }, globals: { lang: "uk" } };
 export const English: Story = { globals: { lang: "en" } };

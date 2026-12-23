@@ -39,8 +39,8 @@ describe("кто что видит", () => {
   it("доска — студии и монтажнику, список — заказчику и коду просмотра", () => {
     expect(layoutOf(CAN.studio)).toBe("board");
     expect(layoutOf(CAN.installer)).toBe("board");
-    expect(layoutOf(CAN.client)).toBe("list");
-    expect(layoutOf(CAN.viewer)).toBe("list");
+    expect(layoutOf(CAN.client)).toBe("client");
+    expect(layoutOf(CAN.viewer)).toBe("client");
   });
 
   it("пусто: студии — создать из сметы или пересобрать, остальным — студия готовит план", () => {
@@ -172,7 +172,7 @@ describe("кнопки статуса — по таблице переходов
     expect(statusButtons(task(waiting), plan("approved"), CAN.installer)[0].blocked).toBe("waiting");
     expect(statusButtons(task(waiting), plan("approved"), CAN.studio)[0].blocked).toBeNull();
   });
-  it("принять без всех галочек нельзя (решение 2026-11-24); без критерия — можно", () => {
+  it("принять без всех галочек нельзя; без критерия — можно", () => {
     const three = { status: "review" as const, result: ["a", "b", "c"] };
     expect(checksLeft(task({ ...three, checked: [0, 2] }))).toBe(1);
     expect(checksLeft(task({ ...three, checked: [0, 1, 2] }))).toBe(0);
@@ -270,7 +270,7 @@ describe("форматы", () => {
   });
 });
 
-describe("студия за заказчика (решение 2026-11-12)", () => {
+describe("студия за заказчика", () => {
   it("канал спрашивают у студии, у заказчика и кода — никогда", () => {
     expect(actsForClient(CAN.studio)).toBe(true);
     expect(actsForClient(CAN.client)).toBe(false);

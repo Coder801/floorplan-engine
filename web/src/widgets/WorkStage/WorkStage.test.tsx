@@ -33,14 +33,13 @@ describe("WorkStage", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("the studio and installers get the board, the client the list; a refusal shows over it", () => {
+  it("every role gets the board; a refusal shows over it", () => {
     const { unmount } = stage({ state: workState({ can: INSTALLER }), error: "409: занято" });
     expect(screen.getByRole("region", { name: "В работе" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("409: занято");
     unmount();
     stage({ state: workState({ can: CLIENT }), error: "409: занято", open: "cable" });
-    expect(screen.queryByRole("region", { name: "В работе" })).toBeNull();
-    expect(screen.getByRole("list")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "В работе" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();  // the open card says it
   });
 });

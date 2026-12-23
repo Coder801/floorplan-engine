@@ -88,10 +88,11 @@ export const findChoice = (v: Variants, c: VariantChoice): VariantSummary | unde
       && o.protection_test === c.protection_test;
   });
 
-// Routes the project has: the summary is built only for them (electrical.yaml routes).
+// Routes the project has: the summary is built only for them (electrical.yaml routes); the
+// block names them itself (routes) when it carries only the chosen set (complete false).
 // An empty summary means both, so the toggle does not disappear
 export function availableRoutes(v: Variants): VariantRoute[] {
-  const present = ROUTES.filter((route) => v.items.some((s) => s.route === route));
+  const present = ROUTES.filter((route) => (v.routes ?? v.items.map((s) => s.route)).includes(route));
   return present.length ? present : ROUTES;
 }
 

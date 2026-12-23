@@ -12,10 +12,11 @@ import type {
 // Board columns in work order
 export const STATUSES: readonly WorkStatus[] = ["proposed", "todo", "in_progress", "review", "returned", "accepted"];
 
-// Who sees what: the studio and installers — the board; the client (accepts, does not work) and a
-// view code — the list in work order
-export type WorkLayout = "board" | "list";
-export const layoutOf = (can: WorkCan): WorkLayout => (can.work_manage || can.work_do ? "board" : "list");
+// Who sees what: everyone sees the same board. The studio and installers move
+// tiles between the columns; the client (accepts, does not work) and a view code only open them —
+// the card has their steps, comments, ticks and photos
+export type WorkLayout = "board" | "client";
+export const layoutOf = (can: WorkCan): WorkLayout => (can.work_manage || can.work_do ? "board" : "client");
 
 // Domain switch of the board: "all" also shows the studio's own tasks (domain other)
 export type DomainFilter = "all" | Exclude<WorkDomain, "other">;
@@ -62,7 +63,7 @@ export function planActions(state: WorkState): PlanAction[] {
   return out;
 }
 
-// The plan is from an older build (plan.outdated, decision 2026-12-21): the studio is offered to
+// The plan is from an older build (plan.outdated): the studio is offered to
 // remake it from the latest draft (discard, then create). Only work_manage: the others cannot
 export const showOutdated = (state: WorkState) => !!state.plan?.outdated && state.can.work_manage;
 
@@ -71,12 +72,12 @@ export const showOutdated = (state: WorkState) => !!state.plan?.outdated && stat
 export type WorkEmpty = "create" | "noDraft" | "preparing" | null;
 export function emptyOf(state: WorkState): WorkEmpty {
   const { plan, can } = state;
-  if (plan && !(plan.state === "draft" && layoutOf(can) === "list")) return null;
+  if (plan && !(plan.state === "draft" && layoutOf(can) === "client")) return null;
   if (!can.work_manage) return "preparing";
   return state.draft_available ? "create" : "noDraft";
 }
 
-// --- The studio for the client (decision 2026-11-12) --------------------------------------------
+// --- The studio for the client --------------------------------------------
 // The client's actions (approve the plan, agree to extra work, accept, return) are work_accept.
 // Whoever has it and is not the client side — the studio (owner, designer, superuser) — does them
 // only for the client and says how the client confirmed; without the channel the server answers
@@ -94,7 +95,8 @@ export const needsBehalf = (action: StatusAction | PlanAction, can: WorkCan) => 
 // The channel in words for the feed («студия за заказчика — по звонку: звонок 12.11») and the plan
 // («Утверждён студией за заказчика — в Telegram»)
 // "work 12 000 грн · materials 30 000 грн" under a sum: materials are what the studio prices (rough
-// ones; finish materials are a list without prices); materials outside the task price read "not included"
+// ones; finish materials are a list without prices); materials outside the task price read "not
+// included"
 export function splitText(work: number, material: number, currency: string, included = true): string {
   const m = (v: number) => money(v, currency, locale());
   const mat = included ? m(material) : i18n.t("work.card.notIncluded");
@@ -120,8 +122,8 @@ export type StatusAction = "agree" | "take" | "handIn" | "accept" | "return" | "
 
 // A status button: blocked — shown disabled with a hint (photo: the task needs a photo first;
 // waiting: other tasks are not accepted yet, only the studio may start it; checks: not every
-// point of the acceptance criterion is ticked, the task is not accepted without that — decision
-// 2026-11-24); comment — only with one
+// point of the acceptance criterion is ticked, the task is not accepted without that); comment —
+// only with one
 export type StatusBlock = "photo" | "waiting" | "checks";
 export interface StatusButton {
   to: WorkStatus;

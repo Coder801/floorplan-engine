@@ -1,4 +1,4 @@
-// "The plan is from an older build" (decision 2026-12-21, docs/work-tasks.md, "Черновик после
+// "The plan is from an older build" (docs/work-tasks.md, "Черновик после
 // пересборки"): the server remakes an untouched draft by itself on every build; a draft the studio
 // edited and any proposed plan stay and come with plan.outdated. The studio (work_manage) sees a
 // band over the board with "Remake the plan": a dialog says the plan edits are lost, then

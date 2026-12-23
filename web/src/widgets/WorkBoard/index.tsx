@@ -1,12 +1,17 @@
-// The studio's board of the "Tasks" tab (work_manage or work_do): on top — the plan state, the
+// The board of the "Tasks" tab, the same for every role: on top — the plan state, the
 // "model changed" warning, "the plan is from an older build" with "Remake" (widgets/WorkOutdated),
 // progress "accepted N of M" without money (the sums — in the side panel, WorkSummary), the domain
 // switch and the plan buttons; below —
 // columns by task status. A plan not approved yet is one column in work order. A tile opens the
 // task card (widgets/WorkCard). "Add task" opens a short form: title, description, domain, photo;
 // prices and lines are added in the card while the client has not agreed.
-// A tile can be dragged to another column (native HTML5 drag, no library): the status changes by
-// the same rules as the card's buttons (shared/work.ts, dropTargets) — sent at once, or the card
+// The client and a view code (layoutOf: "client") see the same columns and tiles but move nothing:
+// instead of the plan buttons — the "Approve the plan" card and "waiting for your decision: N";
+// on a narrow screen the sums too (on a wide one they are in WorkSummary). Their steps (accept,
+// return, agree), comments, ticks and photos are in the card.
+// The studio and installers can drag a tile to another column (native HTML5 drag, no library): the
+// status changes by the same rules as the card's buttons (shared/work.ts, dropTargets) — sent at
+// once, or the card
 // opens with the intent (a comment, the client's channel) or with the hint why it is blocked. Drag
 // is an enhancement only: a tile stays a button that opens the card, where the keyboard and touch
 // users have the same buttons.
@@ -21,8 +26,8 @@ import { PRICES } from "@/shared/prices";
 import { remember, remembered } from "@/shared/palette";
 import type { WorkDomain, WorkPhotoRule, WorkState, WorkStatus, WorkTask } from "@/shared/types";
 import {
-  behalfText, boardColumns, byColumn, byDomain, canDrag, DOMAIN_FILTERS, domainsOf, dropTargets, modelChanged, progressOf,
-  splitText, taskNeed, type DomainFilter, type DropTargets, type WorkRun,
+  behalfText, boardColumns, byColumn, byDomain, canDrag, DOMAIN_FILTERS, domainsOf, dropTargets, layoutOf, modelChanged,
+  planNeed, progressOf, splitText, taskNeed, type DomainFilter, type DropTargets, type WorkRun,
 } from "@/shared/work";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -63,6 +68,7 @@ export function WorkBoard({ state, run, busy, open, onOpen }: Props) {
   const grouped = byColumn(shown);
   const pick = (f: DomainFilter) => { setFilter(f); remember("work-domain", f); };
   const working = plan.state === "approved" || plan.state === "closed";
+  const client = layoutOf(state.can) === "client";   // opens tiles, moves nothing
 
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<WorkStatus | null>(null);     // the column under the dragged tile
@@ -90,10 +96,11 @@ export function WorkBoard({ state, run, busy, open, onOpen }: Props) {
           <span className={css.state} data-state={plan.state}>{t(`work.plan.${plan.state}`)}</span>
           {plan.approved_on_behalf && <span className={css.behalf}>{behalfText(plan.approved_on_behalf, "plan")}</span>}
         </div>
-        {/* The sums are in the side panel (WorkSummary): said once, decision 2026-12-08; here only
+        {/* The sums are in the side panel (WorkSummary): said once; here only
             how far the work is, without money */}
         {working && <Progress state={state} />}
-        {!working && <Text tone="muted">{plan.state === "draft" ? t("work.draftLead") : t("work.proposedLead")}</Text>}
+        {!working && !client && <Text tone="muted">{plan.state === "draft" ? t("work.draftLead") : t("work.proposedLead")}</Text>}
+        {client && <ClientHead state={state} run={run} busy={busy} />}
         {modelChanged(state) && (
           <Text size="small" tone="major">{t("work.modelChanged", { plan: plan.model_version, now: state.model_version })}</Text>
         )}
@@ -103,11 +110,11 @@ export function WorkBoard({ state, run, busy, open, onOpen }: Props) {
             <SegmentedControl label={t("work.filter")} value={filter} onChange={pick}
                               options={DOMAIN_FILTERS.map((f) => ({ value: f, label: t(`work.domain.${f}`) }))} />
           )}
-          <WorkPlanActions state={state} run={run} busy={busy} onAdd={() => setAdding(true)} />
+          {!client && <WorkPlanActions state={state} run={run} busy={busy} onAdd={() => setAdding(true)} />}
         </div>
-        {adding && <TaskForm run={run} busy={busy} extra={plan.state === "approved"} onDone={() => setAdding(false)} />}
+        {adding && !client && <TaskForm run={run} busy={busy} extra={plan.state === "approved"} onDone={() => setAdding(false)} />}
       </header>
-      <div className={cx(css.columns, columns.length === 1 && css.single)}
+      <div className={css.columns}
            style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(220px, 1fr))` }}>
         {columns.map((s) => {
           const kind = drag ? drag.targets[s] : null;
@@ -132,8 +139,8 @@ export function WorkBoard({ state, run, busy, open, onOpen }: Props) {
               </h2>
               <div className={css.tiles}>
                 {grouped[s].map((task) => (
-                  <Tile key={task.id} task={task} state={state} open={task.id === open} domain={!both || filter === "all"}
-                        dragging={drag?.id === task.id} moving={moving === task.id} drag={!busy && !moving}
+                  <Tile key={task.id} task={task} state={state} client={client} open={task.id === open} domain={!both || filter === "all"}
+                        dragging={drag?.id === task.id} moving={moving === task.id} drag={!client && !busy && !moving}
                         onOpen={() => onOpen(task.id)}
                         onDragStart={() => setDrag({ id: task.id, targets: dropTargets(task, plan, state.can) })} onDragEnd={endDrag} />
                 ))}
@@ -147,7 +154,6 @@ export function WorkBoard({ state, run, busy, open, onOpen }: Props) {
   );
 }
 
-// Accepted N of M, paid X of Y: two thin bars
 // Progress over the columns: accepted N of M with a bar, no money (the sums are in WorkSummary)
 function Progress({ state }: { state: WorkState }) {
   const { t } = useTranslation();
@@ -163,10 +169,43 @@ function Progress({ state }: { state: WorkState }) {
   );
 }
 
-// A task tile: title, what it waits for, who does it, sum, photos and payment. Dragged only by
-// a user who has a transition for it (canDrag); the dragged one fades, the one being sent waits
-function Tile({ task, state, open, domain, dragging, moving, drag, onOpen, onDragStart, onDragEnd }: {
-  task: WorkTask; state: WorkState; open: boolean; domain: boolean; dragging: boolean; moving: boolean; drag: boolean;
+// What the client is asked over the columns: the sums on a narrow screen (a wide one has them in
+// the side panel, WorkSummary), "Approve the plan" with its button, how many tasks wait for them
+function ClientHead({ state, run, busy }: { state: WorkState; run: WorkRun; busy: boolean }) {
+  const { t } = useTranslation();
+  const plan = state.plan!;
+  const m = (v: number) => money(v, plan.currency, locale());
+  const working = plan.state === "approved" || plan.state === "closed";
+  const need = planNeed(state);
+  const asks = state.tasks.filter((task) => taskNeed(task, plan, state.can)).length;
+  return (
+    <>
+      {PRICES.shown && (
+        <dl className={css.sums}>
+          <dt>{t("work.card.work")}</dt><dd>{m(plan.totals.work)}</dd>
+          <dt>{t("work.card.materials")}</dt><dd>{m(plan.totals.material)}</dd>
+          <dt>{t("work.card.total")}</dt><dd>{m(plan.totals.total)}</dd>
+          {working && <><dt>{t("work.card.paid")}</dt><dd>{m(plan.totals.paid)}</dd></>}
+        </dl>
+      )}
+      {plan.state === "closed" && <Text tone="muted">{t("work.plan.closed")}</Text>}
+      {need && (
+        <Card padding="sm" className={css.ask}>
+          <Heading level={2}>{t(`work.need.${need}`)}</Heading>
+          <Text tone="muted">{t("work.approveLead")}</Text>
+          <WorkPlanActions state={state} run={run} busy={busy} only={["approve"]} />
+        </Card>
+      )}
+      {asks > 0 && <Text weight="medium">{t("work.asksN", { n: asks })}</Text>}
+    </>
+  );
+}
+
+// A task tile: title, what it waits for, who does it, sum, photos and payment ("no price" — not for
+// the client: the studio's to-do). Dragged only by a user who has a transition for it (canDrag)
+// and is not the client; the dragged one fades, the one being sent waits
+function Tile({ task, state, client, open, domain, dragging, moving, drag, onOpen, onDragStart, onDragEnd }: {
+  task: WorkTask; state: WorkState; client: boolean; open: boolean; domain: boolean; dragging: boolean; moving: boolean; drag: boolean;
   onOpen: () => void; onDragStart: () => void; onDragEnd: () => void;
 }) {
   const { t } = useTranslation();
@@ -180,7 +219,7 @@ function Tile({ task, state, open, domain, dragging, moving, drag, onOpen, onDra
     onDragStart();
   };
   return (
-    <Card as="button" type="button" padding="sm" interactive className={cx(css.tile, open && css.open, dragging && css.dragging, moving && css.moving)}
+    <Card as="button" type="button" padding="sm" interactive className={cx(css.tile, open && css.open, need && css.asked, dragging && css.dragging, moving && css.moving)}
           aria-pressed={open} aria-busy={moving || undefined} draggable={draggable} onDragStart={draggable ? start : undefined} onDragEnd={onDragEnd}
           onClick={onOpen}>
       <span className={css.tags}>
@@ -200,7 +239,7 @@ function Tile({ task, state, open, domain, dragging, moving, drag, onOpen, onDra
       <span className={css.marks}>
         {task.photo === "required" && !task.photos.length && <span className={css.want}>{t("work.photoRequired")}</span>}
         {task.photos.length > 0 && <span>{t("work.photosN", { n: task.photos.length })}</span>}
-        {PRICES.shown && task.unpriced > 0 && <span className={css.want}>{t("work.unpriced", { n: task.unpriced })}</span>}
+        {PRICES.shown && !client && task.unpriced > 0 && <span className={css.want}>{t("work.unpriced", { n: task.unpriced })}</span>}
         {PRICES.shown && task.settled && task.total > 0 && <span className={css.paid}>{t("work.paidMark")}</span>}
         {PRICES.shown && !task.settled && task.paid > 0 && <span>{t("work.paidPart", { paid: money(task.paid, plan.currency, locale()) })}</span>}
       </span>

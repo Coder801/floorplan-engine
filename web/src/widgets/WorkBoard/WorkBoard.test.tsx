@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { stubApi } from "@/shared/testApi";
 import type { WorkRun } from "@/shared/work";
-import { draftState, INSTALLER, workState } from "@/widgets/WorkStage/mock";
+import { CLIENT, draftState, INSTALLER, workState } from "@/widgets/WorkStage/mock";
 import { WorkBoard } from "./index";
 
 // A run that sends the request to the stubbed API, like useWork does
@@ -139,5 +139,52 @@ describe("WorkBoard", () => {
   it("warns when the model changed after the plan", () => {
     render(<WorkBoard state={workState({ model_version: 5 })} run={live()} busy={false} open={null} onOpen={vi.fn()} />);
     expect(screen.getByText(/Модель менялась после плана \(версия 3 → 5\)/)).toBeInTheDocument();
+  });
+
+  describe("the client: the same board, nothing moves", () => {
+    it("shows the columns and what the client is asked; tiles open the card and do not drag", async () => {
+      const onOpen = vi.fn();
+      render(<WorkBoard state={workState({ can: CLIENT, assignees: [] })} run={live()} busy={false} open={null} onOpen={onOpen} />);
+      expect(screen.getByText("Принято 2 из 9")).toBeInTheDocument();
+      const boxes = tile("На приёмке", /Сверление и установка подрозетников/);
+      expect(boxes).toHaveTextContent("Примите работу");
+      expect(boxes).toHaveClass(/asked/);
+      expect(tile("Предложено", /Ниша под роутер/)).toHaveTextContent("Согласуйте доп. работу");
+      expect(screen.getByText("Ждут вашего решения: 2")).toBeInTheDocument();
+      for (const b of screen.getAllByRole("region").flatMap((r) => within(r).queryAllByRole("button"))) {
+        expect(b).toHaveAttribute("draggable", "false");
+      }
+      // The sums for a narrow screen; no plan buttons and no "Add task"
+      const sums = screen.getByRole("banner").querySelector("dl")!;
+      expect(sums).toHaveTextContent(/Работы.*Материалы.*Итого.*Оплачено/);
+      expect(screen.queryByRole("button", { name: "Добавить задачу" })).toBeNull();
+      await userEvent.click(boxes);
+      expect(onOpen).toHaveBeenCalledWith("socket_boxes");
+    });
+
+    it("a dragged tile goes nowhere", () => {
+      const sent = stubApi({});
+      const onOpen = vi.fn();
+      render(<WorkBoard state={workState({ can: CLIENT, assignees: [] })} run={live()} busy={false} open={null} onOpen={onOpen} />);
+      drag(tile("На приёмке", /Сверление и установка подрозетников/), column("Принято"));
+      expect(column("Принято")).not.toHaveAttribute("data-drop");
+      fireEvent.drop(column("Принято"));
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(0);
+    });
+
+    it("a plan with the client asks to approve it", async () => {
+      const user = userEvent.setup();
+      const sent = stubApi({ "POST /api/projects/p1/work/plan/approve": workState({ can: CLIENT }) });
+      vi.stubGlobal("confirm", vi.fn(() => true));
+      render(<WorkBoard state={draftState("proposed", CLIENT)} run={live()} busy={false} open={null} onOpen={vi.fn()} />);
+      expect(screen.getByRole("heading", { level: 2, name: "Утвердите план" })).toBeInTheDocument();
+      expect(screen.queryByText("План у заказчика, ждём утверждения.")).toBeNull();
+      expect(screen.getAllByRole("button", { name: /Утвердить план|Отправить заказчику|Отозвать/ })).toHaveLength(1);
+      await user.click(screen.getByRole("button", { name: "Утвердить план" }));
+      expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Утвердить план работ на /));
+      expect(sent[0].method).toBe("POST");
+      expect(sent[0].body).toBeUndefined();
+    });
   });
 });

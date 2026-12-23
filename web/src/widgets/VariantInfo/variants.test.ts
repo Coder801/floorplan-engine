@@ -85,6 +85,9 @@ describe("варианты проводки", () => {
     const both: Variants = { ...ceilingOnly, items: [item("standard", "ceiling", 100), item("economy", "floor", 80)] };
     expect(availableRoutes(both)).toEqual(["ceiling", "floor"]);
     expect(availableRoutes({ ...ceilingOnly, items: [] })).toEqual(["ceiling", "floor"]);
+    // Only the chosen set in the manifest (complete false): the block names the routes itself
+    expect(availableRoutes({ ...ceilingOnly, complete: false, routes: ["ceiling", "floor"] })).toEqual(["ceiling", "floor"]);
+    expect(availableRoutes({ ...both, routes: ["floor"] })).toEqual(["floor"]);
   });
 });
 
