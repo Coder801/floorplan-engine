@@ -76,6 +76,7 @@ from floorplan_engine.pipeline.files import (
     STICKERS_FILE,
     STICKERS_FILES,
     STICKERS_SHORT_FILE,
+    VARIANTS_FILE,
     WIRING_JOURNAL_FILE,
 )
 from floorplan_engine.pipeline.prices import sheet_inputs
@@ -205,7 +206,7 @@ def _wiring_step(run: _Build, saved: Drawing) -> _Wiring:
     result.fixings = write_fixings(rough, fixings)
     if wiring.edit_notes:
         run.warn([Issue(WIRING_FILE, p, m, Severity.WARNING) for p, m in wiring.edit_notes])
-    if wiring.box_notes:  # a box left on lines that pass by (decision 2026-11-17)
+    if wiring.box_notes:  # a box left on lines that pass by
         run.warn([Issue(ELECTRICAL_FILE, b, m, Severity.WARNING) for b, m in wiring.box_notes])
     return found
 
@@ -333,7 +334,7 @@ def _export(
         quantities = estimate_wiring(plan, contours, elec, run.report.wiring_edits)
     tables = side_tables(plan, contours, elec, wiring, prices, quantities)
     if wiring is not None and elec is not None:
-        # The fixing rows of the ceiling views (decisions 2026-12-20 and 2026-12-22): cards of
+        # The fixing rows of the ceiling views: cards of
         # the rows, spots and wall drops; the rows tables go first in the elevations side panel
         rough = fixing_layout(plan, contours, elec, wiring)
         objects |= fixing_cards(rough, wiring, plan.language)
@@ -399,9 +400,10 @@ def build_project(
     .epd artifact from the stages that can be built. Sheets are shown from the .epd (canvas);
     PNGs from the DXF only with previews=True, otherwise old out/sheets/*.png are deleted.
     prices_from is an external price service for the estimate; None — prices come only from the
-    studio price list (no mock, decision 2026-11-27). Router searches are remembered for the
-    build (search_memo): the sheets, the estimate and the variant summaries route the same cables
-    many times."""
+    studio price list (no mock). Router searches are remembered for the
+    build (search_memo): the sheets, the estimate and the chosen variant's summary route the same
+    cables many times. The neighbour variants are not summed up here: variant_comparison, by
+    request."""
     with search_memo():
         return _build_project(project, previews, prices_from)
 
@@ -410,6 +412,7 @@ def _build_project(project: Path, previews: bool, prices_from: PriceSource | Non
     assessment = assess_project(project)
     out = project / OUT_DIR
     result = BuildResult(assessment, write_report(out, assessment, project.name))
+    (out / VARIANTS_FILE).unlink(missing_ok=True)  # the comparison of the previous build
     if not assessment.plan_builds:
         return result
     report = assessment.report
@@ -437,7 +440,7 @@ def _build_project(project: Path, previews: bool, prices_from: PriceSource | Non
     panel = _panel_step(run)
     net = _plumbing_step(run)
     result.artifact = _export(run, saved, found, panel, net)
-    # Room files for the installer at the set's scale, from the same wiring (decision 2026-12-22)
+    # Room files for the installer at the set's scale, from the same wiring
     result.rooms, result.rooms_archive = write_rooms(
         out, report.plan, report.contours, elec, found.wiring, document_scale(saved)
     )

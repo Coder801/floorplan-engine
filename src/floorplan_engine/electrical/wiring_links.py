@@ -1,7 +1,7 @@
 """Lines of one panel group: through junction boxes, in a daisy chain or straight from the panel.
 
 Variant rules:
-- one cable of a group comes into a room (decision 2026-11-13, wiring_context.one_feed): the
+- one cable of a group comes into a room (wiring_context.one_feed): the
   group's box nearest to the panel is fed from the panel, its other boxes in the room from the
   nearest box already fed (box_units.box_feeders); with light in a chain, the switch nearest to
   the panel is fed from the panel and the cable branches in its flush box to the group's other
@@ -15,25 +15,25 @@ Variant rules:
   as they are;
 - a room is its own zone: a box sits in the room and feeds only its points, its cables do not
   leave the walls; cable reaches another room from the panel through door openings
-  (routing.py). A wet room is the exception (decision 2026-12-11, box_spots.outside_spot): its
-  boxes stand outside, by its door (on the ceiling of the dry room, decision 2026-12-14), and
+  (routing.py). A wet room is the exception (box_spots.outside_spot): its
+  boxes stand outside, by its door (on the ceiling of the dry room), and
   their branches go in through the door; inside only if there is no spot. The other exception
   is a switch: it is tapped into the box of its light, and if a group has only switches in a
-  room (by a door outside), the branch to them comes from the box of their lights (switch_links,
-  decision 2026-11-28), without a link from the group's nearest box, through the opening; they
-  get no box or panel line of their own (decision 2026-10-25);
+  room (by a door outside), the branch to them comes from the box of their lights (switch_links),
+  without a link from the group's nearest box, through the opening; they get no box or panel line of
+  their own;
 - a box per group per room if the group has any light there, or two points or more; a single
   socket of a group in a room is fed directly from the panel; lines in a box (feed +
   branches) are at most the entries of a 150×110 (BOX_SIZES, low end); with more lines the
-  boxes are split by zone (decision 2026-11-28, box_units.room_units, split_weighted): a light
+  boxes are split by zone (box_units.room_units, split_weighted): a light
   set whole with the switches that turn it on stays in one box, so a switch and its light never
   sit in different boxes; a light from several places (pass switches A and B, cross switches between
-  them, decision 2026-12-18) stays in one box with all its switches even when it alone takes
+  them) stays in one box with all its switches even when it alone takes
   more lines than a box has (the travellers join only there; the largest box and a warning,
   box_joints.set_notes), the other points of the room go to the next box; box size is the
   smallest for the number of lines (box_size, the feeds to the next boxes count), 190×140 only
   as a last resort;
-- in an open-plan room with zones (room.yaml, rooms[].zones; decision 2026-12-09,
+- in an open-plan room with zones (room.yaml, rooms[].zones,
   box_units.zone_parts) the points of one box are from one zone (model/zones.place_of: a wall
   point — the zone of its wall, a ceiling point — the zone whose outline holds it): the hall's
   switch and lights get a box in the hall, not in the living room. A unit (room_units) that
@@ -42,8 +42,8 @@ Variant rules:
   single point gets no box of its own: the point joins the nearest zone, as a lone point of a room
   would go into its box; a zone without points of the group gets no box. A room without zones is
   split as before;
-- from a junction box a two-key, a pass or a cross switch takes two 2-core cables (decision
-  2026-12-18: only 2- and 3-core cable on site; box_joints.box_switch_mark: an assumption unless
+- from a junction box a two-key, a pass or a cross switch takes two 2-core cables (only 2- and
+3-core cable on site; box_joints.box_switch_mark: an assumption unless
   the group cable is a single one with enough cores), each switch of a pass set a line of its
   own from the box; which core joins which in the box — box_joints.py;
 - direct lines run from the panel to each point without boxes: cross-section from
@@ -53,17 +53,17 @@ Variant rules:
 - an appliance output of a lighting line in a chain (a fan) is fed from the flush box of the
   line's nearest switch that has the feed, not by a cable of its own from the panel
   (_Group.light_in_chain);
-- behind a box, lights of one set (decision 2026-11-18, box_units.lamp_sets: one kind, the same
+- behind a box, lights of one set (box_units.lamp_sets: one kind, the same
   switches) share one cable: the box feeds the nearest of them, the cable goes on from light to
   light with a LIGHT_LOOP at each ceiling light; a box joins different sets, switches and
   outputs, it does not split one set into branches (box_units.lamp_runs);
-- a set of wall lights over its switch (decision 2026-12-14, _Group.switch_feed): a one-key
+- a set of wall lights over its switch (_Group.switch_feed): a one-key
   switch that turns on only this set and stands on one vertical with one of its lights
   (wall_jump) feeds the set itself, a small chain behind the box: box → switch (L, N, PE
   through, box_joints) → straight up the wall to that light; the rest of the set from the
   switch too, up its chase and on light to light (_Group.switch_rest), so nothing goes up the
   wall over that light; the set takes no branch of the box;
-- no cable crosses the room volume (decision 2026-11-01): cable to a ceiling point runs on
+- no cable crosses the room volume: cable to a ceiling point runs on
   the ceiling; with a floor route a lighting group (only ceiling lights and switches) goes
   entirely on the ceiling, and in a mixed group the branch to a light rises up the wall from
   the box or panel to the ceiling and runs along the ceiling (_Group.to_point).
@@ -270,7 +270,7 @@ class _Group:
         """Branch to a point; to a ceiling point with a floor route, up the wall and along the
         ceiling (from_height is the connection height at the source, from the floor). From a
         junction box a two-key, a pass or a cross switch takes two 2-core cables
-        (box_joints.box_switch_mark, decision 2026-12-18)."""
+        (box_joints.box_switch_mark)."""
         ctx = self.ctx
         cable = box_switch_mark(p, self.mark, self.assumed) if from_box else None
         if self.route == "floor" and p.ceiling is not None:
@@ -428,7 +428,7 @@ class _Group:
         part: Sequence[ElectricalPoint],
         sets: dict[str, LampSet],
     ) -> tuple[ElectricalPoint, ElectricalPoint, float] | None:
-        """A light set fed from its switch, not from the box (decision 2026-12-14): the switch,
+        """A light set fed from its switch, not from the box: the switch,
         the light of the set on one vertical with it (the nearest in height) and the cable up the
         wall between them, mm; None when the set has another switch or none, the switch is not a
         one-key one in this box, turns on more than this set, or no light of it stands over it."""
@@ -480,7 +480,7 @@ class _Group:
         made: list[tuple[JunctionBox, list[ElectricalPoint]]] = []
         for zone in zones:
             part = [here[i] for i in zone]
-            # A wet room's box outside, by its door (decision 2026-12-11); inside only if not
+            # A wet room's box outside, by its door; inside only if not
             out = outside_spot(ctx, room.id, part, boxes, self.route) if room.wet else None
             there, spot = out or (room.id, box_spot(ctx, room.id, part, boxes, self.route))
             if spot is None:  # no wall space for a box: each point from the panel

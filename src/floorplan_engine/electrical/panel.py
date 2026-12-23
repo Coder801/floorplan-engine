@@ -7,10 +7,10 @@ electrical/panel_questions.py, labels in electrical/panel_text.py. The panel dat
 panel_parts.py, rails, enclosure and busbars in panel_rails.py, the battery and LED boxes in
 panel_boxes.py, weak spots in panel_checks.py, device names and titles in panel_names.py.
 
-- Panel set by scheme (`panel.scheme`, decision 2026-10-27): economy has the main switch,
-  voltage relay and groups, wet zones and floor heating under one RCD; standard (decision
-  2026-11-16) puts wet groups, groups with a water appliance and three-phase groups on their
-  own RCBOs, the other power groups on breakers under up to three shared RCDs of the bus (floor
+- Panel set by scheme (`panel.scheme`): economy has the main switch,
+  voltage relay and groups, wet zones and floor heating under one RCD; standard puts wet groups,
+  groups with a water appliance and three-phase groups on their own RCBOs, the other power groups on
+  breakers under up to three shared RCDs of the bus (floor
   heating, the sockets of the private zone, of the public zone), lighting on plain breakers
   (with an rcd in the model — on its own RCBO); premium adds a surge protector, all groups on
   RCBOs, curve B (curve C for motor loads). Which group is protected is loads.rcd_of, which
@@ -18,9 +18,8 @@ panel_boxes.py, weak spots in panel_checks.py, device names and titles in panel_
   40 A, or 63 A when the design current of its groups or its largest breaker is above 40 A
   (`shared_rcd_rating`); groups above 63 A take a second RCD of the same kind ("… (2)",
   `_rcd_parts`); each bus and each master switch part has its own. A shared RCD that would
-  protect a single group is not set: that group gets its own RCBO instead (decision 2026-11-29:
-  one device instead of an RCD and a breaker). A voltage relay is in every scheme (decision
-  2026-11-01).
+  protect a single group is not set: that group gets its own RCBO instead (one device instead of an
+  RCD and a breaker). A voltage relay is in every scheme.
 - Backup (`panel.backup`) is independent of the scheme: if unset, a hybrid inverter is
   assumed and a question is asked. The switch depends on the source: a hybrid inverter
   switches grid and battery itself, so a bypass switch; an inverter without its own switching
@@ -34,25 +33,25 @@ panel_boxes.py, weak spots in panel_checks.py, device names and titles in panel_
   breaker by discharge current, breakers and DC surge protectors for solar strings
   (`panel.pv_strings`); without data, battery voltage is 48 V and inverter power 5 kW, as
   assumptions. Backup groups stay in the main panel, behind the ATS or switch.
-- Three-phase supply (`panel.phases: 3`, decision 2026-11-08): main switch 3P+N, a voltage
+- Three-phase supply (`panel.phases: 3`): main switch 3P+N, a voltage
   relay per phase (KV1–KV3: a lost phase cuts only its own groups), surge protector 3P+N;
   groups by phase (electrical/phases.py), a three-phase appliance on its 3P breaker (RCBO
   3P+N). The backup source has one phase: the backup bus, the inverter feed and output, the ATS
   or switch are on the phase of the backup bus. Weak spots by phase: a phase above the main
   breaker, a spread of the phases, a three-phase appliance listed for the backup bus.
-- Master switch (`panel.master`, decision 2026-11-09; electrical/master.py): a contactor per
+- Master switch (`panel.master`; electrical/master.py): a contactor per
   bus (KM2 on the main one, KM3 behind the ATS or switch) with the groups it cuts after the
   ones it does not, a control breaker SF1 (on the backup bus if there is one, so the switch
   works on backup); contactor rating by the design current of its groups.
-- LED supplies in the panel (`led_supply: board`, decision 2026-11-13; electrical/led_supply.py)
+- LED supplies in the panel (`led_supply: board`; electrical/led_supply.py)
   stand in a box of their own under it (`LedBox`): a DIN supply per LED output by its strip
   power (strip not described — STRIP_DEFAULT_M, an assumption and a remark), fed by the
   breaker of the output's group; the 12 V line to the output is sized by the voltage drop.
 - Enclosure is a real catalogue panel (`panel.enclosure`, or the smallest with 12-module
-  rails that fits the devices; 18-module rails only when asked, decision 2026-11-13): rails by
+  rails that fits the devices; 18-module rails only when asked): rails by
   device kind (`panel_rows`), a device is never split between rails and never sticks out of
   the enclosure; if no 12-module panel takes them, an on-site enclosure with 12-module rails
-  and a remark (decision 2026-12-21: never more than 12 modules on a rail by itself).
+  and a remark (never more than 12 modules on a rail by itself).
 """
 
 from __future__ import annotations
@@ -120,7 +119,7 @@ __all__ = [
     "rcd_purpose",
 ]
 
-INPUT_A = 63  # main breaker when the model has none (assumption, decision 2026-10-27)
+INPUT_A = 63  # main breaker when the model has none (assumption)
 RCD_A = 40  # shared RCD: wet zones and floor heating in economy; floor heating, zones in standard
 RCD_RATINGS = (RCD_A, 63)  # shared RCD ratings, A (shared_rcd_rating)
 # Label key of a shared RCD by its key (loads.SHARED_RCD_KEYS); "wet" is by its groups
@@ -141,9 +140,7 @@ def scheme_of(elec: Electrical) -> PanelScheme:
 
 
 def backup_of(elec: Electrical) -> tuple[str | None, bool]:
-    """Backup and whether it is an assumption: unset means a hybrid inverter (decision
-    2026-10-27).
-    """
+    """Backup and whether it is an assumption: unset means a hybrid inverter."""
     b = elec.panel.backup
     if b is None:
         return "inverter", True
@@ -157,7 +154,7 @@ def _group_devices(
     then the groups behind the shared RCDs (loads.shared_rcd_key: wet zones and floor heating in
     economy; floor heating, the private zone and the public zone in standard), each RCD with its
     breakers under it, in SHARED_RCD_KEYS order. A shared RCD left with a single group is not
-    set: the group takes its own RCBO (decision 2026-11-29). A three-phase group gets a 3P
+    set: the group takes its own RCBO. A three-phase group gets a 3P
     breaker or a 3P+N RCBO, never a shared RCD."""
     out: list[Device] = []
     under: dict[str, list[PanelGroup]] = {}
@@ -316,7 +313,7 @@ def build_panel(plan: Plan, elec: Electrical) -> BoardPanel | None:
     # Demand factor from the studio (panel.demand) or by installed power, an assumption
     demand = setup.demand if setup.demand is not None else demand_factor(installed / 1000)
     inp = Breaker("C", setup.input or INPUT_A, setup.input is None)
-    # Voltage relay in every scheme (decision 2026-11-01): protects both the flat and the
+    # Voltage relay in every scheme: protects both the flat and the
     # inverter input from a lost neutral
     relay = setup.voltage_relay if setup.voltage_relay is not None else True
     spd = setup.spd if setup.spd is not None else scheme == "premium"

@@ -14,7 +14,7 @@ def _run(rid: str, mark: str, length: float) -> Run:
 
 
 def test_cable_parts_of_a_line() -> None:
-    """Decision 2026-12-18: only 2- and 3-core cable on site, a line may be several cables."""
+    """Only 2- and 3-core cable on site, a line may be several cables."""
     assert cable_parts("3x1.5") == ("3x1.5",)
     assert cable_parts("2x1.5+2x1.5") == ("2x1.5", "2x1.5")
     assert cable_parts("3x1.5 + 2x1.5") == ("3x1.5", "2x1.5")

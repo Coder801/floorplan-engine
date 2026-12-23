@@ -1,9 +1,9 @@
-"""Fixing spots (mounting.py, decisions 2026-11-11, 2026-11-12 and 2026-11-17): along each straight
-stretch `offset` from its ends and evenly between, no farther apart than the step of the surface
-(decision 2026-12-23); a bundle is fixed in one line, a clip per conduit or a pad per bare cable —
-on the plan routes a pad per stack of up to four flat cables (decisions 2026-12-14 and 2026-12-20,
-bundles.STACK_MAX), on the wall drops a dowel clamp per bare cable (decision 2026-12-20); the counts
-by estimate item and surface, as drawn, and the estimate with the reserve. Each plan spot knows its
+"""Fixing spots (mounting.py): along each straight
+stretch `offset` from its ends and evenly between, no farther apart than the step of the surface; a
+bundle is fixed in one line, a clip per conduit or a pad per bare cable — on the plan routes a pad
+per stack of up to four flat cables (bundles.STACK_MAX), on the wall drops
+a dowel clamp per bare cable; the counts by estimate item and surface, as drawn, and the estimate
+with the reserve. Each plan spot knows its
 row (the stretch it is on): the ceiling views bind the rows (fixing_layout.py)."""
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ CLIP = "conduit_clip"  # estimate key of a conduit clip, conduit_clip.<Ø>
 
 def fixing_key(run: Run, in_conduit: bool, surface: Surface = "ceiling") -> str:
     """Estimate item of a fixing: a clip by conduit diameter; bare cable a pad on the ceiling, a
-    dowel clamp on a wall (decision 2026-12-20: the drops are not on pads)."""
+    dowel clamp on a wall (the drops are not on pads)."""
     if in_conduit:
         return f"{CLIP}.{conduit_of([run.mark])}"
     return CLAMP if surface == "wall" else PAD
@@ -44,7 +44,7 @@ def fixing_key(run: Run, in_conduit: bool, surface: Surface = "ceiling") -> str:
 
 def spots(length: float, step: float, offset: float) -> list[float]:
     """Fixings along a straight stretch, mm from its start: the first and last `offset` from the
-    ends, between them evenly, no farther apart than `step` (decision 2026-12-23: the step is
+    ends, between them evenly, no farther apart than `step` (the step is
     the largest gap, closer is fine; before it was the smallest, and gaps came out 500–999 mm).
     A stretch whose end fixings would stand closer than `step` gets one in the middle: it is no
     farther than step / 2 + offset from either end, and the next stretch's fixing stands offset
@@ -120,10 +120,10 @@ def run_fixings(
 
 @dataclass(frozen=True)
 class PlanFixing:
-    """A fixing spot on the ceiling or the floor (decision 2026-11-12): one line across the
+    """A fixing spot on the ceiling or the floor: one line across the
     bundle — the conduit clips of the cables snap together by their groove, the pads stand side
     by side — so a bundle is fixed at one spot with one clip per conduit and one pad per stack of
-    bare flat cables (decision 2026-12-14: up to three lie one on another on a pad, a cable that
+    bare flat cables (up to three lie one on another on a pad, a cable that
     may not stack has a pad of its own). at is the spot on the bundle axis, along the line
     direction; runs are the line ids held there, stacks the ids by pad (bare cable). A slanted
     piece (routing.any_angle) is not bundled: one line, axis None."""
@@ -152,9 +152,9 @@ def plan_fixings(
     between, no farther apart than the step of the surface (in conduit or bare: on the floor
     always in conduit, on the ceiling as chosen); the same along a slanted piece. A spot holds
     the lines of the bundle piece it falls on: a cable joining or leaving the bundle does not
-    start a new row of fixings (decision 2026-11-17: they crowded at every branch). A fixing
+    start a new row of fixings (they crowded at every branch). A fixing
     per lane (mounting_conduits.wiring_lanes): in conduit a clip by its diameter (the lines of a
-    lane share it), bare a pad per stack (decision 2026-12-14)."""
+    lane share it), bare a pad per stack."""
     out: list[PlanFixing] = []
     row = 0
     routes: tuple[Route, ...] = ("ceiling", "floor")
@@ -262,7 +262,7 @@ def fixing_counts(
 
 def fixings(wiring: Wiring, conduit: Conduit, norms: MountingNorms = PRACTICE) -> dict[str, int]:
     """Fixings for the estimate by item: clips by diameter, then pads, their ties (a line of its
-    own, one per pad: decision 2026-12-22), then dowel clamps, with the reserve."""
+    own, one per pad), then dowel clamps, with the reserve."""
     total: Counter[str] = Counter()
     for (key, _), n in fixing_counts(wiring, conduit, norms).items():
         total[key] += n

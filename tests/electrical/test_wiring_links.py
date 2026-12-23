@@ -128,7 +128,7 @@ def test_box_lines_never_exceed_largest_regular_box() -> None:
     branches = [sum(1 for r in w.runs if r.source == b.id) for b in w.boxes]
     assert len(w.boxes) >= 2 and max(branches) <= BOX_BRANCHES  # the feeds to boxes count too
     assert sum(1 for r in w.runs if r.source in ids and r.target not in ids) == 14
-    # One cable of the group into the room (decision 2026-11-13): the other boxes from a box
+    # One cable of the group into the room: the other boxes from a box
     feeds = {r.target: r.source for r in w.runs if r.target in ids}
     assert sorted(feeds) == sorted(ids)
     assert sum(src == "board" for src in feeds.values()) == 1
@@ -242,7 +242,7 @@ def test_section_from_mark(mark: str, value: float) -> None:
 def test_floor_route_never_rises_through_the_room() -> None:
     """Floor route: cable to a ceiling point runs on the ceiling. A lighting group goes entirely on
     the ceiling, and in a mixed group the branch rises up the wall from the box and runs along the
-    ceiling. No rise from the floor in the middle of a room (decision 2026-11-01)."""
+    ceiling. No rise from the floor in the middle of a room."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
     light = {"id": "l1", "room": "r", "type": "downlight", "ceiling": [1500, 2000]}
@@ -289,7 +289,7 @@ def test_loop_chains_sockets_without_a_box() -> None:
 
 
 def test_loop_socket_above_another_joins_up_the_wall() -> None:
-    """Decision 2026-11-28: a socket over a socket on one vertical (a worktop one over a floor
+    """A socket over a socket on one vertical (a worktop one over a floor
     one) is fed straight up the wall in the chase, not from the floor and back."""
     points = [
         wall_point("s1", "socket", "w3", 1500, 300, "QF2"),
@@ -330,7 +330,7 @@ def test_loop_long_chain_is_split_into_panel_lines() -> None:
 
 
 def test_fan_of_a_lighting_line_is_fed_from_its_switch() -> None:
-    """Decision 2026-11-13: an appliance output in a lighting group of a light chain gets no
+    """An appliance output in a lighting group of a light chain gets no
     panel line of its own, it is fed from the flush box of the group's switch."""
     fan = wall_point("f1", "outlet", "w3", 3000, 2400, "QF1")
     w = chain_wiring([fan])
@@ -420,7 +420,7 @@ def _dl(pid: str, x: float, y: float, kind: str = "downlight") -> dict[str, Any]
 
 
 def test_box_light_set_goes_in_a_chain() -> None:
-    """Lights of one set behind a box share one cable (decision 2026-11-18): box → the nearest
+    """Lights of one set behind a box share one cable: box → the nearest
     light → the next; a loop at each ceiling light, no box branch per light."""
     elec = _set_elec(
         [
@@ -503,7 +503,7 @@ def _box_points(w: Any) -> list[set[str]]:
 
 
 def test_boxes_split_by_zone_of_an_open_plan_room() -> None:
-    """Decision 2026-12-09: the hall's switch and lights get a box of their own, not the living
+    """The hall's switch and lights get a box of their own, not the living
     room's, though both fit one box; without zones the room keeps one box as before."""
     w = _zoned_wiring(_hall_and_living(), HALL_ZONES)
     groups = _box_points(w)
@@ -515,7 +515,7 @@ def test_boxes_split_by_zone_of_an_open_plan_room() -> None:
 
 
 def test_switches_without_controls_keep_to_their_zone() -> None:
-    """Decision 2026-12-21: without controls a switch guesses the lights of its zone, not of the
+    """Without controls a switch guesses the lights of its zone, not of the
     whole open-plan room, so each zone keeps its own box; before, both switches took all four
     lights, the box rule made one unit of them and it was cut by geometry."""
     points = _hall_and_living()
@@ -563,7 +563,7 @@ def _wall(pid: str, kind: str, offset: float, **kw: Any) -> dict[str, Any]:
 
 
 def test_light_from_three_places_stays_in_one_box_when_the_room_splits() -> None:
-    """Decision 2026-12-18: pass A, pass B, the cross switch and their light go to one box even
+    """Pass A, pass B, the cross switch and their light go to one box even
     when the room takes two boxes; the other switch with its light goes to the next box."""
     points = [
         _ceil("d1", "downlight", 1000, 2000),
@@ -602,7 +602,7 @@ def test_light_from_many_places_is_not_split_and_warns() -> None:
 
 
 def test_a_light_from_three_places_two_lamp_switches_and_a_pair_take_two_boxes() -> None:
-    """Decision 2026-12-18: as few boxes as possible. A set of four (pass A, cross, pass B, their
+    """As few boxes as possible. A set of four (pass A, cross, pass B, their
     light), two switches that feed their sconces over them (no branch of the box) and a switch
     with its LED output: two boxes — the set with both sconce switches, the pair in the other;
     no box with one branch. The pair's switch has no controls: it is not guessed into the set."""

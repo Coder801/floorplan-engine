@@ -1,13 +1,13 @@
 """Price lists: the core studio's, the studio's and the project's on top, the market sample, the
 studio price page.
 
-Layers by key (decision 2026-11-25): the studio list (prices.yaml next to the projects, edited on
+Layers by key: the studio list (prices.yaml next to the projects, edited on
 the studio price page) is the base, the project list (prices.yaml in the project folder) changes
 only the keys it names, the price service fills the rest (pricing.Prices). Before, a project list
 replaced the studio one as a whole, so a studio edit never reached a project that had one. A
 project list should hold only the project's exceptions.
 
-Under the studio list lies the core studio's (decision 2026-12-05): prices.core.yaml next to it,
+Under the studio list lies the core studio's: prices.core.yaml next to it,
 written by the service for every studio but the core one. A studio list holds only its own keys
 (its branch); a key it does not name comes from the core list and follows its edits. "Мой
 ремонт" has no list of its own: its estimate gets the core prices."""
@@ -59,7 +59,7 @@ from floorplan_engine.validation.issues import (
     parse_model,
 )
 
-# Prices are off for now (decision 2026-12-17): estimates, sheets, files and work tasks carry
+# Prices are off for now: estimates, sheets, files and work tasks carry
 # quantities only. Price lists stay in the database and are still checked; True brings the prices
 # back at the next build. The viewer has its own switch: web/src/shared/prices.ts
 PRICES_SHOWN = False
@@ -169,7 +169,7 @@ def load_market(path: Path) -> tuple[MarketSample | None, list[Issue]]:
 
 
 # Keys the electrical estimate retired that the plumbing estimate still counts (work.wall_hole,
-# a hole for pipes; decision 2026-11-28): on the price page they are current, with a market spread
+# a hole for pipes): on the price page they are current, with a market spread
 MARKET_RETIRED = frozenset(RETIRED - PLUMBING_LINES.keys())
 
 
@@ -181,14 +181,14 @@ def price_page(
 ) -> dict[str, Any]:
     """Studio price page (viewer, GET /api/prices): the electrical estimate items in estimate
     order, then the plumbing ones (stage "electrical" or "plumbing": the studio list is one for
-    both) — works (kind "work") and materials (kind "material", decision 2026-11-25: the page
+    both) — works (kind "work") and materials (kind "material": the page
     shows every item the price list can hold) — the studio price from root/prices.yaml next to
     the market spread from market.yaml (in market_root, by default in root: the sample is shared
     by all studios), the period of the market prices and its sources. A key with a parameter the
     file names (cable.3x1.5, work.chase.brick) is a row of its own after its base item. Errors of
     either file — in issues.
 
-    The core studio's list (root/prices.core.yaml, decision 2026-12-05) is the base: a row keeps
+    The core studio's list (root/prices.core.yaml) is the base: a row keeps
     the studio's own price in "price" (None — not set) and the core one in "base"; currency, note
     and splice are the effective ones (own over core), date — the studio list's own; "base" at
     the top names the core list ({name, date}, core_name or CORE_NAME). core=True — this is the
@@ -256,7 +256,7 @@ def price_page(
         # joints in switch flush boxes, the studio's choice; not set — the core's or the default
         "splice": (shown.splice if shown is not None else None) or DEFAULT_SPLICE,
         "rows": rows,
-        # the core studio's list (decision 2026-12-05): this page is it, or the base under it
+        # the core studio's list: this page is it, or the base under it
         "core": core,
         "base": None
         if core_list is None
@@ -296,7 +296,7 @@ def listed_key(key: str) -> bool:
 
 def stale_keys(own: PriceList | None) -> list[str]:
     """Keys of the price list that price finish materials: the estimate ignores them (a bill of
-    quantities, decision 2026-11-27), the studio price page drops them on the next save."""
+    quantities), the studio price page drops them on the next save."""
     return [k for k in (own.items if own is not None else {}) if listed_key(k)]
 
 

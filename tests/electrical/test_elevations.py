@@ -342,8 +342,8 @@ def _two_sockets(plaster: str) -> tuple[Plan, Electrical, list[WallElevation]]:
 
 
 def test_drop_fixings_follow_the_wall_step_from_the_ceiling() -> None:
-    """Fixings on a drop (decision 2026-11-11): first 50 mm under the ceiling, last 50 mm above
-    the flush box, no farther apart than the wall step (decision 2026-12-23)."""
+    """Fixings on a drop: first 50 mm under the ceiling, last 50 mm above
+    the flush box, no farther apart than the wall step."""
     _, _, walls = _two_sockets("after")
     w2 = next(e for e in walls if e.wall == "w2")
     chase = next(c for c in w2.chases if c.y0 > 0)
@@ -361,7 +361,7 @@ def test_before_plaster_keeps_fixings_without_chases() -> None:
 
 
 def test_cables_run_from_the_ceiling_to_their_points_and_fixings_count_them() -> None:
-    """A wall shows each cable from the ceiling down to its point (decision 2026-11-12); a drop
+    """A wall shows each cable from the ceiling down to its point; a drop
     fixing knows how many cables it holds in one line."""
     plan = make_plan(WALLS, [DOOR])
     _, contours = validate_plan(plan)
@@ -451,7 +451,7 @@ def test_turn_radii_bundle_inner_first_by_turn_side() -> None:
 
 
 def test_turn_radii_of_a_shared_conduit() -> None:
-    """Decision 2026-12-15: the cables of one conduit (CableView.lane) turn with one radius."""
+    """The cables of one conduit (CableView.lane) turn with one radius."""
     from floorplan_engine.electrical.elevation_items import turn_radii
     from floorplan_engine.electrical.elevation_views import CableView
     from floorplan_engine.electrical.mounting import BendSize, bundle_radii
@@ -469,7 +469,7 @@ def test_turn_radii_of_a_shared_conduit() -> None:
 
 
 def test_cables_of_one_conduit_up_the_wall_are_one_lane() -> None:
-    """Decision 2026-12-15: at the panel the cables that share a conduit carry its lane, the
+    """At the panel the cables that share a conduit carry its lane, the
     fixings there count the conduits, and the viewer gets the lane."""
     plan = make_plan(WALLS)
     _, contours = validate_plan(plan)
@@ -571,7 +571,7 @@ def test_chase_views_vertical_part_and_turn_past_an_opening() -> None:
 
 
 def test_cable_between_points_on_one_vertical_is_drawn_up_the_wall() -> None:
-    """Decision 2026-11-28: from the top of the lower box to the bottom of the upper one."""
+    """From the top of the lower box to the bottom of the upper one."""
     plan, contours, elec = vertical_pair()
     wiring = box_wiring(plan, contours, elec)
     assert wiring is not None
@@ -583,7 +583,7 @@ def test_cable_between_points_on_one_vertical_is_drawn_up_the_wall() -> None:
 
 
 def test_sconce_over_a_block_slants_in_and_the_block_takes_the_cable_at_its_edge() -> None:
-    """Decision 2026-12-14: no cable but its own within LIGHT_CLEAR of a sconce. The sconce's
+    """No cable but its own within LIGHT_CLEAR of a sconce. The sconce's
     drop is SLANT_MM beside its axis, away from the block under it, and goes into the box at 45°
     (the diagonal in the length); the block takes its cables at the far outer edge; the chase,
     the cable on the wall and the .epd draw the 45° piece; the rule check finds nothing."""
@@ -635,7 +635,7 @@ def test_sconce_over_a_block_slants_in_and_the_block_takes_the_cable_at_its_edge
 
 
 def test_bedside_frames_under_sconces_are_mirror_images() -> None:
-    """Decision 2026-12-14: a frame under a sconce with the light's switch at one end and the
+    """A frame under a sconce with the light's switch at one end and the
     sockets at the other takes each at its own outer edge; the sconce's cable comes along the
     light line, from the ceiling or up from its switch past it, and goes in at 45° from above."""
     from floorplan_engine.electrical.wiring_checks import chase_violations

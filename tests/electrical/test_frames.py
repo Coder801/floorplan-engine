@@ -1,4 +1,4 @@
-"""Where the cable goes into a frame of mechanisms (frames.py, decision 2026-11-17)."""
+"""Where the cable goes into a frame of mechanisms (frames.py)."""
 
 from __future__ import annotations
 
@@ -122,7 +122,7 @@ def test_post_offsets_centre_the_frame_on_its_offset() -> None:
 
 
 def test_close_frames_catch_a_row_written_with_two_offsets() -> None:
-    """A «socket ×2» symbol's centre taken for the middle of its block (decision 2026-12-10):
+    """A «socket ×2» symbol's centre taken for the middle of its block:
     the boxes overlap on one side, a part of a post is left on the other."""
     overlap = [_point("k1", "switch", offset=3450), _point("s1", "socket", 2, offset=3530)]
     assert [(p.id, q.id, gap) for p, q, gap in close_frames(overlap)] == [("k1", "s1", 44.5)]
@@ -140,7 +140,7 @@ def test_close_frames_leave_one_frame_and_distant_frames_alone() -> None:
 
 
 def test_split_edges_put_the_light_and_the_sockets_at_opposite_edges() -> None:
-    """Decision 2026-12-14: under a sconce the switch of its group comes in at its own outer edge
+    """Under a sconce the switch of its group comes in at its own outer edge
     and the sockets at the other one; no split when one side is missing or they interleave."""
     sockets = _point("s", "socket", 2)
     switch = _point("k", "switch", group="QF2")

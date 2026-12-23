@@ -1,5 +1,5 @@
 """Tests of electrical/route_ties.py: among routes of equal cost the one beside the own group's
-cables, off other lines and points (decision 2026-11-28)."""
+cables, off other lines and points."""
 
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def _other_l(router: Router) -> list[Vec]:
 
 
 def test_a_parallel_line_of_another_group_of_the_circuit_attracts() -> None:
-    """Decision 2026-12-10: cables of different groups side by side lie in one bundle."""
+    """Cables of different groups side by side lie in one bundle."""
     router = Router(ROOM, SOURCE)
     other = _other_l(router)
     laid = Laid()
@@ -85,7 +85,7 @@ def test_a_parallel_line_of_another_group_of_the_circuit_attracts() -> None:
 @pytest.mark.parametrize(
     ("lay", "share", "own_share"),
     [
-        ("power", False, True),  # the laid line is of a heavy group (decision 2026-12-14)
+        ("power", False, True),  # the laid line is of a heavy group
         ("power", True, False),  # the routed line is of a heavy group
         ("low", True, True),  # another circuit
     ],

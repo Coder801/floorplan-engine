@@ -243,7 +243,7 @@ def test_viewer_data() -> None:
     devices = cast(list[dict[str, Any]], panel_data(on, {}, "ЩР", "ru")["devices"])
     marked = {d["id"] for d in devices if d.get("master")}
     # standard: the cut sockets are protected apart from the kept fridge and boiler (QD1); one
-    # group alone, so its own RCBO, no RCD (decision 2026-11-29)
+    # group alone, so its own RCBO, no RCD
     assert marked == {"KM2", "QF1", "QF2"}
 
 
@@ -283,7 +283,7 @@ def _with_master_cables(panel: dict[str, Any]) -> Electrical:
 
 
 def test_master_no_drops_the_source_point() -> None:
-    """Decision 2026-11-25: "no" to the master switch drops its point from the model with the
+    """The answer "no" to the master switch drops its point from the model with the
     links to it, so it is neither wired nor drawn as an ordinary switch of its group."""
     plan = _plan("uk")
     elec = with_master_switch(plan, _with_master_cables({"master": False}))

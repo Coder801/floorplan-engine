@@ -35,18 +35,18 @@ intake.yaml is written by the analyzer (currently Claude, following the CLAUDE.m
         answer: text
         severity: minor
 
-`object` (decision 2026-12-15) links a question to one element of the drawing, in the key format of
+`object` links a question to one element of the drawing, in the key format of
 a note's anchor (docs/notes-mode.md): the viewer shows the element next to the question. Only the
 kinds of ANCHOR_KINDS that are on; the check (validation/answers.object_issues) warns when the
 model has no such element — the question still stands.
 
-Who is asked (decision 2026-11-11): a studio question is about the drawing (a size, a wall, the
+Who is asked: a studio question is about the drawing (a size, a wall, the
 scale); its value or choice is put into the target, as the developer would edit the YAML. A client
 question only clarifies: it has no target, its answer of any kind is kept as { text } and is never
 put into the model (the drawing follows the design project alone). The developer takes it into
 account (resolved: true, editing the sources if needed) or returns it with a comment (returned).
 Code-built panel questions are the client's own settings (the setup wizard): they apply at once.
-An installer question (decision 2026-11-28, docs/question-threads.md) clarifies like a client one:
+An installer question (docs/question-threads.md) clarifies like a client one:
 no target, the answer is kept as { text }.
 
 answers.yaml holds answers, applied to the stage YAML on load (the sources are not rewritten):
@@ -87,7 +87,7 @@ class Stage(StrEnum):
 
 
 # Kinds of a drawing element key — a note's anchor (service/db/notes.py) and a question's `object`:
-# True — on; False — planned but off (decision 2026-11-28: the panel waits for the rules of moving
+# True — on; False — planned but off (the panel waits for the rules of moving
 # it in analyzer_prompt.md, «Правка по заметке»)
 ANCHOR_KINDS: dict[str, bool] = {"point": True, "wall": True, "board": False}
 ELEMENT_KEY_MAX = 200

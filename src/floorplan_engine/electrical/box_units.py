@@ -1,13 +1,13 @@
 """Which points of a group in a room share a junction box, and how a box feeds them.
 
-- lights of one set (decision 2026-11-18, lamp_sets: one kind, the same switches) share one
+- lights of one set (lamp_sets: one kind, the same switches) share one
   cable behind a box: the box feeds the nearest of them, the cable goes on from light to light
   (lamp_runs);
-- a light set whole with the switches that turn it on is one unit (decision 2026-11-28, room_units):
+- a light set whole with the switches that turn it on is one unit (room_units):
   a switch and its light never sit in different boxes;
-- in an open-plan room with zones (decision 2026-12-09, zone_parts) the points of one box are
+- in an open-plan room with zones (zone_parts) the points of one box are
   from one zone; the units of each zone are cut into boxes by geometry and merged to as few as
-  the cap allows (decision 2026-12-18, box_zones); a light from several places stays whole;
+  the cap allows (box_zones); a light from several places stays whole;
 - one cable of a group comes into a room (wiring_context.one_feed): the box nearest to the
   panel is fed from it, every next one from the nearest box already fed (box_feeders).
 
@@ -46,7 +46,7 @@ Unit = tuple[list[int], int]
 
 
 def lamp_sets(elec: Electrical, plan: Plan, pts: Sequence[ElectricalPoint]) -> dict[str, LampSet]:
-    """Light set of each light of a group (decision 2026-11-18): lights of one kind turned on by
+    """Light set of each light of a group: lights of one kind turned on by
     the same switches (switch_links) light up together, so behind a box they share one cable.
     LED outputs are not in a set: each has its own supply."""
     ids = {p.id for p in pts}
@@ -68,7 +68,7 @@ def lamp_runs(
     part: Sequence[ElectricalPoint],
     sets: dict[str, LampSet],
 ) -> list[list[ElectricalPoint]]:
-    """Branches of a box (decision 2026-11-18): one per point, except the lights of one set
+    """Branches of a box: one per point, except the lights of one set
     (lamp_sets), which go in a chain: the box feeds the light of the set nearest to it, the
     cable goes on to the nearest light not yet taken. A box joins different sets, switches and
     outputs; it does not split one set into branches."""
@@ -91,7 +91,7 @@ def room_units(
     sets: dict[str, LampSet],
     on: dict[str, tuple[str, ...]],
 ) -> list[Unit]:
-    """Points of a room that share a box (decision 2026-11-28): a light set whole, with the
+    """Points of a room that share a box: a light set whole, with the
     switches that turn it on (switch_links); a switch and its lights are never split between
     boxes, or the switched phase would have no core between them. Each unit with its weight —
     the lines it takes in a box: one per set (it goes on in a chain), one per other point."""
@@ -136,7 +136,7 @@ def zone_parts(
     here: Sequence[ElectricalPoint],
     units: Sequence[Unit],
 ) -> list[list[int]]:
-    """Units (room_units) of a room by zone (decision 2026-12-09): the units of each zone, zones in
+    """Units (room_units) of a room by zone: the units of each zone, zones in
     room.yaml order, the points on walls of no zone last. A unit spanning zones goes to the zone
     of most of its points (a tie — the first zone). A zone with no light and a single point
     joins the zone with the nearest centre: it gets no box of its own. A room without zones is
@@ -182,10 +182,10 @@ def box_zones(
     cap: int,
 ) -> list[list[int]]:
     """The points of each box of the group in the room (indices into here), at most cap lines a
-    box. Points of one box are from one zone of the room (decision 2026-12-09, zone_parts); in a
-    zone, as few boxes as the cap allows (decision 2026-12-18): the cut by geometry, merged. A
+    box. Points of one box are from one zone of the room (zone_parts); in a
+    zone, as few boxes as the cap allows: the cut by geometry, merged. A
     switch stays in the box of its lights (room_units); a unit too big for a box is split by points,
-    except a light from several places with its switches (decision 2026-12-18): its travellers
+    except a light from several places with its switches: its travellers
     join only in its box; too many lines for a box — a warning (box_joints.set_notes)."""
     centres = [centre([ctx.anchors[here[i].id].node for i in m]) for m, _ in units]
     zones: list[list[int]] = []

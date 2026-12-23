@@ -19,7 +19,7 @@ def test_studio_prices_used_when_project_has_none(tmp_path: Path) -> None:
 
 
 def test_project_prices_change_only_their_keys(tmp_path: Path) -> None:
-    """Decision 2026-11-25: the studio list is the base, the project's own list wins only for the
+    """The studio list is the base, the project's own list wins only for the
     keys it names; terms merge the same way; a broken layer stops the estimate prices."""
     project = tmp_path / "kv"
     project.mkdir()
@@ -41,7 +41,7 @@ def test_project_prices_change_only_their_keys(tmp_path: Path) -> None:
 
 
 def test_studio_splice_setting_reaches_every_project(tmp_path: Path) -> None:
-    """splice is set once in the studio list (decision 2026-11-25); a project list without it keeps
+    """splice is set once in the studio list; a project list without it keeps
     the studio's, one that sets it wins, like terms."""
     project = tmp_path / "kv"
     project.mkdir()
@@ -153,7 +153,7 @@ def test_plumbing_items_on_the_price_page(tmp_path: Path) -> None:
 
 
 def test_core_list_is_the_bottom_layer(tmp_path: Path) -> None:
-    """Decision 2026-12-05: prices.core.yaml (the core studio's list) lies under the studio list;
+    """Prices.core.yaml (the core studio's list) lies under the studio list;
     a key the studio does not name comes from it, the project list stays on top; head fields
     inherit the same way. Without a studio list the core one alone prices the estimate."""
     project = tmp_path / "kv"

@@ -1,4 +1,4 @@
-"""Joints in junction boxes by conductor (decisions 2026-11-28): which core of which cable joins
+"""Joints in junction boxes by conductor: which core of which cable joins
 which, by colour. One calculation for the box card in the viewer (epd/box_card.box_card, key
 "wires") and the crimp sleeves of the estimate (estimate.quantities.quantities: a sleeve per
 joint of two wires and more), so the drawing and the estimate cannot drift apart.
@@ -6,7 +6,7 @@ joint of two wires and more), so the drawing and the estimate cannot drift apart
 Core colours (the user's decision, 2026-11-28) and which colour carries which role are
 box_cores.py.
 
-What each cable of a box carries (decision 2026-11-28):
+What each cable of a box carries:
 - the feed in, a feed on to the next box, a socket, an appliance output: L, N, PE straight
   through;
 - a light or a LED output, and a fan output a switch names in `controls`: brown — the switched
@@ -15,9 +15,9 @@ What each cable of a box carries (decision 2026-11-28):
 - a one-key switch on 3x1.5: brown — the phase to the switch, blue — the switched phase back to
   the box, its ends marked with brown heat shrink (remark "brown"), yellow-green PE (joined to
   the common PE in the box); a switch that feeds its lights itself (a set of wall lights over it,
-  decision 2026-12-14, wiring_links._Group.switch_feed): L, N, PE straight through, the lights
-  are joined in its flush box;
-- only 2- and 3-core cable on site (decision 2026-12-18; the yellow-green core is only ever PE):
+  wiring_links._Group.switch_feed): L, N, PE straight through, the lights are joined in its flush
+  box;
+- only 2- and 3-core cable on site (the yellow-green core is only ever PE):
   a two-key, a pass and a cross switch from a box take two 2x1.5 (SWITCH_PAIR_MARK, an
   assumption, box_switch_mark; a line of several cables, wiring_model.cable_parts) unless the
   group cable is a single one with enough cores (four, five for a cross switch: then as before,
@@ -30,9 +30,9 @@ What each cable of a box carries (decision 2026-11-28):
     phase to the light, blue spare / brown T1, blue T2 (with cross switches: T1', T2');
   - cross switch — brown T1, blue T2 (in, from A's side) / brown T1', blue T2' (out, to B's
     side).
-  Through boxes each switch of a set (pass switches A and B, the cross switches between them,
-  decision 2026-12-18: light from three places and more, switch_links.pass_sets,
-  traveller_order) has a line of its own from the box (wiring_links._Group.room_links), the
+  Through boxes each switch of a set (pass switches A and B, the cross switches between them: light
+  from three places and more, switch_links.pass_sets, traveller_order) has a line of its own from
+  the box (wiring_links._Group.room_links), the
   travellers are joined in the box: A's T1, T2 with the first cross switch's T1, T2, its T1',
   T2' with the next one's T1, T2 (with two cross switches and more: `key` — the pair number
   from 1, on the cores and the joints of the travellers of such a set), the last pair with B's
@@ -109,7 +109,7 @@ ROLE_ORDER: dict[Role, int] = {
 }
 FOUR_CORES = 4  # a two-key or a pass switch from a box: two switched wires or two travellers
 FIVE_CORES = 5  # a cross switch from a box: two travellers in, two out
-# Only 2- and 3-core cable on site (decision 2026-12-18): a switch with three or four wires from
+# Only 2- and 3-core cable on site: a switch with three or four wires from
 # a box takes two 2-core cables (an assumption): L and key 1 / key 2 of a two-key one, L / T1 and
 # T2 of pass switch A, the switched phase / T1 and T2 of B, T1 and T2 / T1' and T2' of a cross one
 PAIR_MARK = "2x1.5"
@@ -117,7 +117,7 @@ SWITCH_PAIR_MARK = CABLE_JOIN.join((PAIR_MARK, PAIR_MARK))
 
 
 def box_switch_mark(p: ElectricalPoint, mark: str, assumed: bool) -> tuple[str, bool]:
-    """Cable type of a line from a junction box to a point (decisions 2026-11-28, 2026-12-18): a
+    """Cable type of a line from a junction box to a point: a
     two-key, a pass or a cross switch takes two 2-core cables (SWITCH_PAIR_MARK, an assumption:
     only 2- and 3-core cable on site) unless the group cable is a single one with enough cores
     (four, five for a cross switch); anything else keeps the group's."""
@@ -148,7 +148,7 @@ def set_notes(
     boxes: Sequence[JunctionBox], runs: Sequence[Run], elec: Electrical, plan: Plan
 ) -> list[tuple[str, str]]:
     """A light from several places that alone takes more than SET_BRANCHES_MAX branches of its
-    box (decision 2026-12-18): it is not split (its travellers join only in one box,
+    box: it is not split (its travellers join only in one box,
     wiring_links.room_boxes), so the box is the largest and the report says so; (box id, text)."""
     switches = [p for p in elec.points if p.type in SWITCH_TYPES]
     on: dict[str, list[str]] = {s.id: [] for s in switches}

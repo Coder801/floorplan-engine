@@ -4,11 +4,10 @@ at least BOX_CLEARANCE from corners, place_box). Branch reach along the route
 (branch_reach), box size by number of lines (box_size), splitting points into zones
 (split_points, split_weighted; as few as the cap allows, merge_zones), moving a box after an
 edit in the viewer (moved_anchor). A box
-keeps off the lines that do not go into it (decision 2026-11-17): the placing functions take
+keeps off the lines that do not go into it: the placing functions take
 `avoid`, the lanes of the other lines, and skip spots whose square (box_square) touches them. A
-box of a wet room stands outside by its door: on the ceiling of the dry room (decision 2026-12-14,
-place_ceiling_door_box), for a floor route on the wall with the door (decision 2026-12-11,
-place_door_box)."""
+box of a wet room stands outside by its door: on the ceiling of the dry room
+(place_ceiling_door_box), for a floor route on the wall with the door (place_door_box)."""
 
 from __future__ import annotations
 
@@ -30,21 +29,21 @@ from floorplan_engine.model.scale import sheet
 BOX_STEP = 100.0  # mm: step for trying box spots along the wall
 BOX_CLEARANCE = 150.0  # mm: from a corner and from an opening to the box
 # mm: boxes of different groups in a room are at least this far apart along x or y (box_apart):
-# in a row 200 mm apart, never diagonally next to each other (decision 2026-12-22: a cable out
+# in a row 200 mm apart, never diagonally next to each other (a cable out
 # of one ran by the other's square)
 BOX_SPACING = 200.0
-# mm (Manhattan): boxes of a room this close stand in a row, not diagonally (decision 2026-12-21)
+# mm (Manhattan): boxes of a room this close stand in a row, not diagonally
 LINE_UP_REACH = 1200.0
 LINE_UP_SHIFT = 500.0  # mm (Manhattan): a box is put in a row by a shift this small at most
 BOX_SIZE_MM = 5.5  # box square side, sheet mm: "К123" at BOX_TEXT_MM fits inside (2026-11-28)
 # Box sizes and how many lines (entries) to bring into each, at the low end of common
-# practice (decision 2026-10-25); 190×140 only as a last resort
+# practice; 190×140 only as a last resort
 # The key is for the price list (junction_box.100x100), the name for the estimate and hints
 BOX_SIZES: tuple[tuple[str, int], ...] = (("80", 3), ("100x100", 6), ("150x110", 8))
 BOX_LARGE = ("190x140", 10)
 BOX_ORDER = (*(k for k, _ in BOX_SIZES), BOX_LARGE[0])
 BOX_TITLES = {"80": "80×80", "100x100": "100×100", "150x110": "150×110", "190x140": "190×140"}
-# Outer size of the box, mm (width, height; every box is square-cornered, decision 2026-11-28):
+# Outer size of the box, mm (width, height; every box is square-cornered):
 # the viewer draws the box of the joint illustration in these proportions
 BOX_MM = {"80": (80, 80), "100x100": (100, 100), "150x110": (150, 110), "190x140": (190, 140)}
 BOX_BRANCHES = BOX_SIZES[-1][1] - 1  # branches per box: one line is the feed from the panel
@@ -82,14 +81,14 @@ def _manhattan(a: Vec, b: Vec) -> float:
 
 
 def box_apart(a: Vec, b: Vec) -> bool:
-    """Two box spots far enough apart: BOX_SPACING along x or along y (decision 2026-12-22), so
+    """Two box spots far enough apart: BOX_SPACING along x or along y, so
     two boxes 100 mm apart on both axes, diagonally next to each other, are not."""
     return max(abs(a.x - b.x), abs(a.y - b.y)) >= BOX_SPACING - 1e-6
 
 
 def in_line(p: Vec, others: Sequence[Vec]) -> bool:
     """p stands on one plan axis with one of the other boxes near it (same x or same y, at most
-    LINE_UP_REACH away, decision 2026-12-21): boxes side by side in a row, not diagonally."""
+    LINE_UP_REACH away): boxes side by side in a row, not diagonally."""
     return any(
         (abs(p.x - t.x) < 1.0 or abs(p.y - t.y) < 1.0) and _manhattan(p, t) <= LINE_UP_REACH
         for t in others
@@ -99,7 +98,7 @@ def in_line(p: Vec, others: Sequence[Vec]) -> bool:
 def pick_in_line(
     spots: Sequence[tuple[tuple[float, ...], Vec]], rank: Callable[[Vec], int]
 ) -> Vec | None:
-    """The spot a box takes (decision 2026-12-21): the best by key, or of the spots at most
+    """The spot a box takes: the best by key, or of the spots at most
     LINE_UP_SHIFT from it (Manhattan) the one in line with a box near it, rank(p) < 2 (lower
     first), then by key: a small shift so two boxes do not stand diagonally, never away from
     the points. None when there are no spots."""
@@ -221,12 +220,12 @@ def place_ceiling_door_box(
     taken: Sequence[Vec],
     avoid: BaseGeometry | None = None,
 ) -> tuple[float, Anchor] | None:
-    """Ceiling box of a wet room in the dry room by its door (decision 2026-12-14): a spot on the
+    """Ceiling box of a wet room in the dry room by its door: a spot on the
     ceiling of g (at least CLEARANCE from its walls) at most reach from the door span (its ends on
     the wall of g), BOX_SPACING from the boxes taken, not on avoid; the one nearest to the door,
     of equal ones the shortest way to the points (targets, Manhattan), then by x and y. Returns
     the distance from the door and the spot. A spot in line with a box already by this door (at
-    most reach from it) is taken by a small shift (pick_in_line, decision 2026-12-21)."""
+    most reach from it) is taken by a small shift (pick_in_line)."""
     a, b = door
     span = LineString([a.as_tuple(), b.as_tuple()])
     depth = sheet(BOX_SIZE_MM)
@@ -308,7 +307,7 @@ def split_weighted(points: Sequence[Vec], weights: Sequence[int], cap: int) -> l
 def merge_zones(
     points: Sequence[Vec], weights: Sequence[int], zones: Sequence[Sequence[int]], cap: int
 ) -> list[list[int]]:
-    """As few zones as the cap allows (decision 2026-12-18: as few boxes as possible, a box with
+    """As few zones as the cap allows (as few boxes as possible, a box with
     one branch only when nothing else fits): while two zones together weigh at most cap, the
     two nearest (by the weighted centre of their items) become one; ties by zone order. The
     zones split_weighted cuts by geometry are not always the fewest ([2, 2, 6] at cap 6 gave
@@ -348,8 +347,8 @@ def place_ceiling_box(
     Among spots whose route branches to the points are at most CENTER_SLACK longer than the
     shortest, take the one closest to the middle of the points: the path from the panel does not
     choose the spot (one feed line does not pull the box towards the panel's wall); a spot in
-    line with a box of the room taken is taken by a small shift (pick_in_line, decision
-    2026-12-21). Spots whose square touches avoid are left out."""
+    line with a box of the room taken is taken by a small shift (pick_in_line). Spots whose square
+    touches avoid are left out."""
     spots = [
         (reach(p), p)
         for p in Grid.of(room_area(g)).free_points()

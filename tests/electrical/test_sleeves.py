@@ -1,5 +1,5 @@
 """Tests of electrical/sleeves.py: cable passes through walls, one PVC sleeve each, and their
-firestop foam (decisions 2026-11-28)."""
+firestop foam."""
 
 from __future__ import annotations
 
@@ -104,7 +104,7 @@ def test_thickest_cable_first() -> None:
 
 
 def test_low_voltage_cables_share_a_sleeve_by_their_outer_diameter() -> None:
-    """Decision 2026-11-28: internet and TV of one crossing go together, by the circle of their
+    """Internet and TV of one crossing go together, by the circle of their
     typical outer Ø (UTP ≈ 6 mm, RG-6 ≈ 7 mm), with the same 40 % fill: 28.3 + 38.5 mm² in one
     Ø20."""
     assert (low_cable_od("UTP cat.6"), low_cable_od("FTP cat.5e"), low_cable_od("RG-6")) == (
@@ -196,7 +196,7 @@ def test_foam_by_free_section_times_the_wall_not_the_sleeve() -> None:
     wiring = Wiring(2700.0, False, (), (), holes=(hole,))
     assert foam_cans(wiring) == 1  # at least one can with a sleeve
     assert foam_cans(Wiring(2700.0, False, (), ())) == 0
-    # Decision 2026-11-28: fire-rated mounting foam B1, a 750 ml can at 42 l — the lowest yield
+    # Fire-rated mounting foam B1, a 750 ml can at 42 l — the lowest yield
     # the makers state (Tytan B1 42 l, Penosil up to 45, Lacrysil up to 50)
     assert (FOAM_CAN_ML, FOAM_YIELD_L) == (750, 42.0)
     # Fifty empty Ø40 through a metre of wall: 52.9 l, more than one can
@@ -241,7 +241,7 @@ def _door_wiring() -> tuple[Wiring, Electrical]:
         for k in range(2)
     ]
     board = {"room": "a", "wall": "w1", "offset": 1500, "height": 1700}
-    # path "right": along the axes the lines leave room a by the panel (decision 2026-12-18)
+    # path "right": along the axes the lines leave room a by the panel
     elec = Electrical.model_validate({"points": pts, "board": board, "path": "right"})
     wiring: Wiring = wiring_of(two_rooms_with_door(), elec)
     return wiring, elec

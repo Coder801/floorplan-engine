@@ -1,4 +1,4 @@
-"""Conduit sizes (mounting.py, decisions 2026-11-11 and 2026-11-13): the conduit of a cable type and
+"""Conduit sizes (mounting.py): the conduit of a cable type and
 of a chain pair, the cross-section of a flat cable, which lines may share a conduit (up to
 CONDUIT_CABLES and CONDUIT_FILL; who lies with whom is decided in bundles.plane_lanes), and the
 conduit pieces on the ceiling, the floor and the rises from the panel and the low-voltage cabinet.
@@ -21,13 +21,13 @@ from floorplan_engine.model.schema import Conduit
 # Ø16, so it takes a Ø20 like 3×2.5 (studio data 2026-11-11, docs/mounting.md)
 CONDUIT_SIZES = ((2.5, 20), (6.0, 25), (1e9, 32))
 # Inner Ø of a light PVC corrugated conduit by its outer Ø, mm (typical DKC, IEK), and how much of
-# its inner cross-section cables may fill (decision 2026-11-13). Lines lying together on a
+# its inner cross-section cables may fill. Lines lying together on a
 # stretch share a conduit up to that fill (one_conduit); the largest shared conduit is the largest
-# size here. CONDUIT_SIZES gives the same sizes as this fill; a chain pair (decision
-# 2026-11-11) comes to Ø25 for 2×1.5 and Ø32 for 2×2.5
+# size here. CONDUIT_SIZES gives the same sizes as this fill; a chain pair comes to Ø25 for 2×1.5
+# and Ø32 for 2×2.5
 CONDUIT_INNER: dict[int, float] = {16: 10.7, 20: 14.1, 25: 18.3, 32: 24.3}
 CONDUIT_FILL = 0.4
-CONDUIT_CABLES = 3  # cables in one shared conduit, at most (decision 2026-12-15)
+CONDUIT_CABLES = 3  # cables in one shared conduit, at most
 # Flat ВВГ-Пнг(А) by cross-section: thickness × width, mm, the upper bound of the studio sizes
 # (docs/mounting.md, internal: not shown to clients)
 FLAT_CABLE: dict[float, tuple[float, float]] = {
@@ -46,9 +46,9 @@ def cable_section(mark: str) -> float | None:
 
 
 def stackable(run: Run, conduit: Conduit) -> bool:
-    """The line's cable may lie in a stack on the pads of its plan route (decision 2026-12-14,
-    docs/mounting.md): laid bare — on the ceiling with no conduit there (on the floor always in
-    conduit) — and one that may share at all (shareable)."""
+    """The line's cable may lie in a stack on the pads of its plan route (docs/mounting.md): laid
+    bare — on the ceiling with no conduit there (on the floor always in conduit) — and one that may
+    share at all (shareable)."""
     return not plan_in_conduit(run.route, conduit) and shareable(run)
 
 
@@ -56,7 +56,7 @@ def shareable(run: Run) -> bool:
     """The line may lie with others on one pad or in one conduit: a flat cable with studio sizes
     (FLAT_CABLE) of a 230 V power line (lights, sockets) whose group has no heavy load
     (Run.heavy). Internet and TV, a heavy line, a cable without sizes and a 12 V LED line
-    (decision 2026-12-21: its own pad and conduit, also apart from other LED lines) go alone."""
+    (its own pad and conduit, also apart from other LED lines) go alone."""
     # circuit, not Run.lay: a 12 V LED line is laid with power (chase, wall hole), circuit "low"
     return run.circuit == "power" and not run.heavy and cable_area(run.mark) is not None
 
@@ -79,7 +79,7 @@ def plan_in_conduit(route: Route, conduit: Conduit) -> bool:
 
 
 def one_conduit(runs: Sequence[Run]) -> bool:
-    """The cables may lie in one conduit (decision 2026-12-15): up to CONDUIT_CABLES shareable
+    """The cables may lie in one conduit: up to CONDUIT_CABLES shareable
     ones that fill the largest conduit to at most CONDUIT_FILL."""
     return (
         sum(r.cables for r in runs) <= CONDUIT_CABLES
@@ -187,7 +187,7 @@ def plan_conduits(wiring: Wiring, conduit: Conduit) -> list[ConduitPiece]:
 def source_conduits(wiring: Wiring, conduit: Conduit) -> list[ConduitPiece]:
     """Conduit on the rise from the panel and from the low-voltage cabinet (floor routes always,
     ceiling routes with conduit in the walls): the cables that share a conduit on the plane come
-    up in it (decision 2026-12-15, PlaneLanes.groups)."""
+    up in it (PlaneLanes.groups)."""
     out: list[ConduitPiece] = []
     for source in ("board", "media"):
         for route in plane_fits(conduit):

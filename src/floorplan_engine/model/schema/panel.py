@@ -28,7 +28,7 @@ class Group(StrictModel):
     )
 
 
-# Panel scheme (decisions 2026-10-27, 2026-11-16): economy has the fewest devices, wet zones
+# Panel scheme: economy has the fewest devices, wet zones
 # and floor heating under one RCD; standard puts wet groups and water appliances on RCBOs, the
 # other power groups under shared RCDs (floor heating, private zone, public zone), lighting on
 # breakers; premium adds a surge protector, all groups on RCBOs, curve B (electrical/loads.rcd_of,

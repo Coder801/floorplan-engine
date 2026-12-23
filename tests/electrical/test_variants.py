@@ -1,6 +1,6 @@
 """Wiring variants (electrical/variants.py, docs/wiring-variants.md): applying a variant, the "as
 in project" variant, a summary without drawings; in the project, variant.yaml, route edits per
-variant (wiring.yaml, read by the build), the summary in the .epd manifest."""
+variant (wiring.yaml, read by the build), the chosen summary in the .epd manifest."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from floorplan_engine.pipeline import (
     assess_project,
     build_project,
     save_variant,
+    variant_comparison,
 )
 from floorplan_engine.validation.issues import Severity
 from floorplan_engine.validation.plan import validate_plan
@@ -53,7 +54,7 @@ def test_option_changes_the_key_only_when_it_differs_from_the_mode() -> None:
     assert Variant(conduit="walls").key == "standard-ceiling-boxes-walls"
     assert Variant(mode="proper", conduit="walls").key == "proper-ceiling-boxes-walls"
     assert Variant(distribution="loop").key == "standard-ceiling-loop"
-    # Along the room axes: the path of standard and premium without a choice (decision 2026-12-18)
+    # Along the room axes: the path of standard and premium without a choice
     assert Variant(path="axes").key == "standard-ceiling-boxes"
     assert Variant(path="right").key == "standard-ceiling-boxes-right"
     assert Variant(mode="economy", path="axes").key == "economy-ceiling-boxes-axes"
@@ -283,7 +284,7 @@ def _project(tmp_path: Path) -> Path:
 
 
 def test_variant_choice_and_edits_kept_per_variant(tmp_path: Path) -> None:
-    """The viewer no longer writes wiring.yaml (decision 2026-11-16), but a file left in a project
+    """The viewer no longer writes wiring.yaml, but a file left in a project
     is still read: pre-variant edits belong to "as in project", a variant section to its variant."""
     project = _project(tmp_path)
     chosen = assess_project(project).report.variant
@@ -336,7 +337,9 @@ def test_job_options_survive_a_variant_change(tmp_path: Path) -> None:
     assert yaml.safe_load((project / "variant.yaml").read_text("utf-8"))["loop_conduit"] == "shared"
 
 
-def test_build_writes_variant_summaries_to_manifest(tmp_path: Path) -> None:
+def test_build_writes_only_the_chosen_summary_to_manifest(tmp_path: Path) -> None:
+    """The build sums up the chosen set only (complete: false): the neighbours come by request
+    (pipeline.variant_comparison, tests/pipeline/test_variants.py)."""
     project = _project(tmp_path)
     save_variant(project, {"mode": "proper"})
     result = build_project(project)
@@ -346,12 +349,12 @@ def test_build_writes_variant_summaries_to_manifest(tmp_path: Path) -> None:
     block = manifest["variants"]
     assert block["active"] == "proper-ceiling-boxes"
     assert block["default"] == "standard-ceiling-boxes"
-    assert block["items"][0]["key"] == "proper-ceiling-boxes"  # the chosen set first
-    assert len(block["items"]) == 12  # and its neighbours, one option changed each
-    assert {i["mode"] for i in block["items"]} == {"economy", "standard", "proper"}
+    assert [i["key"] for i in block["items"]] == ["proper-ceiling-boxes"]
+    assert block["complete"] is False
     # No studio price list in the folder: no prices (no mock any more), the devices still count
     assert all(i["total"] == 0 and i["devices"] > 0 for i in block["items"])
     assert block["led"] is False  # no LED outputs: the wizard does not ask
+    assert block["routes"] == ["ceiling", "floor"]  # no routes in electrical.yaml: all
 
 
 def test_chosen_set_of_options_joins_the_summary(tmp_path: Path) -> None:
@@ -367,14 +370,14 @@ def test_chosen_set_of_options_joins_the_summary(tmp_path: Path) -> None:
     assert active["key"] == block["active"]
     assert active["path"] == "shortest" and active["conduit"] == "ceiling"
     assert block["conduit"] == "ceiling"  # chosen, not by the mode
-    assert len(block["items"]) == 12
+    assert len(block["items"]) == 1 and block["complete"] is False
     assert not save_variant(project, {"mode": "standard"})
     assert assess_project(project).report.variant.key == "standard-ceiling-boxes"  # type: ignore[union-attr]
 
 
 def test_project_without_floor_builds_only_ceiling_variants(tmp_path: Path) -> None:
     """routes: [ceiling]: a floor variant from variant.yaml is not applied (a warning), and the
-    manifest has only ceiling variants."""
+    manifest and the comparison have only ceiling variants."""
     project = _project(tmp_path)
     elec_path = project / "electrical.yaml"
     data = yaml.safe_load(elec_path.read_text(encoding="utf-8"))
@@ -389,4 +392,8 @@ def test_project_without_floor_builds_only_ceiling_variants(tmp_path: Path) -> N
     with zipfile.ZipFile(result.artifact) as zf:
         block = json.loads(zf.read("manifest.json"))["variants"]
     assert block["active"] == "standard-ceiling-boxes"
-    assert {i["route"] for i in block["items"]} == {"ceiling"} and len(block["items"]) == 11
+    assert block["routes"] == ["ceiling"]  # the wizard hides the route step without a comparison
+    assert [i["route"] for i in block["items"]] == ["ceiling"]
+    full = variant_comparison(project)
+    assert full is not None and full["complete"] is True
+    assert {i["route"] for i in full["items"]} == {"ceiling"} and len(full["items"]) == 11

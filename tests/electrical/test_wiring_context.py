@@ -1,5 +1,4 @@
-"""Tests of electrical/wiring_context.py: the chain order with the drop to a wall point
-(decision 2026-11-28)."""
+"""Tests of electrical/wiring_context.py: the chain order with the drop to a wall point."""
 
 from __future__ import annotations
 
@@ -58,7 +57,7 @@ def test_wall_point_goes_to_the_tail_of_a_chain() -> None:
 
 
 def test_light_chain_ends_at_the_wall_led_output() -> None:
-    """Decision 2026-11-28: no downlight → wall output → downlight, the output is a leaf."""
+    """No downlight → wall output → downlight, the output is a leaf."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
     elec = Electrical.model_validate({"points": _lights(), "board": BOARD, "light_wiring": "chain"})
@@ -119,7 +118,7 @@ def test_shorter_takes_a_cheaper_order_and_keeps_ties() -> None:
 
 
 def test_wall_jump_only_on_one_vertical() -> None:
-    """Decision 2026-11-28: same room and wall, at most VERTICAL_JUMP_MAX apart along it, any
+    """Same room and wall, at most VERTICAL_JUMP_MAX apart along it, any
     heights; farther sideways or on another wall — None (via the ceiling or the floor)."""
     k = ElectricalPoint.model_validate(wall_point("k", "switch", "w3", 1500, 900, "QF1"))
 

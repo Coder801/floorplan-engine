@@ -32,7 +32,7 @@ class PointType(StrEnum):
     SWITCH = "switch"  # keys: 1 or 2 keys
     PASS_SWITCH = "pass_switch"  # two-way switch
     # Intermediate (cross) switch between the two pass switches of one light: light from three
-    # places and more (decision 2026-12-18)
+    # places and more
     CROSS_SWITCH = "cross_switch"
     LIGHT = "light"  # ceiling light (general)
     DOWNLIGHT = "downlight"  # spot light
@@ -42,7 +42,7 @@ class PointType(StrEnum):
     TV = "tv"  # TV socket
     LED_OUTPUT = "led_output"  # lighting output (LED only)
     OUTLET = "outlet"  # power cable output without a plug: the hob (other appliances are sockets)
-    # Cable output to a ventilation fan or a hood (decision 2026-11-28): usually on the light line
+    # Cable output to a ventilation fan or a hood: usually on the light line
     # of its room, a switch may name it in controls
     FAN = "fan"
     # Floor heating controller on a wall: a line of its own, not a switch and not an output
@@ -129,14 +129,14 @@ class Board(StrictModel):
 
 
 class MediaBox(Board):
-    """Low-voltage cabinet (decision 2026-11-11): internet and TV points without a group get a
+    """Low-voltage cabinet: internet and TV points without a group get a
     line of their own from it. Without it they come from the electrical panel (assumption)."""
 
     name: str = "ЩСС"
 
 
 class Cable(StrictModel):
-    """Cable of a group; without a group, low-voltage topology (decision 2026-11-17): `to` are
+    """Cable of a group; without a group, low-voltage topology: `to` are
     internet and TV points without a group, each fed by a line of its own from `from` (board,
     media or a low point), see low_links.low_feeds."""
 
@@ -161,7 +161,7 @@ class Cable(StrictModel):
 
 class LedStrip(StrictModel):
     """LED strip along a wall: the part from start to end (mm from the wall start). kind, voltage
-    and w_per_m only from the source (decision 2026-12-21, docs/led.md): without them the class
+    and w_per_m only from the source (docs/led.md): without them the class
     is taken by the rule of model/led_catalog.py and marked as an assumption."""
 
     id: str = Field(pattern=ID_PATTERN)
@@ -197,7 +197,7 @@ class LedStrip(StrictModel):
 
 
 class CableChannel(StrictModel):
-    """Cable channel in a wall (decision 2026-11-06): a vertical wide chase from the entry point to
+    """Cable channel in a wall: a vertical wide chase from the entry point to
     the exit point, for cables laid later (HDMI behind the TV). Not a load, no group, no line."""
 
     id: str = Field(pattern=ID_PATTERN)
@@ -216,7 +216,7 @@ class CableChannel(StrictModel):
 
 
 class HeatingExclude(StrictModel):
-    """Part of a heated floor without cable (decision 2026-11-14): a rectangle along the room
+    """Part of a heated floor without cable: a rectangle along the room
     axes — furniture without legs, a kitchen unit, a bath that plumbing.yaml does not have."""
 
     at: tuple[float, float] = Field(description="Левый нижний угол, мм от origin помещения")
@@ -231,7 +231,7 @@ class HeatingExclude(StrictModel):
 
 
 class FloorHeating(StrictModel):
-    """Electric floor heating zone (decision 2026-11-14): the floor of a room or of its zone, less
+    """Electric floor heating zone: the floor of a room or of its zone, less
     WALL_GAP from the walls, exclusions and plumbing fixtures; a two-core heating cable from the
     series laid as a serpentine (electrical/floor_heating.py), power behind the controller."""
 
@@ -400,7 +400,7 @@ class Electrical(StrictModel):
 
     @property
     def axes_path(self) -> bool:
-        """Ceiling routes along the room axes (decision 2026-12-18, electrical/axes.py)."""
+        """Ceiling routes along the room axes (electrical/axes.py)."""
         return (self.path or mode_path(self.mode)) == "axes"
 
     @property

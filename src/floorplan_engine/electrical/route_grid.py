@@ -28,16 +28,16 @@ DIAGONALS = ((1, 1), (-1, 1), (-1, -1), (1, -1))
 DIRS8 = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
 BEND_COST = TURN_COST / 2  # mm: penalty for a 45° bend
 APART = 150.0  # mm: a low-voltage cable runs no closer than this beside a power cable
-# mm: one grid step beside a power cable closer than APART weighs this much (decision 2026-12-15:
-# 350, not 3000, so a short stretch beside power is not bought off by a detour through other rooms)
+# mm: one grid step beside a power cable closer than APART weighs this much (350, not 3000, so a
+# short stretch beside power is not bought off by a detour through other rooms)
 APART_COST = 350.0
 JOG_MAX = 2 * STEP  # mm: a sideways step at a route's end this short is slid back (slide_jog)
-# mm: a step into a ceiling cell off the room axes (decision 2026-12-18, axes.py) costs this much
+# mm: a step into a ceiling cell off the room axes (axes.py) costs this much
 # more, a metre off them weighs six: the route keeps to the axes even when they are several
 # times longer, but does not go round through other rooms to avoid a short piece off them
 # (picked on two projects: 50 steps sent the panel's lines through third rooms)
 OFF_LANE_COST = 5 * STEP
-# mm: a step into a ceiling cell over another point (decision 2026-12-21: a light of another line,
+# mm: a step into a ceiling cell over another point (a light of another line,
 # its cut-out or mounting plate is there; wiring_checks.over_findings) costs this much more, as a
 # pass through a wall: a step aside with two turns is cheaper than a light passed over
 OVER_COST = 10 * STEP
@@ -63,10 +63,10 @@ class Grid:
     apart: tuple[frozenset[int], frozenset[int]] | None = None
     # Band cells at a ready hole (HOLE_CELL_COST instead of the pass): the route is free there
     opened: frozenset[int] = field(default_factory=frozenset)
-    # Cells of rooms with axes off the axes (decision 2026-12-18, axes.py): a step into one costs
+    # Cells of rooms with axes off the axes (axes.py): a step into one costs
     # OFF_LANE_COST more; the route ends are found as before (nearest_free)
     off: frozenset[int] = field(default_factory=frozenset)
-    # Cells over a ceiling point that is not the route's source (decision 2026-12-21, over_cells):
+    # Cells over a ceiling point that is not the route's source (over_cells):
     # a step into one costs OVER_COST more; the points themselves, so the pieces slid after the
     # search (slide_jog, slide_hook) do not go back over them
     over: frozenset[int] = field(default_factory=frozenset)
@@ -185,7 +185,7 @@ class Grid:
     def pull(self, cells: Sequence[Vec]) -> list[Vec]:
         """Pull the cell path tight: from each vertex go to the farthest one that a straight segment
         can reach without leaving the band at least CLEARANCE from walls nor passing over a ceiling
-        point of the search (Grid.over_points, decision 2026-12-21) but those at the path's ends."""
+        point of the search (Grid.over_points) but those at the path's ends."""
         if self.inner is None or len(cells) <= 2:
             return list(cells)
         spots = foreign_spots(self, cells)
@@ -378,9 +378,8 @@ def slide_jog(
     route turned back past the jog), nor do the turns.
     A low-voltage route does not slide onto cells beside power (Grid.apart). Only a short jog
     right after the approach piece: a long piece there is a run of its own, often in a bundle.
-    fixed(a, b) tells a stretch of the piece before the jog that may not move (decision
-    2026-12-21: one on a lane line of the room axes, axes.on_lane): the jog goes only as far as
-    the piece runs off it."""
+    fixed(a, b) tells a stretch of the piece before the jog that may not move (one on a lane line of
+    the room axes, axes.on_lane): the jog goes only as far as the piece runs off it."""
     if at_start:
         return list(reversed(slide_jog(list(reversed(path)), grid, False, fixed)))
     pts = list(reversed(path))
@@ -417,9 +416,9 @@ def slide_hook(
     """Take the hook off the target end of a route (at_start: off the source end): the route runs
     past the point's line, turns and comes back to it by a short end piece (at most STEP),
     antiparallel to the piece before the turn — a bracket between two ceiling lights at y=3130
-    laid on the grid row 3150, a light joined from the cell centre beyond it (decision
-    2026-12-21). The search runs on cell centres, so its piece beside a point off them lies up to
-    half a step off the point's line, and the join to the point (routing._join) comes back.
+    laid on the grid row 3150, a light joined from the cell centre beyond it. The search runs on
+    cell centres, so its piece beside a point off them lies up to half a step off the point's line,
+    and the join to the point (routing._join) comes back.
     Here the piece before the end piece is moved onto the point's line: the end piece disappears,
     the piece before that one shortens by as much, the point itself does not move. Only when the
     moved piece runs within the area at least CLEARANCE from walls and, for a low-voltage route,
@@ -507,8 +506,7 @@ def _clear(grid: Grid, a: Vec, b: Vec, spots: Sequence[shapely.Point] = ()) -> b
 def alongside(paths: Sequence[Sequence[Vec]], a: Vec, b: Vec) -> bool:
     """The straight piece a–b runs the same way as a piece of one of paths closer than APART (as
     the cells beside power of the search, apart_cells, past a piece's ends too): a power piece
-    moved there after the search would lie along an internet or TV line (decision 2026-12-21,
-    axes.align_path)."""
+    moved there after the search would lie along an internet or TV line (axes.align_path)."""
     piece = shapely.LineString([a.as_tuple(), b.as_tuple()])
     way = _axis(b - a)
     for path in paths:

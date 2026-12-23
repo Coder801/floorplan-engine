@@ -111,7 +111,7 @@ BLOCK = [_point("s", "socket", 2000, 700, count=2), _point("k", "switch", 2000, 
 
 
 def test_sconce_drop_goes_beside_its_axis_away_from_the_block_under_it() -> None:
-    """Decision 2026-12-14: the own drop of a sconce is SLANT_MM beside its axis, the last of it
+    """The own drop of a sconce is SLANT_MM beside its axis, the last of it
     into the box at 45°: left by default, right when a block stands under it (its drop goes
     left), the other side when the first is off the wall or in an opening."""
     g = _room()
@@ -161,7 +161,7 @@ def test_turn_mm_counts_the_slant_by_its_diagonal() -> None:
 
 
 def test_light_feeds_split_a_frame_of_three_posts_only() -> None:
-    """Decision 2026-12-14: a frame under a sconce with its group's switch at one end is split by
+    """A frame under a sconce with its group's switch at one end is split by
     circuit and the sconce's cable comes along the light line; its own drop is there too. A
     frame of two posts has an edge under the sconce: no split, the old drop beside its axis."""
     g = _room()

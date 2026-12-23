@@ -22,7 +22,7 @@ from tests.electrical.test_estimate import _wiring
 
 @pytest.mark.parametrize("length", [40.0, 300.0, 549.0, 600.0, 1000.0, 1100.0, 1101.0, 3000.0])
 def test_spots_are_even_and_no_farther_apart_than_the_step(length: float) -> None:
-    """Decision 2026-12-23: the step is the largest gap, closer is fine. The end fixings offset
+    """The step is the largest gap, closer is fine. The end fixings offset
     from the ends, the gaps between them equal and none over the step; a stretch too short for
     two fixings a step apart — one in the middle; shorter than the offset — none."""
     step, offset = 500.0, 50.0
@@ -77,7 +77,7 @@ def _straight(rid: str, stack: bool) -> Run:
 
 
 def test_a_pad_per_stack_split_evenly() -> None:
-    """Decisions 2026-12-14 and 2026-12-20: bare flat cables lie up to four on one pad, five are
+    """Bare flat cables lie up to four on one pad, five are
     split evenly, 3 + 2, on two pads side by side; a heavy line (no stack) on a pad of its own, at
     the same spot."""
     runs = (*(_straight(f"s{k}", True) for k in range(5)), _straight("oven", False))
@@ -96,7 +96,7 @@ def test_a_pad_per_stack_split_evenly() -> None:
 
 
 def test_pads_share_the_cables_evenly() -> None:
-    """Decision 2026-12-20: up to four on a pad, more split evenly: nine flat cables on three pads
+    """Up to four on a pad, more split evenly: nine flat cables on three pads
     of three, not 4 + 4 + 1; every spot of the stretch is one row."""
     runs = tuple(_straight(f"s{k}", True) for k in range(9))
     spots_ = plan_fixings(Wiring(2700.0, False, (), runs), "none")

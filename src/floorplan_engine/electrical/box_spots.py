@@ -1,15 +1,15 @@
 """Where a junction box stands and when it moves.
 
-- with the path "axes" (decision 2026-12-18, axes.py) a box for a ceiling route stands beside
+- with the path "axes" (axes.py) a box for a ceiling route stands beside
   the box line of its room (in an open-plan room, of the zone of most of its points, inside that
   zone: _zone_axes), off the lanes, nearest to the centre of its points along the line; moved
   off passing lines (clear_boxes) it stays beside the line, in its zone;
 - a box for a ceiling route is always on the ceiling, at least routing.CLEARANCE from walls,
   at the centre of its points: among spots where the route branches to the points around
-  walls (boxes.branch_reach) are nearly the shortest, the one closest to their middle (decision
-  2026-11-01); for a floor group, on a wall at BOX_ABOVE_FLOOR from the floor where the path
-  from the panel plus branches is smallest (box_spot);
-- a box does not stand on lines that do not go into it (decision 2026-11-17, clear_boxes):
+  walls (boxes.branch_reach) are nearly the shortest, the one closest to their middle; for a floor
+  group, on a wall at BOX_ABOVE_FLOOR from the floor where the path from the panel plus branches is
+  smallest (box_spot);
+- a box does not stand on lines that do not go into it (clear_boxes):
   after routing, a box whose square touches a passing line of its plane (with the bundle lanes
   as on the sheet) moves to the nearest spot by the rule above off those lines, and the lines
   are routed again; a box moved by hand, or with no such spot, stays, with a warning;
@@ -17,16 +17,16 @@
   wall, along its wall, at least BOX_CLEARANCE from corners; on the ceiling, inside the room),
   its lines without a manual route are routed again from the new spot. An edit whose id now
   means another box is not applied (edit_notes);
-- the boxes of a wet room stand outside it (decision 2026-12-11, outside_spot, wet_rooms.py), in
+- the boxes of a wet room stand outside it (outside_spot, wet_rooms.py), in
   the dry room its door leads to: for a ceiling route on the ceiling of that room by the door, at
-  most WET_BOX_REACH from the door span (decision 2026-12-14, boxes.place_ceiling_door_box); for
+  most WET_BOX_REACH from the door span (boxes.place_ceiling_door_box); for
   a floor route on the wall with the door, else on a wall next to it at its corner, at
   BOX_ABOVE_FLOOR, at most WET_BOX_REACH from the door edge along the walls; off the point
   symbols of that room; a box of their own, not joined with that room's boxes. The box is in that
   room (JunctionBox.room: the sheets, elevations and the estimate show it where it stands), serves
   names the wet room. With no door into a dry room or no spot by it, inside as above (on the
   ceiling of the wet room for a ceiling route), IP44;
-- boxes of a room in a row, not diagonally (decision 2026-12-21): a box near another box of its
+- boxes of a room in a row, not diagonally: a box near another box of its
   room stands on one plan axis with it when that is a small shift from its spot by the rule
   (boxes.pick_in_line); moving boxes off passing lines can part them again, so after it a box in
   line with none of its neighbours is put in line near where it stands, and the lines are routed
@@ -73,7 +73,7 @@ from floorplan_engine.model.scale import sheet
 from floorplan_engine.model.schema import ElectricalPoint, WiringEdits
 from floorplan_engine.model.zones import place_of
 
-# A box keeps off lines that do not go into it (decision 2026-11-17, clear_boxes): at most this
+# A box keeps off lines that do not go into it (clear_boxes): at most this
 # many rounds of moving boxes and routing again; a line closer than BOX_LINE_CLEAR_MM on the sheet
 # counts as touching
 BOX_CLEAR_ROUNDS = 3
@@ -112,7 +112,7 @@ def box_spot(
     if not targets:
         return None
     ax = _zone_axes(ctx, room, part) if route == "ceiling" else None
-    if ax is not None:  # beside the box line of its zone (decision 2026-12-18, axes.py)
+    if ax is not None:  # beside the box line of its zone (axes.py)
         nodes = [t.node for t in targets]
         size = sheet(BOX_SIZE_MM)
         lights = ctx.over_points("ceiling")  # the lead not over a ceiling point (2026-12-21)
@@ -127,7 +127,7 @@ def box_spot(
 def _zone_axes(ctx: Context, room: str, part: Sequence[ElectricalPoint]) -> RoomAxes | None:
     """The axes a box of these points stands by (path "axes"): of the room, or in an open-plan
     room of the zone most of the points are in (model/zones.place_of; a tie — the zone first in
-    room.yaml), so the box stays in its zone (decision 2026-12-09); None when that has none."""
+    room.yaml), so the box stays in its zone; None when that has none."""
     found = ctx.axes.get(room, ())
     if len(found) == 1 and not found[0].zone:
         return found[0]
@@ -146,10 +146,10 @@ def outside_spot(
     avoid: BaseGeometry | None = None,
     own: str = "",
 ) -> tuple[str, Anchor] | None:
-    """Spot of a box for points of the wet room outside it (decision 2026-12-11), in the dry room
+    """Spot of a box for points of the wet room outside it, in the dry room
     beyond a door of the wet room (wet_rooms.wet_exits), off avoid and the point symbols of that
     room: for a ceiling route on its ceiling, within WET_BOX_REACH of the door span, nearest to
-    the door (decision 2026-12-14, boxes.place_ceiling_door_box); for a floor route on the wall
+    the door (boxes.place_ceiling_door_box); for a floor route on the wall
     with the door, beside it, else on a wall next to it at its corner, within WET_BOX_REACH of the
     door edge along the walls (boxes.place_door_box; a door wall before a wall next to a door).
     Of several doors, the shortest way from the box through the door to the points (Manhattan,
@@ -247,14 +247,14 @@ def clear_boxes(
     route: Reroute,
     edited: set[str],
 ) -> tuple[list[JunctionBox], list[Link], list[Run], list[tuple[str, str]]]:
-    """A box does not stand on lines that do not go into it (decision 2026-11-17): its square
+    """A box does not stand on lines that do not go into it: its square
     (boxes.box_square, as on the wiring sheet) touches only its own lines, the feed in and its
     branches. Lines of its plane (ceiling or floor) that pass by, with their bundle lanes as
     drawn (bundles.lane_paths), are checked after routing; a box on them gets the nearest
     spot by the usual rule among those off them (box_spot with avoid), and all lines are
     routed again, at most BOX_CLEAR_ROUNDS times (a moved box changes the lanes). A box moved
     by hand in wiring.yaml stays. A box with no free spot in a round is tried again in the next
-    one (decision 2026-12-11): the boxes moved in it may have freed a spot. A box moved in a
+    one: the boxes moved in it may have freed a spot. A box moved in a
     round keeps the next ones of that round off its new spot (BOX_SPACING). A box still on
     foreign lines stays where it is, with a warning (box id, what was done) for the report."""
     boxes, links, runs = list(boxes), list(links), list(runs)
@@ -311,7 +311,7 @@ def _line_up(
     route: Reroute,
     edited: set[str],
 ) -> tuple[list[JunctionBox], list[Link], list[Run]]:
-    """Boxes of a room in a row (decision 2026-12-21): moving boxes off passing lines
+    """Boxes of a room in a row: moving boxes off passing lines
     (clear_boxes) puts each in line with where its neighbours (_mates) stood, and they move too,
     so two boxes may end up diagonal. A box in line with none of them, not moved by hand and not
     on foreign lines, gets a spot in line by its rule near where it stands (_in_line_spot). The
@@ -461,7 +461,7 @@ def passing_lines(
     boxes: Sequence[JunctionBox], runs: Sequence[Run], free: BaseGeometry | None
 ) -> dict[str, tuple[str, ...]]:
     """Box id → the lines of its plane that do not go into it and touch its square, as drawn
-    (bundle lanes, BOX_LINE_CLEAR_MM): what clear_boxes keeps a box off (decision 2026-11-17),
+    (bundle lanes, BOX_LINE_CLEAR_MM): what clear_boxes keeps a box off,
     on the finished wiring, for the rule checks (wiring_checks.box_violations). Point symbols are
     not counted: they need the anchors of the build."""
     paths, _ = lane_paths(runs, free)

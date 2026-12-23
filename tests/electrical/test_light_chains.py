@@ -50,7 +50,7 @@ def test_light_chain_pass_and_two_key_switches() -> None:
 
 
 def test_light_chain_brings_one_cable_into_the_room() -> None:
-    """Decision 2026-11-13: one cable of the group from the panel to the nearest switch, the
+    """One cable of the group from the panel to the nearest switch, the
     other switches are fed from its flush box; a mechanism in the same frame by a jumper that
     stays in the wall."""
     pts = [
@@ -92,7 +92,7 @@ def test_light_chain_brings_one_cable_into_the_room() -> None:
 
 
 def test_switch_and_sconce_on_one_vertical_join_up_the_wall() -> None:
-    """Decision 2026-11-28: the cable goes 800 mm up the wall in the chase of the switch, not to
+    """The cable goes 800 mm up the wall in the chase of the switch, not to
     the ceiling and back; the chase is the drop to the switch, not longer."""
     plan, _, elec = vertical_pair()
     w = wiring_of(plan, elec)

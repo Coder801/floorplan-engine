@@ -1,9 +1,9 @@
-"""Wall names for people (decision 2026-11-11): ids w1…wN are unique only inside a room and say
+"""Wall names for people: ids w1…wN are unique only inside a room and say
 nothing, so every wall gets a code unique in the flat and a description.
 
 Code: the floor number from the room schedule and a letter by the walk (clockwise from the
 room's first wall): "2.C". A zone that splits the floor is a floor of its own, with its own
-number, as in the schedule. Letters are Latin (decision 2026-11-13: the same in any
+number, as in the schedule. Letters are Latin (the same in any
 language of the project, as the axes of a drawing), without the ones easily confused with digits
 or with each other; past the last letter they repeat with a number ("A2").
 
@@ -98,7 +98,7 @@ def wall_names(plan: Plan, contours: dict[str, Contour]) -> dict[tuple[str, str]
 
 
 def surfaces(room: Room) -> list[list[int]]:
-    """The room's walls by surface (decision 2026-11-17), walk indices from 0: neighbouring walls
+    """The room's walls by surface, walk indices from 0: neighbouring walls
     with no corner between them (turn 180, one plane) are one surface; a corner starts the next.
     A surface may wrap past the last wall to the first; ordered by its first wall."""
     n = len(room.walls)

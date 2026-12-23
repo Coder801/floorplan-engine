@@ -56,7 +56,7 @@ def test_below_ceiling_and_ceiling_passes() -> None:
 
 @pytest.mark.parametrize("thickness", [100, 400])
 def test_partition_inside_one_room_is_drillable(thickness: int) -> None:
-    """Decision 2026-11-24: a wall with the same room on both sides (the partition of an entrance
+    """A wall with the same room on both sides (the partition of an entrance
     hall inside the kitchen-living room, 1900 long from the outer wall) is drilled by the same
     rule as a wall between rooms: one band through its thickness, both sides merged; a thick one
     (a box) is not. Room 6000×4000 with the partition at x 2950…3050, y 0…1900."""
@@ -88,7 +88,7 @@ def test_partition_inside_one_room_is_drillable(thickness: int) -> None:
 
 @pytest.mark.parametrize(("length", "drilled"), [(600, False), (1000, False), (1100, True)])
 def test_short_ledge_inside_one_room_is_not_drilled(length: int, drilled: bool) -> None:
-    """Decision 2026-12-20: a wall inside one room no longer than LEDGE_MAX (the end of a bathroom
+    """A wall inside one room no longer than LEDGE_MAX (the end of a bathroom
     wall sticking 600 into the kitchen-living room, vavilovykh-11) is gone round, not drilled; a
     longer one is a partition (2026-11-24). Room 6000×4000, a 100-thick wall at x 2950…3050 from
     the bottom outer wall."""

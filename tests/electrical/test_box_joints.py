@@ -1,6 +1,6 @@
-"""Joints in junction boxes by core (electrical/box_joints.py, decisions 2026-11-28): the colours
+"""Joints in junction boxes by core (electrical/box_joints.py): the colours
 of each cable, which core joins which, spare cores and warnings; two 2-core cables to two-key,
-pass and cross switches from a box (decision 2026-12-18)."""
+pass and cross switches from a box."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def _joint(w: BoxWires, role: str, key: int | None = None) -> BoxJoint:
 )
 def test_box_switch_mark(point: dict[str, Any], mark: str, expected: tuple[str, bool]) -> None:
     """From a box a two-key, a pass or a cross switch takes two 2-core cables (an assumption:
-    only 2- and 3-core cable on site, decision 2026-12-18) unless the group cable is a single one
+    only 2- and 3-core cable on site) unless the group cable is a single one
     with enough cores (four, five for a cross switch)."""
     p = ElectricalPoint.model_validate(_pt("p", point.pop("type"), 500, 900, "QF1", **point))
     assert box_switch_mark(p, mark, False) == expected
@@ -98,7 +98,7 @@ def test_link_by_group_and_room_is_assumed() -> None:
 
 
 def test_two_key_switch_takes_two_pairs_and_a_key_per_light_cable() -> None:
-    """A two-key switch from a box: two 2x1.5 (decision 2026-12-18) — the first brown L, blue key
+    """A two-key switch from a box: two 2x1.5 — the first brown L, blue key
     1 (marked brown), the second brown key 2, blue spare; no PE to the switch. The first light
     cable by point order is key 1, the next key 2, always assumed."""
     points = [
@@ -133,9 +133,9 @@ def test_two_key_switch_with_one_light_cable_has_a_spare_key() -> None:
 
 
 def test_pass_switches_from_one_box_join_their_travellers() -> None:
-    """Through a box each pass switch has a line of its own (box → A, box → B) of two 2x1.5
-    (decision 2026-12-18): A — brown L and a spare blue, then brown T1, blue T2 (marked brown); B
-    — brown the switched phase to the light and a spare blue, then T1, T2 the same way."""
+    """Through a box each pass switch has a line of its own (box → A, box → B) of two 2x1.5: A —
+    brown L and a spare blue, then brown T1, blue T2 (marked brown); B — brown the switched phase to
+    the light and a spare blue, then T1, T2 the same way."""
     points = [
         _lamp("l1", 1500),
         _pt("a", "pass_switch", 2500, 900, "QF1", controls=["l1"]),
@@ -172,7 +172,7 @@ def test_pass_switches_from_one_box_join_their_travellers() -> None:
 
 
 def test_light_from_three_places_through_a_cross_switch() -> None:
-    """Light from three places (decision 2026-12-18): pass A, cross, pass B, each with a line of
+    """Light from three places: pass A, cross, pass B, each with a line of
     its own from the box of two 2x1.5; the cross switch — brown T1, blue T2 in, brown T1', blue
     T2' out (the blue ones marked brown); A's travellers join the cross switch's T1 / T2, its
     T1' / T2' join B's. No cross_needed."""
@@ -393,7 +393,7 @@ def test_fan_a_switch_turns_on_takes_the_switched_phase() -> None:
 
 
 def test_switch_under_its_sconces_feeds_them_itself() -> None:
-    """Decision 2026-12-14: light through boxes, but a one-key switch that turns on only a set of
+    """Light through boxes, but a one-key switch that turns on only a set of
     sconces and stands under one of them feeds the set itself: box → switch (L, N, PE through,
     no switched phase back), up the wall 600 mm to the sconce over it; the second one from the
     switch too, up its chase, so nothing rises over the first sconce; no branch of the box. A

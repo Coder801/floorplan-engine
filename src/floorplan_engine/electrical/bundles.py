@@ -1,25 +1,25 @@
-"""Bundles of routes on one line (decision 2026-10-24): the route pieces along the axes, the
+"""Bundles of routes on one line: the route pieces along the axes, the
 pieces of a line on which the set of cables does not change and the lanes of a bundle (each
 cable offset by LANE_MM on the sheet, a bundle at most BAND_MM wide, shifted away from walls).
-The lanes keep the order the cables need further on (decision 2026-11-17, side): of two cables
+The lanes keep the order the cables need further on (side): of two cables
 on a bundle, the one that leaves it to the left (looking along the bundle) lies to the left all
 along it, so cables leaving the panel already lie in the order of their turns and do not cross.
 Cables that never part (the same way to one drop) keep their order by the way they go, not by
-the axis (decision 2026-11-18, _tie): the later line to the left, so they do not cross at a turn.
-Stacks on the pads (decision 2026-12-14, docs/mounting.md): bare flat power cables (Run.stack)
+the axis (_tie): the later line to the left, so they do not cross at a turn.
+Stacks on the pads (docs/mounting.md): bare flat power cables (Run.stack)
 lie flat one on another, up to STACK_MAX on one pad. A stack is one lane: in the order of the
 lanes above (the order the cables leave the bundle), each stackable cable goes into the lane of
 the cables just before it across the bundle if they are all stackable and with it there are no
 more than stack_size of them anywhere along it, else into the next lane (lane_numbers, _laned):
-as few pads as STACK_MAX allows, the cables split evenly between them (decision 2026-12-20: 5
-cables are 3 + 2, not 4 + 1), and no more than SOCKET_STACK_MAX socket lines in a stack
-(decision 2026-12-21). The order is taken from the end where the route with the least
-number lies, so a stack keeps its cables through a turn. So neighbours lie together, a cable
+as few pads as STACK_MAX allows, the cables split evenly between them (5
+cables are 3 + 2, not 4 + 1), and no more than SOCKET_STACK_MAX socket lines in a stack. The order
+is taken from the end where the route with the least number lies, so a stack keeps its cables
+through a turn. So neighbours lie together, a cable
 that may not stack (in conduit, heavy, low voltage, no sizes) takes a lane of its own and breaks
 the stack, and the cables past a full stack start the next one beside, at the same fixing
 spot. A Bundle piece lists its stacks
 (stacks): the cables of a lane there.
-Shared conduits (decision 2026-12-15): on a plane laid in conduit the cables of one conduit take
+Shared conduits: on a plane laid in conduit the cables of one conduit take
 one lane the same way; which cables share one is decided once for the whole route
 (conduit_groups), because a cable cannot change conduits on the way. plane_lanes holds the
 result for a plane, and everything that draws or counts lanes, conduits and fixings reads it.
@@ -46,14 +46,14 @@ from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet
 
 _TOL = 1.0  # model mm: points on one line
-# Cable lane step on the sheet (decision 2026-10-24: 0.7; 2026-12-21: 1.5): a lane is a stack on
+# Cable lane step on the sheet (0.7; 2026-12-21: 1.5): a lane is a stack on
 # one pad or one cable, and each must read as a line of its own, with a gap the eye and the
 # pointer see; at 0.7 the lanes of a big bundle merged into one thick line
 LANE_MM = 1.5
 BAND_MM = 14.0  # a bundle is no wider than this on the sheet: a big bundle gets a smaller step
 STACK_MAX = 4  # flat cables lying one on another on one pad (2026-12-14: 3, 2026-12-20: 4)
-# Socket lines (Run.socket, circuits, not cables) in one stack, at most (decision 2026-12-21:
-# instead of a derating check); light lines fill the stack up to STACK_MAX
+# Socket lines (Run.socket, circuits, not cables) in one stack, at most (instead of a derating
+# check); light lines fill the stack up to STACK_MAX
 SOCKET_STACK_MAX = 2
 WALL_CLEAR_MM = 0.4  # from the outermost bundle line to a wall on the sheet
 _SAMPLES = (0.1, 0.3, 0.5, 0.7, 0.9)  # where to measure room to walls, fractions
@@ -326,7 +326,7 @@ def conduit_groups(
     fits: Callable[[Sequence[int]], bool],
     meets: Sequence[Collection[int]] = (),
 ) -> dict[int, int]:
-    """The conduit of each route, one for its whole way (decision 2026-12-15): a cable cannot
+    """The conduit of each route, one for its whole way: a cable cannot
     move from conduit to conduit, so unlike a stack the choice is made once, not per piece.
     orders are the pieces of each line of the plane across the bundle (_order); fits — whether
     the routes may lie in one conduit; meets — routes that also lie together off the plane (on
@@ -383,14 +383,14 @@ def _laned(
     goes one lane past the pieces before it that it overlaps, so pieces that do not overlap may
     share a lane and overlapping ones keep their order.
 
-    Routes that lie together share a lane. In conduit, those of one conduit (groups, decision
-    2026-12-15, _conduit_lanes). Bare, stacks (decision 2026-12-14): a piece goes into the lane
-    of the pieces before it that it overlaps if it and they are all of routes in stack and with
+    Routes that lie together share a lane. In conduit, those of one conduit (groups,
+    _conduit_lanes). Bare, stacks: a piece goes into the lane of the pieces before it that it
+    overlaps if it and they are all of routes in stack and with
     its cables there are at most stack_size at any spot (stack: route → its cables, a line of
-    several cables counts each, decision 2026-12-18): stack_size of the most cables of its run of
+    several cables counts each): stack_size of the most cables of its run of
     stackable neighbours (_stack_runs) lying side by side along it, so they share the pads
-    evenly (decision 2026-12-20). A stack holds at most SOCKET_STACK_MAX socket lines (sockets:
-    the routes of socket groups, a line counts once whatever its cables, decision 2026-12-21);
+    evenly. A stack holds at most SOCKET_STACK_MAX socket lines (sockets:
+    the routes of socket groups, a line counts once whatever its cables);
     the even split counts the pads the cap needs too (stack_size). The pieces are taken in
     order, greedily: a socket line that would be the third in the stack starts the next one,
     even if a light line further on could have taken its place, so where the order puts many
@@ -428,8 +428,8 @@ def _laned(
 
 def stack_size(cables: int, sockets: int = 0) -> int:
     """The most cables per pad where `cables` stackable cables lie side by side, `sockets` of
-    them socket lines (decision 2026-12-20): as few pads as STACK_MAX and SOCKET_STACK_MAX
-    allow (decision 2026-12-21), the cables split between them evenly, not greedily: 5 → 3 + 2
+    them socket lines: as few pads as STACK_MAX and SOCKET_STACK_MAX
+    allow, the cables split between them evenly, not greedily: 5 → 3 + 2
     (not 4 + 1), 6 → 3 + 3, 7 → 4 + 3, 9 → 3 + 3 + 3; 3 socket lines and a light — 2 + 2."""
     pads = max(math.ceil(cables / STACK_MAX), math.ceil(sockets / SOCKET_STACK_MAX), 1)
     if pads == 1:

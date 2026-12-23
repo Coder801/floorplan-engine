@@ -5,7 +5,7 @@ floor route, over an opening) the cable goes down the wall beside it, OPENING_GA
 to the point height and turns at 90° along the wall to the point. The drop spot is the nearest
 one on the wall that is clear of openings, with the turn clear of them too.
 
-Wall lights (decision 2026-12-14): the plate of a sconce is screwed to the wall round its box,
+Wall lights: the plate of a sconce is screwed to the wall round its box,
 and over it people hang pictures and shelves, so no cable but its own goes down the wall within
 LIGHT_CLEAR of its centre. A frame of mechanisms under a sconce takes the cable at an outer edge
 of its block clear of that (frames.entries); a narrower frame and any other point get the drop
@@ -14,7 +14,7 @@ beside the sconce and the turn along the wall at the point height, as past an op
 the points under it, and goes the last SLANT_MM into the box at 45° (slant_offset): under the
 canopy, clear of the screws of a plate fixed above and below the box.
 
-A bedside frame under a sconce (decision 2026-12-14, light_feeds): when the sconce's group (its
+A bedside frame under a sconce (light_feeds): when the sconce's group (its
 switches) stands at one end of the frame and the sockets at the other, each comes in at its own
 outer edge of the frame (frames.split_edges), and the sconce's cable goes along the light line,
 in its chase, and into the box at 45° from there (from above for a ceiling route): two bedside
@@ -282,7 +282,7 @@ def slant_foot(light: ElectricalPoint, at: float, route: Route) -> float:
 
 def jump_slant_mm(light: ElectricalPoint, other: ElectricalPoint, at: float, route: Route) -> float:
     """A line on one vertical between a wall light and a mechanism of the bedside frame under it
-    (light_feeds; decision 2026-12-14) goes along the wall from the mechanism at its entry `at`
+    (light_feeds) goes along the wall from the mechanism at its entry `at`
     to slant_foot and into the light at 45°: what that adds to the straight line, mm."""
     foot = slant_foot(light, at, route)
     d = abs(at - (light.offset or 0.0))

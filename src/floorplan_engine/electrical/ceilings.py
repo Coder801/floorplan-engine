@@ -1,4 +1,4 @@
-"""Ceiling views for the "Elevations" sheets (decision 2026-11-12): the wiring cut room by room.
+"""Ceiling views for the "Elevations" sheets: the wiring cut room by room.
 
 Like the wall elevations, but the plane is a room's ceiling seen from above (floor routes: the
 floor, the same way): the plan orientation is kept, so the view matches the plan sheet. In the
@@ -42,7 +42,7 @@ END_TOL_MM = 50.0  # a line end this close to the inner outline is in the room (
 
 @dataclass(frozen=True)
 class CeilingLine:
-    """A line on the view, for the viewer side panel (decision 2026-11-17: on a ceiling page it
+    """A line on the view, for the viewer side panel (on a ceiling page it
     lists the lines, the installer notes stay on the sheet): where it comes from and goes to
     (the panel or cabinet by name, a box by its label, a point as "31 · Розетка"), the cable
     and its length inside the room with its walls, model mm. source_id / target_id are the ends
@@ -276,7 +276,7 @@ def offset_anchors(view: CeilingView, wiring: Wiring) -> tuple[list[Vec], list[V
 def dimension_spots(
     view: CeilingView, wiring: Wiring
 ) -> tuple[dict[float, list[Vec]], dict[float, list[Vec]]]:
-    """The scale values with what each measures (decision 2026-11-12: hovering a value in the
+    """The scale values with what each measures (hovering a value in the
     viewer lights its leaders and spots): bottom scale value → the spots it is measured to
     (offset_anchors, mm of the model), and the same for the right scale; a spot goes to the
     nearest value on its scale (close values are merged, view_offsets). The scale ends (the walls)

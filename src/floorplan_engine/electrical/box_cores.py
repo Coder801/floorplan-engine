@@ -1,4 +1,4 @@
-"""Cores of a junction box (decisions 2026-11-28, 2026-12-18): what box_joints.py returns
+"""Cores of a junction box: what box_joints.py returns
 (cores, core ends, joints, warnings), the number of cores from a cable type and which colour of
 a cable line carries which role (L, N, PE, a switched wire, a traveller). Which core joins which
 is box_joints.py.
@@ -9,7 +9,7 @@ Core colours (the user's decision, 2026-11-28), in this order in a cable:
 
 A phase role takes brown first, then black, grey, blue (marked with brown heat shrink); N takes
 blue, PE yellow-green whenever the cable has it; a core with no role is spare. A line of several
-2-core cables (only 2- and 3-core cable on site, decision 2026-12-18) carries each traveller
+2-core cables (only 2- and 3-core cable on site) carries each traveller
 pair in a cable of its own, from the last, and the other roles two by two in the first ones.
 """
 
@@ -35,7 +35,7 @@ WarningCode = Literal[
     "too_few_cores",
 ]
 
-# Core colours by the number of cores (decision 2026-11-28)
+# Core colours by the number of cores
 CORE_COLORS: dict[int, tuple[Color, ...]] = {
     2: ("brown", "blue"),
     3: ("brown", "blue", "yellow_green"),
@@ -145,7 +145,7 @@ def line_core_list(ns: Sequence[int], roles: Sequence[RoleKey]) -> tuple[list[Co
 
 
 def split_roles(ns: Sequence[int], roles: Sequence[RoleKey]) -> tuple[list[list[RoleKey]], bool]:
-    """Roles by cable of a line of several (2- and 3-core only on site, decision 2026-12-18):
+    """Roles by cable of a line of several (2- and 3-core only on site):
     each traveller pair (T1 with T2, T1' with T2' of one key) in a cable of its own, from the
     last; the other roles two by two in the first ones; and whether some role found no cable."""
     per: list[list[RoleKey]] = [[] for _ in ns]
@@ -171,7 +171,7 @@ def split_roles(ns: Sequence[int], roles: Sequence[RoleKey]) -> tuple[list[list[
 def cable_colors(roles: Sequence[RoleKey], n: int, cable: int) -> tuple[list[Core], bool]:
     """Colours of one cable to the roles (PE always to yellow-green when the cable has it): N
     → blue, the first phase role → brown, the next → black, grey, blue (marked brown); the
-    rest spare. A 2-core cable to a switch has no PE (decision 2026-12-18: a switch with no
+    rest spare. A 2-core cable to a switch has no PE (a switch with no
     metal needs none). Also whether some role found no core."""
     free = list(CORE_COLORS[n])
     got: dict[Color, Core] = {}

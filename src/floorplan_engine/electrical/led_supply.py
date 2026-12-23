@@ -1,4 +1,4 @@
-"""LED outputs by calculation (decision 2026-12-21, docs/led.md; before it — supplies in the panel
+"""LED outputs by calculation (docs/led.md; before it — supplies in the panel
 only, 2026-11-13): for every LED output its strips, their class, the supply and the low-voltage
 line from the supply to the strips, in either led_supply mode. Model only, no drawing.
 
@@ -60,7 +60,7 @@ from floorplan_engine.model.schema import (
 )
 
 STRIP_DEFAULT_M = 5.0  # strip at an output not described in the model, m (assumption)
-LED_V = 24  # default strip and supply output voltage, V (decision 2026-12-21)
+LED_V = 24  # default strip and supply output voltage, V
 PSU_MARGIN = 1.25  # a supply is loaded to at most 80 %
 PSU_SERIES = PSU_BY_PLACE["board"]  # DIN-rail supplies in the LED box, W
 SECTIONS = (0.75, 1.5, 2.5, 4.0, 6.0)  # copper two-core low-voltage line, mm²

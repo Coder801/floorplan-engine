@@ -5,6 +5,9 @@ from __future__ import annotations
 OUT_DIR = "out"
 PROJECT_FILE = "project.dxf"
 ARTIFACT_FILE = "project.epd"
+# The full wiring variants comparison by request (pipeline.variant_comparison, GET …/variants)
+# with the sha256 of the .epd it was counted for; a build removes it
+VARIANTS_FILE = "variants.json"
 ALBUM_FILE = "album.pdf"  # PDF album of the sheets (print command)
 WIRING_JOURNAL_FILE = "wiring-boxes.csv"  # cable log of wiring through boxes
 CHASES_FILE = "wiring-chases.csv"  # wall chase schedule

@@ -1,4 +1,4 @@
-"""Joints in flush boxes (decisions 2026-11-25): where light in a chain (light_wiring chain) joins
+"""Joints in flush boxes: where light in a chain (light_wiring chain) joins
 wires in a switch flush box, which conductor joins how many wires, and what with. One
 calculation for the estimate (estimate.quantities.quantities: clamps or sleeves and the work),
 the point card in the viewer (epd/box_card.splice_card) and the "Points" table
@@ -22,7 +22,7 @@ What is joined at a switch: N and PE — the cable in + the cables out, the swit
 them; the phase (L) — in + one tap per device + the feeds on (to another switch or an output);
 the switched wire to the lights (and to a fan output the switch turns on) and the travellers to
 the next switch of a pass set go from the device terminals, no joint; a cross switch and the
-second pass switch get the travellers, not the phase (decision 2026-12-18). Lights are joined
+second pass switch get the travellers, not the phase. Lights are joined
 at their own outputs, not in flush boxes: they are not counted.
 """
 

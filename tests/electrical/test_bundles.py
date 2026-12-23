@@ -1,4 +1,4 @@
-"""Lane order of a bundle (decision 2026-11-17): cables lie in the order of where they leave it."""
+"""Lane order of a bundle: cables lie in the order of where they leave it."""
 
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ def _five_from_the_panel() -> list[list[Vec]]:
 
 
 def test_stack_up_to_four_split_evenly_beside() -> None:
-    """Decisions 2026-12-14 and 2026-12-20: stackable cables lie up to STACK_MAX in one lane (one
+    """Stackable cables lie up to STACK_MAX in one lane (one
     pad), in the order they leave the bundle; five cables need two pads and split evenly, 3 + 2
     (not 4 + 1), the next stack beside, at the same spot."""
     paths = _five_from_the_panel()
@@ -126,7 +126,7 @@ def test_stacks_at_the_start_of_the_line_are_even() -> None:
 
 
 def test_a_line_of_two_cables_counts_twice_in_a_stack() -> None:
-    """Decision 2026-12-18: a line of two cables (two 2x1.5 to a switch) puts both on the pad, so
+    """A line of two cables (two 2x1.5 to a switch) puts both on the pad, so
     a stack holds it and one more cable, not two more."""
     paths = _five_from_the_panel()
     segs = segments(paths)
@@ -161,7 +161,7 @@ def test_a_stack_is_drawn_as_one_lane() -> None:
 
 
 def test_at_most_two_socket_lines_in_a_stack() -> None:
-    """Decision 2026-12-21: no more than SOCKET_STACK_MAX socket lines on one pad, light lines
+    """No more than SOCKET_STACK_MAX socket lines on one pad, light lines
     fill the rest up to STACK_MAX. 3 sockets and a light — two pads, split evenly 2 + 2, wherever
     the light lies; 2 sockets and 2 lights — one pad, as before."""
     assert SOCKET_STACK_MAX == 2
@@ -198,7 +198,7 @@ def test_socket_cap_splits_greedily_in_the_order() -> None:
 
 def test_plane_lanes_caps_socket_lines_and_keeps_led_alone() -> None:
     """From the runs (Run.socket, Run.stack): three socket lines and a light in two stacks; a
-    12 V LED line (decision 2026-12-21: not stackable) is a lane of its own beside them."""
+    12 V LED line (not stackable) is a lane of its own beside them."""
     runs = tuple(
         replace(r, stack=k != 4, socket=k < 3) for k, r in enumerate(_runs(_many_from_the_panel(5)))
     )
@@ -221,7 +221,7 @@ def _conduits(runs: tuple[Run, ...]) -> list[tuple[tuple[int, ...], ...]]:
 
 
 def test_cables_of_one_conduit_share_a_lane() -> None:
-    """Decision 2026-12-15: up to three cables per conduit, a conduit is one lane on the sheet."""
+    """Up to three cables per conduit, a conduit is one lane on the sheet."""
     runs = _runs(_five_from_the_panel())
     first = max(_conduits(runs), key=lambda stacks: sum(map(len, stacks)))
     assert set(first) == {(0, 1, 2), (3, 4)}

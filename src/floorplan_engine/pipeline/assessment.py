@@ -82,7 +82,7 @@ def furniture_of(assessment: Assessment) -> Furniture | None:
 
 def price_service(given: PriceSource | None) -> PriceSource | None:
     """Price service for estimates: the given client (service/, later) or none — prices then come
-    only from the studio price list (decision 2026-11-27: no mock prices)."""
+    only from the studio price list (no mock prices)."""
     return given
 
 

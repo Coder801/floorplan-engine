@@ -1,6 +1,5 @@
-"""The fixing rows of the ceiling views (decisions 2026-12-20 and 2026-12-22,
-electrical/fixing_layout.py): rows with their binding and their table line, the wall drops,
-out/fixings.csv — the same spots as the estimate."""
+"""The fixing rows of the ceiling views (electrical/fixing_layout.py): rows with their binding and
+their table line, the wall drops, out/fixings.csv — the same spots as the estimate."""
 
 from __future__ import annotations
 
@@ -60,7 +59,7 @@ def _room(conduit: str = "none") -> tuple[Plan, Any, Electrical, Wiring]:
 
 @pytest.mark.parametrize("conduit", ["none", "ceiling", "walls"])
 def test_rows_hold_the_same_spots_as_the_estimate(conduit: str) -> None:
-    """Single source (decision 2026-12-20): the rows have every plan spot once, with the items the
+    """Single source: the rows have every plan spot once, with the items the
     estimate counts on the ceiling; a conduit clip row is a row like a pad one."""
     plan, contours, elec, wiring = _room(conduit)
     rough = fixing_layout(plan, contours, elec, wiring)
@@ -159,7 +158,7 @@ def test_items_say_how_many_side_by_side() -> None:
 
 @pytest.mark.parametrize(("conduit", "item"), [("none", CLAMP), ("walls", CLIP)])
 def test_wall_drops_are_dowel_clamps_or_clips(conduit: str, item: str) -> None:
-    """Decision 2026-12-20: bare cable down a wall is held by dowel clamps, conduit by clips; a
+    """Bare cable down a wall is held by dowel clamps, conduit by clips; a
     drop is at the wall face on the plan, its heights from the top."""
     plan, contours, elec, wiring = _room(conduit)
     rough = fixing_layout(plan, contours, elec, wiring)

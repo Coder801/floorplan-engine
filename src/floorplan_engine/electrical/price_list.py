@@ -24,7 +24,7 @@ from floorplan_engine.model.schema import StrictModel
 
 PRICES_FILE = "prices.yaml"  # the project price list lives in the project folder, next to room.yaml
 # The core studio's list next to a studio's prices.yaml: the bottom price layer of every other
-# studio (decision 2026-12-05, pipeline/prices.price_files); written by the service, not by hand
+# studio (pipeline/prices.price_files); written by the service, not by hand
 CORE_PRICES_FILE = "prices.core.yaml"
 
 

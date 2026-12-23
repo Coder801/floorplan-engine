@@ -1,19 +1,19 @@
-"""Light in a chain without boxes (Electrical.light_wiring "chain", decision 2026-11-11).
+"""Light in a chain without boxes (Electrical.light_wiring "chain").
 
 Panel → switch → its lights one after another; pass switches panel → first → second (PASS_MARK)
-→ lights, with cross switches between them (decision 2026-12-18): panel → pass A → cross → … →
+→ lights, with cross switches between them: panel → pass A → cross → … →
 pass B → lights, each cable between two switches of the set PASS_MARK (the two travellers, N,
 PE); a two-key switch feeds its lights with TWO_KEY_MARK; a LIGHT_LOOP loop at each
 ceiling light for its future output. Lights no switch takes go in a chain from the panel; a
 switch with no light of the group gets a line of its own. The cable is on the ceiling wherever
 a ceiling point is at either end.
 
-With one cable of a group into a room (wiring_context.one_feed, decision 2026-11-13) the
+With one cable of a group into a room (wiring_context.one_feed) the
 switch nearest to the panel is fed from the panel and the cable branches in its flush box to
 the group's other switches, in the room and behind a door: every other line start of the group
 is fed from the nearest switch already fed, at most BACK_BOX_FEEDS feeds from a flush box, and
 between mechanisms of one frame the cable stays in the wall. So it does between any two wall
-points on one vertical (decision 2026-11-28, wiring_context.wall_jump): straight up or down the
+points on one vertical (wiring_context.wall_jump): straight up or down the
 wall in the chase, not via the ceiling. A start in another room that is
 closer to the panel than to any switch already fed gets a panel line of its own.
 """
@@ -41,12 +41,12 @@ from floorplan_engine.electrical.wiring_context import (
 from floorplan_engine.electrical.wiring_model import Route
 from floorplan_engine.model.schema import TRAVELLER_TYPES, Electrical, ElectricalPoint
 
-# Only 2- and 3-core cable on site (decision 2026-12-18): four wires go in a 3-core cable (N, PE
+# Only 2- and 3-core cable on site: four wires go in a 3-core cable (N, PE
 # and one phase wire) and a 2-core one beside it (the other phase wire and a spare); assumptions.
 # Between pass (cross) switches without a box: the two travellers, N, PE
 PASS_MARK = "3x1.5+2x1.5"
 TWO_KEY_MARK = "3x1.5+2x1.5"  # from a two-key switch to its lights: two switched lines, N, PE
-# One cable of a group into a room (decision 2026-11-13): it branches in a switch flush box
+# One cable of a group into a room: it branches in a switch flush box
 BACK_BOX_FEEDS = 3  # feeds to the next switches from one flush box (assumption: a deep box)
 
 
@@ -75,7 +75,7 @@ def light_chains(
             on[lk.switch] = [t for t in lk.targets if t in lamps]
     chain = _Chain(ctx, group, mark, assumed, route, one_feed, lamps)
     for g in pass_sets(switches, on):
-        # Pass switches at the ends, cross ones between them (decision 2026-12-18)
+        # Pass switches at the ends, cross ones between them
         g = traveller_order(g, lambda x: (chain.from_board(x), x.id))
         chain.start(g[0])
         for a, b in itertools.pairwise(g):

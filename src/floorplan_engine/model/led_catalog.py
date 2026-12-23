@@ -1,4 +1,4 @@
-"""LED strip classes and supply series (decision 2026-12-21, docs/led.md): the reference a strip
+"""LED strip classes and supply series (docs/led.md): the reference a strip
 is computed by when the source names no model. A class, not a brand: brands and article numbers
 go in only from a manufacturer's datasheet (catalogue rule); until then the numbers are
 assumptions (reference for the check: COB 24 V and SMD 2835 24 V lines of the market leaders,

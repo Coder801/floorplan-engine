@@ -1,4 +1,4 @@
-"""Which switch turns on what (decision 2026-10-28): the "switch → light" link for the lighting
+"""Which switch turns on what: the "switch → light" link for the lighting
 sheet and for lights wired in a chain without boxes (wiring.py).
 
 The link comes from the switch's `controls` (only from the source). Without it, the link is
@@ -6,17 +6,17 @@ guessed by group and room: a switch belongs to the group of the lights it contro
 rule) and turns on the lights of its group in its room. Such a link is an assumption marked
 "*": for a two-key switch the code does not know which key does what.
 
-A light named in the `controls` of a plain switch is not guessed onto another switch (decision
-2026-12-09): the source said which switch turns it on, so a switch without `controls` takes the
-rest ("кухня / зал" in the hall no longer takes the hall lights of the hall switch). In an
-open-plan room with zones (decision 2026-12-21) a plain switch without controls guesses only
+A light named in the `controls` of a plain switch is not guessed onto another switch: the source
+said which switch turns it on, so a switch without `controls` takes the rest ("кухня / зал" in the
+hall no longer takes the hall lights of the hall switch). In an
+open-plan room with zones a plain switch without controls guesses only
 the lights of its share of the room: its zone, and the zones with no plain switch of the group,
 each light to the zone of the nearest such switch. Before, every switch of the kitchen-living
 room took all its lights, the box rule "a switch and its lights in one box" made one unit of
 the whole group, and it was cut into boxes by geometry, a light set into pieces. A pass
-or a cross switch's `controls` claim their lights only from plain switches (decision
-2026-12-18: a plain switch is not guessed into a light from several places): the other pass
-and cross switches of its set turn on the same lights.
+or a cross switch's `controls` claim their lights only from plain switches (a plain switch is not
+guessed into a light from several places): the other pass and cross switches of its set turn on the
+same lights.
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ def _by_note(s: ElectricalPoint, candidates: Sequence[ElectricalPoint]) -> list[
 
 
 def _zone_shares(elec: Electrical, plan: Plan) -> dict[str, str]:
-    """Plain switch and light ids → their share of an open-plan room (decision 2026-12-21): the
+    """Plain switch and light ids → their share of an open-plan room: the
     zone of the switch; a light in a zone with no such switch goes to the zone of the nearest
     one (a tie — the first in electrical.yaml). Only plain switches without controls of a group,
     and only in a room where they stand in two zones or more; elsewhere nothing changes."""
@@ -117,11 +117,11 @@ def switch_links(elec: Electrical, plan: Plan | None) -> list[SwitchLink]:
     group in its room; if the switch label hints at a kind or a shared word ("бра", "стеля",
     "підсвітка кухні"), only those lights; switches without a hint take whatever the hinted ones
     did not take (and if everything is taken, all lights of the group). Lights named in the
-    controls of a plain switch are left out, unless nothing else is left (decision 2026-12-09).
-    A switch whose group has no light in its room (by the door outside, decision 2026-11-28)
+    controls of a plain switch are left out, unless nothing else is left.
+    A switch whose group has no light in its room (by the door outside)
     takes, by the same rules, the lights of its group in the rooms with no switch of that group:
     the wiring taps it into the box of those lights (wiring_links.group_links). In a room with
-    zones a plain switch takes only its share of the room (_zone_shares, decision 2026-12-21);
+    zones a plain switch takes only its share of the room (_zone_shares);
     plan None (a wiring built by hand in a test) — rooms without zones.
     No controls and no group: nothing; the master switch (master.py) drives the panel, not a light.
     A link is never invented."""
@@ -129,10 +129,10 @@ def switch_links(elec: Electrical, plan: Plan | None) -> list[SwitchLink]:
     pending: list[tuple[ElectricalPoint, str, list[ElectricalPoint]]] = []
     claimed: dict[tuple[str, str], set[str]] = {}
     switched_rooms = {(p.group, p.room) for p in elec.points if p.type in SWITCH_TYPES}
-    # Lights a plain switch turns on by the source (decision 2026-12-09): not guessed onto another
+    # Lights a plain switch turns on by the source: not guessed onto another
     named = {c for s in elec.points if s.type is PointType.SWITCH for c in s.controls}
-    # A plain switch neither takes the lights a pass or a cross switch names (decision
-    # 2026-12-18): they belong to that set; a pass switch without controls still may
+    # A plain switch neither takes the lights a pass or a cross switch names: they belong to that
+    # set; a pass switch without controls still may
     in_sets = {c for s in elec.points if s.type in TRAVELLER_TYPES for c in s.controls}
     shares = _zone_shares(elec, plan) if plan is not None else {}
     for s in elec.points:
@@ -161,7 +161,7 @@ def switch_links(elec: Electrical, plan: Plan | None) -> list[SwitchLink]:
         taken = named | in_sets if s.type is PointType.SWITCH else named
         candidates = [c for c in candidates if c.id not in taken] or candidates
         share = shares.get(s.id)
-        if share is not None:  # its share of an open-plan room (decision 2026-12-21)
+        if share is not None:  # its share of an open-plan room
             mine = [c for c in candidates if shares.get(c.id) == share]
             if mine:
                 candidates, scope = mine, share
@@ -182,7 +182,7 @@ def switch_links(elec: Electrical, plan: Plan | None) -> list[SwitchLink]:
 def pass_sets(
     switches: Sequence[ElectricalPoint], on: dict[str, list[str]]
 ) -> list[list[ElectricalPoint]]:
-    """Pass and cross switches that share a light are one set (decision 2026-12-18: light from
+    """Pass and cross switches that share a light are one set (light from
     three places and more — pass switches at the ends, cross ones between them): fed one after
     another, the lights after the last. Order inside a set — traveller_order."""
     sets: list[list[ElectricalPoint]] = []

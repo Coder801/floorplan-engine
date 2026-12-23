@@ -82,7 +82,7 @@ LAN = [
 
 
 def test_low_voltage_topology_from_cables_without_group() -> None:
-    """Decision 2026-11-17: one UTP from the panel to d1, from there a line of its own to d2 and
+    """One UTP from the panel to d1, from there a line of its own to d2 and
     to the TV in the next room; d3, in no cable, keeps a line of its own from the panel."""
     w = _low_flat(LAN)
     low = {r.target: r for r in w.runs if r.circuit == "low"}

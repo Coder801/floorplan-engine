@@ -96,7 +96,7 @@ def test_cable_to_other_room_goes_through_door() -> None:
     elec = Electrical.model_validate(
         {
             "points": [
-                # Off the panel's line through the door (decision 2026-12-21: a line goes round
+                # Off the panel's line through the door (a line goes round
                 # a light of another line, Router over)
                 {"id": "l1", "room": "b", "type": "light", "ceiling": [1500, 2400], "group": "QF1"},
                 {
@@ -144,7 +144,7 @@ def _socket_facing_panel(plan: Plan, route: str | None = None) -> Any:
 
 @pytest.mark.parametrize("route", ["ceiling", "floor"])
 def test_cable_through_partition_when_door_is_a_detour(route: str) -> None:
-    """Decision 2026-11-11: a non-bearing wall is drilled when the door is out of the way."""
+    """A non-bearing wall is drilled when the door is out of the way."""
     w = _socket_facing_panel(two_rooms_with_door(), route)
     (run,) = w.runs
     assert run.route == route
@@ -222,7 +222,7 @@ def test_wiring_sheet_labels_lengths_and_drops() -> None:
 
 
 def test_wiring_sheet_box_is_its_square_and_name_only() -> None:
-    """Decision 2026-11-17: no description block beside a box and no note about it under the
+    """No description block beside a box and no note about it under the
     table: the sheet shows the square and "К1" (inside it, on white, 2026-11-18); where the
     cables go is in the box card."""
     plan = make_plan(RECT, [DOOR])
@@ -457,11 +457,11 @@ def test_wall_holes_over_doors_for_ceiling_runs() -> None:
     board = {"room": "a", "wall": "w1", "offset": 1500, "height": 1700}  # facing the door
     w = wiring_of(plan, Electrical.model_validate({"points": pts, "board": board}))
     # A door in a and an opening in b at the same spot: one pass place, the door id, per entry
-    # into a room (decision 2026-11-11): 5 cables 3×2.5 are one cable pass in a Ø40
+    # into a room: 5 cables 3×2.5 are one cable pass in a Ø40
     (hole,) = w.holes
     assert hole.passage == "a_door_1" and hole.cables == 5
     assert [s.diameter for s in hole.sleeves] == [40]
-    # Seven do not fit one Ø40 (decision 2026-11-28: no core-drilled hole): the next pass beside
+    # Seven do not fit one Ø40 (no core-drilled hole): the next pass beside
     seven = [
         *pts,
         *(
@@ -488,7 +488,7 @@ def test_boxes_in_wet_rooms_marked() -> None:
     data["rooms"][0]["wet"] = True
     w = wiring_of(Plan.model_validate(data), base_elec())
     assert w.boxes and all(b.wet for b in w.boxes)
-    # No door into a dry room: inside (decision 2026-12-11), with a warning for each box
+    # No door into a dry room: inside, with a warning for each box
     notes = dict(w.box_notes)
     assert set(notes) == {b.id for b in w.boxes}
     assert all("двери в сухое помещение у него нет" in t and "люк" in t for t in notes.values())
@@ -689,7 +689,7 @@ def test_loop_point_has_a_chase_for_both_cables() -> None:
 
 
 def test_loop_shared_conduit_keeps_the_chain_chase_narrow() -> None:
-    """loop_conduit shared (decision 2026-11-11): a chain point's cable in and cable out go in one
+    """loop_conduit shared: a chain point's cable in and cable out go in one
     conduit, so its chase holds one conduit and stays narrow."""
     plan = make_plan(walls=RECT)
     two = wiring_of(plan, four_sockets(distribution="loop", route="floor"))
@@ -714,7 +714,7 @@ def test_shared_pair_counts_only_in_conduit() -> None:
 
 
 def test_chain_drop_conduit_takes_three_and_no_heavy_line() -> None:
-    """Decision 2026-12-15: the cable in and up to two cables out share a conduit, the third goes
+    """The cable in and up to two cables out share a conduit, the third goes
     out in its own; a heavy line shares with none."""
     way = (Vec(0, 0), Vec(1000, 0))
     came = Run("in", "QF1", "3x1.5", False, "board", "s1", way, 1000.0, 0.0, 900.0, 0.0)
@@ -756,7 +756,7 @@ def test_a_full_chase_does_not_split_a_chain_pair() -> None:
 
 
 def test_a_line_down_one_vertical_makes_the_chase_reach_the_lower_point() -> None:
-    """Decision 2026-11-28: the cable comes down the wall to the sconce at 1700, then on down to
+    """The cable comes down the wall to the sconce at 1700, then on down to
     the switch at 900 (Run.jump_mm): one chase from the ceiling to the switch, two cables in it;
     the jump adds no second chase and no length on top of the drop."""
     sconce = ElectricalPoint.model_validate(wall_point("sc", "sconce", "w1", 1000, 1700, "QF1"))
@@ -802,7 +802,7 @@ def test_stacked_point_is_wired_at_the_wall_not_at_its_symbol() -> None:
 
 @pytest.mark.parametrize("plaster", ["after", "before"])
 def test_shared_loop_pulls_the_cable_out_through_the_block(plaster: str) -> None:
-    """One chase for both cables of a loop (shared, after plaster; decision 2026-11-25): the
+    """One chase for both cables of a loop (shared, after plaster): the
     cable out of a block is pulled from its first flush box to its last — POST_PITCH_MM per post
     past the first on its line; a single socket and two chases add nothing; before plaster both
     cables are at the block edges, nothing either."""
@@ -839,7 +839,7 @@ def test_split_weighted_by_lines() -> None:
 
 
 def test_merge_zones_leaves_as_few_boxes_as_the_cap_allows() -> None:
-    """Decision 2026-12-18: the cut by geometry may leave more zones than needed ([2, 2, 6] at cap
+    """The cut by geometry may leave more zones than needed ([2, 2, 6] at cap
     6 in three); the nearest zones that fit together become one, no lone branch is left."""
     from floorplan_engine.electrical.boxes import merge_zones, split_weighted
 
@@ -853,7 +853,7 @@ def test_merge_zones_leaves_as_few_boxes_as_the_cap_allows() -> None:
 
 
 def test_bare_flat_power_cables_may_stack() -> None:
-    """Decision 2026-12-14: lights and sockets on a bare ceiling may lie in a stack (Run.stack),
+    """Lights and sockets on a bare ceiling may lie in a stack (Run.stack),
     internet does not; in conduit on the ceiling nothing stacks."""
     plan = make_plan(RECT, [DOOR])
     w = wiring_of(plan, base_elec())
@@ -864,7 +864,7 @@ def test_bare_flat_power_cables_may_stack() -> None:
 
 
 def test_a_line_of_two_cables_is_two_cables_in_its_chase_and_one_conduit() -> None:
-    """Decision 2026-12-18: the two 2x1.5 of a switch line both go down its chase (cables), in one
+    """The two 2x1.5 of a switch line both go down its chase (cables), in one
     conduit (doubled)."""
     pair = Chase("point", "r", "w1", 500.0, 1200.0, 2, ("s1",), doubled=1)
     assert pair.conduits == 1 and not pair.wide
@@ -875,7 +875,7 @@ def test_a_line_of_two_cables_is_two_cables_in_its_chase_and_one_conduit() -> No
 
 
 def test_switch_lines_of_two_cables_in_chases_and_box_entries() -> None:
-    """A pass switch line from the box is two 2x1.5 (decision 2026-12-18): its chase holds both,
+    """A pass switch line from the box is two 2x1.5: its chase holds both,
     in one conduit, and the box takes an entry per cable (box_spots.sized)."""
     points = [
         {"id": "l1", "room": "r", "type": "downlight", "ceiling": [1500, 2000], "group": "QF1"},

@@ -127,7 +127,7 @@ def _passing_run_elec() -> Electrical:
 
 def _no_going_round(monkeypatch: pytest.MonkeyPatch) -> None:
     """Nor the cost of a cell over a light of another line, nor the search again off a box a line
-    passed over (decision 2026-12-21, Router over, wiring_routes._off_boxes): the QF2 line runs
+    passed over (Router over, wiring_routes._off_boxes): the QF2 line runs
     along the row of the lights and over the box between them again."""
     monkeypatch.setattr(
         wiring_routes_module,
@@ -160,7 +160,7 @@ def _touching(wiring: Wiring) -> list[str]:
 
 
 def test_box_is_moved_off_a_line_that_passes_by(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Decision 2026-11-17: a box does not stand on lines that do not go into it. Without the
+    """A box does not stand on lines that do not go into it. Without the
     choice among equal routes (route_ties), which already takes the QF2 line round the box."""
     plan = make_plan(RECT, [DOOR])
     elec = _passing_run_elec()
@@ -183,7 +183,7 @@ def test_box_is_moved_off_a_line_that_passes_by(monkeypatch: pytest.MonkeyPatch)
 def test_line_of_another_group_goes_round_a_box_at_equal_cost(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Decision 2026-11-28: of equal routes the QF2 line takes the one not over the QF1 box, so
+    """Of equal routes the QF2 line takes the one not over the QF1 box, so
     the box keeps its spot by the rule."""
     plan = make_plan(RECT, [DOOR])
     monkeypatch.setattr(box_spots_module, "BOX_CLEAR_ROUNDS", 0)
@@ -241,7 +241,7 @@ def _kitchen() -> Any:
 
 
 def test_wet_room_box_stands_on_the_ceiling_outside_by_its_door() -> None:
-    """Decision 2026-12-14 (on 2026-12-11): the boxes of a wet room stand in the dry room its door
+    """The boxes of a wet room stand in the dry room its door
     leads to, on its ceiling by the door, at most WET_BOX_REACH from the door span; they are not
     IP44, serve the bathroom and their branches go in through the door."""
     w = wiring_of(make_flat(), _bath_elec())
@@ -316,7 +316,7 @@ def test_ceiling_door_box_is_nearest_to_the_door_within_reach() -> None:
 
 
 def test_door_wall_taken_box_goes_round_the_corner() -> None:
-    """Decision 2026-12-11 (a floor route): no spot on the wall with the bathroom door (here all of
+    """A floor route: no spot on the wall with the bathroom door (here all of
     it is on foreign lines) — the box goes to a wall next to it at its corner, within
     WET_BOX_REACH of the door edge along the walls; the wall with the door goes first when it has
     a spot."""
@@ -343,7 +343,7 @@ def test_door_wall_taken_box_goes_round_the_corner() -> None:
 def test_box_without_a_spot_is_tried_again_after_others_moved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Decision 2026-12-11: a box with no free spot in a round is tried again in the next one,
+    """A box with no free spot in a round is tried again in the next one,
     the boxes moved in the round may have freed a spot (two bathroom boxes by one door)."""
     from floorplan_engine.electrical.anchors import Anchor
     from floorplan_engine.electrical.wiring_model import JunctionBox
@@ -400,7 +400,7 @@ def test_boxes_moved_in_one_round_see_each_other(monkeypatch: pytest.MonkeyPatch
 def test_line_up_puts_a_diagonal_box_in_a_row_and_tries_another_spot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Decision 2026-12-21: two boxes of a room left diagonal after moving off passing lines —
+    """Two boxes of a room left diagonal after moving off passing lines —
     one goes in line with the other; a spot that the lines routed again pass over is not tried
     again, the next one is taken; a box moved by hand stays."""
     from floorplan_engine.electrical.anchors import Anchor
@@ -442,7 +442,7 @@ def test_line_up_puts_a_diagonal_box_in_a_row_and_tries_another_spot(
 
 
 def test_line_over_a_box_is_searched_again_round_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Decision 2026-12-21: the QF2 line laid over the QF1 box (no choice among equal routes, no
+    """The QF2 line laid over the QF1 box (no choice among equal routes, no
     going round the lights) is searched again off that box (wiring_routes._off_boxes), so the
     box keeps its spot by the rule and no line passes over it."""
     plan = make_plan(RECT, [DOOR])

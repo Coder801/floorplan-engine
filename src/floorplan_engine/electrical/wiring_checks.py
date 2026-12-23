@@ -1,4 +1,4 @@
-"""Mounting rules checked on the finished wiring (decision 2026-11-27: drawing tests by rules,
+"""Mounting rules checked on the finished wiring (drawing tests by rules,
 not by pixels): every line and box of a Wiring against the rules the build is meant to follow.
 The build computes the rules (routing.py, wiring_routes.py, box_spots.py, chases.py,
 detours.py); this module only checks the result, so a regression shows as a violation with the
@@ -10,19 +10,19 @@ line or box id. scripts/check_rules.py runs it on the projects.
 - hole: a ceiling route past a door or opening lower than the ceiling has the Hole of that
   passage; a route across a drillable wall has a "wall:…" Hole near the crossing;
 - box: a box square touches no foreign line of its plane, as drawn (box_spots.passing_lines);
-- wet: no box inside a wet room that has a door (or a passage) into a dry room (decision
-  2026-12-11, wet_rooms.wet_exits): its boxes stand outside by that door; a box left inside
+- wet: no box inside a wet room that has a door (or a passage) into a dry room
+(wet_rooms.wet_exits): its boxes stand outside by that door; a box left inside
   because the wall by the door is taken shows here too, to be looked at;
 - apart: internet and TV keep APART from power lines of their plane and cross them at right
   angles; only at right angles (path "right": on the shortest path the build does not keep them
   apart, wiring_routes.apart), not within PANEL_FREE of the panel or the low-voltage cabinet
-  (decision 2026-11-18; CALM_MM with the grid cell) and not within END_FREE_MM of the line's own
+  (CALM_MM with the grid cell) and not within END_FREE_MM of the line's own
   ends (the approach to a point among power drops); up to APART_TOL of a line beside power in
-  all is allowed (decision 2026-12-15);
+  all is allowed;
 - chase: a drop to a wall point is vertical, from the route plane (ceiling or floor) to the
   point height, with the rise of the line exactly that plus the turn beside an opening, and
   does not cross an opening of its wall (detours.py), nor does the turn;
-- jog (decision 2026-12-21): a sideways step of at most JOG_MM between two pieces of a ceiling
+- jog: a sideways step of at most JOG_MM between two pieces of a ceiling
   (floor) route going the same way, right after the end piece (at a point, a box, the panel),
   that the build could have slid back (route_grid.slide_jog): the stretch beyond it is clear of
   walls by CLEARANCE, shared with no other line of the plane and, for internet and TV, not beside
@@ -33,7 +33,7 @@ line or box id. scripts/check_rules.py runs it on the projects.
   route (two lanes or grid columns a few cm apart, a line not along the axes, a move a wall
   blocks) and one at an end held there by a bundle (a lane line the build keeps, axes.on_lane),
   a wall or power;
-- hook (decision 2026-12-21): a route that runs past the line of its end point, turns and comes
+- hook: a route that runs past the line of its end point, turns and comes
   back to it by an end piece of at most HOOK_MM, antiparallel to the piece before the turn (a
   bracket between two lights on one row, a light joined from the cell beyond it), where the
   build could have moved the piece before the end piece onto the point's line
@@ -42,7 +42,7 @@ line or box id. scripts/check_rules.py runs it on the projects.
   not to turn over at the other end of the route. The other hooks are warnings with the reason
   (hook_warnings): the approach to a wall point (the moved piece would run along the wall), a
   box lead, a lane line, power.
-- over (decision 2026-12-21): a ceiling route passes no closer than route_grid.OVER_REACH to a
+- over: a ceiling route passes no closer than route_grid.OVER_REACH to a
   ceiling point that is not its own end (a light of another line: its cut-out or mounting plate
   sits there). A violation when the piece over it could go OVER_SHIFT aside, clear of walls by
   CLEARANCE and of the other ceiling points; else a warning with the reason (the wall, the other
@@ -101,7 +101,7 @@ Rule = Literal["wall", "hole", "box", "wet", "apart", "chase", "jog", "hook", "o
 RULES: tuple[Rule, ...] = ("wall", "hole", "box", "wet", "apart", "chase", "jog", "hook", "over")
 
 WALL_TOL = 1.0  # mm of a route outside the passable area that still counts as touching a wall
-# mm of a low-voltage line beside power, in all, that is not a violation (decision 2026-12-15): the
+# mm of a low-voltage line beside power, in all, that is not a violation: the
 # search takes a short stretch beside power rather than a long detour (route_grid.APART_COST)
 APART_TOL = 150.0
 ANGLE_TOL = 1.0  # degrees from 90° at a low-voltage / power crossing
@@ -399,7 +399,7 @@ def chase_violations(
     """Drops to wall points: from the route plane to the point height (the rise of the line is
     exactly that plus the turn beside an opening or the 45° entry into a wall light), vertical
     and clear of the openings of the wall, the turn too, and of the wall lights other than its
-    own point and those on one vertical with it in a chain (decision 2026-12-14, detours.py)."""
+    own point and those on one vertical with it in a chain (detours.py)."""
     rooms = {g.room.id: g for g in geoms}
     by_id = {p.id: p for p in points}
     paired = {frozenset((r.source, r.target)) for r in wiring.runs if r.jump_mm > 0}
@@ -475,11 +475,11 @@ def _opening_hit(
 
 
 def jog_findings(wiring: Wiring, ceiling: Collection[str] = ()) -> list[Violation]:
-    """Every jog of the ceiling and floor routes (decision 2026-12-21): a violation when the build
+    """Every jog of the ceiling and floor routes: a violation when the build
     could have removed it, at an end by sliding it back (_held is None) or anywhere by putting
     the piece off the lanes that continues a lane piece onto the lane's line (_aligned), else a
     warning with the reason. ceiling: the ids of the ceiling points, which a moved piece does not
-    go over (decision 2026-12-21, as the build: wiring_routes.align_runs, route_grid._clear)."""
+    go over (as the build: wiring_routes.align_runs, route_grid._clear)."""
     if wiring.free is None:
         return []
     inner = wiring.free.buffer(-CLEARANCE, join_style="mitre").buffer(1.0)
@@ -539,7 +539,7 @@ def _aligned(
     spots: Sequence[Point] = (),
 ) -> str | None:
     """Why the step pts[i]–pts[i + 1] is not removed by putting the piece off the lanes that
-    continues a lane piece onto the lane's line (axes.align_path, decision 2026-12-21); None
+    continues a lane piece onto the lane's line (axes.align_path); None
     when the build could have done it: a line along the room axes (Wiring.laned), the moved
     stretches clear of walls by CLEARANCE and not along an internet or TV line closer than APART
     (wiring_routes.align_runs), not over a ceiling point of spots."""
@@ -625,11 +625,11 @@ def _overlap(piece: tuple[Vec, Vec], path: Sequence[Vec]) -> float:
 
 
 def hook_findings(wiring: Wiring, ceiling: Collection[str] = ()) -> list[Violation]:
-    """Every hook at the ends of the ceiling and floor routes (decision 2026-12-21): the end piece
+    """Every hook at the ends of the ceiling and floor routes: the end piece
     of at most HOOK_MM comes back antiparallel to the piece before the turn. A violation when the
     build could have moved the piece between them onto the end point's line
     (route_grid.slide_hook, _hook_held is None), else a warning with the reason. ceiling: the
-    ids of the ceiling points, which the moved piece does not go over (decision 2026-12-21)."""
+    ids of the ceiling points, which the moved piece does not go over."""
     if wiring.free is None:
         return []
     inner = wiring.free.buffer(-CLEARANCE, join_style="mitre").buffer(1.0)
@@ -742,7 +742,7 @@ def _over_spot(pieces: Sequence[tuple[Vec, Vec]], spots: Sequence[Point]) -> boo
 
 
 def over_findings(ceiling: Collection[str], wiring: Wiring) -> list[Violation]:
-    """Ceiling routes over a ceiling point that is not their own end (decision 2026-12-21),
+    """Ceiling routes over a ceiling point that is not their own end,
     ceiling: the ids of the ceiling points. A violation when the piece over the point could go
     OVER_SHIFT aside (_over_held is None), else a warning with the reason."""
     marks = ceiling_marks(ceiling, wiring)

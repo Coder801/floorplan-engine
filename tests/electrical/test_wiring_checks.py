@@ -1,4 +1,4 @@
-"""Mounting rules on the finished wiring (decision 2026-11-27): each rule passes on what the build
+"""Mounting rules on the finished wiring: each rule passes on what the build
 gives and catches the same wiring broken by hand."""
 
 from __future__ import annotations
@@ -90,7 +90,7 @@ def test_route_out_through_an_outer_wall() -> None:
 
 
 def test_partition_crossing_needs_its_hole() -> None:
-    """Decision 2026-11-11: a drillable partition only where a hole is recorded."""
+    """A drillable partition only where a hole is recorded."""
     plan = two_rooms_with_door()
     contours, wiring = _built(plan, _beyond())
     geoms = room_geometries(plan, contours)
@@ -101,7 +101,7 @@ def test_partition_crossing_needs_its_hole() -> None:
 
 
 def test_ceiling_route_past_a_door_needs_its_hole() -> None:
-    """On the ceiling a door lower than the ceiling is a hole above it (decision 2026-11-23)."""
+    """On the ceiling a door lower than the ceiling is a hole above it."""
     plan = two_rooms_with_door()
     pts = [
         {"id": "s1", "room": "b", "type": "socket", "wall": "w3", "offset": 1600,
@@ -155,7 +155,7 @@ POWER = _line("p", "power", (0, 1000), (3000, 1000))
 def test_low_voltage_apart_from_power(
     low: tuple[tuple[float, float], ...], rule: str | None
 ) -> None:
-    """Decision 2026-11-13: internet and TV no closer than APART beside power, across it at 90°."""
+    """Internet and TV no closer than APART beside power, across it at 90°."""
     wiring = Wiring(2700.0, False, (), (POWER, _line("d", "low", *low)))
     found = apart_violations(wiring)
     assert [v.message for v in found if rule is not None and rule in v.message] == [
@@ -174,7 +174,7 @@ def test_low_voltage_rule_skips_led_lines_and_the_own_ends() -> None:
 
 @pytest.mark.parametrize(("beside", "allowed"), [(100, True), (150, True), (200, False)])
 def test_low_voltage_may_run_a_short_stretch_beside_power(beside: int, allowed: bool) -> None:
-    """Decision 2026-12-15: up to 150 mm of a line beside power is not a violation."""
+    """Up to 150 mm of a line beside power is not a violation."""
     x = 1500
     dip = ((500, 1600), (x, 1600), (x, 1100), (x + beside, 1100), (x + beside, 1600), (2900, 1600))
     found = apart_violations(Wiring(2700.0, False, (), (POWER, _line("d", "low", *dip))))
@@ -222,7 +222,7 @@ def test_drop_beside_a_window_reaches_the_point() -> None:
 
 
 def test_wet_rule_box_inside_a_wet_room_with_a_door() -> None:
-    """Decision 2026-12-11: the build puts the bathroom's box outside, by its door; the same box
+    """The build puts the bathroom's box outside, by its door; the same box
     moved inside is a violation, and inside a wet room without a door into a dry room it is not."""
     plan = make_flat()
     socket = {"id": "s1", "room": "bath", "type": "socket", "wall": "w1", "offset": 1000,
@@ -252,7 +252,7 @@ JOG = ((300, 1500), (2950, 1500), (2950, 2800), (2965, 2800), (2965, 3000))
 
 
 def test_jog_at_an_end_the_build_could_slide_back() -> None:
-    """Decision 2026-12-21: a jog next to the end piece with nothing holding it is a violation."""
+    """A jog next to the end piece with nothing holding it is a violation."""
     (v,) = jog_findings(Wiring(2700.0, False, (), (_line("w", "power", *JOG),), free=ROOM))
     assert (v.rule, v.id, v.warning) == ("jog", "w", False)
     assert "ступенька 15 мм" in v.message and "увести назад" in v.message
@@ -309,7 +309,7 @@ def _laned(*runs: Run, free: Any = ROOM) -> Wiring:
 
 
 def test_jog_off_a_lane_the_build_could_align_is_a_violation() -> None:
-    """Decision 2026-12-21: mid-route, a piece off the lanes continuing a lane piece that could go
+    """Mid-route, a piece off the lanes continuing a lane piece that could go
     onto the lane's line (axes.align_path) is a violation."""
     (v,) = jog_findings(_laned(_line("w", "power", *OFF)))
     assert (v.rule, v.warning) == ("jog", False)
@@ -340,7 +340,7 @@ HOOK = ((300, 1000), (300, 2150), (2965, 2150), (2965, 2130))
 
 
 def test_hook_the_build_could_take_off() -> None:
-    """Decision 2026-12-21: a hook at an end with nothing holding it is a violation, a bracket
+    """A hook at an end with nothing holding it is a violation, a bracket
     between two lights on one line has one at each end."""
     bracket = Wiring(2700.0, False, (), (_line("w", "power", *BRACKET),), free=ROOM)
     assert [(v.rule, v.warning) for v in hook_findings(bracket)] == [("hook", False)] * 2
@@ -397,7 +397,7 @@ def _over(*runs: Run, free: Any = ROOM) -> Wiring:
 
 
 def test_line_over_a_foreign_light_is_a_violation() -> None:
-    """Decision 2026-12-21: a ceiling line runs over a light that is not its own end, and a step
+    """A ceiling line runs over a light that is not its own end, and a step
     aside is clear of walls: a violation; the light's own line and a line a step away pass."""
     (v,) = over_findings({"l1"}, _over(_line("w", "power", *ACROSS)))
     assert (v.rule, v.id, v.warning) == ("over", "w", False)

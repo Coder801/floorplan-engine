@@ -30,7 +30,7 @@ def _box_sides(w: Wiring) -> dict[str, set[tuple[float, float]]]:
 
 
 def test_box_with_few_cables_takes_them_from_one_side() -> None:
-    # l2 off the box line x=3000 (decision 2026-12-21: a cable along the line goes round a light
+    # l2 off the box line x=3000 (a cable along the line goes round a light
     # of another line, so with l2 on it the cable to s3 keeps its own route)
     elec = base_elec()
     points = [
@@ -65,7 +65,7 @@ def _shared_mm(a: tuple[Vec, ...], b: tuple[Vec, ...]) -> float:
 
 
 def test_cables_to_one_wall_leave_the_box_as_one_line() -> None:
-    """Decision 2026-12-14: a box of more than three cables takes the cables to the points of one
+    """A box of more than three cables takes the cables to the points of one
     wall from one side, and they run as one line until each turns off to its point; the cables to
     other walls leave by their own sides. a2 is abreast of the box along w4 and joins a1."""
     pts = [
@@ -92,7 +92,7 @@ def test_points_on_both_sides_of_the_box_along_a_wall_are_two_lines() -> None:
     """Four sockets on one wall, the box between them: those above it and those below it are two
     bundles, each out of its own side; no cable goes round to reach its side (no loops)."""
     plan = make_plan(walls=RECT)
-    w = wiring_of(plan, four_sockets(path="right"))  # along the axes: one side, decision 2026-12-18
+    w = wiring_of(plan, four_sockets(path="right"))  # along the axes: one side,
     by_target = {r.target: r.path for r in w.runs}
     up, down = (by_target["s1"], by_target["s2"]), (by_target["s3"], by_target["s4"])
     assert _shared_mm(*up) > 0 and _shared_mm(*down) > 0

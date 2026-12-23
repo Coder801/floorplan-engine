@@ -1,13 +1,13 @@
 """Cables out of a junction box on the ceiling (floor) through its lead, after the line search.
 
-- a box with 2 to ONE_SIDE_MAX cables takes them all from one side (decision 2026-11-18,
-  one_side): they leave it together, straight, for BOX_LEAD_MM and part only there, so the
+- a box with 2 to ONE_SIDE_MAX cables takes them all from one side (one_side): they leave it
+together, straight, for BOX_LEAD_MM and part only there, so the
   cables lie evenly; a box with more cables takes from one side the cables to the points of one
-  wall (decision 2026-12-14, _bundles), the others keep their routes;
-- cables of one box to the points of one wall run as one line (decision 2026-12-14, _share): the
+  wall (_bundles), the others keep their routes;
+- cables of one box to the points of one wall run as one line (_share): the
   next cable follows the routes of the ones before it from the lead and turns off to its point
   where that costs at most BUNDLE_SLACK more than its own way from the lead (_branch);
-- along the room axes (path "axes", decision 2026-12-18, axes.py): every cable of a box beside a
+- along the room axes (path "axes", axes.py): every cable of a box beside a
   box line leaves it through one lead towards the line (axis_leads, _axis_side).
 
 The lines themselves are searched in wiring_routes.route_runs; here each cable is searched
@@ -32,11 +32,11 @@ from floorplan_engine.electrical.wiring_model import JunctionBox, Run
 from floorplan_engine.model.geometry import Vec
 
 # A box on the ceiling (floor) with this many cables or fewer takes them all from one side
-# (decision 2026-11-18, one_side): they leave it together, straight, for BOX_LEAD_MM
+# (one_side): they leave it together, straight, for BOX_LEAD_MM
 ONE_SIDE_MAX = 3
 BOX_LEAD_MM = 150.0
-# mm: a cable to a point of a wall follows the cables of its box to that wall (decision
-# 2026-12-14, _share) if that costs at most this much more than its own way: one turn
+# mm: a cable to a point of a wall follows the cables of its box to that wall (_share) if that costs
+# at most this much more than its own way: one turn
 BUNDLE_SLACK = TURN_COST
 # mm: a point of a wall this close to the box along the wall is on neither side of it (_bundles)
 ABREAST_MM = 3 * STEP
@@ -52,7 +52,7 @@ def with_path(r: Run, path: tuple[Vec, ...]) -> Run:
 
 
 def axis_leads(ctx: Context, boxes: Sequence[JunctionBox]) -> dict[str, Vec]:
-    """Leads of the boxes beside a box line (path "axes", decision 2026-12-18, axes.py): from
+    """Leads of the boxes beside a box line (path "axes", axes.py): from
     the box square to the line, where all its cables leave it; a box farther from the line (a
     wet room's box by its door) has none."""
     out: dict[str, Vec] = {}
@@ -77,17 +77,17 @@ def one_side(
     runs: Sequence[Run],
     ways: Sequence[Way | None],
 ) -> list[Run]:
-    """A box on the ceiling (floor) with 2 to ONE_SIDE_MAX cables takes them all from one side
-    (decision 2026-11-18): the cables run together, straight, BOX_LEAD_MM out of that side and
-    part only there, so they lie evenly. A box with more cables takes so the cables from it to the
-    points of one wall (decision 2026-12-14); its other cables keep their routes. The side is the
+    """A box on the ceiling (floor) with 2 to ONE_SIDE_MAX cables takes them all from one side: the
+    cables run together, straight, BOX_LEAD_MM out of that side and part only there, so they lie
+    evenly. A box with more cables takes so the cables from it to the
+    points of one wall; its other cables keep their routes. The side is the
     one with the shortest cables in all, with its lead inside the room and no cable turning back
     over the box (_via_lead). A cable between two boxes of 2 to ONE_SIDE_MAX cables goes through
     both leads. A wall box needs none of it: its cables all come down from the top. Out of the
     lead the cables to one wall run as one line (_share). ways are each run's router, target end
-    and choice among equal routes. A box beside a box line (axis_leads, path "axes", decision
-    2026-12-18) takes every cable, whatever their number, from the side facing the line through
-    its lead there (_axis_side)."""
+    and choice among equal routes. A box beside a box line (axis_leads, path "axes") takes every
+    cable, whatever their number, from the side facing the line through its lead there
+    (_axis_side)."""
     walls = _walls_of(ctx)
     on_axis = axis_leads(ctx, boxes)
     out = list(runs)
@@ -153,9 +153,9 @@ def _axis_side(
     nodes: dict[str, Vec],
     leads: dict[str, Vec],
 ) -> None:
-    """Every cable of a box beside the box line through its lead to the line (decision
-    2026-12-18): one bundle leaves the box on the side facing the line and parts there along
-    it; a cable that cannot go so (it would turn back over the box) keeps its route."""
+    """Every cable of a box beside the box line through its lead to the line: one bundle leaves the
+    box on the side facing the line and parts there along it; a cable that cannot go so (it would
+    turn back over the box) keeps its route."""
     for k in mine:
         if ways[k] is None:
             continue
@@ -190,7 +190,7 @@ def _bundles(
     walls: dict[str, tuple[str, str]],
 ) -> list[list[int]]:
     """The cables out of the box split by the wall of their point and the side of the box along
-    that wall (decision 2026-12-14): points of one wall above and below the box, or left and right
+    that wall: points of one wall above and below the box, or left and right
     of it, are two bundles; a point within ABREAST_MM of the box along the wall joins the bigger
     of them (the lower side on a tie). A cable to a point not on a wall is in none."""
     along: dict[tuple[str, str], list[tuple[float, int]]] = {}
@@ -243,7 +243,7 @@ def _share(
     walls: dict[str, tuple[str, str]],
     vias: dict[int, _Via],
 ) -> tuple[dict[int, tuple[Vec, ...]], int]:
-    """Routes of the cables out of the lead (decision 2026-12-14) and how many cables to a wall
+    """Routes of the cables out of the lead and how many cables to a wall
     of another cable go alone: the cables from the box to the points of one wall run as one line
     (_one_line). Not at any angle (economy): slanted pieces are not bundled."""
     paths = {k: v.path() for k, v in vias.items()}

@@ -168,7 +168,7 @@ def test_grid_index_inverts_center() -> None:
 
 
 def test_slide_jog_at_the_start_of_a_route() -> None:
-    """Decision 2026-12-21: a route out of a point off the cell centres (a ceiling light, the
+    """A route out of a point off the cell centres (a ceiling light, the
     panel) runs on its line too."""
     grid = Grid.of(box(0, 0, 5000, 3000))
     path = _v((3965, 60), (3965, 250), (3950, 250), (3950, 2650), (300, 2650))
@@ -199,7 +199,7 @@ def test_slide_jog_keeps_a_jog_a_wall_holds() -> None:
 
 
 def test_alongside_is_the_same_way_closer_than_apart() -> None:
-    """Decision 2026-12-21: a power piece moved after the search must not lie along internet or
+    """A power piece moved after the search must not lie along internet or
     TV closer than APART; a crossing or a piece farther off is fine, past a piece's ends too."""
     data = [_v((0, 1000), (2000, 1000))]
     assert alongside(data, Vec(500, 1100), Vec(800, 1100))
@@ -209,7 +209,7 @@ def test_alongside_is_the_same_way_closer_than_apart() -> None:
 
 
 def test_slide_hook_puts_a_bracket_between_two_lights_on_their_line() -> None:
-    """Decision 2026-12-21: two ceiling lights at y=2130 joined on the grid row 2150 — a 20 mm
+    """Two ceiling lights at y=2130 joined on the grid row 2150 — a 20 mm
     hook at each end; the piece goes onto the lights' line, one straight piece."""
     grid = Grid.of(box(0, 0, 5000, 4000))
     path = _v((1010, 2130), (1010, 2150), (3260, 2150), (3260, 2130))

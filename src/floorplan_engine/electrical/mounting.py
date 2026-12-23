@@ -1,10 +1,10 @@
-"""Cable mounting for the installer: fixing norms and fixing spots along each line (decision
-2026-11-11, the "Mounting" sheet).
+"""Cable mounting for the installer: fixing norms and fixing spots along each line (the "Mounting"
+sheet).
 
 Fixings are shot with a mounting gun: conduit gets a clip by conduit diameter, cable without
 conduit a pad with a nail and a tie. Each straight stretch of a route gets a fixing `offset` from
 its ends (a bend, a box, a flush box, the panel) and between them evenly, no farther apart than
-the step of its surface (ceiling, wall, floor; decision 2026-12-23: the step is the largest gap,
+the step of its surface (ceiling, wall, floor: the step is the largest gap,
 closer is fine; 2026-11-17: a 300 mm step crowded the sheet and the ceiling). The estimate
 counts the same spots the sheet draws, plus a reserve for misfires.
 
@@ -91,7 +91,7 @@ def lane_size(
     marks: Sequence[str], in_conduit: bool, norms: MountingNorms = PRACTICE
 ) -> BendSize | None:
     """How the cables of one lane take a turn, as one: a shared conduit with its own diameter, at
-    its radius or the largest of the cables inside (decision 2026-12-15); a stack as wide as its
+    its radius or the largest of the cables inside; a stack as wide as its
     widest cable, at the largest of their radii. None when none of them has sizes."""
     sizes = [s for m in marks if (s := bend_size(m, in_conduit, norms)) is not None]
     if not sizes:
@@ -249,9 +249,8 @@ TEXT: dict[str, dict[str, str]] = {
         "uk": "Кліпса, гофра {n} мм",
         "en": "Clip, conduit {n} mm",
     },
-    # The fixing rows of a ceiling view and their table beside it (decisions 2026-12-20 and
-    # 2026-12-22, fixing_layout.py); "en" is ready for when the core speaks English
-    # (model.texts.Language is ru / uk for now)
+    # The fixing rows of a ceiling view and their table beside it (fixing_layout.py); "en" is ready
+    # for when the core speaks English (model.texts.Language is ru / uk for now)
     "row_step": {"ru": "шаг {step}", "uk": "крок {step}", "en": "step {step}"},
     "row_from": {"ru": "от {wall}", "uk": "від {wall}", "en": "from {wall}"},
     "row_from_edge": {"ru": "от края", "uk": "від краю", "en": "from the edge"},

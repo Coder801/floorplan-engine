@@ -1,5 +1,5 @@
 """Cable fixing norms (mounting.py): the largest gap between fixings by surface, in conduit or bare
-(decision 2026-12-23: no farther apart, closer is fine), the offset from a bend, the bend radii of a
+(no farther apart, closer is fine), the offset from a bend, the bend radii of a
 bare cable and the reserve for misfires. A profile: the studio practice based on DBN; a strict "by
 DBN" one only with clause references."""
 
@@ -31,10 +31,10 @@ class MountingNorms:
         return (self.conduit_steps if in_conduit else self.steps)[surface]
 
 
-# Studio practice (answers 2026-11-11): fixings no farther apart than 500 mm everywhere (decision
-# 2026-12-23; 2026-11-17: a 300 mm step overhead crowded the ceiling); conduit is stiffer, on a
-# wall up to 550 mm (2026-11-12); a cable
-# without conduit turns at 70 mm (decision 2026-11-18, was 150), a thick one at no less than 10
+# Studio practice (answers 2026-11-11): fixings no farther apart than 500 mm everywhere (2026-11-17:
+# a 300 mm step overhead crowded the ceiling); conduit is stiffer, on a wall up to 550 mm
+# (2026-11-12); a cable
+# without conduit turns at 70 mm (was 150), a thick one at no less than 10
 # thicknesses (for the studio cables up to 3×6 that is no more than 70)
 PRACTICE = MountingNorms(
     key="practice",

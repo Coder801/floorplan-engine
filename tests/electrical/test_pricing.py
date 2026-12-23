@@ -1,4 +1,4 @@
-"""Estimate prices (electrical/pricing.py): only the studio price list (decision 2026-11-27, no
+"""Estimate prices (electrical/pricing.py): only the studio price list (no
 mock price service), a price service on top is still possible and its rows are marked; finish
 materials are a bill of quantities without prices."""
 

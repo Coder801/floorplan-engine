@@ -37,7 +37,7 @@ def test_derived_price_is_rounded_to_the_cent_half_up() -> None:
 
 
 def test_cable_pass_is_not_priced_from_the_old_hole() -> None:
-    """Decision 2026-11-28: a cable pass (drilling, sleeve, foam) has its own price; work.wall_hole
+    """A cable pass (drilling, sleeve, foam) has its own price; work.wall_hole
     is a plumbing item now, and the old core-drilled hole is retired, not an unknown key."""
     old = PriceList.model_validate({"items": {"work.wall_hole": 100, "work.wall_hole_large": 250}})
     assert derived_quote(Prices(old), "work.cable_pass").price is None
@@ -164,7 +164,7 @@ def test_price_list_and_its_users_import_on_their_own() -> None:
 
 
 def test_prices_are_read_and_written_to_the_cent() -> None:
-    """Decision 2026-11-28: a price list price is to the cent, half up; the text keeps a whole
+    """A price list price is to the cent, half up; the text keeps a whole
     price as is and writes cents with two decimals."""
     prices = PriceList.model_validate(
         {
@@ -187,7 +187,7 @@ def test_prices_are_read_and_written_to_the_cent() -> None:
 
 def test_edit_price_items_empty_section_stays_a_map() -> None:
     """Removing the last price leaves `items: {}` (a bare `items:` is null and does not parse);
-    a new price turns it back into a section (decision 2026-12-05: a studio may hold no own
+    a new price turns it back into a section (a studio may hold no own
     prices and take every one from the core list)."""
     emptied = edit_price_items(
         "currency: грн\nitems:  # свои цены\n  work.chase: 150\n", {"work.chase": None}

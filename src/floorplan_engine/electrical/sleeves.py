@@ -1,4 +1,4 @@
-"""Cable passes through walls (decision 2026-11-28): the cables go through a wall in a smooth
+"""Cable passes through walls: the cables go through a wall in a smooth
 rigid light PVC sleeve, and the gaps are sealed with fire-rated mounting foam (class B1). One
 cable pass is one sleeve; there is no large core-drilled hole: the cables one Ø40 does not hold
 go through the next pass beside it.
@@ -16,7 +16,7 @@ removable non-combustible mass that lets the wiring be replaced.
   16 mm²) goes alone, in the sleeve of its conduit (mounting_conduits.conduit_diameter; no such
   sleeve — the largest),
   marked Sleeve.by_section for the estimate note; one without a cross-section — a Ø20 alone;
-- low-voltage cables of a crossing (internet, TV) share sleeves too (decision 2026-11-28), by the
+- low-voltage cables of a crossing (internet, TV) share sleeves too, by the
   circle of their typical outer Ø (LOW_CABLE_OD), with the same fill;
 - a sleeve sticks out SLEEVE_OUT_MM on each side of the wall (studio rule): its length is the
   wall thickness at the pass (Hole.wall_mm) plus 2 × SLEEVE_OUT_MM;
@@ -47,14 +47,14 @@ SLEEVE_FILL = CONDUIT_FILL  # cables fill at most 40 % of the inner cross-sectio
 SLEEVE_ALONE = min(SLEEVE_INNER)  # a power cable without a cross-section: a Ø20 of its own
 # Low-voltage cables by mark → outer Ø, mm: typical nominal sizes (UTP cat.5e/6 ≈ 6 mm, RG-6 coax
 # ≈ 7 mm), not manufacturer data — the cable of the job may be a little thicker or thinner. A
-# mark not here takes LOW_CABLE_OD_OTHER, the larger one (decision 2026-11-28)
+# mark not here takes LOW_CABLE_OD_OTHER, the larger one
 LOW_CABLE_OD: tuple[tuple[re.Pattern[str], float], ...] = (
     (re.compile(r"utp|ftp|stp|cat", re.I), 6.0),
     (re.compile(r"rg-?6|коакс|coax", re.I), 7.0),
 )
 LOW_CABLE_OD_OTHER = 7.0
 SLEEVE_OUT_MM = 10.0  # the sleeve sticks out this much on each side of the wall (studio rule)
-# Fire-rated mounting foam class B1, a 750 ml can (decision 2026-11-28, was a 325 ml firestop
+# Fire-rated mounting foam class B1, a 750 ml can (was a 325 ml firestop
 # sealant at 2.1 l): the lowest yield the makers state — Tytan Professional B1 42 l, Penosil Fire
 # Rated up to 45 l, Lacrysil B1 up to 50 l. A free-expansion figure: in a tight sleeve it gives less
 FOAM_CAN_ML = 750

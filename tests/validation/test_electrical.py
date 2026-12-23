@@ -176,7 +176,7 @@ def test_two_zones_on_one_floor_are_an_error() -> None:
 
 def _low(cables: list[dict[str, Any]], media: bool = False) -> list[str]:
     """Issues of a room with internet points d1–d3 and a TV t1 without a group, a socket s1 of
-    QF1 and a panel; the given cables (decision 2026-11-17: low-voltage topology)."""
+    QF1 and a panel; the given cables (low-voltage topology)."""
     plan = make_plan(ROOM)
     _, contours = validate_plan(plan)
 
@@ -332,7 +332,7 @@ def test_cross_switch_between_two_pass_switches_is_valid() -> None:
 
 
 def test_cross_switch_without_two_pass_switches_is_an_error_with_a_path() -> None:
-    """Decision 2026-12-18: a cross switch stands between the two pass switches of its light."""
+    """A cross switch stands between the two pass switches of its light."""
     points = [LAMP, _sw("a", "pass_switch", 500), _sw("c", "cross_switch", 1500, controls=["l1"])]
     (only,) = _switch_issues(points)
     assert only.startswith("points[2].controls: перекрёстный выключатель c ")

@@ -1,7 +1,7 @@
 """The search of a router (routing.Router): its inputs, the base grid of an area with the pass
 penalties of its bands (drillable walls, openings lower than the ceiling) and the cells off the
-room axes (Lanes, decision 2026-12-18), the ready holes, the cells beside power cables
-(apart_cells), the cells over other ceiling points (Grid.over_cells, decision 2026-12-21) and the
+room axes (Lanes), the ready holes, the cells beside power cables
+(apart_cells), the cells over other ceiling points (Grid.over_cells) and the
 memo of searches for one build (search_memo).
 The rules behind the costs are in routing.py.
 """
@@ -44,7 +44,7 @@ class End:
 
 @dataclass(frozen=True)
 class Lanes:
-    """The room axes of the ceiling (decision 2026-12-18, axes.py): in rooms, the free cells whose
+    """The room axes of the ceiling (axes.py): in rooms, the free cells whose
     centre is in no lane cost route_grid.OFF_LANE_COST more to enter (Grid.off)."""
 
     rooms: tuple[Polygon, ...]  # rooms with axes
@@ -69,9 +69,9 @@ class Lanes:
         return frozenset(k for k, a, b in zip(idx, inside, on, strict=True) if a and not b)
 
     def beside_points(self, grid: Grid, points: Sequence[Vec]) -> frozenset[int]:
-        """Free cells within a grid step of a lane that runs over one of the points (decision
-        2026-12-21): such a lane is a step wider on each side, so a route along it goes round the
-        light on the next row of cells (Grid.over) without paying OFF_LANE_COST there."""
+        """Free cells within a grid step of a lane that runs over one of the points: such a lane is
+        a step wider on each side, so a route along it goes round the light on the next row of cells
+        (Grid.over) without paying OFF_LANE_COST there."""
         spots = [Point(p.as_tuple()).buffer(OVER_REACH) for p in points]
         wide = [
             lane.buffer(STEP + 1.0) for lane in self.lanes if any(lane.intersects(s) for s in spots)
@@ -100,7 +100,7 @@ class SearchInputs:
     own: tuple[Crossing, ...]
     weight: float = 1.0
     lanes: Lanes | None = None
-    # Ceiling points the route does not pass over (decision 2026-12-21, Grid.over): every one
+    # Ceiling points the route does not pass over (Grid.over): every one
     # but the source's own; only at right angles
     over: tuple[Vec, ...] = ()
 
@@ -152,8 +152,9 @@ _MEMO: ContextVar[_Memo | None] = ContextVar("routing_memo", default=None)
 @contextmanager
 def search_memo() -> Iterator[None]:
     """Remember router searches by their exact inputs (area, source, angle, walls, openings,
-    holes, power routes beside) until the block ends: one build routes the chosen variant and its
-    neighbours, and most of their routers are the same (variant_block). Outside the block nothing
+    holes, power routes beside) until the block ends: one build routes the sheets, the estimate and
+    the chosen variant many times, the comparison (variant_comparison) the chosen variant and its
+    neighbours, and most of their routers are the same. Outside the block nothing
     is remembered, so a long-running service holds no searches between builds; a nested block uses
     the outer one."""
     if _MEMO.get() is not None:

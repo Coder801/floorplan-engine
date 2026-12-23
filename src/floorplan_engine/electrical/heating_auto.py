@@ -1,4 +1,4 @@
-"""Floor heating zones built by code from the controllers (decision 2026-11-15, the priority of
+"""Floor heating zones built by code from the controllers (the priority of
 floor heating: the design's zones → zones by the controllers → a question).
 
 A `thermostat` point that no `floor_heating` entry names gets a zone of its own (`auto: true`, an

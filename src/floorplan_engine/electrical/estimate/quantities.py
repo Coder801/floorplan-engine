@@ -5,24 +5,24 @@ specification: the estimate without prices is the bill of quantities:
 - cable by type, with a RESERVE margin; laying work by actual length;
 - flush boxes and devices by wall device posts, frames by blocks;
 - junction boxes (IP44 in wet rooms, a separate item); crimp sleeves in them — one per joint
-  of two wires or more by box_joints.box_joints (decision 2026-11-28, the same joints as the
+  of two wires or more by box_joints.box_joints (the same joints as the
   box card in the viewer): L, N, PE, a switched wire per switch key that drives a light of the
   box, the travellers of a pass switch pair; a box without that calculation (box_joints gives
   None: a cable type of unknown cores) — L, N, PE plus one per key of each switch it feeds;
-- joints in flush boxes (decisions 2026-11-25, splices.back_box_joints): only in the switch
+- joints in flush boxes (splices.back_box_joints): only in the switch
   flush boxes of light in a chain (light_wiring chain) — a switch has no N and PE terminals, so
   N and PE pass on there, and the phase when the switch feeds another switch or an output. One
   work item per flush box with a joint, by the studio's method (a setting in its price list,
   `splice`): `work.splice` with Wago 221 clamps (the default), `work.splice_crimp` with crimp
   sleeves (permanent, no springs, but slower in a tight flush box, it needs a deep one and does
-  not open for the insulation test). The clamps or sleeves there are not itemised (decision
-  2026-11-25): which method is used and why — only in the note (`note_splice`,
-  `note_splice_crimp`); `crimp` counts only junction boxes. The clamps by model stay on the
+  not open for the insulation test). The clamps or sleeves there are not itemised: which method is
+  used and why — only in the note (`note_splice`, `note_splice_crimp`); `crimp` counts only junction
+  boxes. The clamps by model stay on the
   installer's side (the "Points" table, the point card). Sockets in a loop have no joints: double
   terminals and jumpers through them, PE too (with one chase for both cables the outgoing one is
   pulled through the block — wiring.through_block, in the cable length); junction boxes are
   always crimped;
-- fixings shot with a mounting gun (decision 2026-11-11): conduit — clips with a nail by conduit
+- fixings shot with a mounting gun: conduit — clips with a nail by conduit
   diameter, cable without conduit — mounting pads with a nail and a tie; counted at the same
   spots the "Mounting" sheet draws (mounting.py: step by surface, offset from bends and boxes),
   with the norms' reserve for misfires;
@@ -30,7 +30,7 @@ specification: the estimate without prices is the bill of quantities:
   wide ones are separate items, each split by wall material (`work.chase.concrete`, Kyiv
   2026-11: concrete 200, claydite 150, brick 120, aerated 90 UAH/m; a wide one is the narrow
   one × 1.5); a chase without a known material stays `work.chase`;
-- cable passes through walls (sleeves.py, decision 2026-11-28): one per sleeve, the work
+- cable passes through walls (sleeves.py): one per sleeve, the work
   `work.cable_pass` is the drilling, the sleeve and the foam; the sleeves are PVC pipe by Ø in
   metres (the wall thickness plus SLEEVE_OUT_MM on each side, with RESERVE), the firestop foam
   in cans by volume;
@@ -39,19 +39,19 @@ specification: the estimate without prices is the bill of quantities:
 - lights, lighting outputs and appliance outputs by point; a floor
   heating controller (`thermostat`) is one item by point, a finish material without a price,
   and no flush box, frame or fitting work counted for it;
-- LED (decision 2026-12-21, docs/led.md, led_quantities): strips in metres by class, the
+- LED (docs/led.md, led_quantities): strips in metres by class, the
   aluminium profile with two end caps per strip, a supply per LED output by rating — at the
   strip a sealed one (`led_psu.<W> Вт <V> В`), or on a DIN rail in the panel
-  (Electrical.led_supply; the supplies stand in a box of their own, decision 2026-11-13: by
+  (Electrical.led_supply; the supplies stand in a box of their own: by
   power as its devices, its enclosure, and a second panel installation); the low-voltage cable
   past the output (to the strip and along it) by section; the work: strip fitting in metres,
   that cable in metres, supply fitting;
 - labelling: a tag at each end of each line (in the cable laying);
-- extra options of the wizard (decision 2026-11-13), the first two on unless the variant says
+- extra options of the wizard, the first two on unless the variant says
   no: panel labels (Electrical.panel_labels) — a sticker on each panel device, by the "Labels"
-  view of the panel, one item at a fixed price per panel whatever its size (decision
-  2026-11-13); insulation resistance test with a report (Electrical.insulation_test) for each
-  power group; protection test with a tester and a report (Electrical.protection_test, off
+  view of the panel, one item at a fixed price per panel whatever its size; insulation resistance
+  test with a report (Electrical.insulation_test) for each power group; protection test with a
+  tester and a report (Electrical.protection_test, off
   unless chosen): RCD and RCBO tripping and the short-circuit current, for each power group;
 - rough light, if chosen (Electrical.rough_light): a lamp holder, a bulb and a rough switch per
   room with lights.
@@ -100,7 +100,7 @@ from floorplan_engine.model.schema import (
     WallMaterial,
 )
 
-# Conduit fittings (decision 2026-11-11): a joint coupling per this many mm of conduit of a
+# Conduit fittings: a joint coupling per this many mm of conduit of a
 # diameter (roll ends and offcuts; the conduit itself is counted in metres, not rolls); an
 # entry at every conduit end at a junction box or the panel, a flush box takes it without one
 CONDUIT_JOINT_EVERY = 50_000.0
@@ -118,9 +118,9 @@ MOUNTED = frozenset(
 
 
 def conduit_mm(run: Run, conduit: Conduit) -> float:
-    """How much of a line goes in conduit (decisions 2026-11-01, 2026-11-08,
-    docs/wiring-variants.md): on the floor always, the whole line including the rise to the
-    point; on the ceiling as chosen (Electrical.conduit_level): the ceiling part, and with walls
+    """How much of a line goes in conduit (docs/wiring-variants.md): on the floor always, the whole
+    line including the rise to the point; on the ceiling as chosen (Electrical.conduit_level): the
+    ceiling part, and with walls
     the drops in the chases too."""
     if run.route == "floor" or conduit == "walls":
         return run.length_mm
@@ -129,9 +129,9 @@ def conduit_mm(run: Run, conduit: Conduit) -> float:
 
 def conduit_lengths(wiring: Wiring, conduit: Conduit) -> dict[int, float]:
     """Conduit by diameter, mm, without margin. On the ceiling and on the floor lines lying
-    together share a conduit up to its fill (decision 2026-11-13,
-    mounting_conduits.plan_conduits), so do the lines of a chase on the rise from the panel or the
-    cabinet (mounting_conduits.source_conduits). The rest of a line's conduit_mm (drops to the
+    together share a conduit up to its fill (mounting_conduits.plan_conduits), so do the lines of a
+    chase on the rise from the panel or the cabinet (mounting_conduits.source_conduits). The rest of
+    a line's conduit_mm (drops to the
     points, cable ends) is in the conduit of its cable; a chain drop several
     cables share (mounting_conduits.shared_drops) — once, in the conduit they need together."""
     out: dict[int, float] = {}
@@ -157,7 +157,7 @@ def conduit_lengths(wiring: Wiring, conduit: Conduit) -> dict[int, float]:
 
 
 def box_crimps(wiring: Wiring, elec: Electrical) -> int:
-    """Crimp sleeves in junction boxes: a sleeve per joint (box_joints, decision 2026-11-28);
+    """Crimp sleeves in junction boxes: a sleeve per joint (box_joints);
     a box without the calculation — L, N, PE and one per key of each switch it feeds."""
     by_id = {p.id: p for p in elec.points}
     n = 0
@@ -191,7 +191,7 @@ def quantities(
         if conduit[d] > 0:
             q[f"conduit_joint.{d}"] = math.ceil(conduit[d] / CONDUIT_JOINT_EVERY)
     # Cable pass sleeves by Ø (the wall plus what sticks out), with RESERVE, and the foam
-    # (sleeves.py, decision 2026-11-28)
+    # (sleeves.py)
     for d, mm in sleeve_lengths(wiring.holes).items():
         q[f"{SLEEVE_KEY}.{d}"] = math.ceil(mm / 1000 * (1 + RESERVE) * 10 - 1e-9) / 10
     q[FOAM_KEY] = foam_cans(wiring)
@@ -203,7 +203,7 @@ def quantities(
         q[key] = q.get(key, 0) + 1
     q["crimp"] = box_crimps(wiring, elec)
     # Switch flush boxes of a light chain (splices.py): the work only, by the studio's method;
-    # the clamps or sleeves there are not itemised (decision 2026-11-25), the note says which
+    # the clamps or sleeves there are not itemised, the note says which
     joints = back_box_joints(wiring, elec)
     q.update(fixings(wiring, elec.conduit_level))
     if elec.board is not None:
@@ -262,7 +262,7 @@ def quantities(
 
 
 def heating_quantities(wiring: Wiring) -> dict[str, float]:
-    """Floor heating materials (decision 2026-11-14): a section by its length, a floor sensor and
+    """Floor heating materials: a section by its length, a floor sensor and
     its conduit (with RESERVE) per zone that has a layout; a zone without one (empty heated
     area) buys nothing — the report says why."""
     q: dict[str, float] = {}
@@ -293,9 +293,9 @@ def chase_quantities(wiring: Wiring) -> dict[str, float]:
 
 
 def led_cable(wiring: Wiring) -> dict[str, float]:
-    """Low-voltage LED cable past the output, m by type, without margin (decision 2026-12-21,
-    led_supply.py): from the output along the walls to each strip and along it when fed from both
-    ends; the cable from the panel to the output is a wiring run of its own."""
+    """Low-voltage LED cable past the output, m by type, without margin (led_supply.py): from the
+    output along the walls to each strip and along it when fed from both ends; the cable from the
+    panel to the output is a wiring run of its own."""
     out: dict[str, float] = {}
     lines = led_lines(wiring, wiring.led)
     for ld in wiring.led:
@@ -309,7 +309,7 @@ def led_cable(wiring: Wiring) -> dict[str, float]:
 
 
 def led_quantities(wiring: Wiring) -> dict[str, float]:
-    """LED by the strips and supplies of the wiring (Wiring.led, decision 2026-12-21, docs/led.md
+    """LED by the strips and supplies of the wiring (Wiring.led, docs/led.md
     stage 2): strips in metres by class, the aluminium profile and its end caps (two per strip),
     supplies at the strip by rating and voltage (in the panel — led_psu_din, replaced by the LED
     box devices in build_estimate), and the work: strip fitting, low-voltage cable past the

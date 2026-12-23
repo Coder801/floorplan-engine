@@ -1,5 +1,5 @@
-"""Ceiling routes along the room axes: the wire path "axes" (decision 2026-12-18,
-docs/wiring-variants.md). Fewer lines on the ceiling instead of the shortest cable.
+"""Ceiling routes along the room axes: the wire path "axes" (docs/wiring-variants.md). Fewer lines
+on the ceiling instead of the shortest cable.
 
 - a drop is where a cable comes down from the ceiling to a wall point of a group (beside an
   opening, where Context.drop puts it), and the panel and the low-voltage cabinet; internet and
@@ -24,31 +24,31 @@ docs/wiring-variants.md). Fewer lines on the ceiling instead of the shortest cab
   room the axes do not join up), so there is always a route. Lines to ceiling lights and from
   light to light are routed as before (wiring_routes);
 - a box stands BOX_ROWS grid steps beside the box line, off every lane, nearest to the centre of
-  its points along the line, in the row of a box near it by a small shift (decision 2026-12-21,
-  boxes.pick_in_line); all its cables leave it from one side, towards the line, through
-  one lead (RoomAxes.lead, box_leads.one_side), and there go along the line both ways.
+  its points along the line, in the row of a box near it by a small shift (boxes.pick_in_line); all
+  its cables leave it from one side, towards the line, through one lead (RoomAxes.lead,
+  box_leads.one_side), and there go along the line both ways.
 
 An open-plan room whose zones split its floor (rooms[].zones, model/zones.room_floors) has axes per
-zone, cut by the zone's outline (decision 2026-12-09: a box stands in the zone of its points):
+zone, cut by the zone's outline (a box stands in the zone of its points):
 the drops, the box line, the door entries and the box spots of a zone are its own. The zones are
-joined over their border, where no wall stands (decision 2026-12-20, join_zones): a lane line of one
+joined over their border, where no wall stands (join_zones): a lane line of one
 zone that reaches the border goes on into the next one up to its nearest lane, as a door entry.
 
-Ledges (decision 2026-12-20, route_bands.ledge: a short wall inside one room, solid) get lanes
+Ledges (route_bands.ledge: a short wall inside one room, solid) get lanes
 round them (round_ledges): along both faces and round the free end, so the cables of its two sides
 meet round its end and do not go through another room to stay on the lanes.
 
 Only walls along the plan axes make axes: a drop on a slanted wall has none and is reached off
 the lanes, at their cost.
 
-Jogs at the ends (decision 2026-12-21, settle_path): the search runs on cell centres, so a route
+Jogs at the ends (settle_path): the search runs on cell centres, so a route
 to a point off them (a socket at x=5550 by a 5580 column) whose last piece runs off the lanes (a
 lone drop whose strip a vent block breaks) had a short sideways step just before the wall. After
 snap_path the jog at each end is slid back as without axes (route_grid.slide_jog), but only over
 pieces off the lane lines (on_lane): what is not on an axis does not stay on a grid column, and
 what is on one stays on its line and in its bundle.
 
-Steps in the middle (decision 2026-12-21, align_path): a piece off the lanes that continues a lane
+Steps in the middle (align_path): a piece off the lanes that continues a lane
 piece through a step of at most a grid step (it ran on a grid column where the line has no lanes:
 the panel's room, which Context.lane_rooms leaves out for the panel's lines on purpose, a room
 without axes, by a box) is put onto the lane's line, the lane's line going on back over it. Not
@@ -232,9 +232,9 @@ def _entries(
 
 
 def join_zones(g: RoomGeometry, zones: Sequence[RoomAxes]) -> tuple[RoomAxes, ...]:
-    """The zones of one open-plan room joined over their border, where no wall stands (decision
-    2026-12-20): a lane line of one zone that reaches the border goes on square into the next zone
-    up to its nearest lane line, as a door entry (_entries). So the cables of the panel in the
+    """The zones of one open-plan room joined over their border, where no wall stands: a lane line
+    of one zone that reaches the border goes on square into the next zone up to its nearest lane
+    line, as a door entry (_entries). So the cables of the panel in the
     corridor go on along the corridor's lane into the living-room zone through the open passage,
     instead of round through a wall or another room."""
     if len(zones) < 2:
@@ -277,7 +277,7 @@ def join_zones(g: RoomGeometry, zones: Sequence[RoomAxes]) -> tuple[RoomAxes, ..
 def round_ledges(
     g: RoomGeometry, zones: Sequence[RoomAxes], solid: Sequence[Polygon]
 ) -> tuple[RoomAxes, ...]:
-    """Lanes round the ledges of the room (decision 2026-12-20, route_bands.ledge): a strip along
+    """Lanes round the ledges of the room (route_bands.ledge): a strip along
     each long face of a ledge, STRIP_OFFSET off it, on past its free end, and a line round that
     end from one face strip to the other. So the cables of a ledge's two sides meet round its end
     on lanes and do not go through another room to save the steps off them. Each line goes to the
@@ -353,13 +353,13 @@ def snap_path(
     axes: Mapping[str, Sequence[RoomAxes]],
     avoid: Sequence[Point] = (),
 ) -> tuple[Vec, ...]:
-    """A route with its pieces along a lane put onto the lane's line (decision 2026-12-18): the
+    """A route with its pieces along a lane put onto the lane's line: the
     searches of the panel, of a box and of a room run on grids of their own, a lane is a row of
     cells in each, up to half a step off its line; so the cables of one lane lie on one line and
     make one bundle. A piece is moved if it runs along a lane line closer than LANE_HALF and
     overlaps it by more than a step inside its room; the ends of the route stay where they are
     (a piece at an end moves only if that end is on the line already). Nor does a piece that
-    would come closer than OVER_REACH to a point of avoid (decision 2026-12-21: a light of another
+    would come closer than OVER_REACH to a point of avoid (a light of another
     line on the lane line, the search went round it, route_grid.Grid.over)."""
     pts = list(path)
     last = len(pts) - 2
@@ -387,7 +387,7 @@ def snap_path(
 def settle_path(
     path: Sequence[Vec], axes: Mapping[str, Sequence[RoomAxes]], grid: Grid
 ) -> tuple[Vec, ...]:
-    """A route along the room axes as laid (decision 2026-12-21): its lane pieces put onto the lane
+    """A route along the room axes as laid: its lane pieces put onto the lane
     lines (snap_path; not over another ceiling point of the search, Grid.over_points), then the hook
     at each end taken off and the jog slid back on the route's search grid (route_grid.settle_ends:
     slide_hook, slide_jog) over the pieces off the lane lines only (on_lane). What is not on an axis
@@ -412,7 +412,7 @@ def align_path(
     clear: Callable[[Vec, Vec], bool],
 ) -> tuple[Vec, ...]:
     """A route whose piece off the lanes continues a lane piece through a step of at most a grid
-    step, with that piece put onto the lane's line (decision 2026-12-21): the lane's line goes on
+    step, with that piece put onto the lane's line: the lane's line goes on
     back over the piece, and the step disappears. Such a piece ran on a grid column of a room or
     zone without lanes for the line (the panel's room, Context.lane_rooms, a room without axes, by
     a box), and snap_path moved only the lane piece. The piece is moved when it is not an end
@@ -487,7 +487,7 @@ def moved_pieces(pts: Sequence[Vec], i: int, step: tuple[int, int, Vec]) -> list
 def on_lane(a: Vec, b: Vec, axes: Mapping[str, Sequence[RoomAxes]]) -> bool:
     """The piece a–b of a route lies on a lane line of the room axes (within a millimetre, where
     snap_path put it) overlapping it by more than a millimetre: a stretch the jog at a route's end
-    is not slid over (decision 2026-12-21, route_grid.slide_jog fixed), so the cables of a lane
+    is not slid over (route_grid.slide_jog fixed), so the cables of a lane
     stay on its line and in its bundle. A piece in a lane band but not put onto its line (too
     short, snap_path) is not on the lane."""
     horizontal = abs(a.y - b.y) < 1e-6 < abs(a.x - b.x)
@@ -547,15 +547,15 @@ def place_line_box(
     clear: float = 0.0,
     points: Sequence[Vec] = (),
 ) -> Anchor | None:
-    """A box spot beside the box line (decision 2026-12-18): a free cell BOX_ROWS steps from it
+    """A box spot beside the box line: a free cell BOX_ROWS steps from it
     (nearest row first), within the line's length, off every lane by clear (the box square), at
     least BOX_SPACING from the boxes taken and off avoid, its lead to the line (where all its
     cables leave it, box_leads.axis_leads) not over one of the ceiling points (closer than
-    OVER_REACH, decision 2026-12-21); of equal rows the one nearest to the
+    OVER_REACH); of equal rows the one nearest to the
     centre of the targets along the line, then nearest to that centre, then by x and y. A cell
-    in line with a box of the zone taken near it is taken by a small shift (boxes.pick_in_line,
-    decision 2026-12-21): in its row on the same side of the line first, else on one plan axis
-    with it, so the boxes of a room stand in a row, not diagonally. None when no cell is so."""
+    in line with a box of the zone taken near it is taken by a small shift (boxes.pick_in_line): in
+    its row on the same side of the line first, else on one plan axis with it, so the boxes of a
+    room stand in a row, not diagonally. None when no cell is so."""
     if not targets:
         return None
     mid = Vec(sum(t.x for t in targets) / len(targets), sum(t.y for t in targets) / len(targets))

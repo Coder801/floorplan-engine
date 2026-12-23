@@ -1,5 +1,5 @@
 """Route: polyline simplification and axis length; grid search (cost and pruning); the jog at a
-route's end slid back; openings and ready holes as bands (decision 2026-11-23); the search memo
+route's end slid back; openings and ready holes as bands; the search memo
 of a build."""
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def test_fit_path_snaps_ends_to_nodes() -> None:
 
 
 def test_low_voltage_route_keeps_apart_from_power_and_crosses_at_right_angle() -> None:
-    """Decision 2026-11-13: beside a power cable no closer than APART, across it at 90°."""
+    """Beside a power cable no closer than APART, across it at 90°."""
     area = box(0, 0, 4000, 3000)
     power = _v((250, 1550), (3750, 1550))  # across the room, along x
     plain = Router(area, End(Vec(250, 1550), False))
@@ -76,7 +76,7 @@ def test_low_voltage_route_keeps_apart_from_power_and_crosses_at_right_angle() -
 
 
 def test_low_voltage_route_passes_a_short_stretch_beside_power_rather_than_a_long_detour() -> None:
-    """Decision 2026-12-15: half a metre beside power is cheaper than going round by 4 m."""
+    """Half a metre beside power is cheaper than going round by 4 m."""
     # two ways from left to right: straight through a narrow neck, or round the block below it
     area = box(0, 0, 4000, 3400).difference(box(1700, 800, 2300, 2900))
     power = _v((1650, 3150), (2350, 3150))  # fills the neck above the block
@@ -97,7 +97,7 @@ def test_apart_cells_by_direction() -> None:
 
 
 def test_apart_cells_skip_the_panel_zone() -> None:
-    """Decision 2026-11-18: within PANEL_FREE of the panel a low-voltage cable need not keep
+    """Within PANEL_FREE of the panel a low-voltage cable need not keep
     APART from power: all cables leave the panel together."""
     grid = Grid.of(box(0, 0, 2000, 2000))
     power = [_v((250, 1050), (1750, 1050))]
@@ -172,7 +172,7 @@ def _two_rooms() -> tuple[BaseGeometry, list[Polygon], list[Polygon]]:
 
 
 def test_opening_costs_like_a_wall_on_the_ceiling_and_is_free_on_the_floor() -> None:
-    """Decision 2026-11-23: on the ceiling plane the strip of a door lower than the ceiling is a
+    """On the ceiling plane the strip of a door lower than the ceiling is a
     band that costs the pass; the floor router (no passes) crosses it for nothing."""
     area, walls, passes = _two_rooms()
     source, target = End(Vec(75, 1500), True), Vec(5000, 1500)
@@ -291,7 +291,7 @@ def test_search_memo_shares_the_base_grid_between_hole_states() -> None:
 
 
 def test_weighted_route_drills_the_wall_instead_of_a_detour() -> None:
-    """Decision 2026-11-23: a metre of a 12 V LED line weighs more (Router weight), the penalties
+    """A metre of a 12 V LED line weighs more (Router weight), the penalties
     do not. From (1500, 1000) to (3400, 1100) a 230 V route takes the door above (3000 mm, no
     pass; 2900 since 2026-12-21: the jog at the start, off the cell centres, is slid onto the
     source's line, slide_jog; 2700 since the hooks at the target, which the route passed by
@@ -312,8 +312,8 @@ def test_weighted_route_drills_the_wall_instead_of_a_detour() -> None:
 
 
 def test_route_between_two_lights_off_the_grid_rows_is_straight() -> None:
-    """Decision 2026-12-21 (route_grid.slide_hook): two ceiling lights at y=2130, the grid row at
-    2150; the route no longer runs on the row with a 20 mm hook at each light."""
+    """Hooks at the ends slide off (route_grid.slide_hook): two ceiling lights at y=2130, the grid
+    row at 2150; the route no longer runs on the row with a 20 mm hook at each light."""
     router = Router(box(0, 0, 5000, 4000), End(Vec(1010, 2130), False))
     assert router.route(End(Vec(3260, 2130), False)) == _v((1010, 2130), (3260, 2130))
     # To a light on another row: an L on the lights' own lines, no hook at either end
@@ -325,7 +325,7 @@ def test_route_between_two_lights_off_the_grid_rows_is_straight() -> None:
 
 @pytest.mark.parametrize("any_angle", [False, True])
 def test_route_goes_round_a_ceiling_point_of_another_line(any_angle: bool) -> None:
-    """Decision 2026-12-21: a cell over a point of over costs OVER_COST more, so a straight route
+    """A cell over a point of over costs OVER_COST more, so a straight route
     across a light of another line steps aside rather than over it; at any angle the pull does
     not cut over it either. Points outside the router's area do not count."""
     from shapely.geometry import LineString, Point

@@ -1,6 +1,6 @@
-"""Bands of the plan a route pays to cross or may not cross (routing.py, decision 2026-11-11 and
-2026-11-23): the free area of rooms and door openings, the strips of openings, the bands of
-drillable walls, the openings lower than the ceiling and the crossings of a routed line with them
+"""Bands of the plan a route pays to cross or may not cross (routing.py): the free area of rooms and
+door openings, the strips of openings, the bands of drillable walls, the openings lower than the
+ceiling and the crossings of a routed line with them
 (its holes).
 """
 
@@ -24,7 +24,7 @@ from floorplan_engine.model.schema import Opening, OpeningType
 
 WALL_DRILL_MAX = 300.0  # mm: thicker non-bearing walls (shafts, pylons, boxes) are not drilled
 # mm: a wall inside one room no longer than this is a ledge the cables go round, not through
-# (decision 2026-12-20, ledge); the partition of an entrance hall (1900 in nahirna-16) is longer
+# (ledge); the partition of an entrance hall (1900 in nahirna-16) is longer
 LEDGE_MAX = 1000.0
 LEDGE_PROBE = 50.0  # mm: probe step along a wall for its ledge pieces (_own_pieces)
 # A ready hole: the piece of a routed line across a band of a wall or an opening (crossings)
@@ -105,9 +105,8 @@ def drillable(seg: WallSegment) -> bool:
 
 
 def drillable_walls(geoms: Sequence[RoomGeometry]) -> list[Polygon]:
-    """Walls a route may cross (drillable): between rooms and inside one room (decision
-    2026-11-24), without doors and openings: those are bands of their own (ceiling_passes) or
-    free passes (floor)."""
+    """Walls a route may cross (drillable): between rooms and inside one room, without doors and
+    openings: those are bands of their own (ceiling_passes) or free passes (floor)."""
     openings = [
         opening_strip(g, op)
         for g in geoms
@@ -126,12 +125,12 @@ def drillable_walls(geoms: Sequence[RoomGeometry]) -> list[Polygon]:
 
 def ledges(geoms: Sequence[RoomGeometry]) -> list[Polygon]:
     """The ledges of the plan (ledge), through their thickness: solid, the cables go round them
-    (decision 2026-12-20; the lanes round them: axes.round_ledges)."""
+    (the lanes round them: axes.round_ledges)."""
     return [p for p in _polygons(shapely.unary_union(_own_pieces(geoms))) if ledge(p)]
 
 
 def ledge(band: Polygon) -> bool:
-    """A ledge inside one room (decision 2026-12-20): a wall with the same room on both sides no
+    """A ledge inside one room: a wall with the same room on both sides no
     longer than LEDGE_MAX, such as the end of a bathroom wall sticking 600 into the kitchen-living
     room. The room goes on past its free end, so the way round is at most a short piece longer:
     cables go round it instead of through one hole full of them. It stays solid."""
@@ -175,7 +174,7 @@ def _own_pieces(geoms: Sequence[RoomGeometry]) -> list[Polygon]:
 
 def below_ceiling(op: Opening, ceiling: float) -> bool:
     """A door or an opening with wall above it: its top (DOOR_TOP_MM without a height) is lower
-    than the ceiling, so a ceiling route passing it drills that wall (decision 2026-11-23)."""
+    than the ceiling, so a ceiling route passing it drills that wall."""
     if op.type is OpeningType.WINDOW:
         return False
     top = op.height if op.height is not None else DOOR_TOP_MM
@@ -184,7 +183,7 @@ def below_ceiling(op: Opening, ceiling: float) -> bool:
 
 def ceiling_passes(geoms: Sequence[RoomGeometry], ceiling: float) -> list[Polygon]:
     """Strips of doors and openings lower than the ceiling, merged: on the ceiling plane each is
-    a band that costs WALL_PASS_COST to cross, like a drillable wall (decision 2026-11-23). A door
+    a band that costs WALL_PASS_COST to cross, like a drillable wall. A door
     and the opening of the neighbour at the same spot merge into one band."""
     strips = [
         opening_strip(g, op) for g in geoms for op in g.room.openings if below_ceiling(op, ceiling)

@@ -1,12 +1,12 @@
-"""Group colours by group kind (decision 2026-11-11): lighting is warm, sockets are cool, heavy
+"""Group colours by group kind: lighting is warm, sockets are cool, heavy
 lines (cooker, boiler, air conditioner) are burgundy, low-voltage lines are green and violet
 ("Families", 2026-12-21). The colour tells the kind at a glance on the panel, the colour
 stickers and in 3D; the line itself is told by its mark (QF4). The sheets draw cable lines in
-one ink, the family by the line weight and pattern (decision 2026-12-10, drawing/wire_style.py):
+one ink, the family by the line weight and pattern (drawing/wire_style.py):
 the families are the same. Within a family groups take shades in number order and repeat them in
 a circle when there are more groups than shades.
 
-Soft RGB (true color in DXF), readable as a thin line on white (decision 2026-10-25); no greys:
+Soft RGB (true color in DXF), readable as a thin line on white; no greys:
 the dark viewer theme recolours grey into ink.
 """
 
@@ -19,7 +19,7 @@ from floorplan_engine.model.schema import Electrical, PointType
 LOW_VOLTAGE = "low"  # family of groups that are not in the panel (data, TV)
 
 FAMILIES: dict[str, tuple[str, ...]] = {
-    # "Families" palette (decision 2026-12-21): one tone per kind, shared with the point symbols of
+    # "Families" palette: one tone per kind, shared with the point symbols of
     # the system (drawing/layers.*_INK), shades by lightness, one chroma, at least 3:1 on white;
     # no red-orange: it is the viewer's selection colour
     Kind.LIGHT: (

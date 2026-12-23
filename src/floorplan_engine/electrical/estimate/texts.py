@@ -10,8 +10,8 @@ from __future__ import annotations
 from floorplan_engine.electrical.estimate.items import Section
 from floorplan_engine.model.texts import Language
 
-# The provisional mark of the materials totals (" !", a yellow Excel cell, guess in the viewer,
-# decisions 2026-11-12 and 2026-11-23) is gone with the mock prices (decision 2026-11-27): rough
+# The provisional mark of the materials totals (" !", a yellow Excel cell, guess in the viewer)
+# is gone with the mock prices: rough
 # materials are priced by the studio list, finish materials are a bill of quantities ("listed")
 
 TEXT: dict[str, dict[str, str]] = {
@@ -249,7 +249,7 @@ TEXT: dict[str, dict[str, str]] = {
 
 
 def section_title(section: Section, language: Language) -> str:
-    """Section heading in the estimate: plain, without a mark (decision 2026-11-23)."""
+    """Section heading in the estimate: plain, without a mark."""
     return text(section, language)
 
 

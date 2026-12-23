@@ -41,7 +41,7 @@ def test_quantities_from_model() -> None:
     assert q.get("work.chase_wide", 0) == pytest.approx(round(wide / 1000, 1))
     assert "work.marking" not in q  # end marking is part of work.cable
     assert q["work.insulation_test"] == 2  # per power group
-    # Per cable: the two-key switch's line is two 2x1.5 (decision 2026-12-18)
+    # Per cable: the two-key switch's line is two 2x1.5
     cable_mm = sum(r.length_mm * r.cables for r in wiring.runs)
     assert q["work.cable"] == pytest.approx(round(cable_mm / 1000, 1))
 
@@ -187,7 +187,7 @@ def test_floor_heating_zone_without_a_layout_buys_no_cable() -> None:
 
 
 def test_floor_heating_is_not_in_the_estimate_until_its_release() -> None:
-    """Floor heating is held back (floor_heating.RELEASED, decision 2026-11-22): a zone is laid,
+    """Floor heating is held back (floor_heating.RELEASED): a zone is laid,
     but the estimate buys no section, sensor, conduit or laying work."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
@@ -212,7 +212,7 @@ def test_boxes_keep_crimps_and_no_splice_work() -> None:
 
 
 def test_socket_loop_buys_no_clamps_and_no_splice_work() -> None:
-    """Sockets in a loop (decision 2026-11-25): double terminals and jumpers, no joints — no
+    """Sockets in a loop: double terminals and jumpers, no joints — no
     sleeves, no splice work, whatever the studio's setting."""
     sockets = [_pt(f"s{k}", "socket", 600 + 1000 * k, 300, "QF2", count=2) for k in range(3)]
     wiring, elec = room_wiring(sockets, distribution="loop")
@@ -251,7 +251,7 @@ def test_box_crimps_without_a_joint_calculation_fall_back_to_lines() -> None:
 
 
 def test_cross_switch_is_a_mechanism_and_its_box_line_is_two_pairs() -> None:
-    """Decision 2026-12-18: the cross switch is its own mechanism (cross_switch, a flush box and a
+    """The cross switch is its own mechanism (cross_switch, a flush box and a
     frame like any switch); its line and the pass switches' from the box are two 2x1.5 each, in
     the estimate 2x1.5 twice the length, no 4- or 5-core cable; a sleeve per joint, the
     travellers included."""

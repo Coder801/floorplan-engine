@@ -36,7 +36,7 @@ def test_conduit_of_the_cables_of_one_lane() -> None:
 
 
 def test_shared_diameter_by_fill_matches_the_size_tables() -> None:
-    """40 % of the inner cross-section (decision 2026-11-13) gives the sizes the studio named
+    """40 % of the inner cross-section gives the sizes the studio named
     for one cable and for a chain pair, and at most three cables in a Ø32."""
     assert cable_area("3x1.5") == pytest.approx(math.pi / 4 * 5.5 * 11.5)
     assert cable_area("5x2.5") == pytest.approx(math.pi / 4 * 6.0 * 13.0 * 5 / 3)
@@ -57,9 +57,9 @@ def _run(mark: str = "3x1.5", **kw: Any) -> Run:
 
 
 def test_stackable_flat_bare_power_without_a_heavy_load() -> None:
-    """Decision 2026-12-14: only a bare flat power cable on the ceiling goes in a stack."""
+    """Only a bare flat power cable on the ceiling goes in a stack."""
     assert stackable(_run(), "none")
-    # 12 V LED: its own pad, not with power, not with another LED line (decision 2026-12-21)
+    # 12 V LED: its own pad, not with power, not with another LED line
     assert not stackable(_run(led=True, circuit="low", mark="2x1.5"), "none")
     assert not stackable(_run(heavy=True), "none")  # a heavy group
     assert not stackable(_run(), "ceiling")  # in conduit
@@ -74,7 +74,7 @@ def test_stackable_flat_bare_power_without_a_heavy_load() -> None:
 
 
 def test_led_line_never_shares_a_conduit() -> None:
-    """Decision 2026-12-21: a 12 V LED line has its own conduit, with power lines and with another
+    """A 12 V LED line has its own conduit, with power lines and with another
     LED line alike, though by the fill it would fit: like a heavy line, it shares with none."""
     thin, led = _run(), _run(led=True, circuit="low", mark="2x1.5")
     assert one_conduit([thin, thin]) and cable_area(led.mark) is not None
@@ -82,7 +82,7 @@ def test_led_line_never_shares_a_conduit() -> None:
 
 
 def test_one_conduit_up_to_three_light_and_socket_cables() -> None:
-    """Decision 2026-12-15: up to three cables within the fill; a heavy line, internet and a
+    """Up to three cables within the fill; a heavy line, internet and a
     cable without sizes go alone."""
     thin = _run()
     assert one_conduit([thin]) and one_conduit([thin, _run("3x2.5"), thin])
@@ -114,7 +114,7 @@ def test_rise_and_plan_have_the_same_conduits() -> None:
 
 
 def test_a_line_of_two_cables_takes_room_for_both() -> None:
-    """Decision 2026-12-18: two 2x1.5 to a switch — both in its conduit (the area of both), two of
+    """Two 2x1.5 to a switch — both in its conduit (the area of both), two of
     the CONDUIT_CABLES of a shared one."""
     one = cable_area("2x1.5")
     assert one is not None and cable_area("2x1.5+2x1.5") == pytest.approx(2 * one)

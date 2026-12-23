@@ -9,7 +9,7 @@ the other groups take is electrical/phases.py.
 What the backup bus carries by default: lighting, kitchen sockets and the loads RESERVE_NOTE
 names; its design peak is point_loads.backup_peak.
 
-Leakage protection 30 mA by scheme (decisions 2026-10-27, 2026-11-16): which group is protected
+Leakage protection 30 mA by scheme: which group is protected
 is `rcd_of`, which of them sit under a shared RCD of their bus, and under which, is
 `shared_rcd_key`. rcd from the model (`groups.<QF>.rcd`) always wins. Otherwise:
 - premium: every group on its own RCBO;
@@ -81,7 +81,7 @@ RESERVE_NOTE = re.compile(r"холодил|котел|котёл|котл|роу
 KITCHEN = re.compile(r"кух", re.IGNORECASE)
 # Wet zone by name when room.yaml has no wet: true (assumption)
 WET_NAME = re.compile(r"санв|сануз|ванн|душ|пральн|прачеч|постироч", re.IGNORECASE)
-# Private zone by room name (standard, decision 2026-11-16): bedrooms, a nursery, a study, a
+# Private zone by room name (standard): bedrooms, a nursery, a study, a
 # walk-in closet; everything else (kitchen, living room, hall, loggia) is the public zone
 PRIVATE_NAME = re.compile(r"спальн|дитяч|детск|кабінет|кабинет|гардероб", re.IGNORECASE)
 Zone = Literal["private", "public"]
@@ -201,7 +201,7 @@ _MINOR_TYPES = frozenset({PointType.OUTLET, PointType.FAN}) | SWITCH_TYPES
 
 
 def lighting_line(points: Sequence[ElectricalPoint]) -> bool:
-    """A lighting group with small appliance outputs on it (decision 2026-11-13): it has lights,
+    """A lighting group with small appliance outputs on it: it has lights,
     and everything else that draws power is an output or a switch of at most MINOR_W (a bathroom
     fan, a hood). It stays lighting: light cable, light breaker, light colour. A socket never
     counts: what gets plugged into it is unknown."""
@@ -227,7 +227,7 @@ def _kind(points: Sequence[ElectricalPoint], loads: Sequence[Load], section: flo
 
 def heavy_groups(elec: Electrical) -> frozenset[str]:
     """Groups with a heavy load (from HEAVY_W: a hob, an oven, a boiler…): their lines go on
-    their own, not in a stack with other cables (decision 2026-12-14, docs/mounting.md)."""
+    their own, not in a stack with other cables (docs/mounting.md)."""
     return frozenset(
         p.group
         for p in elec.points
@@ -250,7 +250,7 @@ def group_kind(elec: Electrical, group: str) -> Kind | None:
 
 def socket_groups(elec: Electrical) -> frozenset[str]:
     """Groups of the sockets kind (group_kind): at most bundles.SOCKET_STACK_MAX of their lines
-    lie in one stack on a pad (decision 2026-12-21, docs/mounting.md)."""
+    lie in one stack on a pad (docs/mounting.md)."""
     groups = {p.group for p in elec.points if p.group}
     return frozenset(g for g in groups if group_kind(elec, g) is Kind.SOCKETS)
 

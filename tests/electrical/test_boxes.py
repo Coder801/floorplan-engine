@@ -1,4 +1,4 @@
-"""Box spots in a row (decision 2026-12-21): boxes.in_line and boxes.pick_in_line."""
+"""Box spots in a row: boxes.in_line and boxes.pick_in_line."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_pick_in_line_shifts_a_little_never_far() -> None:
 
 
 def test_boxes_are_not_diagonally_next_to_each_other() -> None:
-    """Decision 2026-12-22: BOX_SPACING along x or y; two boxes 100 mm apart on both axes are too
+    """BOX_SPACING along x or y; two boxes 100 mm apart on both axes are too
     close (a cable out of one runs by the other), in a row 200 mm apart are not."""
     assert not box_apart(Vec(2050, 2050), Vec(2150, 2150))
     assert box_apart(Vec(2050, 2050), Vec(2250, 2050))

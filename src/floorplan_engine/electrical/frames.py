@@ -1,4 +1,4 @@
-"""Frames of mechanisms on a wall and where the cable goes into them (decision 2026-11-17).
+"""Frames of mechanisms on a wall and where the cable goes into them.
 
 Points at one wall spot (room, wall, offset, height) stand side by side in one frame, in model
 order, low-voltage last (to the right); the model offset is the middle of the frame. A socket
@@ -16,10 +16,10 @@ side, by the top (bottom) outer corner of the first mechanism, as installers do:
 
 Power and low voltage of one frame each have their own entry: they lie in chases apart. Wall
 lights, outputs and other points without a flush box keep the drop above the point. Under a
-wall light the entry moves to the outer edge of the block clear of it (decision 2026-12-14,
-detours.py: the `place` of entries). A frame under a wall light with the light's switches at
-one end of its power part and other mechanisms (sockets) at the other is split by circuit
-(decision 2026-12-14, split_edges): each comes in at its own outer edge, in a chase of its own,
+wall light the entry moves to the outer edge of the block clear of it (detours.py: the `place` of
+entries). A frame under a wall light with the light's switches at one end of its power part and
+other mechanisms (sockets) at the other is split by circuit
+(split_edges): each comes in at its own outer edge, in a chase of its own,
 so two bedside frames are mirror images.
 """
 
@@ -118,7 +118,7 @@ def close_frames(
 
 
 def split_edges(frame: Sequence[ElectricalPoint], group: str) -> dict[str, float] | None:
-    """A frame's power part split by circuit (decision 2026-12-14): the mechanisms of `group`
+    """A frame's power part split by circuit: the mechanisms of `group`
     (a wall light's switches) at one end of it come in at that outer edge, the others (sockets)
     at the other one. Point id → its entry, mm from the wall start; None when the part has no
     mechanism of the group, no other one, or they are not at opposite ends."""

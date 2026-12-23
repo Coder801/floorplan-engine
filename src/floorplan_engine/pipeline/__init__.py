@@ -52,6 +52,7 @@ from floorplan_engine.pipeline.files import (
     STICKERS_FILE,
     STICKERS_FILES,
     STICKERS_SHORT_FILE,
+    VARIANTS_FILE,
     WIRING_JOURNAL_FILE,
 )
 from floorplan_engine.pipeline.prices import (
@@ -65,7 +66,12 @@ from floorplan_engine.pipeline.prices import (
     save_prices,
 )
 from floorplan_engine.pipeline.printing import PrintResult, print_project
-from floorplan_engine.pipeline.variants import save_variant, variant_block
+from floorplan_engine.pipeline.variants import (
+    cached_comparison,
+    save_variant,
+    variant_block,
+    variant_comparison,
+)
 
 __all__ = [
     "ALBUM_FILE",
@@ -86,6 +92,7 @@ __all__ = [
     "STICKERS_FILE",
     "STICKERS_FILES",
     "STICKERS_SHORT_FILE",
+    "VARIANTS_FILE",
     "WIRING_JOURNAL_FILE",
     "WORK_PREFIX",
     "AnswerSaved",
@@ -96,6 +103,7 @@ __all__ = [
     "PrintResult",
     "assess_project",
     "build_project",
+    "cached_comparison",
     "estimate_prices",
     "estimate_project",
     "find_prices",
@@ -119,6 +127,7 @@ __all__ = [
     "save_variant",
     "save_wizard",
     "variant_block",
+    "variant_comparison",
     "write_estimate",
     "write_plumbing_estimate",
     "write_report",

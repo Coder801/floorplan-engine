@@ -35,7 +35,7 @@ Circuit = Literal["power", "low"]  # 230 V power and low-voltage
 
 ChaseKey = tuple[str, str, Route, Circuit]  # room, wall, route plane, circuit
 
-# A line of several cables (decision 2026-12-18: only 2- and 3-core cable on site): their marks
+# A line of several cables (only 2- and 3-core cable on site): their marks
 # joined by "+", "2x1.5+2x1.5"; the cables of a line go side by side along one route
 CABLE_JOIN = "+"
 
@@ -61,7 +61,7 @@ class JunctionBox:
     wet: bool = False  # IP44 box inside a wet room (wet_rooms.py: only when outside has no spot)
     size: str = "100x100"  # size by number of lines (box_size), a BOX_SIZES key
     # The wet room whose points the box feeds when it stands outside it, by its door, in room
-    # (decision 2026-12-11, box_spots.outside_spot); "" — the box feeds the points of room
+    # (box_spots.outside_spot); "" — the box feeds the points of room
     serves: str = ""
 
     @property
@@ -99,31 +99,31 @@ class Run:
     # along the wall at the point height
     end_drop: float | None = None
     start_drop: float | None = None
-    # The drop is a wall light's own (detours.slant_offset, decision 2026-12-14): beside its
+    # The drop is a wall light's own (detours.slant_offset): beside its
     # axis, the last of it into the box at 45°, not along the wall at the point height
     end_slant: bool = False
     start_slant: bool = False
     # 12 V line from an LED supply in the panel (led_supply "board"): low voltage, but lighting;
     # its cross-section goes by the voltage drop (led_supply.section_for)
     led: bool = False
-    # Between two wall points on one vertical (wiring_context.wall_jump, decision 2026-11-28): up
+    # Between two wall points on one vertical (wiring_context.wall_jump): up
     # (down) the wall from one to the other in the chase, mm; the rises are 0 then
     jump_mm: float = 0.0
-    # The line on one vertical into a wall light over a bedside frame split by circuit (decision
-    # 2026-12-14, detours.light_feeds): its wall offset (the frame entry of the other end, along
-    # the light line) and the light's id; the line goes along the wall there to as far past the
+    # The line on one vertical into a wall light over a bedside frame split by circuit
+    # (detours.light_feeds): its wall offset (the frame entry of the other end, along the light
+    # line) and the light's id; the line goes along the wall there to as far past the
     # light as it is from its axis (on the route plane side) and into it at 45°. jump_mm counts
     # it all
     jump_entry: tuple[float, str] | None = None
     # The cable may lie in a stack of up to bundles.STACK_MAX on one pad of its plan route
-    # (decision 2026-12-14, mounting_conduits.stackable): flat, bare, power, no heavy load, not
-    # a 12 V LED line (decision 2026-12-21)
+    # (mounting_conduits.stackable): flat, bare, power, no heavy load, not
+    # a 12 V LED line
     stack: bool = False
     # A line of a group with a heavy load (loads.heavy_groups): alone in its conduit, never in a
-    # stack (decisions 2026-12-14 and 2026-12-15)
+    # stack
     heavy: bool = False
     # A line of a socket group (loads.socket_groups): at most bundles.SOCKET_STACK_MAX socket
-    # lines in one stack (decision 2026-12-21)
+    # lines in one stack
     socket: bool = False
 
     @property
@@ -134,7 +134,7 @@ class Run:
     @property
     def lay(self) -> Circuit:
         """Which cables the line lies with, in a chase, a wall hole and a conduit: a 12 V LED line
-        from the panel goes with the power cables (decision 2026-11-13: its cable has 230 V
+        from the panel goes with the power cables (its cable has 230 V
         insulation), internet and TV stay apart."""
         return "power" if self.led else self.circuit
 
@@ -206,7 +206,7 @@ class Chase:
 
 @dataclass(frozen=True)
 class Sleeve:
-    """One cable pass through a wall (decision 2026-11-28, sleeves.py): a smooth rigid PVC
+    """One cable pass through a wall (sleeves.py): a smooth rigid PVC
     sleeve, its outer Ø and the cross-section its cables take; the gap between them is sealed
     with firestop foam."""
 
@@ -222,7 +222,7 @@ class Sleeve:
 class Hole:
     """Where routes pass through a wall: above a door or opening for ceiling routes, or through
     a drillable wall. Its cables go through cable passes side by side, one PVC sleeve each
-    (sleeves, decision 2026-11-28: no large core-drilled hole, the cables one Ø40 does not hold
+    (sleeves: no large core-drilled hole, the cables one Ø40 does not hold
     go in the next pass), sealed with firestop foam; wall_mm is the wall thickness there."""
 
     passage: str  # door or opening id, "wall:…" for a drillable wall
@@ -257,17 +257,17 @@ class Wiring:
     shared_rises: frozenset[str] = field(default=frozenset())
     # Floor heating zones (floor_heating.py): heating cable, sensor and its conduit for the estimate
     heating: tuple[HeatingZone, ...] = field(default=(), compare=False, repr=False)
-    # Boxes left on lines that do not go into them (decision 2026-11-17, box_spots.clear_boxes)
-    # and boxes left inside a wet room (decision 2026-12-11, wet_rooms.wet_note): (box id, what
+    # Boxes left on lines that do not go into them (box_spots.clear_boxes)
+    # and boxes left inside a wet room (wet_rooms.wet_note): (box id, what
     # was done), warnings in the report
     box_notes: tuple[tuple[str, str], ...] = field(default=())
-    # Where the cable goes into a wall mechanism's frame (frames.entries, decision 2026-11-17):
+    # Where the cable goes into a wall mechanism's frame (frames.entries):
     # (point id, wall offset), at the side of the block, not above its middle
     entries: tuple[tuple[str, float], ...] = field(default=())
     # Where the cable goes in conduit (Electrical.conduit_level; on the floor always): the cables
     # of a shared conduit are drawn as one line (mounting_conduits.plane_fits)
     conduit: Conduit = "none"
-    # Every LED output of the model (led_supply.output_loads, decision 2026-12-21): strips,
+    # Every LED output of the model (led_supply.output_loads): strips,
     # supply and feed, with the plan's walls — for the estimate, which has no plan
     led: tuple[LedLoad, ...] = field(default=(), compare=False, repr=False)
     # The lane lines of the room axes (path "axes", axes.RoomAxes.lines): a route piece on one
@@ -276,7 +276,7 @@ class Wiring:
     # The lines that keep to the room axes (wiring_context.Context.laned): their steps off a lane
     # the build puts onto it (axes.align_path), checked in wiring_checks.jog_findings
     laned: frozenset[str] = field(default=frozenset(), compare=False, repr=False)
-    # What each switch turns on (switch_links, with the plan's zones, decision 2026-12-21): for
+    # What each switch turns on (switch_links, with the plan's zones): for
     # the box joints of the estimate and the cards, which have no plan; None — not built
     # (a wiring made by hand): switch_links without zones
     switches: tuple[SwitchLink, ...] | None = field(default=None, compare=False, repr=False)

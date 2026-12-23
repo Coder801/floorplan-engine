@@ -1,4 +1,4 @@
-"""Electric floor heating zones (decision 2026-11-14, second step of the "Floor heating" section):
+"""Electric floor heating zones (second step of the "Floor heating" section):
 the heated area, the cable section from the series, the pitch and the serpentine, the floor
 sensor and the cold lead to the controller.
 
@@ -12,7 +12,7 @@ sensor and the cold lead to the controller.
    density / linear power (density `density` or DEFAULT_DENSITY) among those that can be laid
    at a pitch of PITCH_MIN…PITCH_MAX; none can — the longest that is laid whole (a section is
    never cut), with a remark.
-3. Pitch: the route length jumps by a whole run as the pitch changes (decision 2026-11-17), so
+3. Pitch: the route length jumps by a whole run as the pitch changes, so
    of the pitches PITCH_MIN…PITCH_MAX the one is taken whose route is the least longer than the
    section (the sparsest of those). What is left over is taken off the run ends: every run stops
    the same `trim` further from the walls (up to TRIM_MAX), so the cable reaches the end of the
@@ -73,7 +73,7 @@ from floorplan_engine.model.schema import (
 # Re-exported: drawing/ imports them from here
 __all__ = ["SENSOR_DEPTH", "WALL_GAP", "BlockedSpot"]
 
-# Floor heating is held back until the next release (decision 2026-11-22): the zones are still
+# Floor heating is held back until the next release: the zones are still
 # counted (the controller's load, the panel), but there is no "Floor heating" sheet and the
 # estimate buys no cable, sensor, conduit or laying work. The viewer shows the tab greyed out.
 RELEASED = False

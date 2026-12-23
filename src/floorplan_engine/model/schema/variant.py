@@ -11,26 +11,26 @@ from pydantic import Field, field_validator
 from floorplan_engine.model.schema.base import StrictModel
 from floorplan_engine.model.schema.plan import CEILING_MAX, CEILING_MIN
 
-# Electrical layout (decision 2026-10-25): economy has fewer breakers, low budget;
+# Electrical layout: economy has fewer breakers, low budget;
 # standard gives lights and sockets of each room their own group; proper is "done right"
 ElectricalMode = Literal["economy", "standard", "proper"]
 WireRoute = Literal["ceiling", "floor"]
 # boxes: through junction boxes; loop: sockets daisy chained through their flush boxes
 Distribution = Literal["boxes", "loop"]
 # right angles, the shortest path (on ceiling and floor), or right angles along the room axes on
-# the ceiling (decision 2026-12-18, electrical/axes.py): one box line and an axis per drop
+# the ceiling (electrical/axes.py): one box line and an axis per drop
 WirePath = Literal["right", "shortest", "axes"]
 Plaster = Literal["after", "before"]  # cable laid after the plaster, in chases, or before it
-# LED power supply (decision 2026-11-11): at the strip, 230 V from the room box; or on a DIN rail
+# LED power supply: at the strip, 230 V from the room box; or on a DIN rail
 # in the panel, a 12 V line of its own from the panel to each LED output
 LedSupply = Literal["room", "board"]
-# Light wiring (decision 2026-11-11): through junction boxes, or in a chain without boxes: panel →
+# Light wiring: through junction boxes, or in a chain without boxes: panel →
 # switch → its lights one after another, with a loop at each ceiling light
 LightWiring = Literal["boxes", "chain"]
-# Conduit besides the floor, where it is always (decision 2026-11-08): none — bare cable on the
+# Conduit besides the floor, where it is always: none — bare cable on the
 # ceiling; ceiling — the ceiling part; walls — the ceiling part and the drops in the walls
 Conduit = Literal["none", "ceiling", "walls"]
-# Daisy chain drop in conduit (decision 2026-11-11): separate — the cable in and the cable out of a
+# Daisy chain drop in conduit: separate — the cable in and the cable out of a
 # point each in its own conduit (two conduits, a wide chase); shared — both in one conduit of a
 # larger diameter (one narrow chase, one row of clips). Only where the drops are in conduit
 LoopConduit = Literal["separate", "shared"]
@@ -38,7 +38,7 @@ LoopConduit = Literal["separate", "shared"]
 
 def mode_path(mode: ElectricalMode) -> WirePath:
     """Path of a mode without its own choice: economy saves cable, the others run along the room
-    axes (decision 2026-12-18: all builds along the axes unless chosen otherwise)."""
+    axes (all builds along the axes unless chosen otherwise)."""
     return "shortest" if mode == "economy" else "axes"
 
 

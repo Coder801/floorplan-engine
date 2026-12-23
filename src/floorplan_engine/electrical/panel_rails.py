@@ -141,7 +141,7 @@ def choose_enclosure(
     """Enclosure and devices by its rails. If an article is given and the devices fit, use it;
     otherwise the smallest catalogue panel with 12-module rails they fit in (fewer modules, then
     lower), with a remark if the given one did not fit. A rail never takes more than 12 modules
-    by itself (decision 2026-12-21, replaces 2026-11-25 "18-module rails before an on-site
+    by itself (replaces 2026-11-25 "18-module rails before an on-site
     box"): wider rails only when asked for by article. If no such panel takes them, an on-site
     enclosure with 12-module rails (more rails, not wider ones) and a remark."""
     asked = ENCLOSURE_BY_ARTICLE.get(article) if article else None

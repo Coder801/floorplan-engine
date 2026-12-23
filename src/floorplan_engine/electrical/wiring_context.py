@@ -11,14 +11,13 @@ A cable between two points is on the ceiling wherever a ceiling point is at eith
 (between_plane); from a point to the route plane it rises to the ceiling or drops to the floor
 (rise, rise_from). Two mechanisms of one frame (FRAME_SPAN along the wall at one height,
 same_frame) are joined by a jumper that stays in the wall; so are two wall points on one
-vertical (decision 2026-11-28, wall_jump: same wall, at most VERTICAL_JUMP_MAX apart along it,
+vertical (wall_jump: same wall, at most VERTICAL_JUMP_MAX apart along it,
 any heights), the cable straight up or down the wall between them, not via the ceiling or the
 floor. A chain visits its points by the plan distance (along the axes, as a route at right
-angles runs; straight at any angle) plus the verticals of each link (decision 2026-11-28,
-Context.nearest_chain): nearest first, then improved by 2-opt and moving single points on the
-same costs, so a wall point, a drop from the ceiling and a climb back, goes to the tail of a
-chain. With one_feed
-(decision 2026-11-13) one cable of a group comes into a room and branches there; where every
+angles runs; straight at any angle) plus the verticals of each link (Context.nearest_chain): nearest
+first, then improved by 2-opt and moving single points on the same costs, so a wall point, a drop
+from the ceiling and a climb back, goes to the tail of a
+chain. With one_feed one cable of a group comes into a room and branches there; where every
 panel line has its own breaker (premium panel, proper layout: lines.per_line) each box and each
 switch keeps a panel line of its own.
 """
@@ -45,7 +44,7 @@ from floorplan_engine.model.schema import Board, Electrical, ElectricalPoint, Pl
 END_ALLOWANCE = 200.0  # mm: cable tail at every connection except the panel
 LIGHT_LOOP = 600.0  # mm: cable loop at each ceiling light of a chain, 30 cm each way
 SWITCH_TYPES = frozenset({PointType.SWITCH, PointType.PASS_SWITCH, PointType.CROSS_SWITCH})
-# Lighting in a room goes through a box (decision 2026-10-21), unless in a chain (light_wiring)
+# Lighting in a room goes through a box, unless in a chain (light_wiring)
 LIGHT_TYPES = frozenset(
     {
         PointType.LIGHT,
@@ -61,8 +60,8 @@ LIGHT_TYPES = frozenset(
 LAMP_TYPES = LIGHT_TYPES - SWITCH_TYPES  # lights and LED outputs, without switches
 FRAME_SPAN = 100.0  # mm along the wall: mechanisms this close at one height share a frame
 CHAIN_GAIN = 1.0  # mm: a chain order is changed only for a cable shorter by more than this
-# mm along the wall: two wall points this close sideways are on one vertical (decision
-# 2026-11-28, wall_jump; assumption: within one chase, a box width)
+# mm along the wall: two wall points this close sideways are on one vertical (wall_jump; assumption:
+# within one chase, a box width)
 VERTICAL_JUMP_MAX = 100.0
 
 
@@ -92,7 +91,7 @@ def same_frame(a: ElectricalPoint, b: ElectricalPoint) -> bool:
 
 
 def wall_jump(a: ElectricalPoint, b: ElectricalPoint) -> float | None:
-    """Two wall points on one vertical (decision 2026-11-28): same room and wall, at most
+    """Two wall points on one vertical: same room and wall, at most
     VERTICAL_JUMP_MAX apart along it, at any heights; the cable between them goes straight up
     (down) the wall in the chase, not via the ceiling or the floor. Its vertical, mm (0 inside one
     frame, same_frame); None when the points are not on one vertical."""
@@ -122,7 +121,7 @@ def rise(pt: ElectricalPoint, ceiling: float, route: Route) -> float:
 
 def between_plane(route: Route, a: ElectricalPoint, b: ElectricalPoint) -> Route:
     """Plane of a cable from point to point: the ceiling if the route is there or either end is a
-    ceiling point (no cable crosses the room volume, decision 2026-11-01), else the floor."""
+    ceiling point (no cable crosses the room volume), else the floor."""
     on_ceiling = route == "ceiling" or a.ceiling is not None or b.ceiling is not None
     return "ceiling" if on_ceiling else "floor"
 
@@ -170,9 +169,9 @@ class Context:
     passes: Sequence[Polygon] = ()  # openings lower than the ceiling (route_bands.ceiling_passes)
     points: dict[str, ElectricalPoint] = field(default_factory=dict)
     # Groups with a heavy load (loads.heavy_groups): their lines do not lie in a stack and draw
-    # no other cables along them (decision 2026-12-14, wiring_routes._shares)
+    # no other cables along them (wiring_routes._shares)
     heavy: frozenset[str] = frozenset()
-    # Ceiling routes along the room axes (path "axes", decision 2026-12-18, axes.py): the axes of
+    # Ceiling routes along the room axes (path "axes", axes.py): the axes of
     # each room with drops
     # each room with drops, one per zone of an open-plan room (model/zones.room_floors)
     axes: Mapping[str, tuple[RoomAxes, ...]] = field(default_factory=dict)
@@ -184,12 +183,12 @@ class Context:
 
     def bands(self, route: Route) -> tuple[Polygon, ...]:
         """What a route of the plane pays to cross: drillable walls on both planes, openings
-        lower than the ceiling on the ceiling only (decision 2026-11-23)."""
+        lower than the ceiling on the ceiling only."""
         return (*self.walls, *self.passes) if route == "ceiling" else tuple(self.walls)
 
     def over_points(self, route: Route, skip: str = "") -> tuple[Vec, ...]:
-        """The ceiling points a route of the plane does not pass over (decision 2026-12-21,
-        Router over): on the ceiling, every ceiling point but skip (the route's source)."""
+        """The ceiling points a route of the plane does not pass over (Router over): on the ceiling,
+        every ceiling point but skip (the route's source)."""
         if route != "ceiling":
             return ()
         return tuple(
@@ -252,7 +251,7 @@ class Context:
         return min(found, key=lambda ax: (ax.area.distance(at), ax.zone))
 
     def laned(self, route: Route, source: str, target: str, comms: bool = False) -> bool:
-        """A line goes along the room axes (decision 2026-12-18): with axes, on the ceiling, when
+        """A line goes along the room axes: with axes, on the ceiling, when
         neither end is a ceiling point (lines to lights and between them keep their rules) and it
         is not internet or TV (comms: they keep apart from power, wiring_routes.apart); a line
         between two points of one wall (a sconce chain) runs by its wall the old way too, not down
@@ -329,7 +328,7 @@ class Context:
         prev: ElectricalPoint | None = None,
     ) -> list[ElectricalPoint]:
         """The points in the order a cable from `at` (the point prev, or a box when None) visits
-        them (decision 2026-11-28). A link costs the plan distance plus its verticals (chain_link):
+        them. A link costs the plan distance plus its verticals (chain_link):
         from each end to the link's plane (between_plane), nothing inside one frame (same_frame),
         so a wall point mid-chain pays the drop from the ceiling (the climb from the floor) and the
         way back. First the nearest not yet taken each time by that cost, equal costs by id; then

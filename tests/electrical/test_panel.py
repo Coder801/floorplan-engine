@@ -233,7 +233,7 @@ def test_schemes_rcd_curve_relay_spd_ats() -> None:
     assert "SA1" in std and "KM1" not in std  # a hybrid switches itself: bypass switch
     assert "KM1" in build("standard", inverter="basic")  # no switching of its own: ATS
     assert "KM1" in build("economy", ats=True)  # explicitly set wins
-    # standard (decision 2026-11-16): wet groups on RCBOs, the dry kitchen sockets and the air
+    # standard: wet groups on RCBOs, the dry kitchen sockets and the air
     # conditioner under the public zone RCD, lighting on a plain breaker
     assert all(std[g].kind is DeviceKind.DIFF for g in ("QF2", "QF4"))
     assert std["QF3"].kind is DeviceKind.BREAKER and std["QF3"].label == "C10"
@@ -354,7 +354,7 @@ def test_panel_data_carries_catalog_models_and_texts() -> None:
     assert data["groups"]["QF1"]["color"] == "#4e79a7"  # type: ignore[index]
     assert "автомат на групу, резерв: інвертор*" in data["texts"]["title"]  # type: ignore[index]
     assert data["earthing"] == "TN-C-S" and data["npe_relay"] is None
-    # Full name and what it does, in the project language (decision 2026-11-28)
+    # Full name and what it does, in the project language
     assert qf1["name"] == "Диференційний автомат 1P+N"
     assert qf1["about"] == "автомат і захист від витоку струму в одному корпусі"
     assert all(d["name"] and d["about"] for d in devices)
@@ -497,7 +497,7 @@ def test_busbar_runs_of_an_rcd_block_moved_to_a_new_rail() -> None:
 
 
 def test_every_device_kind_has_a_full_name_and_what_it_does() -> None:
-    """Decision 2026-11-28: the viewer explains each device without the trade abbreviations."""
+    """The viewer explains each device without the trade abbreviations."""
     for kind in DeviceKind:
         assert set(FULL_NAME[kind]) == set(ABOUT[kind]) == {"ru", "uk"}, kind
     for key, names in FULL_NAME.items():
@@ -537,7 +537,7 @@ def test_smallest_enclosure_that_fits() -> None:
 
 def test_enclosure_never_takes_wider_rails_by_itself() -> None:
     # 16 modules of shared devices and 26 breakers fit 4 × 18 but not 4 × 12: rails stay at 12
-    # modules (decision 2026-12-21) — an on-site box with more rails and a remark; 18-module
+    # modules — an on-site box with more rails and a remark; 18-module
     # rails only when asked for by article
     common = [
         Device("QS1", DeviceKind.INPUT, "C63 2P", ""),
@@ -871,10 +871,10 @@ def _protection_elec(scheme: str, **panel: Any) -> Electrical:
 
 
 def test_standard_wet_on_rcbos_dry_under_shared_rcds_lighting_without() -> None:
-    """Decision 2026-11-16: in standard the bathroom sockets with the towel rail on an RCBO,
+    """In standard the bathroom sockets with the towel rail on an RCBO,
     floor heating and the kitchen socket protected; lighting, wet room too, on plain breakers,
     lighting with an rcd in the model on its own RCBO. Floor heating and the kitchen socket are
-    each the only group of their shared RCD, so RCBOs (decision 2026-11-29). The towel rail in
+    each the only group of their shared RCD, so RCBOs. The towel rail in
     the bathroom sockets is no weak spot."""
     elec = _protection_elec("standard")
     panel = build_panel(_plan(), elec)
@@ -951,7 +951,7 @@ def _zones_elec(**panel: Any) -> Electrical:
 
 
 def test_standard_zones_floor_heating_and_water_appliances() -> None:
-    """Decision 2026-11-16: four floor heating lines under one RCD (the bathroom's too), the
+    """Four floor heating lines under one RCD (the bathroom's too), the
     bedroom and nursery sockets under the private zone RCD, the kitchen, hall and loggia under
     the public one; the washer in the kitchen and the bathroom sockets on RCBOs; lighting on a
     breaker. RCDs stand floor heating first, then the private and the public zone."""
@@ -981,7 +981,7 @@ def test_standard_zones_floor_heating_and_water_appliances() -> None:
 def test_standard_reserve_bus_and_master_parts_have_their_own_shared_rcds() -> None:
     """Each bus and each master switch part has its own RCDs: the kitchen sockets go to the
     backup bus by default, the groups the master switch cuts get RCDs behind the contactor; a
-    part with a single group takes an RCBO instead (decision 2026-11-29)."""
+    part with a single group takes an RCBO instead."""
     panel = build_panel(_zones_plan(), _zones_elec(backup="inverter"))
     assert panel is not None
     rcds = [d for d in panel.devices if d.kind is DeviceKind.RCD]
@@ -1010,8 +1010,8 @@ def test_standard_reserve_bus_and_master_parts_have_their_own_shared_rcds() -> N
 
 def test_standard_shared_rcd_above_63_a_takes_a_second_one() -> None:
     """Groups whose design current passes 63 A are split over two RCDs of the zone, in order,
-    the second labelled "(2)"; a part left with one group takes an RCBO instead (decision
-    2026-11-29), and the "(2)" goes to the next shared RCD; economy keeps one RCD as before."""
+    the second labelled "(2)"; a part left with one group takes an RCBO instead, and the "(2)" goes
+    to the next shared RCD; economy keeps one RCD as before."""
     ks = (1, 2, 3, 4)
     points = [_pt(f"o{k}", "outlet", f"QF{k}", note=f"прибор {k}", power=7000) for k in ks]
     cables = {f"QF{k}": "3x6" for k in ks}
@@ -1050,7 +1050,7 @@ def test_floor_heating_is_protected_in_economy_under_the_shared_rcd() -> None:
 
 def test_standard_shared_rcd_is_split_by_the_master_switch() -> None:
     """Master switch: the sockets it cuts and the floor heating it keeps are protected apart;
-    each is the only group of its part, so an RCBO, not an RCD (decision 2026-11-29); the
+    each is the only group of its part, so an RCBO, not an RCD; the
     lighting it cuts needs none."""
     cut = ["QF1", "QF2"]
     panel = build_panel(_plan(), _protection_elec("standard", master=True, master_off=cut))

@@ -4,12 +4,12 @@
   or for a group with route: floor in the floor screed; at least routing.CLEARANCE (150 mm)
   from walls, except the approach to a wall point and the pass through an opening; in
   economy at any angle;
-- lines are routed one after another, in a fixed order (decision 2026-11-23, route_runs),
+- lines are routed one after another, in a fixed order (route_runs),
   because a line that crosses a wall or an opening band leaves a hole the next lines of its
   plane and circuit go through for free (routing.Router holes, within WALL_HOLE_SHARE);
 - of routes of equal cost a line takes the one over no other ceiling point, crossing fewer lines
   of other groups and running on the cells of the lines of its own group routed before it on the
-  plane (decision 2026-11-28, route_ties.py, _ties_of): the cables of one line lie together and
+  plane (route_ties.py, _ties_of): the cables of one line lie together and
   make one bundle; the cost of no route changes. Not at any angle. Since 2026-12-10 a line also
   lies along the lines of other groups of its circuit (route_ties ALONG), since 2026-12-14 lines
   to lights too, except the lines of a group with a heavy load and, since 2026-12-21, the 12 V
@@ -17,31 +17,30 @@
   parallel cables of different groups make one bundle, stacked on pads (bundles.lane_numbers),
   on any common piece;
 - a 12 V LED line from the panel is searched with a heavier metre (Link.weight, routing.Router
-  weight, decision 2026-11-23): it takes a pass or a turn sooner than a detour; the order of the
+  weight): it takes a pass or a turn sooner than a detour; the order of the
   lines is by the cost without the weight, so a 230 V line changes only when it goes into a hole
   the LED line made;
 - a box on the ceiling (floor) takes its cables from one side through a lead, and its cables
-  to one wall run as one line (decisions 2026-11-18, 2026-12-14): box_leads.one_side, after the
+  to one wall run as one line: box_leads.one_side, after the
   search;
-- internet and TV apart from power (decision 2026-11-13, apart, route_search.apart_cells): on the
+- internet and TV apart from power (apart, route_search.apart_cells): on the
   ceiling and on the floor such a cable runs no closer than routing.APART (150 mm) beside a
   power cable and crosses it at 90°. It is routed after the power lines (with their manual
   routes), so it goes round them; it comes closer only where there is no other way (a socket
   block, a narrow corridor). Within route_search.PANEL_FREE (300 mm) of the panel neither the
-  distance nor the 90° crossing applies (decision 2026-11-18). A 12 V LED line is not held
+  distance nor the 90° crossing applies. A 12 V LED line is not held
   apart; a manual route of the cable itself stays as drawn; at any angle (economy) the rule is
   not applied;
 - manual edits (wiring.yaml, from the viewer, manual_runs): a line with a manual route follows
   it, its ends snapped to the source and target nodes at right angles. An edit whose id now
   means another line is not applied (edit_notes);
-- along the room axes (path "axes", decision 2026-12-18, axes.py): a line on the ceiling without
+- along the room axes (path "axes", axes.py): a line on the ceiling without
   a ceiling point at either end, and not internet or TV, keeps to the axes of the rooms with them
   (Context.lane_rooms: not of the panel's room for a line out of it), its pieces are put onto the
-  axis lines and the jogs at its ends slid back off them (_on_lanes, axes.settle_path, decision
-  2026-12-21), a piece off the lanes continuing a lane piece through a short step goes onto the
-  lane's line once internet and TV are routed (align_runs, axes.align_path, decision
-  2026-12-21), and every cable of a box beside a box line leaves it through one lead
-  towards the line (box_leads.axis_leads);
+  axis lines and the jogs at its ends slid back off them (_on_lanes, axes.settle_path), a piece off
+  the lanes continuing a lane piece through a short step goes onto the lane's line once internet and
+  TV are routed (align_runs, axes.align_path), and every cable of a
+  box beside a box line leaves it through one lead towards the line (box_leads.axis_leads);
 - a drop never crosses an opening (detours.py, Context.drop): to a point under a window the
   cable goes down beside the window and turns at 90° along the wall to the point; the route on
   the ceiling ends at the drop, the turn is part of the rise (_turn).
@@ -105,8 +104,8 @@ def apart(
     runs: Sequence[Run],
     edited: set[str],
 ) -> list[Run]:
-    """Internet and TV lines routed again, apart from the final power routes (decision
-    2026-11-13, route_search.apart_cells); a line with a manual route stays as it is."""
+    """Internet and TV lines routed again, apart from the final power routes
+    (route_search.apart_cells); a line with a manual route stays as it is."""
     power = [r for r in runs if r.circuit == "power"]
     if ctx.any_angle or not power or not any(_comms(r.circuit, r.led) for r in runs):
         return list(runs)
@@ -160,7 +159,7 @@ def route_runs(
     power lines already routed) only the internet and TV lines are routed, apart from the power
     routes of their plane (apart); the line ids are the same.
 
-    Lines are routed one after another in a fixed order (decision 2026-11-23), because a line
+    Lines are routed one after another in a fixed order, because a line
     that crosses a wall or an opening band leaves a hole the next lines of its plane and circuit
     go through for free (routing.Router holes, within WALL_HOLE_SHARE): by source, the panel first,
     then the low-voltage cabinet, the boxes in their order, then the points of chains by id
@@ -234,12 +233,12 @@ def route_runs(
 
 def align_runs(ctx: Context, runs: Sequence[Run], edited: set[str]) -> list[Run]:
     """The lines along the room axes with a piece off the lanes that continues a lane piece
-    through a short step put onto the lane's line (decision 2026-12-21, axes.align_path), once
+    through a short step put onto the lane's line (axes.align_path), once
     internet and TV are routed apart from power (apart): the moved piece and the stretch its
     neighbour grows by keep at least CLEARANCE from walls (the free area of the plan, as
     wiring_checks.jog_findings checks it) and do not come along an internet or TV line closer
     than APART, which was laid apart from the power line where it was, nor over a ceiling point
-    other than its ends (decision 2026-12-21, Router over: the search went round it). A manual
+    other than its ends (Router over: the search went round it). A manual
     route (wiring.yaml) stays as it is."""
     if not ctx.axes or ctx.any_angle:
         return list(runs)
@@ -279,7 +278,7 @@ def align_runs(ctx: Context, runs: Sequence[Run], edited: set[str]) -> list[Run]
 def _on_lanes(ctx: Context, runs: Sequence[Run], ways: Sequence[Way | None]) -> list[Run]:
     """The lines along the room axes with their pieces put onto the lane lines (axes.snap_path):
     one line, one bundle, whichever grid a search ran on. Then the jog at each end is slid back
-    on the line's search grid (decision 2026-12-21, axes.settle_path): a piece off the lanes
+    on the line's search grid (axes.settle_path): a piece off the lanes
     leads onto the line of the end point rather than a grid column beside it; a piece on a lane
     line stays."""
     if not ctx.axes:
@@ -317,7 +316,7 @@ def _retie(
     fixtures: dict[str, Vec],
 ) -> None:
     """Every line chooses once more among its routes of equal cost, now seeing all the other
-    lines, the later ones too (decision 2026-12-10): a line routed first could not know that a
+    lines, the later ones too: a line routed first could not know that a
     later parallel cable would come, so they could lie side by side a cell apart. The cost does
     not change; a new route is taken only if it crosses walls and openings at the same holes,
     since the later lines were routed through those (Router holes)."""
@@ -353,7 +352,7 @@ def _off_boxes(
     boxes: Mapping[str, Vec],
 ) -> tuple[Router, tuple[Vec, ...]]:
     """A ceiling line that passed over a ceiling box of another line searched again off it
-    (decision 2026-12-21: a box cannot stand on cables that do not go into it), up to
+    (a box cannot stand on cables that do not go into it), up to
     OFF_BOX_TRIES times as the new route may pass another one; the router keeps off those boxes
     only (Router.with_over), so the searches of the lines that pass no box stay as they were
     (search_memo) when clear_boxes moves the boxes. The router the route was found by, and the
@@ -381,7 +380,7 @@ def _fixtures(ctx: Context, boxes: Sequence[JunctionBox]) -> dict[str, Vec]:
 
 
 def _ties_of(ctx: Context, ln: Link, laid: Laid, fixtures: dict[str, Vec], skip: int = -1) -> Ties:
-    """The line's choice among equal routes (decision 2026-11-28): beside its group's cables on
+    """The line's choice among equal routes: beside its group's cables on
     its plane, off other lines, and on the ceiling not over a point other than its own ends."""
     over = [] if ln.route != "ceiling" else [
         v for pid, v in sorted(fixtures.items()) if pid not in (ln.source, ln.target)
@@ -391,17 +390,17 @@ def _ties_of(ctx: Context, ln: Link, laid: Laid, fixtures: dict[str, Vec], skip:
 
 
 def _shares(ctx: Context, ln: Link) -> bool:
-    """The line lies along the lines of other groups of its circuit and they along it (decision
-    2026-12-10, route_ties ALONG): lights and sockets of different groups make one stack
-    (decision 2026-12-14, lines to lights too); a line of a group with a heavy load
-    (Context.heavy) and a 12 V LED line (decision 2026-12-21: never in a stack or a shared
+    """The line lies along the lines of other groups of its circuit and they along it (route_ties
+    ALONG): lights and sockets of different groups make one stack (lines to lights too); a line of a
+    group with a heavy load
+    (Context.heavy) and a 12 V LED line (never in a stack or a shared
     conduit with power cables) go on their own and draw no other cables."""
     return ln.group not in ctx.heavy and not ln.led
 
 
 def _tie_group(group: str, led: bool) -> str:
     """The group a line counts as among equal routes (route_ties OWN): a 12 V LED line apart
-    from the 230 V lines of its group (decision 2026-12-21), so neither is drawn along the
+    from the 230 V lines of its group, so neither is drawn along the
     other."""
     return f"{group}:led" if led else group
 

@@ -94,7 +94,7 @@ def test_switch_outside_with_every_light_switched_gets_nothing() -> None:
 
 
 def test_light_named_in_controls_is_not_guessed_onto_another_switch() -> None:
-    # Decision 2026-12-09: the hall switch names its lights; the two-key switch without controls
+    # The hall switch names its lights; the two-key switch without controls
     # takes the rest of the room, not the hall's lights too
     elec = _elec(
         [
@@ -134,7 +134,7 @@ def test_pass_switch_controls_leave_its_lights_to_the_pair() -> None:
 
 
 def test_a_plain_switch_is_not_guessed_into_a_light_from_several_places() -> None:
-    """Decision 2026-12-18: the lights a pass or a cross switch names are not guessed onto a plain
+    """The lights a pass or a cross switch names are not guessed onto a plain
     switch without controls (it takes the rest); a pass switch without controls still may."""
     elec = _elec(
         [
@@ -152,7 +152,7 @@ def test_a_plain_switch_is_not_guessed_into_a_light_from_several_places() -> Non
     assert "l1" in links["p2"][0]
 
 
-# Decision 2026-12-21: in an open-plan room a plain switch without controls guesses only the
+# In an open-plan room a plain switch without controls guesses only the
 # lights of its share of the room: its zone, and the zones with no switch, to the nearest one
 THREE_ZONES = [
     {"name": "Коридор", "walls": ["w1", "w2"]},

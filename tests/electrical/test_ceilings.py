@@ -140,7 +140,7 @@ def test_each_line_knows_the_scale_values_that_measure_it() -> None:
 
 
 def test_ceiling_lines_name_their_ends_and_measure_the_room_part() -> None:
-    """Decision 2026-11-17: the side panel of a ceiling lists its lines — ends as on the sheets
+    """The side panel of a ceiling lists its lines — ends as on the sheets
     (the panel by name, a box by its label, a point as "N · kind"), cable, length in the room."""
     plan = make_plan(WALLS, [DOOR])
     _, contours = validate_plan(plan)
@@ -178,7 +178,7 @@ def test_ceiling_lines_name_their_ends_and_measure_the_room_part() -> None:
 
 
 def test_a_line_without_an_end_in_the_room_is_transit() -> None:
-    """Decision 2026-11-17: a line that only passes through the room (both ends elsewhere) is
+    """A line that only passes through the room (both ends elsewhere) is
     marked transit in the side panel; a line with a box of the view or a point in the room at
     either end is not."""
     plan = make_plan(WALLS, [DOOR])

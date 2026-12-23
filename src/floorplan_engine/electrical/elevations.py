@@ -1,4 +1,4 @@
-"""Wall elevations (decision 2026-10-28, P1): what the installer does on each wall.
+"""Wall elevations (P1): what the installer does on each wall.
 
 A wall is seen from inside the room: the wall start (in walk order) is on the left, the end on
 the right (the walk is clockwise along the inner outline, so from inside the offset always

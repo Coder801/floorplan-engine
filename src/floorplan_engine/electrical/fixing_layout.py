@@ -1,4 +1,4 @@
-"""Fixing rows on the ceiling views of the elevations (decisions 2026-12-20 and 2026-12-22): where
+"""Fixing rows on the ceiling views of the elevations: where
 the installer marks out and shoots every fixing before pulling cable, room by room.
 
 No new calculations: the plan spots are mounting_fixings.plan_fixings (the estimate and the
@@ -10,12 +10,12 @@ spot (from the perpendicular wall), its step and count, "Y 1450 от 1.B · X 30
 · ×8". The offsets are counted as on the ceiling views (ceilings.view_offsets): x from the
 leftmost wall of the room, y from the lowest, the wall codes of model/wall_names. Rows are
 numbered per room from the top left, "Р1", "Р2"…, a spot is "Р3.2"; ceiling and floor rows in
-one count (the surface tells them apart). Conduit clips are rows exactly like pads (decision
-2026-12-20): only the item differs. A wall drop is one mark on the plan at the wall; its heights
-and the number of its fixings are on the wall elevation.
+one count (the surface tells them apart). Conduit clips are rows exactly like pads: only the item
+differs. A wall drop is one mark on the plan at the wall; its heights and the number of its fixings
+are on the wall elevation.
 
 Pure geometry and words: drawn on the ceiling views by drawing/ceiling_rows.py with the binding
-in a table beside the view (decision 2026-12-22: the separate rough-in sheets "Разметка" are
+in a table beside the view (the separate rough-in sheets "Разметка" are
 gone, their long bindings crowded the room), written to out/fixings.csv by pipeline/build.py,
 carded for the viewer by epd/fixing_cards.py.
 """
@@ -168,7 +168,7 @@ def row_titles(language: Language) -> tuple[str, ...]:
 @dataclass(frozen=True)
 class WallDrop:
     """The fixings of one drop (or rise) along a wall, the dowel clamps of bare cable or the clips
-    of conduit (decision 2026-12-20): wall code, x from the start of the wall (as on its
+    of conduit: wall code, x from the start of the wall (as on its
     elevation), the heights from the floor, the clamps or clips at each height (one per cable,
     one per conduit), the lines; at is the spot on the inner face of the wall on the plan,
     inward the normal into the room."""

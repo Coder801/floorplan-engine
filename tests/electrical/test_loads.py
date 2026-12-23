@@ -20,7 +20,7 @@ from tests.conftest import model_point
 
 
 def test_lights_with_a_fan_stay_a_lighting_group() -> None:
-    """Decision 2026-11-13: a fan or a hood output on a lighting line does not turn the group
+    """A fan or a hood output on a lighting line does not turn the group
     into a socket group (light cable and breaker); a socket or a big output does."""
     from floorplan_engine.electrical.loads import Kind, assumed_mark, group_kind
 
@@ -57,7 +57,7 @@ def test_thermostat_is_a_floor_heating_load_and_a_power_cable() -> None:
 
 
 def test_rcd_by_scheme_floor_heating_always_protected() -> None:
-    """Decision 2026-11-16: the model wins; premium protects every group, standard every group
+    """The model wins; premium protects every group, standard every group
     but lighting; economy only wet ones; floor heating (a controller or a note) in any scheme
     and any room."""
     socket, light = model_point("socket"), model_point("light")
@@ -144,7 +144,7 @@ def test_group_zone_by_the_first_room_a_hall_is_public() -> None:
 
 
 def test_standard_shared_rcd_keys_by_zone_water_and_wet() -> None:
-    """Decision 2026-11-16: in standard a wet group, a washer in the kitchen and a dryer in the
+    """In standard a wet group, a washer in the kitchen and a dryer in the
     hall get their own RCBOs; floor heating, bedroom and kitchen sockets go under the shared
     RCD of their kind; the hall and the loggia are the public zone; lighting has no RCD."""
     points = [
@@ -192,7 +192,7 @@ def test_standard_shared_rcd_keys_by_zone_water_and_wet() -> None:
 
 
 def test_fan_output_loads_as_a_hood_and_keeps_the_line_lighting() -> None:
-    """A fan output (`fan`, decision 2026-11-28) takes the load an `outlet` with "витяжка" had:
+    """A fan output (`fan`) takes the load an `outlet` with "витяжка" had:
     200 W without a note, by NOTE_W with one ("вентилятор" — 50 W); on a light line it stays
     lighting (light cable and breaker)."""
     bare = point_load(model_point("fan"), "Санузел", "ru")
@@ -210,7 +210,7 @@ def test_fan_output_loads_as_a_hood_and_keeps_the_line_lighting() -> None:
 
 
 def test_heavy_groups_by_the_load_from_heavy_w() -> None:
-    """Decision 2026-12-14: a group with a load from HEAVY_W goes on its own, not in a stack."""
+    """A group with a load from HEAVY_W goes on its own, not in a stack."""
 
     def pt(pid: str, group: str, **extra: Any) -> dict[str, Any]:
         return {"id": pid, "room": "r", "type": "socket", "wall": "w1", "offset": 100,

@@ -43,7 +43,7 @@ SpotKind = Literal["exclude", "fixture", "furniture"]
 
 @dataclass(frozen=True)
 class BlockedSpot:
-    """A cut-out on the floor as the sheet shows it (decision 2026-11-17: a thin outline with a
+    """A cut-out on the floor as the sheet shows it (a thin outline with a
     label, no hatching): its shape inside the floor, where it comes from — an `exclude` of
     electrical.yaml, a fixture or obstacle of plumbing.yaml, a piece of furniture.yaml — and its
     name: the exclude's note (may be empty), else the id of the fixture or piece."""

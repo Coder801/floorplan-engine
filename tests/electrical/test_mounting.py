@@ -109,9 +109,9 @@ def test_norms_profile_changes_the_spots() -> None:
 
 @pytest.mark.parametrize("conduit", ["none", "ceiling", "walls"])
 def test_estimate_counts_the_drawn_spots(conduit: str) -> None:
-    """The estimate takes the same spots as the sheet, plus the reserve (decision 2026-11-11):
+    """The estimate takes the same spots as the sheet, plus the reserve:
     conduit gets clips by diameter, bare cable gets pads on the ceiling and dowel clamps on the
-    wall drops (decision 2026-12-20); a tie per pad on a line of its own (decision 2026-12-22)."""
+    wall drops; a tie per pad on a line of its own."""
     wiring, elec = _wiring()
     elec = elec.model_copy(update={"conduit": conduit})
     counts = fixing_counts(wiring, elec.conduit_level)
@@ -202,7 +202,7 @@ def _chain(loop: str, route: str = "floor", conduit: str = "none") -> Any:
 
 
 def test_shared_chain_drop_is_one_conduit_with_one_row_of_clips() -> None:
-    """loop_conduit shared (decision 2026-11-11): at a chain point the cable going out rises in
+    """loop_conduit shared: at a chain point the cable going out rises in
     the conduit of the cable coming in; that conduit takes both, so it is larger."""
     two, one = _chain("separate"), _chain("shared")
     assert not two.shared_rises and len(one.shared_rises) == 3  # all but the head of the chain
@@ -261,7 +261,7 @@ def test_no_conduit_entries_in_the_estimate() -> None:
 
 def test_bundle_is_fixed_in_one_line_with_a_fixing_per_cable() -> None:
     """Three cables along one line: every spot holds all three in one line (the clips snap
-    together, decision 2026-11-12), the spots go by the bundle piece; where one turns away the
+    together), the spots go by the bundle piece; where one turns away the
     bundle piece ends and the rest are fixed on their own spots."""
     long = [Vec(0, 0), Vec(3000, 0)]
     short = [Vec(0, 0), Vec(1500, 0), Vec(1500, 1000)]
@@ -288,7 +288,7 @@ def test_slanted_piece_is_fixed_on_its_own() -> None:
 
 def test_conduit_is_fixed_wider_apart_than_bare_cable() -> None:
     """Studio norms: conduit on a wall up to 550 mm apart (2026-11-12), everything else up to 500
-    (decision 2026-12-23: the step is the largest gap)."""
+    (the step is the largest gap)."""
     assert PRACTICE.step("ceiling", True) == 500 and PRACTICE.step("wall", True) == 550
     assert PRACTICE.step("ceiling", False) == 500 and PRACTICE.step("wall", False) == 500
     # 1050 mm between the end fixings: bare 3 gaps of 350, conduit 2 of 525
@@ -301,7 +301,7 @@ def test_conduit_is_fixed_wider_apart_than_bare_cable() -> None:
 
 
 def test_lane_size_of_a_shared_conduit_and_a_stack() -> None:
-    """Decision 2026-12-15: a shared conduit turns as one — its diameter, its radius; a stack as
+    """A shared conduit turns as one — its diameter, its radius; a stack as
     its widest cable."""
     assert lane_size(["3x2.5"] * 3, True) == BendSize(32.0, 130.0)
     assert lane_size(["3x1.5"] * 2, True) == BendSize(25.0, 100.0)
@@ -362,7 +362,7 @@ def test_rise_from_the_panel_shares_conduit_with_conduit_in_the_walls() -> None:
 
 
 def test_plan_fixings_do_not_crowd_at_a_branch() -> None:
-    """Decision 2026-11-17: a cable leaving a bundle does not start a new row of fixings: the
+    """A cable leaving a bundle does not start a new row of fixings: the
     spots go along the whole stretch of the line, no farther apart than the step, and each
     holds the lines lying there."""
     a = replace(_run([Vec(0, 0), Vec(3000, 0)]), id="a")
@@ -382,7 +382,7 @@ def test_plan_fixings_do_not_crowd_at_a_branch() -> None:
 
 
 def test_piece_up_the_wall_between_two_points_is_fixed() -> None:
-    """Decision 2026-11-28: a line on one vertical (Run.jump_mm) has fixings along the wall."""
+    """A line on one vertical (Run.jump_mm) has fixings along the wall."""
     run = _run([Vec(0, 0), Vec(50, 0)], jump_mm=800.0)
     wall = [f for f in run_fixings(run, "none") if f.surface == "wall"]
     assert wall and max(f.at for f in wall) < 800

@@ -237,7 +237,7 @@ TEXTS: dict[str, dict[Language, str]] = {
         "зона цього регулятора?",
     },
     "fh_q_none": {"ru": "Без тёплого пола", "uk": "Без теплої підлоги"},
-    # Which key turns on what (electrical/switch_questions.py, decision 2026-12-21)
+    # Which key turns on what (electrical/switch_questions.py)
     "sw_q": {
         "ru": "{room}: какая клавиша что включает? Сейчас (допущение): {now}. Напишите по "
         "каждому выключателю, какие светильники на какой клавише — от этого зависят коробки и "
@@ -399,7 +399,7 @@ TEXTS: dict[str, dict[Language, str]] = {
         "uk": "Штроби до {k} кабелів (у гофрі — одна гофра) — вузькі, {narrow} м; "
         "ширші — {wide} м; силові кабелі і зв'язок — в різних",
     },
-    # Cable passes (decision 2026-11-28): "{n} {word}", word by plural (cable_pass_words)
+    # Cable passes: "{n} {word}", word by plural (cable_pass_words)
     "wiring_holes": {
         "ru": "{n} {word} в ПВХ-гильзах ({sleeves}), заделка огнестойкой монтажной пеной B1",
         "uk": "{n} {word} у ПВХ-гільзах ({sleeves}), закладення вогнестійкою монтажною піною B1",
@@ -408,7 +408,7 @@ TEXTS: dict[str, dict[Language, str]] = {
         "ru": "L — длина прямого участка трассы, м; ×N — кабелей на участке",
         "uk": "L — довжина прямої ділянки траси, м; ×N — кабелів на ділянці",
     },
-    # Stacks on the pads (decision 2026-12-14, bundles.STACK_MAX)
+    # Stacks on the pads (bundles.STACK_MAX)
     "wiring_stacks_note": {
         "ru": "(3+2) — стопки на площадках: до {n} плоских кабелей плашмя один на другом, "
         "на листе — одной линией; больше — поровну на площадках рядом",

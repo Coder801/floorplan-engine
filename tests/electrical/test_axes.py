@@ -1,4 +1,4 @@
-"""Ceiling routes along the room axes (path "axes", decision 2026-12-18): the axes, the box line,
+"""Ceiling routes along the room axes (path "axes"): the axes, the box line,
 the boxes beside it with their cables out of one side, the routes on the lanes."""
 
 from __future__ import annotations
@@ -189,7 +189,7 @@ def _box_line_room() -> tuple[Any, Grid]:
 
 
 def test_settle_path_slides_the_jog_off_the_lanes() -> None:
-    """Decision 2026-12-21: a lone drop off the cell centres reached off the lanes: the piece to it
+    """A lone drop off the cell centres reached off the lanes: the piece to it
     runs on its line from the lane on, no jog before the wall."""
     axes, grid = _box_line_room()
     path = _v((400, 1300), (400, 1531), (2950, 1531), (2950, 2850), (2965, 2850), (2965, 3000))
@@ -237,7 +237,7 @@ def _clear_of(blocked: Any = None) -> Any:
 def test_align_path_puts_an_off_lane_piece_onto_the_lane_it_continues(
     path: tuple[tuple[float, float], ...], aligned: tuple[tuple[float, float], ...]
 ) -> None:
-    """Decision 2026-12-21: a piece on a grid column beside a lane, joined to the lane piece by a
+    """A piece on a grid column beside a lane, joined to the lane piece by a
     short step mid-route, goes onto the lane's line, and the step disappears."""
     axes, _ = _box_line_room()
     assert align_path(_v(*path), axes, _clear_of()) == tuple(_v(*aligned))
@@ -334,8 +334,8 @@ def _two_zones() -> tuple[Plan, Electrical]:
 
 
 def test_open_plan_room_has_axes_and_boxes_per_zone() -> None:
-    """Decision 2026-12-09 holds under the axes: each zone has its own axes and box line inside
-    it, and a box of a zone's points stays in that zone, moved off other lines too."""
+    """Zones of an open-plan room hold under the axes: each zone has its own axes and box line
+    inside it, and a box of a zone's points stays in that zone, moved off other lines too."""
     plan, elec = _two_zones()
     _, contours = validate_plan(plan)
     hall, living = shapely_box(0, 0, 3000, 3000), shapely_box(3000, 0, 6000, 3000)
@@ -372,7 +372,7 @@ def test_chain_of_one_wall_runs_by_its_wall() -> None:
 
 
 def test_zone_lanes_go_on_over_the_border() -> None:
-    """Decision 2026-12-20: a lane line of one zone that reaches the border with the next zone (no
+    """A lane line of one zone that reaches the border with the next zone (no
     wall there, x = 3000) goes on square into that zone up to its nearest lane, as from a door:
     the hall's axes (y 1000, 2200) up to the living room's box line (x 4500), and back."""
     plan, elec = _two_zones()
@@ -387,7 +387,7 @@ def test_zone_lanes_go_on_over_the_border() -> None:
 
 
 def test_lanes_go_round_a_ledge() -> None:
-    """Decision 2026-12-20: a ledge (a wall inside one room no longer than LEDGE_MAX, here 600 at
+    """A ledge (a wall inside one room no longer than LEDGE_MAX, here 600 at
     x 2950…3050 from the bottom wall) gets lanes along both faces, STRIP_OFFSET off them, and one
     round its free end; none past its end at the wall."""
     from floorplan_engine.electrical.axes import STRIP_OFFSET, round_ledges
@@ -425,7 +425,7 @@ def test_lanes_go_round_a_ledge() -> None:
 
 
 def test_place_line_box_stands_in_the_row_of_a_box_near_it() -> None:
-    """Decision 2026-12-21: of the spots beside the box line, a box takes the row of a box near it
+    """Of the spots beside the box line, a box takes the row of a box near it
     (the same side of the line) by a small shift, not the diagonal spot nearest to its points."""
     plan = _plan()
     _, contours = validate_plan(plan)

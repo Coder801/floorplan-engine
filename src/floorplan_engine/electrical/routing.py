@@ -6,12 +6,12 @@ free (at least CLEARANCE from walls), windows are blocked. The path is the short
 with a TURN_COST penalty per turn, so a route goes in straight runs at 90°. The path is computed
 once from a source (panel, box) to all its targets at once.
 
-Walls (decision 2026-11-11): a wall between two rooms of the flat that is not load-bearing and no
+Walls: a wall between two rooms of the flat that is not load-bearing and no
 thicker than WALL_DRILL_MAX (or explicitly `partition: true`) may be drilled (drillable_walls).
-So may a partition inside one room (decision 2026-11-24): a wall with the same room on both
+So may a partition inside one room: a wall with the same room on both
 sides, such as the partition of an entrance hall that is part of the kitchen-living room, by the
 same rule; the box it ends at (thicker than WALL_DRILL_MAX, or with nothing of the flat behind)
-stays solid. A short one, no longer than LEDGE_MAX (decision 2026-12-20, route_bands.ledge: the
+stays solid. A short one, no longer than LEDGE_MAX (route_bands.ledge: the
 end of a bathroom wall sticking into the kitchen-living room), is a ledge and stays solid too: the
 room goes on past its free end, so the cables go round it rather than through one hole (on the
 lanes round it, axes.round_ledges). A wall marked `partition: true` is never a ledge.
@@ -21,7 +21,7 @@ band costs several times the cable and is not worth it. Load-bearing walls, oute
 walls (shafts, pylons, boxes) are never crossed: a room behind one is reached only through an
 opening.
 
-Openings cost like a wall on the ceiling (decision 2026-11-23, ceiling_passes): a route on the
+Openings cost like a wall on the ceiling (ceiling_passes): a route on the
 ceiling passes a door or an opening above it, through the same wall the estimate drills
 (chases.wall_holes), so on the ceiling plane the strip of every door and opening whose top is
 lower than the ceiling (below_ceiling; a door without a height is DOOR_TOP_MM) costs WALL_PASS_COST
@@ -31,7 +31,7 @@ maximum per cell, not a sum). An opening up to the ceiling is free, and on the f
 opening is free: there is no wall under a door. So a route takes the opening only when it is
 shorter that way with the pass counted, otherwise it goes straight through a drillable wall.
 
-A ready hole is free (decision 2026-11-23, holes): where a line of the build has already crossed a
+A ready hole is free (holes): where a line of the build has already crossed a
 band on the same plane and circuit (wiring_routes.route_runs routes lines one after another and
 passes the crossings on), the cells of the band within WALL_HOLE_SHARE of that crossing cost a
 residual per cell instead of the pass, so the next lines follow into the same hole, as the
@@ -41,7 +41,7 @@ line's hole: it only decides ties, so that a route leaves the band at once inste
 along it, and that cables of one box or flush box leave it together rather than split between two
 holes at the same length.
 
-Equal costs (decision 2026-11-28, Router.route pick, route_ties.py): among routes of the same
+Equal costs (Router.route pick, route_ties.py): among routes of the same
 cost the one over no other point, crossing fewer lines of other groups and running on the cells of
 the lines of its own group already routed on the plane, so they make one bundle. A separate
 lexicographic score over the cheapest paths the search found, not a cost: no route gets dearer,
@@ -53,14 +53,14 @@ segment lies fully in the free area at least CLEARANCE from walls. The approach 
 point is as usual, perpendicular to the wall. This is only for ceiling and floor: on walls a
 route is always vertical (chases in chases.py).
 
-Jog at the drop (decision 2026-11-18, slide_jog): the grid runs on cell centres, so a point off
+Jog at the drop (slide_jog): the grid runs on cell centres, so a point off
 them, or one whose line passes a wall end within CLEARANCE, got a short sideways step right at
 its wall — a zigzag where the elevations round every turn with the cable's radius. The step is
 slid back along the route to the farthest spot from which the route runs on the point's line,
 and disappears if the whole piece is clear. Since 2026-12-21 at both ends: a route out of a
 ceiling light, a wall point or the panel off the cell centres had the same step at its start.
 
-Hook at an end (decision 2026-12-21, slide_hook): for the same reason a route ran past the line of
+Hook at an end (slide_hook): for the same reason a route ran past the line of
 a point off the cell centres by up to half a step and came back to it by a short end piece — a
 bracket between two ceiling lights of one row laid on the grid row 20 mm beside them, a light
 joined from the cell beyond it. The corner of the join (_join) cannot help: the overshoot is the
@@ -70,34 +70,34 @@ point's line where it stays clear (as the jog), at both ends, before the jog is 
 angle (economy) too, on the pieces of the pulled path that run along the axes: the pull keeps the
 joins to the points, so their hooks and jogs were the same.
 
-Length weight (decision 2026-11-23, Router weight): a step costs its length × weight, the
+Length weight (Router weight): a step costs its length × weight, the
 penalties (turn, pass, hole, apart) stay as they are. 1 for every line but a 12 V LED line from
 the panel: its cross-section goes by the voltage drop over its length (led_supply.section_for), so
 a metre of it weighs more (led_supply.length_weight) and the route takes a pass or a turn sooner
 than a detour.
 
-Low-voltage apart from power (decision 2026-11-13, apart_cells): an internet or TV cable keeps
+Low-voltage apart from power (apart_cells): an internet or TV cable keeps
 APART from a power cable running the same way and crosses it at 90°. A step along a power piece
 closer than APART costs APART_COST more, a step across it costs nothing extra, so the route goes
 beside the power bundle and comes close only where there is no other way (a narrow corridor,
-a socket block) or the way round is much longer (decision 2026-12-15: a metre beside power is worth
+a socket block) or the way round is much longer (a metre beside power is worth
 3.5 m of detour, so a cable does not go through a bathroom to avoid half a metre in the corridor):
-the rule is a cost, not a ban. Within PANEL_FREE of the panel (decision
-2026-11-18, calm) neither applies: all cables leave the panel together, so there the route goes
-the short way, beside power or across it at any spot. Only for routes at right angles: at any
+the rule is a cost, not a ban. Within PANEL_FREE of the panel (calm) neither applies: all cables
+leave the panel together, so there the route goes the short way, beside power or across it at any
+spot. Only for routes at right angles: at any
 angle there is no "the same way".
 
-Room axes (path "axes", decision 2026-12-18, axes.py, Router lanes): in a room with axes a ceiling
+Room axes (path "axes", axes.py, Router lanes): in a room with axes a ceiling
 cell off them costs OFF_LANE_COST more, so the route keeps to the box line and the axes even when
 longer and leaves them only where they do not reach; there is always a route. The jog at the drop
 is not slid in the search then: the pieces are put onto the axis lines afterwards
-(axes.snap_path), and only then is the jog slid (decision 2026-12-21, wiring_routes._on_lanes):
+(axes.snap_path), and only then is the jog slid (wiring_routes._on_lanes):
 what is not on an axis does not stay on a grid column. The piece before the jog moves onto the
 line of the route's end only as far as it runs off the lane lines (axes.on_lane), so the jog
 disappears when that piece is clear or goes to where it meets its lane; a piece on a lane line
 stays there (a point a few cm off a lane approached along the lane keeps its step). A step in the
 middle between a lane piece and a piece off the lanes that continues it goes too, after internet
-and TV are routed (decision 2026-12-21, axes.align_path, wiring_routes.align_runs): the off-lane
+and TV are routed (axes.align_path, wiring_routes.align_runs): the off-lane
 piece is put onto the lane's line; the costs here do not change.
 
 The bands are in route_bands.py, the grid, its searches and the path helpers in route_grid.py, the
@@ -157,9 +157,9 @@ class Router:
     routes of power cables a low-voltage route keeps APART from (apart_cells), except within
     PANEL_FREE of calm (the panel); at any angle they are not looked at. weight is the cost of a
     millimetre of route (1; more for a 12 V LED line, weighted). lanes are the room axes of the
-    ceiling (path "axes", decision 2026-12-18, axes.py): a cell of such a room off them costs
+    ceiling (path "axes", axes.py): a cell of such a room off them costs
     OFF_LANE_COST more; only at right angles. over are the ceiling points the route does not pass
-    over (decision 2026-12-21): a cell over one costs OVER_COST more, at any angle the pull does not
+    over: a cell over one costs OVER_COST more, at any angle the pull does not
     cut over one either."""
 
     def __init__(
@@ -275,7 +275,7 @@ class Router:
         )
 
     def with_over(self, over: Sequence[Vec]) -> Router:
-        """The same router kept off these points too (decision 2026-12-21: the ceiling boxes a
+        """The same router kept off these points too (the ceiling boxes a
         line passed over, wiring_routes._off_boxes); itself when it already is."""
         extra = tuple(p for p in over if p not in self.over and self.area.covers(Point(p.x, p.y)))
         if not extra:
@@ -330,8 +330,8 @@ class Router:
     ) -> list[Vec]:
         """The route to target; before and after are straight pieces added at its ends (the lead
         out of a box, box_leads.one_side), kept in the route and its trace. pick chooses the
-        cells among the routes of equal cost (route_ties.Ties: beside the own group's cables,
-        decision 2026-11-28); only at right angles, the search and its cost stay the same."""
+        cells among the routes of equal cost (route_ties.Ties: beside the own group's cables); only
+        at right angles, the search and its cost stay the same."""
         cell = self.grid.nearest_free(target.node, open_only=True)
         if pick is not None and not self.any_angle:
             cells = pick(self, cell)
@@ -342,7 +342,7 @@ class Router:
         tail = list(reversed(_join(target.node, middle[-1], target.vertical_wall)))
         out = simplify([*head, *middle, *tail])
         # The hooks at the ends taken off and the jogs slid back (settle_ends), at any angle too
-        # (its pieces along the axes; decision 2026-12-21). The leads before and after stay as
+        # (its pieces along the axes). The leads before and after stay as
         # given: not slid; along the room axes the route keeps to its lanes, is put onto their
         # lines afterwards (axes.snap_path) and slid there, off the lane lines only
         # (wiring_routes._on_lanes)

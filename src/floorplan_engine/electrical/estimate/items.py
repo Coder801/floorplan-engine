@@ -4,16 +4,16 @@ LINES has each item's section, unit and name (ru, uk); HINTS the item notes; key
 (PARAM_KEYS: cable.<type>, frame.<posts>, work.chase.<material>…) are split by split_key; RETIRED
 are the keys an old price list may still name.
 
-Work comes in two sections with their own totals (decision 2026-11-03): rough (`rough`),
+Work comes in two sections with their own totals: rough (`rough`),
 before plaster and screed: chases, passes and their sleeves, laying cable and conduit, flush
 boxes, boxes with crimping, panel recess and enclosure, labelling, insulation test; finishing
 (`finish`), after the finish: filling the panel with devices, panel labels, fitting the
-devices, protection test. Materials are split the same way (decision 2026-11-13), by the work
+devices, protection test. Materials are split the same way, by the work
 they are bought for: rough (`material_rough`: cable, conduit and fixings, pass sleeves and
 firestop foam, flush and junction boxes, crimps, enclosures, rough light) and finish
 (`material_finish`: panel devices and comb busbars, wiring devices and frames, lights, outputs,
 LED strip and supplies); Estimate.materials is both. An item's section is in LINES. Finish
-materials are a bill of quantities without prices (LISTED_SECTIONS, decision 2026-11-27).
+materials are a bill of quantities without prices (LISTED_SECTIONS).
 """
 
 from __future__ import annotations
@@ -25,14 +25,14 @@ from floorplan_engine.model.led_catalog import STRIP_CLASSES
 from floorplan_engine.model.panel_catalog import DeviceKind
 from floorplan_engine.model.schema import WallMaterial
 
-# Materials follow the work they are bought for (decision 2026-11-13): rough ones go in before
+# Materials follow the work they are bought for: rough ones go in before
 # the finishing of the room (cable, conduit, boxes, enclosures), finish ones after it (panel
 # devices and busbars, wiring devices, lights). "material" is an estimate that is not split
 # (plumbing)
 Section = Literal["material", "material_rough", "material_finish", "rough", "finish"]
 MATERIAL_SECTIONS: tuple[Section, ...] = ("material", "material_rough", "material_finish")
 SECTIONS: tuple[Section, ...] = (*MATERIAL_SECTIONS, "rough", "finish")  # order in the estimate
-# Sections that are a bill of quantities, never priced (decision 2026-11-27): finish materials —
+# Sections that are a bill of quantities, never priced: finish materials —
 # wiring devices, frames, lights, LED and all panel devices — depend on the series and brand the
 # client picks, so the studio cannot know their price and an "average" one only misleads. Their
 # rows carry the quantity only, the section has no total and stays out of the estimate total
@@ -51,7 +51,7 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
         "Муфта соединительная для гофры Ø{n}",
         "Муфта з'єднувальна для гофри Ø{n}",
     ),
-    # Wall pass sleeves and their foam (sleeves.py, decision 2026-11-28)
+    # Wall pass sleeves and their foam (sleeves.py)
     "sleeve": (
         "material_rough",
         "м",
@@ -161,7 +161,7 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
     # A finish material (no price, LISTED_SECTIONS); its work comes with the floor heating section
     "thermostat": ("material_finish", "шт", "", ""),
     "fan": ("material_finish", "шт", "", ""),
-    # LED (decision 2026-12-21, docs/led.md): strip by class (led_strip.<kind>, named by
+    # LED (docs/led.md): strip by class (led_strip.<kind>, named by
     # strip_name), profile with end caps, supply at the strip by rating (led_psu.<W> Вт <V> В)
     "led_strip": ("material_finish", "м", "", ""),
     "led_profile": (
@@ -171,7 +171,7 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
         "Профіль алюмінієвий для LED-стрічки з розсіювачем",
     ),
     "led_profile_cap": ("material_finish", "шт", "Заглушка профиля LED", "Заглушка профілю LED"),
-    # Floor heating (floor_heating.py, decision 2026-11-14): by zones, priced by the studio list
+    # Floor heating (floor_heating.py): by zones, priced by the studio list
     "heating_cable": (
         "material_rough",
         "шт",
@@ -219,7 +219,7 @@ LINES: dict[str, tuple[Section, str, str, str]] = {
         "Штроба широкая, 3–4 кабеля",
         "Штроба широка, 3–4 кабелі",
     ),
-    # One pass — one sleeve (decision 2026-11-28): drilling, the sleeve, the firestop foam
+    # One pass — one sleeve: drilling, the sleeve, the firestop foam
     "work.cable_pass": ("rough", "шт", "Кабельная проходка", "Кабельний прохід"),
     "work.socket_box": (
         "rough",

@@ -44,19 +44,19 @@ Wall passes (wall_holes): a ceiling route passes into a neighbouring room above 
 opening, so the wall above it is drilled; one pass place per entry into a room, power and
 low-voltage apart. A floor route passes
 under the opening with no drilling. A route goes straight through a drillable wall
-(route_bands.drillable_walls: not load-bearing, not outer, no thicker than WALL_DRILL_MAX; decision
-2026-11-11), at the ceiling or at the floor, when that is shorter; such holes are counted the
-same way. The search prices the passes as the estimate counts them (decision 2026-11-23,
-routing.py): on the ceiling an opening lower than the ceiling costs the same pass as a wall, on
-the floor an opening is free, and a hole already made by a line of the build is free for the
+(route_bands.drillable_walls: not load-bearing, not outer, no thicker than WALL_DRILL_MAX), at the
+ceiling or at the floor, when that is shorter; such holes are counted the same way. The search
+prices the passes as the estimate counts them (routing.py): on the ceiling an
+opening lower than the ceiling costs the same pass as a wall, on the floor an opening is free, and a
+hole already made by a line of the build is free for the
 next lines of its plane and circuit within WALL_HOLE_SHARE, so lines of one source into a room
 go through one hole (wiring_routes.route_runs: lines are routed one after another, in a fixed
 order). A pass place has cable passes side by side, one PVC sleeve each by its cables, sealed
-with firestop foam (sleeves.py, decision 2026-11-28: no large core-drilled hole).
+with firestop foam (sleeves.py: no large core-drilled hole).
 
-Socket loop with one chase for both cables (loop_conduit shared, after plaster; decision
-2026-11-25): both come down into the first flush box of a block and the outgoing cable is pulled
-through the block to the last one, so its line is longer by POST_PITCH_MM per post past the
+Socket loop with one chase for both cables (loop_conduit shared, after plaster): both come down into
+the first flush box of a block and the outgoing cable is pulled through the block to the last one,
+so its line is longer by POST_PITCH_MM per post past the
 first (through_block). Two chases or before plaster the cables come in and leave at the edges
 of the block: nothing to add.
 """
@@ -194,7 +194,7 @@ def _context(plan: Plan, contours: dict[str, Contour], elec: Electrical) -> Cont
 
 
 def with_axes(ctx: Context, elec: Electrical) -> Context:
-    """The context with the room axes of the ceiling (path "axes", decision 2026-12-18,
+    """The context with the room axes of the ceiling (path "axes",
     axes.py): the drops of each room are its wall points of a group whose lines come down from
     the ceiling (where Context.drop puts them beside an opening), but internet and TV, and the
     panel and the low-voltage cabinet; an open-plan room whose zones split its floor has axes
@@ -229,7 +229,7 @@ def with_axes(ctx: Context, elec: Electrical) -> Context:
         floors = room_floors(g.room, g.contour)
         if len(floors) == 1:  # a room without zones, or zones that do not split it
             found = [room_axes(g, [d for _, d in drops[room]])]
-        else:  # per zone (decision 2026-12-09: a box stands in the zone of its points)
+        else:  # per zone (a box stands in the zone of its points)
             found = [
                 room_axes(g, [d for w, d in drops[room] if w in f.walls], f.vertices, f.name,
                           f.walls)
@@ -269,7 +269,7 @@ def _topology(
 
 
 def _wet_notes(ctx: Context, boxes: Sequence[JunctionBox]) -> Notes:
-    """A box left inside a wet room (decision 2026-12-11, wet_rooms.py): why, IP44 and access to
+    """A box left inside a wet room (wet_rooms.py): why, IP44 and access to
     it, for the report."""
     rooms = {r.id: r for r in ctx.plan.rooms}
     notes: Notes = []
@@ -388,7 +388,7 @@ def slant_jumps(
     entry: Mapping[str, float],
 ) -> list[Run]:
     """Lines on one vertical from a mechanism of a bedside frame split by circuit to the wall
-    light over it (decision 2026-12-14, detours.light_feeds): along the light line at the
+    light over it (detours.light_feeds): along the light line at the
     mechanism's entry, then into the light at 45° (Run.jump_entry); jump_mm counts the detour."""
     by_id = {p.id: p for p in points}
     out: list[Run] = []
@@ -408,7 +408,7 @@ def slant_jumps(
 
 
 def _light_place(ctx: Context, points: Sequence[ElectricalPoint], runs: Sequence[Run]) -> Place:
-    """Frame entries off the wall lights (decision 2026-12-14, detours.light_entry): by the
+    """Frame entries off the wall lights (detours.light_entry): by the
     plane of the line down to the frame and the lights' own drops; a light on one vertical with
     a point of the frame in a chain (Run.jump_mm) is no obstacle: its cable is there already."""
     routes: dict[str, Route] = {}
@@ -437,7 +437,7 @@ def _light_place(ctx: Context, points: Sequence[ElectricalPoint], runs: Sequence
 
 def through_block(runs: Sequence[Run], elec: Electrical, shared: frozenset[str]) -> list[Run]:
     """A loop line out of a block of sockets that shares the chase with the cable in (shared,
-    after plaster; decision 2026-11-25): pulled through the block from its first flush box to
+    after plaster): pulled through the block from its first flush box to
     its last, POST_PITCH_MM per post past the first, added to its ends."""
     if elec.plaster != "after" or not shared:
         return list(runs)

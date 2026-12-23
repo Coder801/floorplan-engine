@@ -28,7 +28,7 @@ from tests.electrical.conftest import (
 
 
 def test_internet_runs_apart_from_power() -> None:
-    """Decision 2026-11-13: the internet line leaves the panel with the power lines, then goes
+    """The internet line leaves the panel with the power lines, then goes
     beside them no closer than 150 mm and comes close again only at its own end."""
     from floorplan_engine.electrical.route_grid import APART, is_ortho, length
     from floorplan_engine.electrical.routing import beside_mm
@@ -66,7 +66,7 @@ def _two_lines_into_room_b(route: str | None = None) -> Any:
 
 
 def test_lines_of_one_source_follow_into_one_hole() -> None:
-    """Decision 2026-11-23: the far line (s1) pays a hole through the wall at the panel's height;
+    """The far line (s1) pays a hole through the wall at the panel's height;
     the nearer s2, whose own way lay above the door (an opening lower than the ceiling costs the
     pass too), is as short through that ready hole and takes it: one hole in the estimate, none
     above the door."""
@@ -192,7 +192,7 @@ def _together_mm(w: Wiring) -> float:
 
 
 def test_light_and_socket_lines_lie_together_a_heavy_line_apart() -> None:
-    """Decision 2026-12-14: a line to a light lies along a socket line of another group (one stack
+    """A line to a light lies along a socket line of another group (one stack
     on the pads), at equal cost; a line of a group with a heavy load (from HEAVY_W) goes on its
     own and draws no other cable."""
     shared = _light_and_socket()
@@ -203,7 +203,7 @@ def test_light_and_socket_lines_lie_together_a_heavy_line_apart() -> None:
 
 
 def test_a_led_line_neither_draws_nor_is_drawn_along_power_lines() -> None:
-    """Decision 2026-12-21: a 12 V LED line never lies in a stack with power cables, so at equal
+    """A 12 V LED line never lies in a stack with power cables, so at equal
     cost it is not pulled along them (_shares) and counts apart from the 230 V lines of its
     group (_tie_group): no OWN attraction either way."""
     from dataclasses import replace
@@ -226,7 +226,7 @@ def test_a_led_line_neither_draws_nor_is_drawn_along_power_lines() -> None:
 
 
 def test_align_runs_puts_a_line_onto_the_lane_it_continues() -> None:
-    """Decision 2026-12-21: after internet and TV are routed, a line along the axes whose piece
+    """After internet and TV are routed, a line along the axes whose piece
     off the lanes continues a lane piece through a short step goes onto the lane's line; a manual
     route stays, and so does a step whose move would lie along internet beside it."""
     from dataclasses import replace
