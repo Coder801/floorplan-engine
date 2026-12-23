@@ -3,7 +3,7 @@
 // note is pinned on; a new draft moves the header panel away. An older revision only reads: no notes, no pins (they are on the latest build)
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Drawing } from "@/engine/sheet/drawing";
+import { stageOfObject, type Drawing } from "@/engine/sheet/drawing";
 import type { WallPage } from "@/engine/sheet/walls";
 import { isWallStage, NARROW_PX } from "@/shared/consts";
 import { anchorTitle, wallOf, type Note } from "@/shared/notes";
@@ -73,6 +73,8 @@ export function useViewerNotes(current: string | null, project: Project | null, 
   // Is an element (point:<id>, wall:<room>.<wall>) on the drawing of the page: a question's element
   // is linked only then (the server does not say it for questions, as anchor.present for notes)
   const present = useCallback((key: string) => key in noteCards, [noteCards]);
+  // The sheet an object of an assistant's answer is on (its link opens it there)
+  const stageOf = useCallback((key: string) => (sheetDrawing ? stageOfObject(sheetDrawing, key) : null), [sheetDrawing]);
 
-  return { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, revealNote, titleOf, present };
+  return { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, revealNote, titleOf, present, stageOf };
 }

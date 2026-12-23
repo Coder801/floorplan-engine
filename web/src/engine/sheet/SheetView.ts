@@ -1,5 +1,5 @@
 // Drawing in canvas: zoom, pan, hints and line selection. Routes are not edited here: the
-// build computes them (decision 2026-11-16).
+// build computes them.
 // Drawing happens outside React (thousands of primitives, every frame); the sheet talks to the
 // rest of the interface through shared state (store.ts): hover, selection, hint, layers.
 // Sheets with a plan share one drawing (sheet/drawing.ts): switching the tab calls setPage
@@ -107,7 +107,8 @@ export class SheetView extends SheetCanvas {
   // Neighbouring zoom step at screen point (x, y); none past the ends
   zoomStep(dir: number, x = (this.w - RAIL_PX) / 2, y = this.h / 2) { this.zoomTo(this.step + dir, x, y); }
 
-  // Double click: one step in towards screen point (x, y); if there is no step left, fit the whole drawing
+  // Double click: one step in towards screen point (x, y); if there is no step left, fit the whole
+  // drawing
   zoomIn({ x, y }: { x: number; y: number }) {
     if (this.step >= LAST_STEP) this.fit(); else this.zoomStep(1, x, y);
   }
@@ -138,12 +139,18 @@ export class SheetView extends SheetCanvas {
     if (focus) this.showKeys(chain);
   }
 
-  // Open the sheet right on an object (coming from an elevation): fit, select the line and focus on it
-  reveal(o: string, around = 0) {
+  // Open the sheet right on an object (coming from an elevation): fit, select the line and focus on it.
+  // also — more objects (an assistant's answer about several): their lines join the selection, the
+  // hint stays at the first, all come into view
+  reveal(o: string, around = 0, also: string[] = []) {
     this.layout(); this.fit();
     if (!this.index.interactive(o)) return;
     this.select(o);
-    this.showKeys(this.index.chainOf(o), around);
+    const keys = new Set(this.index.chainOf(o));
+    const more = onView(o) ? [] : also.filter((k) => k !== o && this.index.interactive(k) && !onView(k));
+    for (const k of more) for (const c of this.index.chainOf(k)) keys.add(c);
+    if (more.length) view.set({ selected: keys, neighbors: this.index.neighborsOf(keys) });
+    this.showKeys(keys, around);
   }
 
   clearSelection() {
@@ -416,7 +423,7 @@ export class SheetView extends SheetCanvas {
     if (!o || view.get().pinned) return;  // a pinned hint stays in place
     const { x, y } = this.toSheet(ev);
     // Several lines under the pointer: the hint of the closest one; their list opens only on a click
-    // (decision 2026-12-20: on hover the list would jump as the pointer crosses other lines)
+    // (on hover the list would jump as the pointer crosses other lines)
     view.set({ tip: { key: o, x, y }, pick: null });
   }
 

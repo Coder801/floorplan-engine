@@ -2,15 +2,16 @@
 // body scrolls; 360 px — a phone, Wide — the desktop panel, 420 px): Client — a short conversation
 // in progress (an answer in the drawing, one with the studio, the current question with its
 // chips); Greeting — the whole history behind "Показать раньше", the greeting with "Начать" /
-// "Позже"; the setup chat of the first visit at the start of the history; a general message to the studio and its reply; all answered, read only, empty, a server
-// error; dark, English and Ukrainian. The API is a fake in memory (mock.ts): a reply is added and
+// "Позже"; Answered — the assistant's own answer about objects with «Показать на чертеже»; the setup chat of the first visit at the start of the history; a general message to the studio and its reply; all answered, read only, empty, a server
+// error; dark, English and Ukrainian. AskAssistant — opened by "Спросить ассистента" in the pinned
+// hint: the question being asked steps aside, the chip names the object, the input has the focus. The API is a fake in memory (mock.ts): a reply is added and
 // the assistant asks the next question, nothing is sent
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import type { QuestionsMemory } from "@/shared/questions";
 import type { Project } from "@/shared/types";
 import { ClientFeed } from ".";
-import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, SETUP_TALK, clientThreadsApi, requestThread, thinkingThread } from "./mock";
+import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, SETUP_TALK, answeredThread, clientThreadsApi, requestThread, thinkingThread } from "./mock";
 
 const base: Project = {
   id: "kv42", name: "kv42", title: "Квартира", built: 1, stale: false, stages: [], open_questions: 2, preview: false,
@@ -56,6 +57,13 @@ export const Greeting: Story = {};
 export const General: Story = { args: { api: clientThreadsApi([...CLIENT_THREADS.filter((d) => !d.waiting_for_you), ...CLIENT_GENERAL]) } };
 // The chat assistant understood a message and asks «Верно?»; still answering
 export const Understood: Story = { args: { api: clientThreadsApi([CLIENT_THREADS[0], requestThread()]), notes: [] } };
+// The chat assistant answered a question about the drawing: «Показать на чертеже» under the answer
+// (the objects of meta.refs on the page — here all; the first opens on its sheet, the rest join it)
+export const Answered: Story = {
+  args: { api: clientThreadsApi([CLIENT_THREADS[0], answeredThread()]), notes: [], present: () => true,
+          stageOf: (k: string) => (k.startsWith("point:") ? "electrical" : "wiring") },
+};
+export const AnsweredDark: Story = { ...Answered, globals: { theme: "dark" } };
 export const Thinking: Story = { args: { api: clientThreadsApi([CLIENT_THREADS[0], thinkingThread()]), notes: [] } };
 export const AllAnswered: Story = { args: { api: clientThreadsApi(CLIENT_THREADS.filter((d) => !d.waiting_for_you)) } };
 export const ReadOnly: Story = { args: { project: { ...base, can: { choose_variant: false, answer: false, review: false } } } };
@@ -72,3 +80,11 @@ export const Dark: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ..
 export const DarkWide: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started }, globals: { theme: "dark" }, parameters: { width: 420 } };
 export const English: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started }, globals: { lang: "en" } };
 export const Ukrainian: Story = { args: { api: clientThreadsApi(SHORT), notes: [], ...started }, globals: { lang: "uk" } };
+
+// "Спросить ассистента" in the pinned hint (widgets/Tip): the assistant is on at the server
+const withAssistant = () => {
+  const api = clientThreadsApi(SHORT);
+  return { ...api, list: async (key: string, kind?: "question" | "general") => ({ ...(await api.list(key, kind)), assistant: { on: true } }) };
+};
+export const AskAssistant: Story = { args: { api: withAssistant(), notes: [], ask: { key: "point:bed_s1", n: 1 }, ...started } };
+export const AskAssistantDark: Story = { ...AskAssistant, globals: { theme: "dark" } };

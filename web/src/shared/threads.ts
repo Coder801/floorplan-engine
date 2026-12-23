@@ -27,6 +27,11 @@ export interface MessageMeta {
   by?: "code";              // answered by code without the model (an accepted answer, a note, a plain question)
   about?: string;           // a general thread: the drawing object the message is about (point:…, wire:…)
   reply_to?: string;        // the assistant's answer: the id of the client's message
+  // The assistant's answer (answered, docs/assistant-answers.md): what it is about and the objects
+  // of the last build it speaks of (keys of objects: point:…, wire:…, box:…; may be []), for
+  // «Показать на чертеже»
+  topic?: "drawing" | "estimate" | "mounting" | "other";
+  refs?: string[];
 }
 
 export type ChangeAction = "add" | "remove" | "move" | "change" | "separate_circuit" | "connect";

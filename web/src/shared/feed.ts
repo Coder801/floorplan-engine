@@ -1,12 +1,13 @@
 // The client's dialog with the assistant (widgets/ClientFeed): the question threads and notes of
 // the database viewer told as a conversation. The assistant asks one question at a time; what was
 // asked and answered before is the history. The history starts with the setup chat of the first
-// visit, kept by the server as the client saw it (Project.setup_talk, widgets/SetupChat/transcript.ts;
-// decision 2026-12-22); every other line is derived from the threads (docs/question-threads.md,
+// visit, kept by the server as the client saw it (Project.setup_talk, widgets/SetupChat/transcript.ts);
+// every other line is derived from the threads (docs/question-threads.md,
 // docs/notes-mode.md), so a reload rebuilds the same dialog. A question the client never spoke in
 // (the studio closed it or answered it by form) is not part of the client's conversation and stays
-// out of the history. Only the session's choices come from outside (DialogSession: started, "ask later").
-// The assistant's lines are templates (Say: an i18n key under feed.say and its parameters); a later
+// out of the history. Only the session's choices come from outside (DialogSession: started, "ask
+// later"). The assistant's lines are templates (Say: an i18n key under feed.say and its
+// parameters); a later
 // LLM step may give a line its own text (Say.text) without changing the layout. Pure functions;
 // the data — shared/threads.ts, shared/notes.ts.
 
@@ -59,7 +60,11 @@ export function feedItems(threads: Thread[], notes: Note[] = []): FeedItem[] {
 // point:<id> | wall:<room>.<wall>; an older server — the object of its target) on the sheet of its
 // stage. present — is the element on the drawing the page has (the server does not say it for a
 // question): an element that is not — no link. A general thread has none
-export type FeedLink = { kind: "note"; note: Note; key: string } | { kind: "question"; stage: string; key: string };
+// objects — an assistant's answer: the first object is shown (on its sheet), the rest (also) with it
+export type FeedLink =
+  | { kind: "note"; note: Note; key: string }
+  | { kind: "question"; stage: string; key: string }
+  | { kind: "objects"; stage: string; key: string; also: string[] };
 
 export function linkOf(item: FeedItem, stages: string[], present?: (key: string) => boolean): FeedLink | null {
   if (item.note) return { kind: "note", note: item.note, key: item.note.anchor.key };
@@ -68,6 +73,25 @@ export function linkOf(item: FeedItem, stages: string[], present?: (key: string)
   const key = q.object || objectOf(q.target ?? undefined);
   if (key && present && !present(key)) return null;
   return key ? { kind: "question", stage: q.stage, key } : null;
+}
+
+// The objects an answer of the chat assistant is about (meta.refs, keys of the last build's
+// objects); a reply by code may have none — then the object it was asked about (meta.about).
+// Other messages — none
+export function refsOf(m: ThreadMessage): string[] {
+  if (m.meta.assistant !== "answered") return [];
+  const refs = m.meta.refs ?? [];
+  if (refs.length) return [...new Set(refs)];
+  return m.meta.by === "code" && m.meta.about ? [m.meta.about] : [];
+}
+
+// «Показать на чертеже» under an answer: only the objects on the drawing of the page (present) that
+// some sheet shows (stageOf); none left — no link. The sheet is the first object's
+export function refsLink(refs: string[] | undefined, stageOf?: (key: string) => string | null, present?: (key: string) => boolean): FeedLink | null {
+  if (!refs?.length || !stageOf) return null;
+  const keys = refs.filter((k) => (!present || present(k)) && stageOf(k) !== null);
+  const stage = keys.length ? stageOf(keys[0]) : null;
+  return stage ? { kind: "objects", stage, key: keys[0], also: keys.slice(1) } : null;
 }
 
 // The messages of a thread the dialog tells: the quote of a follow-up is said by the assistant, so
@@ -96,8 +120,8 @@ export type AnswerStatus = Exclude<FeedWord, "waitingYou">;
 export type Line =
   // ask — the question of a thread (its element can be shown); now — the assumption of a value question
   // own — the chat assistant's own words (not a template, not the studio's); confirm — the message
-  // whose request waits for the client's «Да»
-  | { id: string; kind: "assistant"; say: Say; thread?: string; at?: string; ask?: boolean; now?: unknown; own?: boolean; confirm?: string }
+  // whose request waits for the client's «Да»; refs — the objects its answer is about (refsOf)
+  | { id: string; kind: "assistant"; say: Say; thread?: string; at?: string; ask?: boolean; now?: unknown; own?: boolean; confirm?: string; refs?: string[] }
   // start — "Начнём" of the client; note — the client's note (its pin); status — under the latest answer
   // yes — the client's «Да» to a request
   | { id: string; kind: "client"; text: string; thread?: string; at?: string; start?: boolean; yes?: boolean; note?: Note; status?: AnswerStatus }
@@ -202,7 +226,10 @@ function generalBlocks(x: FeedItem, messages: ThreadMessage[], whole: boolean): 
   const lines = markLatest(said.map((m): Line => {
     const at = { id: m.id, thread: t.id, at: m.created_at };
     if (m.mine) return { ...at, kind: "client", text: m.text, yes: m.meta.assistant === "confirm" };
-    if (byAssistant(m)) return { ...at, kind: "assistant", own: true, say: { key: "relay", text: m.text }, confirm: m.id === open ? m.id : undefined };
+    if (byAssistant(m)) {
+      const refs = refsOf(m);
+      return { ...at, kind: "assistant", own: true, say: { key: "relay", text: m.text }, confirm: m.id === open ? m.id : undefined, ...(refs.length ? { refs } : {}) };
+    }
     return { ...at, kind: "assistant", say: { key: "relayGeneral", params: { text: m.text } } };
   }), t);
   return lines.map((l, i) => ({

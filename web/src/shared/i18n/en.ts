@@ -692,7 +692,7 @@ export const en: Messages = {
   },
   pick: { title_one: "{{count}} line here", title_few: "{{count}} lines here", title_many: "{{count}} lines here", title_other: "{{count}} lines here",
     hint: "Click to choose", more: "{{n}} more", aria: "Lines under the cursor" },
-  tip: { close: "Close tooltip", openWall: "Wall elevation", mm: "{{v}} mm",
+  tip: { close: "Close tooltip", openWall: "Wall elevation", ask: "Ask the assistant", mm: "{{v}} mm",
     face: { aria: "Frame on the wall: {{n}} posts, {{w}} × {{h}} mm, {{x}} mm from the wall start, {{y}} mm from the floor" },
     fixing: {
       title: "How to fix", openWall: "Elevation of wall {{wall}}",
@@ -751,7 +751,7 @@ export const en: Messages = {
     planned: "What is planned", points: "Points", qty: "Qty", panel: "Panel",
     supply1: "single phase", supply3: "three phases", panelLine: "breakers — {{scheme}}, {{supply}}, input {{input}}, {{devices}} devices, {{groups}} circuits",
     load: "load: installed {{installed}} kW, calculated {{calculated}} kW",
-    variant: "Wiring option", compare: "What if one item changes", compareNote: "The same set with only one setup answer changed. “Difference” is how much the electrical estimate changes.",
+    variant: "Wiring option", compare: "What if one item changes", compareNote: "The same set with only one setup answer changed. “Difference” is how much the electrical estimate changes.", comparing: "Working out the comparison with nearby options — it will appear in a few seconds.",
     rowTip: "Cable {{cable}} m · panel devices {{devices}} · chases {{chases}} m",
     col: { change: "What changes", total: "Electrical estimate", delta: "Difference", material: "Materials", work: "Work" },
     qtyCol: { cable: "Cable, m", chases: "Chases, m", devices: "Panel devices" },  // the comparison without prices (shared/prices.ts)
@@ -855,6 +855,7 @@ export const en: Messages = {
     missing: "Nothing is calculated until the required steps are answered. Left: {{steps}}.",
     groups: { wiring: "Wiring", panel: "Panel", reserve: "Backup", extra: "Extra options", done: "Summary" },
     noPrices: "We'll show the price of this choice after the recalculation: only the modes and the current option are calculated in advance.",
+    comparing: "Working out the prices of nearby options — they will appear on the cards in a few seconds.",
     current: "in the project now", inProject: "As calculated for this project:",
     chasesKept: {
       all: "Conduit in the walls is thicker than the plaster, so all chases stay. To remove them, choose no conduit or only the ceiling at the \"Conduit\" step.",
@@ -868,6 +869,7 @@ export const en: Messages = {
       total: "Electrical estimate for the chosen option: {{total}}",
       totalNote: "before the recalculation, without new panel decisions", others: "Other open questions: {{n}}.",
       totalLater: "The estimate is recalculated once you apply.",
+      totalComparing: "Working out the estimate of this set…",
       wrong: "Check the “{{step}}” step: the value does not fit.",
     },
     steps: {

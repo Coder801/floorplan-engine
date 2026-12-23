@@ -2,7 +2,7 @@
 // with how to move the drawing (a tooltip, not a line of text) and what the mode or 3D says.
 // Sheets with a plan share one drawing (drawing): a tab changes layers, the canvas and zoom stay.
 // Routes are shown as the build computed them: there is no route editing in the viewer
-// (decision 2026-11-16). Notes on sheets (docs/notes-mode.md): with the right note — the «Notes»
+//. Notes on sheets (docs/notes-mode.md): with the right note — the «Notes»
 // toggle (widgets/NoteMode, key C); the pins and the clicks of the mode are the canvas's.
 
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -38,7 +38,7 @@ const Scene3D = lazy(() => import("@/widgets/Scene3D").then((m) => ({ default: m
 
 // The lighting view: its cables (the electrical sheet) or what each switch turns on (the lighting
 // sheet). The keys stay (the choice is remembered in the browser as light-mode), the labels do not
-// repeat the "Wiring" and "Low voltage" views of the menu (decision 2026-11-16)
+// repeat the "Wiring" and "Low voltage" views of the menu
 export const LIGHT_MODES = ["wiring", "links"] as const;
 export type LightMode = (typeof LIGHT_MODES)[number];
 
@@ -51,9 +51,10 @@ interface Props {
   // The lighting view: "Wiring | Links" over the drawing; null when it is not the lighting view
   lightMode?: { mode: LightMode; onMode: (mode: LightMode) => void } | null;
   canNote?: boolean;             // notes on sheets: the right note (Project.can.note)
+  onAsk?: (key: string) => void;  // "Ask the assistant" in the pinned hint (the client's chat, Tip)
 }
 
-export function SheetStage({ page, drawing, language, download, onWall, lightMode, canNote = false }: Props) {
+export function SheetStage({ page, drawing, language, download, onWall, lightMode, canNote = false, onAsk }: Props) {
   const { t } = useTranslation();
   const wrap = useRef<HTMLElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -132,7 +133,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
     if (!goto || page.stage !== goto.stage || !sheet.current) return;
     if (page.stage === "electrical") view.set({ electricalView: viewOfLayer(layerOf.get(goto.key)) });
     view.set({ goto: null });
-    sheet.current.reveal(goto.key, goto.around);
+    sheet.current.reveal(goto.key, goto.around, goto.also);
   }, [drawing, page, goto, layerOf]);
 
   // From the notes list: the pin of the note comes into view once its sheet is here
@@ -169,7 +170,7 @@ export function SheetStage({ page, drawing, language, download, onWall, lightMod
           <Scene3D scene={scene3d!} index={index} own={own} layerOf={layerOf} links={links} apiRef={scene} onZoom={setZoom3d} onHome={setHome} />
         </Suspense>
       )}
-      <Tip index={index} onWall={onWall} colors={colors} canOpen={canOpen} hoverSplice={page.stage === "wiring"} />
+      <Tip index={index} onWall={onWall} colors={colors} canOpen={canOpen} hoverSplice={page.stage === "wiring"} onAsk={onAsk} />
       <PickList index={index} page={page} colors={colors} onPick={(k) => sheet.current?.select(k)} />
       {!in3d && legendRows.length > 0 && (
         <Legend entries={legendRows} language={language} stage={page.stage} onBox={onLegend} />

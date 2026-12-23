@@ -32,6 +32,7 @@ interface Props {
   download?: ReactNode;  // the Download menu, last in the first options row
   page?: Page;  // the elevations sheet: cards of its boxes for the hint
   canNote?: boolean;  // notes on sheets: the right note (Project.can.note)
+  onAsk?: (key: string) => void;  // "Ask the assistant" in the hint of a pinned box (the client's chat, Tip)
 }
 
 // Group colours of the wall (its points and boxes), for the box scheme
@@ -42,7 +43,7 @@ function wallColors(e: Elevation): Record<string, string> {
 }
 
 
-export function ElevationStage({ elevation, withMap, download, page, canNote = false }: Props) {
+export function ElevationStage({ elevation, withMap, download, page, canNote = false, onAsk }: Props) {
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   const ev = useRef<ElevationView | null>(null);
@@ -86,7 +87,7 @@ export function ElevationStage({ elevation, withMap, download, page, canNote = f
   return (
     <>
       <canvas ref={canvas} tabIndex={0} aria-label={t("elevation.canvas", { title: elevation.title })} />
-      {boxTip && <Tip index={index!} colors={colors} canOpen={(o) => here.has(o) && !!page?.objects?.[o]} />}
+      {boxTip && <Tip index={index!} colors={colors} canOpen={(o) => here.has(o) && !!page?.objects?.[o]} onAsk={onAsk} />}
       <ZoomRail zoom={zoom} onStep={(s) => ev.current?.zoomTo(s)} onFit={() => ev.current?.fit()} fitLabel={t("elevation.fit")} />
       <div className={ui.options}>
         <div className={ui.optionsRow}>

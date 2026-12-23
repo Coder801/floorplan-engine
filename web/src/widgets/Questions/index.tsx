@@ -2,7 +2,7 @@
 // card. A value, a choice and a kept assumption rebuild the project (the panel stays usable, the
 // next question opens at once); a text answer is only saved and waits for the analyzer. Who may
 // answer — can.answer; the studio also sees ids and field paths. A client question only clarifies
-// (decision 2026-11-11): any answer goes as { text }, the studio takes it into account or sends it
+//: any answer goes as { text }, the studio takes it into account or sends it
 // back with a comment (can.review). The installer's question is the same (2026-11-28).
 //
 // The database viewer (project.work, docs/question-threads.md) shows threads instead
@@ -26,7 +26,7 @@ import type { Project, Question } from "@/shared/types";
 import { Button } from "@/ui/Button";
 import { IconButton } from "@/ui/IconButton";
 import { Text } from "@/ui/Text";
-import { ClientFeed } from "@/widgets/ClientFeed";
+import { ClientFeed, type AskAbout } from "@/widgets/ClientFeed";
 import { Threads } from "@/widgets/Threads";
 import css from "./Questions.module.scss";
 
@@ -37,7 +37,7 @@ interface Props {
   onAnswer: (id: string, answer: Answer | null) => Promise<AnswerResult | null>;
   onReview: (id: string, outcome: ReviewOutcome, comment?: string) => Promise<AnswerResult | null>;
   stages: string[];  // stages of the sheets: where "show" can lead
-  onShow: (to: { stage: string; key: string | null }) => void;
+  onShow: (to: { stage: string; key: string | null; also?: string[] }) => void;
   memory: React.MutableRefObject<QuestionsMemory>;  // the panel closes, this stays
   onSettled?: () => void;  // threads: the AI check of an answer ended — read the project again
   // The client's feed (widgets/ClientFeed): the notes of the page, what a note is pinned on, to its
@@ -45,9 +45,11 @@ interface Props {
   notes?: Note[];
   noteTitle?: (key: string) => string;
   present?: (key: string) => boolean;   // a question's element is on the drawing of the page
+  stageOf?: (key: string) => string | null;  // the sheet an object of an assistant's answer is on
   onShowNote?: (note: Note) => void;
   onNotesChanged?: () => void;
   onWaiting?: (n: number) => void;      // the client's chat: how many threads wait for them
+  ask?: AskAbout | null;                // the client's chat: "Ask the assistant" from the pinned hint
 }
 
 type Failure = AnswerRefused | string;
@@ -75,7 +77,7 @@ interface CardProps {
   onReview: (outcome: ReviewOutcome, comment?: string) => void;
 }
 
-export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled, notes, noteTitle, present, onShowNote, onNotesChanged, onWaiting }: Props) {
+export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow, memory, onSettled, notes, noteTitle, present, stageOf, onShowNote, onNotesChanged, onWaiting, ask }: Props) {
   const { t } = useTranslation();
   const qs = p.report?.questions ?? [];
   const can = p.can?.answer === true;
@@ -207,8 +209,8 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
 
   if (threaded && !reviewer) {
     return (
-      <ClientFeed project={p} notes={notes} titleOf={noteTitle} present={present} stages={stages} onShowQuestion={onShow} onShowNote={onShowNote}
-                  onNotesChanged={onNotesChanged} onWaiting={onWaiting} memory={memory} drafts={drafts}
+      <ClientFeed project={p} notes={notes} titleOf={noteTitle} present={present} stageOf={stageOf} stages={stages} onShowQuestion={onShow} onShowNote={onShowNote}
+                  onNotesChanged={onNotesChanged} onWaiting={onWaiting} ask={ask} memory={memory} drafts={drafts}
                   onDraft={(key, text) => setDrafts((all) => ({ ...all, [key]: text }))}
                   onUnavailable={() => setNoThreads(true)} onSettled={() => onSettled?.()} />
     );

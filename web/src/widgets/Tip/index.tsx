@@ -10,7 +10,9 @@
 // drop of a ceiling view shows where to shoot it (FixingBinding), a wall drop opens its wall.
 // A point in a frame shows the frame from the front where it stands on the wall, at the cursor
 // too (DeviceFace). The rows of an LED strip go as paragraphs: label above, value below.
-// A group name in a row gets a dot of its colour (withDots)
+// A group name in a row gets a dot of its colour (withDots). A pinned object on the client's chat
+// side with the assistant on gets "Ask the assistant" (onAsk from the Viewer page): the chat opens
+// with the object as the subject of the message (ClientFeed, about)
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -47,9 +49,10 @@ interface Props {
   colors?: Record<string, string>;  // group colours of the drawing, for the box scheme
   canOpen?: (o: string) => boolean;  // which rows of the schemes open; any object of the page by default
   hoverSplice?: boolean;  // the joints of a flush box at the cursor too, not only pinned (wiring sheet)
+  onAsk?: (key: string) => void;  // "Ask the assistant" about the pinned object; none — no button (studio, installer, assistant off)
 }
 
-export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Props) {
+export function Tip({ index, onWall, colors, canOpen, hoverSplice = false, onAsk }: Props) {
   const { t } = useTranslation();
   const { tip, pinned } = useView((s) => s);
   const el = useRef<HTMLDivElement>(null);
@@ -114,6 +117,9 @@ export function Tip({ index, onWall, colors, canOpen, hoverSplice = false }: Pro
       )}
       {pinned && block && onWall && (
         <Button size="sm" block className={css.wall} onClick={() => onWall(block.wall)}>{t("tip.openWall")}</Button>
+      )}
+      {pinned && onAsk && (
+        <Button size="sm" variant="primary" block className={css.wall} onClick={() => onAsk(pinned)}>{t("tip.ask")}</Button>
       )}
     </div>
   );

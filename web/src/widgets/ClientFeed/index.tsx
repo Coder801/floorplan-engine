@@ -1,5 +1,5 @@
 // The client's questions as a chat with the assistant (the database viewer, a person without the
-// review right; decisions 2026-12-15): questions stay "in memory" — nothing of a question is on
+// review right): questions stay "in memory" — nothing of a question is on
 // screen until the assistant asks it. The assistant greets, says how many questions the studio has
 // and how long it takes ("Начать" / "Позже"), then asks one at a time. Plain bubbles: the
 // assistant on the left on a soft fill with one small avatar per group, the client on the right on
@@ -21,7 +21,10 @@
 // (started, "ask later", answered) lives in QuestionsMemory. A line linked to the drawing (a note's
 // pin; a question's element, question.object, else its target — only when it is on the drawing of
 // the page, present) has a small "Показать на чертеже" link and lights the element on hover; the
-// question being asked is shown on the sheet on a wide screen.
+// question being asked is shown on the sheet on a wide screen. An answer of the assistant about
+// objects of the drawing (meta.refs; a reply by code — the object asked about) has the same link:
+// the first object opens on its sheet (stageOf) selected with its hint, the rest join the
+// selection; on hover all of them light. Objects not on the drawing are skipped, none — no link.
 // The chat assistant of the server (docs/ai-agents.md, agent 1) answers a message to the studio in
 // its own words: "typing" while the thread says thinking (useFeedList polls), then «Понял так…
 // Верно?» with «Да» (POST …/request/confirm) and «Исправить» under the bubble. «Исправить» turns the
@@ -32,6 +35,10 @@
 // by code (docs/assistant-answers.md, «Ответ без ИИ»). A chip above the input says which object
 // («Вопрос о: Розетка у холодильника»), × drops it until another object is selected. Only while
 // the assistant answers and the input writes the general message; never in a question or note thread.
+// "Ask the assistant" in the pinned hint (widgets/Tip, ask from the Viewer page) opens the chat on
+// that object: the chip names it until another object is pinned (showing a question on the sheet or
+// unpinning does not take it away), the question being asked steps aside as by «Написать своё», the
+// input gets the focus, and the question of the dialog is not shown on the sheet while it is so.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -39,7 +46,7 @@ import { NARROW_PX, REDUCED_MOTION } from "@/shared/consts";
 import { cx } from "@/shared/cx";
 import i18n, { locale } from "@/shared/i18n";
 import {
-  dialog, feedItems, linkOf, optionText, sayText, valueText, type Dialog, type DialogSession, type FeedItem, type FeedLink, type Line,
+  dialog, feedItems, linkOf, optionText, refsLink, sayText, valueText, type Dialog, type DialogSession, type FeedItem, type FeedLink, type Line,
 } from "@/shared/feed";
 import type { Note } from "@/shared/notes";
 import { parseNumber, type QuestionsMemory } from "@/shared/questions";
@@ -65,7 +72,8 @@ interface Props {
   titleOf?: (key: string) => string;                    // what a note is pinned on
   stages: string[];                                     // the sheets: where a question can be shown
   present?: (key: string) => boolean;                   // the element is on the drawing of the page (no link if not)
-  onShowQuestion: (to: { stage: string; key: string }) => void;
+  stageOf?: (key: string) => string | null;             // the sheet an object of an answer is shown on (none — no link)
+  onShowQuestion: (to: { stage: string; key: string; also?: string[] }) => void;
   onShowNote?: (note: Note) => void;
   onNotesChanged?: () => void;                          // a reply to a note: the page reads its notes again
   onWaiting?: (n: number) => void;                      // how many threads wait for the client: the chat button's count
@@ -76,7 +84,11 @@ interface Props {
   onSettled: () => void;
   api?: ThreadsApi;
   typingMs?: number;
+  ask?: AskAbout | null;                                // "Ask the assistant": the chat about this object
 }
+
+// "Ask the assistant" from the pinned hint: the object, n — every click anew
+export interface AskAbout { key: string; n: number }
 
 const GENERAL = "general";  // the draft of a message to the studio without a question
 const wide = () => window.innerWidth > NARROW_PX;
@@ -117,8 +129,8 @@ function runsOf(lines: Line[]): Run[] {
 }
 
 export function ClientFeed({
-  project: p, notes, titleOf, stages, present, onShowQuestion, onShowNote, onNotesChanged, onWaiting, drafts, onDraft, memory, onUnavailable,
-  onSettled, api = threadsApi, typingMs = TYPING_MS,
+  project: p, notes, titleOf, stages, present, stageOf, onShowQuestion, onShowNote, onNotesChanged, onWaiting, drafts, onDraft, memory, onUnavailable,
+  onSettled, api = threadsApi, typingMs = TYPING_MS, ask = null,
 }: Props) {
   const { t } = useTranslation();
   const { list, error, reload } = useFeedList(api, p, onUnavailable, onSettled);
@@ -138,6 +150,9 @@ export function ClientFeed({
   const answers = p.can?.answer === true;
   const pinned = useView((s) => s.pinned);
   const [dropped, setDropped] = useState<string | null>(null);  // the selection × took off the message
+  const [asked, setAsked] = useState<string | null>(null);      // the object of "Ask the assistant"
+  const handled = useRef<number | null>(null);                  // the click of "Ask the assistant" taken
+  const [focus, setFocus] = useState(0);                         // the input gets the focus anew
 
   const items = list ? feedItems(list.threads, notes) : [];
   const d = dialog(items, answers ? session : {}, full, p.setup_talk);
@@ -145,18 +160,33 @@ export function ClientFeed({
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // Another object selected: the dropped one may go with a message again when selected anew
-  useEffect(() => { setDropped((d) => (d === pinned ? d : null)); }, [pinned]);
+  useEffect(() => {
+    setDropped((d) => (d === pinned ? d : null));
+    setAsked((a) => (pinned && pinned !== a ? null : a));
+  }, [pinned]);
+  // "Ask the assistant": once the list is here, the object goes with the message and the input
+  // writes to the studio (the question being asked steps aside)
+  const ready = list !== null;
+  useEffect(() => {
+    if (!ask || !ready || handled.current === ask.n) return;
+    handled.current = ask.n;
+    setAsked(ask.key);
+    setDropped(null);
+    if (currentId) setAside("own");
+    setFocus((n) => n + 1);
+  }, [ask, ready]);  // eslint-disable-line react-hooks/exhaustive-deps
   // The newest line in view
   const count = d.lines.length;
   useEffect(() => { if (!older) end.current?.scrollIntoView?.({ block: "end" }); }, [count, typing, currentId, older, d.thinking]);
   // «Исправить», «Написать своё»: straight to the input
-  useEffect(() => { if (aside) dock.current?.querySelector("textarea")?.focus(); }, [aside]);
+  useEffect(() => { if (aside || focus) dock.current?.querySelector("textarea")?.focus(); }, [aside, focus]);
   const waitingFor = list?.waiting_for_you;
   useEffect(() => { if (waitingFor !== undefined) onWaiting?.(waitingFor); }, [waitingFor, onWaiting]);
-  // The question being asked shows its element on the sheet (a wide screen: on a phone the panel covers it)
+  // The question being asked shows its element on the sheet (a wide screen: on a phone the panel
+  // covers it)
   useEffect(() => {
     const link = d.current && linkOf(d.current, stages, present);
-    if (link && wide() && !typing) show(link);
+    if (link && wide() && !typing && !ask) show(link);  // not while the chat is about the pinned object
   }, [currentId, typing === null]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error && !list) {
@@ -171,10 +201,12 @@ export function ClientFeed({
 
   const canWrite = p.can?.note === true;
   // The selected object of the drawing for the assistant (about): a key with its kind, not dropped
-  const about = list.assistant?.on === true && canWrite && pinned?.includes(":") && pinned !== dropped ? pinned : null;
+  const subject = asked ?? pinned;
+  const about = list.assistant?.on === true && canWrite && subject?.includes(":") && subject !== dropped ? subject : null;
 
   function show(link: FeedLink) {
     if (link.kind === "note") onShowNote?.(link.note);
+    else if (link.kind === "objects") onShowQuestion({ stage: link.stage, key: link.key, also: link.also });
     else onShowQuestion({ stage: link.stage, key: link.key });
   }
   const pause = (after: string | null) => {
@@ -290,7 +322,7 @@ export function ClientFeed({
   }
 
   const context = p.personal ? "personal" : undefined;
-  // The chat is the assistant's for everyone (decision 2026-12-22): a person answers only when it cannot
+  // The chat is the assistant's for everyone: a person answers only when it cannot
   const title = t("feed.assistant");
   return (
     <div className={css.chat}>
@@ -315,7 +347,7 @@ export function ClientFeed({
             <Group key={r.id} side={r.kind}>
               {r.lines.map((l, i) => (
                 <Bubble key={l.id} line={l} last={i === r.lines.length - 1} item={itemOf("thread" in l ? l.thread : undefined)}
-                        stages={stages} present={present} titleOf={titleOf} onShow={show} personal={p.personal === true}
+                        stages={stages} present={present} stageOf={stageOf} titleOf={titleOf} onShow={show} personal={p.personal === true}
                         busy={busy} onConfirm={canWrite && !correcting ? confirm : undefined}
                         onFix={() => setAside("fix")} />
               ))}
@@ -389,6 +421,7 @@ interface BubbleProps {
   item?: FeedItem;
   stages: string[];
   present?: (key: string) => boolean;
+  stageOf?: (key: string) => string | null;
   titleOf?: (key: string) => string;
   onShow: (link: FeedLink) => void;
   busy: boolean;
@@ -400,16 +433,26 @@ interface BubbleProps {
 // A bubble: the assistant's words (a question with its assumption), the client's (a note with its
 // pin); the link to the drawing inside, the status of the latest answer and the time under it, the
 // buttons of a request that waits for the client
-function Bubble({ line: l, last, item, stages, present, titleOf, onShow, busy, onConfirm, onFix, personal }: BubbleProps) {
+function Bubble({ line: l, last, item, stages, present, stageOf, titleOf, onShow, busy, onConfirm, onFix, personal }: BubbleProps) {
   const { t } = useTranslation();
   if (l.kind === "earlier") return null;
-  const linked = item && ((l.kind === "assistant" && l.ask) || (l.kind === "client" && l.note)) ? linkOf(item, stages, present) : null;
-  const hover = linked ? { onPointerEnter: () => view.set({ hover: linked.key }), onPointerLeave: () => view.set({ hover: null }) } : {};
+  const linked = l.kind === "assistant" && l.refs ? refsLink(l.refs, stageOf, present)
+    : item && ((l.kind === "assistant" && l.ask) || (l.kind === "client" && l.note)) ? linkOf(item, stages, present) : null;
+  // Several objects of an answer light together (store.lit, as a table row), one — as under the cursor
+  const many = linked?.kind === "objects" && linked.also.length > 0 ? new Set([linked.key, ...linked.also]) : null;
+  const hover = linked ? {
+    onPointerEnter: () => view.set(many ? { lit: many } : { hover: linked.key }),
+    onPointerLeave: () => view.set(many ? { lit: null } : { hover: null }),
+  } : {};
   const link = linked && (
     <Button variant="link" size="sm" className={css.show} onClick={() => onShow(linked)}>{t("feed.show")}</Button>
   );
   const q = item?.thread.question;
   const at = last ? time(l.at) : "";
+  // "передано студии" only under «Да» to a request (2026-12-23): it waits for the studio's «Принять».
+  // Under an answered question or a message it repeated the assistant's own line, or was untrue
+  // when the assistant answered itself; the later statuses (checking, in the drawing…) stay
+  const shownStatus = l.kind === "client" && l.status && (l.status !== "sent" || l.yes) ? l.status : null;
   return (
     <>
       {l.kind === "assistant" ? (
@@ -432,9 +475,9 @@ function Bubble({ line: l, last, item, stages, present, titleOf, onShow, busy, o
           {link}
         </div>
       )}
-      {(at || (l.kind === "client" && l.status)) && (
+      {(at || shownStatus) && (
         <span className={css.meta}>
-          {[l.kind === "client" && l.status ? t(`feed.status.${l.status}`, { context: personal ? "personal" : undefined }) : "", at].filter(Boolean).join(" · ")}
+          {[shownStatus ? t(`feed.status.${shownStatus}`, { context: personal ? "personal" : undefined }) : "", at].filter(Boolean).join(" · ")}
         </span>
       )}
       {l.kind === "assistant" && l.confirm && l.thread && onConfirm && (

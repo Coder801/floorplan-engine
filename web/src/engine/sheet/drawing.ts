@@ -143,3 +143,10 @@ export function layerGroup(row: string): LayerGroup {
   if (row === "F-FURN") return "furniture";  // outlines and labels of furniture.yaml (plan, floor heating)
   return "other";
 }
+
+// The sheet an object is shown on (an assistant's answer names objects, not sheets): the first sheet
+// of the drawing that draws it, else the first whose cards have it; null — on none
+export function stageOfObject(d: Drawing, key: string): string | null {
+  const drawn = d.pages.find((p) => p.items.some((it) => it.o === key)) ?? d.pages.find((p) => p.objects && key in p.objects);
+  return drawn?.stage ?? null;
+}

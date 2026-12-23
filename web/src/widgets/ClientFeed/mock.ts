@@ -7,7 +7,7 @@
 
 import type { Note } from "@/shared/notes";
 import { note, noteMessage } from "@/shared/testData";
-import type { ChangeRequest, ThreadsApi } from "@/shared/threads";
+import type { ChangeRequest, ThreadMessage, ThreadsApi } from "@/shared/threads";
 import type { SetupLine } from "@/shared/types";
 import { ask, fakeThreadsApi, message, thread, summaryOf } from "@/widgets/Threads/mock";
 
@@ -95,6 +95,16 @@ export const requestThread = (request: ChangeRequest = REQUEST) => thread({
   created_at: "2026-12-16T19:00:00Z", waiting_for: "client", waiting_for_you: true, messages_count: 2,
   messages: [{ ...mine("rm1", "Хочу ещё две розетки на кухне и холодильник отдельно", "2026-12-16T19:00:00Z"), meta: { assistant: "done" } },
              message({ id: "rm2", author: "analyzer", author_label: "", role: "", text: UNDERSTOOD, created_at: "2026-12-16T19:00:05Z", meta: { request } })],
+});
+// The assistant answered a question about the drawing itself (docs/assistant-answers.md): refs — the
+// objects of the answer (meta.refs); a reply by code (by: "code") may carry only the object asked about
+export const ANSWERED = "Линия к розетке у холодильника идёт по потолку через коробку в коридоре: так короче и без штроб в плитке.";
+export const answeredThread = (meta: ThreadMessage["meta"] = { topic: "drawing", refs: ["point:k_sock_5", "wire:wire_12", "box:box_6"] }) => thread({
+  id: "a1", kind: "general", question: null, audience: "client", anchor: null, mine: true, assistant: { thinking: false },
+  created_at: "2026-12-16T19:00:00Z", waiting_for: "studio", waiting_for_you: false, messages_count: 2,
+  messages: [{ ...mine("am1", "Почему кабель к холодильнику идёт через коридор?", "2026-12-16T19:00:00Z"), meta: { assistant: "done" } },
+             message({ id: "am2", author: "analyzer", author_label: "", role: "", text: ANSWERED, created_at: "2026-12-16T19:00:05Z",
+                       meta: { assistant: "answered", reply_to: "am1", ...meta } })],
 });
 // The assistant is still answering
 export const thinkingThread = () => {

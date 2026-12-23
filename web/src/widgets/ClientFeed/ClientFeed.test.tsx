@@ -9,7 +9,7 @@ import { ThreadError, type ThreadsApi } from "@/shared/threads";
 import type { Project } from "@/shared/types";
 import { ask, thread } from "@/widgets/Threads/mock";
 import { ClientFeed } from "./index";
-import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi, requestThread, thinkingThread, UNDERSTOOD } from "./mock";
+import { ANSWERED, answeredThread, CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi, requestThread, thinkingThread, UNDERSTOOD } from "./mock";
 
 const CLIENT = project({ id: "p1", work: true, can: { choose_variant: true, answer: true, review: false, note: true } });
 
@@ -35,18 +35,18 @@ const HEIGHT = /на какой высоте от пола розетка/;
 const SINK = /Тумба под умывальник/;
 
 describe("ClientFeed", () => {
-  afterEach(() => view.set({ hover: null, pinned: null }));
+  afterEach(() => view.set({ hover: null, lit: null, pinned: null }));
 
   it("opens with the recent lines and a greeting; older ones behind «Показать раньше»; the questions to come are not shown", async () => {
     const user = userEvent.setup();
     setup();
     expect(await screen.findByText(GREET)).toBeInTheDocument();
-    // Recent: the window sill answer and its status, the note, the answer sent to the studio, one thanks
+    // Recent: the window sill answer and its status, the note, the answer sent to the studio (no status), one thanks
     expect(screen.getByText("850 мм")).toBeInTheDocument();
     expect(screen.getByText(/^учтено в чертеже/)).toBeInTheDocument();
     expect(screen.getByText("Нужна вторая розетка у кровати слева, как справа.")).toBeInTheDocument();
     expect(screen.getByText(/^появится после перерисовки/)).toBeInTheDocument();
-    expect(screen.getByText(/^передано студии/)).toBeInTheDocument();
+    expect(screen.queryByText(/^передано студии/)).toBeNull();  // only under «Да» to a request
     expect(screen.getAllByText("Спасибо!")).toHaveLength(1);
     // Older: behind one button
     expect(screen.queryByText(/Вы ответили: «как в ванной»/)).toBeNull();
@@ -213,6 +213,41 @@ describe("ClientFeed", () => {
     expect(screen.queryByText(/^Вопрос о/)).toBeNull();
   });
 
+  it("«Спросить ассистента»: the object goes with the message even while a question is asked; the input gets the focus", async () => {
+    const base = clientThreadsApi(CLIENT_THREADS, { delay: 0 });
+    const api: ThreadsApi = { ...base, list: async (key, kind) => ({ ...(await base.list(key, kind)), assistant: { on: true } }) };
+    const general = vi.spyOn(api, "general");
+    const user = userEvent.setup();
+    view.set({ pinned: "point:bed_s1" });
+    const memory = { current: { drafts: {}, dialog: { started: "yes" } } as QuestionsMemory };
+    const { onShowQuestion } = setup({ api, memory, ask: { key: "point:bed_s1", n: 1 }, titleOf: (key) => (key === "point:bed_s1" ? "Розетка у кровати" : key) });
+    expect(await screen.findByText("Вопрос о: Розетка у кровати")).toBeInTheDocument();
+    // The question being asked steps aside, the drawing stays on the object
+    const input = screen.getByRole("textbox", { name: "Сообщение студии" });
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Вернуться к вопросу" })).toBeInTheDocument();
+    expect(onShowQuestion).not.toHaveBeenCalled();
+    // Unpinned (the hint closed, a sheet opened): the object stays the subject
+    act(() => view.set({ pinned: null }));
+    expect(screen.getByText("Вопрос о: Розетка у кровати")).toBeInTheDocument();
+    await user.type(input, "Что это?");
+    await user.click(screen.getByRole("button", { name: "Отправить" }));
+    await waitFor(() => expect(general).toHaveBeenLastCalledWith("p1", "Что это?", "point:bed_s1"));
+    // Sent: back to the question being asked
+    expect(await screen.findByText(HEIGHT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Вернуться к вопросу" })).toBeNull();
+  });
+
+  it("«Спросить ассистента»: another object pinned afterwards is the subject", async () => {
+    const base = clientThreadsApi([...CLIENT_THREADS.filter((d) => !d.waiting_for_you), ...CLIENT_GENERAL], { delay: 0 });
+    const api: ThreadsApi = { ...base, list: async (key, kind) => ({ ...(await base.list(key, kind)), assistant: { on: true } }) };
+    view.set({ pinned: "point:bed_s1" });
+    setup({ api, ask: { key: "point:bed_s1", n: 1 }, titleOf: (key) => (key === "point:bed_s1" ? "Розетка у кровати" : key) });
+    expect(await screen.findByText("Вопрос о: Розетка у кровати")).toBeInTheDocument();
+    act(() => view.set({ pinned: "lane:w3@kitchen" }));
+    expect(await screen.findByText("Вопрос о выбранном на чертеже")).toBeInTheDocument();
+  });
+
   it("no assistant, or a question being asked: the selection does not go with the message", async () => {
     view.set({ pinned: "point:bed_s1" });
     const on = setup({ api: clientThreadsApi([...CLIENT_THREADS.filter((d) => !d.waiting_for_you), ...CLIENT_GENERAL], { delay: 0 }) });
@@ -305,6 +340,38 @@ describe("ClientFeed", () => {
     await user.click(await screen.findByRole("button", { name: "Начать" }));
     expect(on.onShowQuestion).toHaveBeenCalledWith({ stage: "electrical", key: "wall:living.w3" });
     expect(screen.getAllByRole("button", { name: "Показать на чертеже" })).toHaveLength(2);  // the note's and the question's
+  });
+
+  it("an assistant's answer about objects: one link, the first on its sheet, the rest with it; hover lights them all", async () => {
+    const stageOf = (k: string) => (k.startsWith("point:") ? "electrical" : "wiring");
+    const user = userEvent.setup();
+    const { onShowQuestion } = setup({ api: clientThreadsApi([answeredThread()], { delay: 0 }), notes: [], stageOf, present: (k) => k !== "box:box_6" });
+    expect(await screen.findByText(ANSWERED)).toBeInTheDocument();
+    const link = screen.getByRole("button", { name: "Показать на чертеже" });
+    await user.hover(link);
+    expect(view.get().lit).toEqual(new Set(["point:k_sock_5", "wire:wire_12"]));
+    await user.click(link);
+    expect(onShowQuestion).toHaveBeenCalledWith({ stage: "electrical", key: "point:k_sock_5", also: ["wire:wire_12"] });
+    await user.unhover(link);
+    expect(view.get().lit).toBeNull();
+  });
+
+  it("an answer with no refs, or none on the drawing, has no link; a reply by code shows the object asked about", async () => {
+    const stageOf = () => "electrical";
+    const user = userEvent.setup();
+    const none = setup({ api: clientThreadsApi([answeredThread({ topic: "mounting", refs: [] })], { delay: 0 }), notes: [], stageOf, present: () => true });
+    expect(await screen.findByText(ANSWERED)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Показать на чертеже" })).toBeNull();
+    none.unmount();
+    const gone = setup({ api: clientThreadsApi([answeredThread()], { delay: 0 }), notes: [], stageOf, present: () => false });
+    expect(await screen.findByText(ANSWERED)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Показать на чертеже" })).toBeNull();
+    gone.unmount();
+    const code = setup({ api: clientThreadsApi([answeredThread({ by: "code", about: "point:k_sock_5" })], { delay: 0 }), notes: [], stageOf, present: () => true });
+    await user.hover(await screen.findByRole("button", { name: "Показать на чертеже" }));
+    expect(view.get().hover).toBe("point:k_sock_5");
+    await user.click(screen.getByRole("button", { name: "Показать на чертеже" }));
+    expect(code.onShowQuestion).toHaveBeenCalledWith({ stage: "electrical", key: "point:k_sock_5", also: [] });
   });
 
   it("read only: the history, no greeting, no replies", async () => {
@@ -415,7 +482,7 @@ describe("ClientFeed", () => {
     const { container } = setup({}, project({ ...CLIENT, side: "client", personal: true }));
     expect(await screen.findByText("Ассистент", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText(/у специалиста 2 вопроса/)).toBeInTheDocument();
-    expect(screen.getByText(/^передано специалисту/)).toBeInTheDocument();
+    expect(screen.queryByText(/^передано/)).toBeNull();  // only under «Да» to a request
     expect(screen.getByText(/передам специалисту/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Сообщение специалисту" })).toBeInTheDocument();
     expect(container).not.toHaveTextContent(/студи/i);

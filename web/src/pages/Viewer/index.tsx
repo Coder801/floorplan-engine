@@ -131,7 +131,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
 
   const {
     list, listed, project, setProject, pages, sheet, setSheet, page, loaded, drawn, elevs, scene, error,
-    overview, variants, revisions, setRevisions, refreshing, setRefreshing, setReloads, shown, drawingSheets, sheetStage, elevSheets,
+    overview, variants, comparing, revisions, setRevisions, refreshing, setRefreshing, setReloads, shown, drawingSheets, sheetStage, elevSheets,
   } = useProjectData(current, revisionParam, {
     estimate, info, workTab, wizard, setEstimate, setInfo, setWorkTab,
     reset: (sameProject) => {
@@ -190,11 +190,12 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   };
   // From a question to its object, or to the "Panel" tab; on a narrow screen the panel covers
   // the drawing, so it closes (what was typed stays in questionsMemory)
-  const showQuestion = ({ stage, key }: { stage: string; key: string | null }) => {
+  // also — more objects selected with it (an assistant's answer about several)
+  const showQuestion = ({ stage, key, also }: { stage: string; key: string | null; also?: string[] }) => {
     const index = pages.find((pg) => pg.stage === stage)?.index;
     if (index === undefined || !openSheet(index)) return;
     if (key === RESERVE_KEY) setPanelMode("reserve");
-    else if (key) view.set({ goto: { key, stage, around: QUESTION_AROUND } });
+    else if (key) view.set({ goto: { key, stage, around: QUESTION_AROUND, ...(also?.length ? { also } : {}) } });
     if (window.innerWidth <= NARROW_PX) closeDrawer();
   };
   const work = useWork(current, workTab && !!project?.work);
@@ -219,7 +220,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   const { revision, readOnly, revisionOpen, art, outUrl, pickRevision, fixCurrent, rebuildRevision } =
     revisionOf(current, { revisions, setRevisions, revisionParam, setRevisionParam, project, rebuilt });
   // Notes on sheets (useViewerNotes.ts): the list for the pins and the panel
-  const { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, revealNote, titleOf, present } = useViewerNotes(current, project, {
+  const { notes, notesOn, canNote, noteDrafts, setNoteDrafts, showNote, revealNote, titleOf, present, stageOf } = useViewerNotes(current, project, {
     readOnly, settleThreads, openNotes: () => { setDrawer("notes"); setClosing(false); }, pages, openSheet, setWallKey,
     closeDrawer, sheetDrawing, walls,
   });
@@ -255,7 +256,15 @@ export function Viewer({ account = null }: { account?: Account | null }) {
   // An older revision has no questions: answers and threads write into the current state
   const drawerTabs = drawerTabsOf(notesOn).filter((k) => !readOnly || k !== "questions");
   // The client's questions are behind the chat button, not a tab
-  const { chat, waiting, setWaiting, phone } = useChat(project, readOnly);
+  const { chat, waiting, setWaiting, phone, assistant } = useChat(project, readOnly);
+  // "Ask the assistant" in the pinned hint (widgets/Tip): the chat opens with the object as the
+  // subject of the message. The key goes to the chat explicitly (n — every click anew), so showing
+  // a question on the sheet does not take it away; gone with the chat
+  const [ask, setAsk] = useState<{ key: string; n: number } | null>(null);
+  useEffect(() => { if (drawer !== "questions") setAsk(null); }, [drawer]);
+  const onAsk = assistant && project?.can?.note === true
+    ? (key: string) => { setAsk((a) => ({ key, n: (a?.n ?? 0) + 1 })); setDrawer("questions"); setClosing(false); }
+    : undefined;
   const headerTabs = drawerTabs.filter((k) => !chat || k !== "questions");
   useEffect(() => {  // a header panel the page no longer offers closes
     if (drawer && (!drawerTabsOf(notesOn).includes(drawer) || (readOnly && drawer === "questions"))) drawerClosed();
@@ -307,10 +316,10 @@ export function Viewer({ account = null }: { account?: Account | null }) {
 
   const download = downloadMenu({ project, current, estimate, info, workTab, revision, art, outUrl, page, source, loading, electricalOn });
   const { main, inStage: downloadInStage } = mainStage({
-    t, current, error, project, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants,
+    t, current, error, project, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants, comparing,
     electricalOn, openQs, refreshing, choosing, answering, setup, work, shownTask, panelMode, wall, wallPage,
     elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, openWizard, openReset, setPanelMode,
-    answerQuestion, toWall,
+    answerQuestion, toWall, onAsk,
     workView, setWorkView: (v: WorkView) => { setWorkView(v); if (v === "purchase") closeTask(); }, purchase,
     revision, readOnly, revisionOpen, art, outUrl, canNote, onSourceBack: () => setSource(null), onDrawer: openDrawer,
   });
@@ -383,7 +392,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                        notes: canNote, work: !!project?.work && !readOnly }} />
       )}
       {wizard && project && (
-        <Wizard key={current} start={wizardStart} project={project} variants={variants} ceiling={overview?.ceiling ?? null} scene={scene}
+        <Wizard key={current} start={wizardStart} project={project} variants={variants} comparing={comparing} ceiling={overview?.ceiling ?? null} scene={scene}
                 reserve={overview?.panel?.reserve ?? null} master={overview?.panel?.master ?? null} onApply={applyWizard} onClose={() => setWizard(false)}
                 onQuestions={() => { setWizard(false); setDrawer("questions"); setClosing(false); }} />
       )}
@@ -574,8 +583,8 @@ export function Viewer({ account = null }: { account?: Account | null }) {
                            titleOf={titleOf} onShow={showNote}
                            drafts={noteDrafts} onDraft={(k, v) => setNoteDrafts((d) => ({ ...d, [k]: v }))} />
                   ) : undefined}
-                  feed={notesOn ? { notes: notes.list?.notes, titleOf, present, onShowNote: revealNote, onNotesChanged: () => void notes.reload() } : undefined}
-                  chat={chat ? { onWaiting: setWaiting } : undefined}
+                  feed={notesOn ? { notes: notes.list?.notes, titleOf, present, stageOf, onShowNote: revealNote, onNotesChanged: () => void notes.reload() } : undefined}
+                  chat={chat ? { onWaiting: setWaiting, ask } : undefined}
                   closing={closing} onClose={closeDrawer} onClosed={drawerClosed} />
         )}
       </SidePanel>

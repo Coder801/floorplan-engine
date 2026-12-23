@@ -63,7 +63,7 @@ describe("SheetStage", () => {
     expect(sv.setLegend).toHaveBeenLastCalledWith(null);
   });
 
-  it("the wiring sheet is view only: no route editing (decision 2026-11-16)", () => {
+  it("the wiring sheet is view only: no route editing", () => {
     stage();
     expect(screen.queryByRole("button", { name: /Править/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Сохранить/ })).toBeNull();
@@ -99,8 +99,14 @@ describe("SheetStage", () => {
   it("opens right at the object it was sent to", () => {
     view.set({ goto: { key: "point:s1", stage: "wiring", around: 0.4 } });
     stage();
-    expect(sheets.at(-1)!.reveal).toHaveBeenCalledWith("point:s1", 0.4);
+    expect(sheets.at(-1)!.reveal).toHaveBeenCalledWith("point:s1", 0.4, undefined);
     expect(view.get().goto).toBeNull();
+  });
+
+  it("an assistant's answer about several objects: the rest go with the first", () => {
+    view.set({ goto: { key: "point:s1", stage: "wiring", around: 0.4, also: ["wire:w1"] } });
+    stage();
+    expect(sheets.at(-1)!.reveal).toHaveBeenCalledWith("point:s1", 0.4, ["wire:w1"]);
   });
 
   it("notes: the toggle only with the right note and a plan; the mode changes the hint", async () => {

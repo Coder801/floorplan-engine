@@ -45,6 +45,7 @@ export interface StageArgs {
   shown: number;
   overview: Overview | null;
   variants: Variants | null;
+  comparing: boolean;  // the comparison of the variants is still being read (useProjectData)
   electricalOn: boolean;
   openQs: number;
   refreshing: boolean;
@@ -72,15 +73,16 @@ export interface StageArgs {
   setPanelMode: (mode: PanelMode) => void;
   answerQuestion: (id: string, answer: Answer | null) => Promise<unknown>;
   toWall: ((key: string) => void) | undefined;
+  onAsk: ((key: string) => void) | undefined;  // "Ask the assistant" in the pinned hint; none — not the client's chat with the assistant
 }
 
 // main — the area, inStage — it shows the download menu itself
 export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
   const {
-    t, current, error, project, revision, readOnly, revisionOpen, art, outUrl, canNote, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants,
+    t, current, error, project, revision, readOnly, revisionOpen, art, outUrl, canNote, source, workTab, info, estimate, page, drawn, loaded, shown, overview, variants, comparing,
     electricalOn, openQs, refreshing, choosing, answering, setup, work, shownTask, panelMode, wall, wallPage,
     elevSheets, scene, drawing, lightSwitch, download, openTask, openEstimate, onDrawer, openWizard, openReset,
-    setPanelMode, answerQuestion, toWall, workView, setWorkView, purchase,
+    setPanelMode, answerQuestion, toWall, workView, setWorkView, purchase, onAsk,
   } = a;
   let downloadInStage = false;
   let main: ReactNode;
@@ -98,7 +100,7 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
   }
   else if (info && project) {
     main = <OverviewStage overview={overview && serviceOverview(overview, project.services)}
-                          variants={electricalOn ? variants : null} project={project} openQuestions={openQs}
+                          variants={electricalOn ? variants : null} comparing={comparing} project={project} openQuestions={openQs}
                           canChoose={!readOnly && (project.can?.choose_variant ?? true)} refreshing={refreshing || choosing}
                           onEstimate={openEstimate} onDrawer={onDrawer}
                           onWizard={setup?.total && !readOnly ? () => openWizard() : undefined} setup={setup ?? undefined}
@@ -124,11 +126,11 @@ export function mainStage(a: StageArgs): { main: ReactNode; inStage: boolean } {
   } else if (page && project && !page.items?.length) {
     main = <ErrorState>{t("app.nothingToDraw", { name: page.name })}</ErrorState>;
   } else if (page && project && wall?.data && elevSheets.includes(loaded ?? -1)) {
-    main = <ElevationStage elevation={wall.data} withMap={!!scene} download={download} page={page} canNote={canNote} />;
+    main = <ElevationStage elevation={wall.data} withMap={!!scene} download={download} page={page} canNote={canNote} onAsk={onAsk} />;
     downloadInStage = true;
   } else if (page && project && drawing) {
     main = <SheetStage lightMode={lightSwitch} page={wallPage ?? page} drawing={drawing} language={overview?.language}
-                       download={download} onWall={toWall} canNote={canNote} />;
+                       download={download} onWall={toWall} canNote={canNote} onAsk={onAsk} />;
     downloadInStage = true;
   }
   if (page && project && main) main = <Boundary key={`${current}/${drawn.length > 1 ? "drawing" : loaded}/${shown}`}>{main}</Boundary>;

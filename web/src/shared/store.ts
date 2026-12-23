@@ -63,8 +63,9 @@ export interface ViewState {
   wallMode: WallMode;
   filter3d: Filter3D;               // only these QF groups (3D, wiring sheet) and the room (3D)
   themeTick: number;                // the theme changed: recolour
-  // Open this sheet right at the object (from an elevation, from a question); around: SheetView.reveal
-  goto: { key: string; stage: string; around?: number } | null;
+  // Open this sheet right at the object (from an elevation, from a question); around: SheetView.reveal;
+  // also — more objects selected with it (an assistant's answer about several)
+  goto: { key: string; stage: string; around?: number; also?: string[] } | null;
   electricalView: ElectricalView;   // what the electrical sheet shows (engine/sheet/views.ts)
   cableColors: boolean;             // wiring lines in their group colours, not the one theme ink (remembered)
   wallLayers: WallLayers;           // what is visible on the elevation (the eye in the "On the wall" table)

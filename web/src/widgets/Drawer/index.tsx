@@ -21,6 +21,7 @@ import { IconButton } from "@/ui/IconButton";
 import { PanelHeader } from "@/ui/PanelHeader";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { Text } from "@/ui/Text";
+import type { AskAbout } from "@/widgets/ClientFeed";
 import { Questions } from "@/widgets/Questions";
 import css from "./Drawer.module.scss";
 
@@ -33,13 +34,14 @@ interface Props {
   onAnswer: (id: string, answer: Answer | null) => Promise<AnswerResult | null>;
   onReview: (id: string, outcome: ReviewOutcome, comment?: string) => Promise<AnswerResult | null>;
   stages: string[];             // stages of the sheets: where "show" can lead
-  onShow: (to: { stage: string; key: string | null }) => void;
+  onShow: (to: { stage: string; key: string | null; also?: string[] }) => void;
   memory: React.MutableRefObject<QuestionsMemory>;  // outlives the panel
   onSettled?: () => void;       // threads: an answer's AI check ended — read the project again
   notes?: React.ReactNode;      // the notes tab: the list of the page (widgets/Notes)
   // The client's feed of the questions tab (widgets/ClientFeed): the notes of the page in it
-  feed?: { notes?: Note[]; titleOf?: (key: string) => string; present?: (key: string) => boolean; onShowNote?: (note: Note) => void; onNotesChanged?: () => void };
-  chat?: { onWaiting: (n: number) => void };  // the client's: the questions tab is «Чат» (widgets/ChatButton)
+  feed?: { notes?: Note[]; titleOf?: (key: string) => string; present?: (key: string) => boolean; stageOf?: (key: string) => string | null; onShowNote?: (note: Note) => void; onNotesChanged?: () => void };
+  // the client's: the questions tab is «Чат» (widgets/ChatButton); ask — "Ask the assistant" from the pinned hint
+  chat?: { onWaiting: (n: number) => void; ask?: AskAbout | null };
   closing: boolean;             // asked to close: the panel slides out to the right
   onClose: () => void;          // close: start sliding out
   onClosed: () => void;         // slid out: remove
@@ -56,7 +58,7 @@ export function Drawer({ tab, project, shownSource, onSource, busy, onAnswer, on
   useEffect(() => { if (closing && REDUCED_MOTION) onClosed(); }, [closing, onClosed]);
   let body: React.ReactNode;
   if (tab === "questions") body = <Questions project={project} busy={busy} onAnswer={onAnswer} onReview={onReview} stages={stages} onShow={onShow} memory={memory} onSettled={onSettled}
-                                                   notes={feed?.notes} noteTitle={feed?.titleOf} present={feed?.present} onShowNote={feed?.onShowNote} onNotesChanged={feed?.onNotesChanged} onWaiting={chat?.onWaiting} />;
+                                                   notes={feed?.notes} noteTitle={feed?.titleOf} present={feed?.present} stageOf={feed?.stageOf} onShowNote={feed?.onShowNote} onNotesChanged={feed?.onNotesChanged} onWaiting={chat?.onWaiting} ask={chat?.ask} />;
   else if (tab === "notes") body = notes ?? null;
   else if (tab === "sources") body = <Sources project={project} shown={shownSource} onSource={onSource} />;
   else body = <ProjectInfo project={project} />;

@@ -45,7 +45,7 @@ const ru: Volumes = {
   wizard: {
     notice: { body: "Объём работ и щит посчитаны по допущениям. Не решено {{n}} из {{total}}: {{list}}" },
     required: "Обязательный шаг: влияет на объём работ",
-    done: { totalLater: "Объёмы пересчитаются после применения." },
+    done: { totalLater: "Объёмы пересчитаются после применения.", totalComparing: "Считаем объёмы этого набора…" },
     steps: {
       conduit: {
         why: "По полу гофра обязательна всегда. Гофра защищает кабель и упрощает замену; гофра и укладка — в объёме работ.",
@@ -120,7 +120,7 @@ const uk: Volumes = {
   wizard: {
     notice: { body: "Обсяг робіт і щит пораховано за припущеннями. Не вирішено {{n}} із {{total}}: {{list}}" },
     required: "Обов'язковий крок: впливає на обсяг робіт",
-    done: { totalLater: "Обсяги перерахуються після застосування." },
+    done: { totalLater: "Обсяги перерахуються після застосування.", totalComparing: "Рахуємо обсяги цього набору…" },
     steps: {
       conduit: {
         why: "По підлозі гофра обов'язкова завжди. Гофра захищає кабель і спрощує заміну; гофра й укладання — в обсязі робіт.",
@@ -195,7 +195,7 @@ const en: Volumes = {
   wizard: {
     notice: { body: "The scope of work and the panel rest on assumptions. Undecided, {{n}} of {{total}}: {{list}}" },
     required: "Required step: it changes the scope of work",
-    done: { totalLater: "The quantities are recalculated once you apply." },
+    done: { totalLater: "The quantities are recalculated once you apply.", totalComparing: "Working out the quantities of this set…" },
     steps: {
       conduit: {
         why: "On the floor conduit is always required. Conduit protects the cable and makes replacing it easier; conduit and laying are in the scope of work.",

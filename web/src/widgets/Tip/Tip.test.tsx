@@ -44,6 +44,19 @@ describe("Tip", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("«Спросить ассистента»: only pinned and only with onAsk; the click gives the pinned key", async () => {
+    const onAsk = vi.fn();
+    view.set({ tip: { key: "wire:w1", x: 0, y: 0 } });
+    const { rerender } = render(<Tip index={index} onAsk={onAsk} />);
+    expect(screen.queryByRole("button", { name: "Спросить ассистента" })).toBeNull();  // at the cursor: no
+    act(() => view.set({ tip: null, pinned: "wire:w1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Спросить ассистента" }));
+    expect(onAsk).toHaveBeenCalledWith("wire:w1");
+    expect(view.get().pinned).toBe("wire:w1");  // the object stays pinned
+    rerender(<Tip index={index} />);  // the studio, the installer, the assistant off
+    expect(screen.queryByRole("button", { name: "Спросить ассистента" })).toBeNull();
+  });
+
   it("pinned: the socket frame and a way to its wall; × and Esc unpin", async () => {
     const onWall = vi.fn();
     view.set({ pinned: "point:s1", selected: new Set(["point:s1"]) });
