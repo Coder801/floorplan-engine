@@ -24,11 +24,13 @@ import itertools
 import math
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import TypeVar
 
 from ezdxf.entities.dxfgfx import DXFGraphic
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
-from shapely.geometry import LineString, Polygon
+from shapely.affinity import affine_transform
+from shapely.geometry import LineString
 from shapely.geometry import box as shape_box
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
@@ -58,6 +60,7 @@ _TOL = 1.0  # model mm
 Box = tuple[float, float, float, float]  # x0, y0, x1, y1 in sheet mm
 At = Callable[[Vec], Vec]  # model mm → sheet mm
 Tagged = list[tuple[DXFGraphic, str]]
+_T = TypeVar("_T")
 
 
 @dataclass
@@ -108,7 +111,9 @@ def draw_line_marks(
     mark."""
     index = {r.id: k for k, r in enumerate(wiring.runs)}
     here = [index[rid] for rid in view.runs]
-    inner = Polygon([at(v).as_tuple() for v in view.outline]).buffer(0)
+    o, ex, ey = at(Vec(0, 0)), at(Vec(1, 0)), at(Vec(0, 1))  # at is affine: model → sheet
+    matrix = [ex.x - o.x, ey.x - o.x, ex.y - o.y, ey.y - o.y, o.x, o.y]
+    inner = affine_transform(view.inner, matrix)
     lanes = {k: _lane(at, paths[k], inner) for k in here}
     out: Tagged = []
     marked: set[str] = set()
@@ -165,7 +170,7 @@ def stretches(
 ) -> list[Stretch]:
     """The bundle stretches of the view: the pieces of two or more cables in the room, pieces
     with the same cables that meet (at a turn) joined; most cables first, then longest."""
-    inner = Polygon([v.as_tuple() for v in view.outline]).buffer(0)
+    inner = view.inner
     on_view = set(here)
     pieces: list[tuple[Bundle, Vec, Vec]] = []
     for b in bundles:
@@ -392,13 +397,18 @@ def _put_leader(
 def shelf_lines(wiring: Wiring, lanes: Sequence[int], language: Language) -> list[tuple[str, int]]:
     """The lines of a shelf in lane order: the mark of each cable; cables with the same mark one
     after another as one line, "QF3 3×1,5 — 3 шт."; each with the first of its cables."""
-    out: list[tuple[str, int, int]] = []  # mark, first cable, how many
-    for k in lanes:
-        s = mark_text(wiring.runs[k])
+    return fold_marks([(mark_text(wiring.runs[k]), k) for k in lanes], language)
+
+
+def fold_marks(items: Sequence[tuple[str, _T]], language: Language) -> list[tuple[str, _T]]:
+    """Marks in order, the same ones one after another folded into one line, "QF3 3×1,5 — 3
+    шт.", each with the first of its items (a shelf of the ceiling and of the wall elevations)."""
+    out: list[tuple[str, _T, int]] = []  # mark, first item, how many
+    for s, item in items:
         if out and out[-1][0] == s:
             out[-1] = (s, out[-1][1], out[-1][2] + 1)
         else:
-            out.append((s, k, 1))
+            out.append((s, item, 1))
     return [(tr("ceiling_count", language, mark=s, n=n) if n > 1 else s, k) for s, k, n in out]
 
 

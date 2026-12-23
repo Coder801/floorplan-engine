@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import box as shape_box
+from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.boxes import box_wall
@@ -98,22 +100,64 @@ class CeilingEnd:
 
 
 @dataclass(frozen=True)
+class Cut:
+    """A cut line on the edge of a view part (electrical/ceiling_parts.py): the line x = at (axis
+    "x") or y = at (axis "y"), model mm; its letter ("А": the line А–А) and the part the room
+    goes on in (1-based)."""
+
+    axis: str
+    at: float
+    letter: str
+    other: int
+
+
+@dataclass(frozen=True)
 class CeilingView:
+    """A plane of a room; a part of it (ceiling_parts.view_part) keeps the outline, the origin and
+    the size of the whole room, so the offsets are counted from the same walls, and has the
+    window it shows, its cut lines and its number."""
+
     room: str
     room_name: str
     plane: Route
     outline: tuple[Vec, ...]  # inner outline, wall starts in walk order
-    clip: Polygon  # the room with its walls: lines are cut by it
+    clip: BaseGeometry  # the room with its walls (of a part, in its window): lines are cut by it
     walls: tuple[CeilingWall, ...]
     runs: tuple[str, ...]  # ids of the lines that pass through the room, in wiring order
     boxes: tuple[CeilingBox, ...]
     ends: tuple[CeilingEnd, ...]
     left: str | None  # code of the wall the offsets along x are counted from
     bottom: str | None  # the same along y
+    window: tuple[float, float, float, float] | None = None  # the part shown, model mm
+    cuts: tuple[Cut, ...] = ()  # the cut lines on the edges of the part
+    part: int = 0  # the part's number, 1-based; 0 — the whole room
+    parts: int = 1  # how many parts the room is drawn in
 
     @property
     def key(self) -> str:
         return f"{self.room}.{self.plane}"
+
+    @property
+    def inner(self) -> BaseGeometry:
+        """The room inside its walls; of a part, its piece in the window (it may be two)."""
+        room = Polygon([v.as_tuple() for v in self.outline]).buffer(0)
+        return room if self.window is None else room.intersection(shape_box(*self.window))
+
+    @property
+    def span(self) -> tuple[float, float, float, float]:
+        """The offsets the view spans from the left and the bottom wall: x from, x to, y from,
+        y to, model mm; the whole room 0, width, 0, depth."""
+        size = self.size
+        if self.window is None:
+            return 0.0, size.x, 0.0, size.y
+        o = self.origin
+        x0, y0, x1, y1 = self.window
+        return (
+            max(x0 - o.x, 0.0),
+            min(x1 - o.x, size.x),
+            max(y0 - o.y, 0.0),
+            min(y1 - o.y, size.y),
+        )
 
     @property
     def origin(self) -> Vec:
@@ -174,9 +218,11 @@ def view_offsets(view: CeilingView, wiring: Wiring) -> tuple[list[float], list[f
     running along y, boxes, ceiling points), along y from the bottom wall (axes running along x,
     boxes, ceiling points). An axis counts if its piece lies in the room. Drops at wall points are
     left out: their place is on the elevations. Values closer than MERGE_MM keep the first; the
-    scale ends are 0 and the room size."""
-    o, size = view.origin, view.size
-    inner = Polygon([v.as_tuple() for v in view.outline]).buffer(0)
+    scale ends are 0 and the room size; of a part, the ends of its span (CeilingView.span): the
+    cut lines too."""
+    o = view.origin
+    x_lo, x_hi, y_lo, y_hi = view.span
+    inner = view.inner
     xs: set[float] = set()
     ys: set[float] = set()
     runs = {r.id: r for r in wiring.runs}
@@ -194,7 +240,7 @@ def view_offsets(view: CeilingView, wiring: Wiring) -> tuple[list[float], list[f
     for p in [*(b.at for b in view.boxes), *ceiling]:
         xs.add(round(p.x - o.x))
         ys.add(round(p.y - o.y))
-    return _merged(xs, round(size.x)), _merged(ys, round(size.y))
+    return _merged(xs, round(x_lo), round(x_hi)), _merged(ys, round(y_lo), round(y_hi))
 
 
 def offset_anchors(view: CeilingView, wiring: Wiring) -> tuple[list[Vec], list[Vec]]:
@@ -202,7 +248,7 @@ def offset_anchors(view: CeilingView, wiring: Wiring) -> tuple[list[Vec], list[V
     to the bottom scale — the lower end of each bundle axis running along y inside the room, and
     the boxes and ceiling points; to the right scale — the right end of each axis running along
     x, and the same boxes and points. One spot per value, the one nearest its scale."""
-    inner = Polygon([v.as_tuple() for v in view.outline]).buffer(0)
+    inner = view.inner
     lows: dict[int, Vec] = {}
     rights: dict[int, Vec] = {}
     runs = {r.id: r for r in wiring.runs}
@@ -258,7 +304,7 @@ def dimension_runs(view: CeilingView, wiring: Wiring) -> dict[str, tuple[str, ..
     its ceiling points; a spot goes to the nearest value within MERGE_MM, as dimension_spots."""
     xs, ys = view_offsets(view, wiring)
     o = view.origin
-    inner = Polygon([v.as_tuple() for v in view.outline]).buffer(0)
+    inner = view.inner
     runs = {r.id: r for r in wiring.runs}
     out: dict[str, list[str]] = {rid: [] for rid in view.runs}
 
@@ -296,14 +342,14 @@ def dimension_key(view: CeilingView, axis: str, value: float) -> str:
     return f"dim:{view.room}.{view.plane}.{axis}{value:.0f}"
 
 
-def _merged(values: set[float], size: float) -> list[float]:
-    """The scale: 0, the values inside the room, size; a value within MERGE_MM of the previous
-    one (or of the room size) is dropped."""
-    out = [0.0]
-    for v in sorted(v for v in values if 0 < v < size):
-        if v - out[-1] >= MERGE_MM and size - v >= MERGE_MM:
+def _merged(values: set[float], lo: float, hi: float) -> list[float]:
+    """The scale: lo (0, the wall), the values between, hi (the room size or a cut line); a value
+    within MERGE_MM of the previous one (or of hi) is dropped."""
+    out = [float(lo)]
+    for v in sorted(v for v in values if lo < v < hi):
+        if v - out[-1] >= MERGE_MM and hi - v >= MERGE_MM:
             out.append(v)
-    return [*out, size]
+    return [*out, float(hi)]
 
 
 def _crosses(run: Run, clip: Polygon) -> bool:

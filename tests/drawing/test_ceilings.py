@@ -15,12 +15,13 @@ from floorplan_engine.drawing.ceiling_room import Pen
 from floorplan_engine.drawing.ceiling_rows import MARK_INK
 from floorplan_engine.drawing.ceilings import _place, ceiling_panel
 from floorplan_engine.drawing.clashes import hit, view_clashes
-from floorplan_engine.drawing.elevations import ElevationPanel
 from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.drawing.layers import E_ELEV, M_FIX, WIRE_INK, new_document
 from floorplan_engine.drawing.mounting import lane_turns
+from floorplan_engine.drawing.views import ElevationPanel
 from floorplan_engine.drawing.wire_style import ceiling_looks
 from floorplan_engine.drawing.wiring import cable_layer, lay_out
+from floorplan_engine.electrical.ceiling_parts import part_drops, part_rows, split_view
 from floorplan_engine.electrical.ceilings import ceiling_views
 from floorplan_engine.electrical.colors import group_families
 from floorplan_engine.electrical.fixing_layout import RoughIn, fixing_layout
@@ -34,10 +35,13 @@ from tests.electrical.test_ceilings import DOOR, WALLS, _elec, _points
 
 
 def _drawn(
-    elec: Electrical | None = None, scale: float = 40.0
+    elec: Electrical | None = None,
+    scale: float = 40.0,
+    cut: tuple[str, list[float], int] | None = None,
 ) -> tuple[Any, RoughIn, dict[str, str], dict[str, Any], ElevationPanel, Paperspace]:
-    """The first ceiling view of the WALLS room drawn at 1:scale: the view, the fixing rows, the
-    cable layers and looks, the panel, the sheet."""
+    """The first ceiling view of the WALLS room drawn at 1:scale (with cut — axis, cut lines,
+    part index — its part, ceiling_parts.split_view): the view, the fixing rows, the cable layers
+    and looks, the panel, the sheet."""
     plan = make_plan(WALLS, [DOOR])
     _, contours = validate_plan(plan)
     elec = elec if elec is not None else _elec(_points())
@@ -52,6 +56,10 @@ def _drawn(
     looks: dict[str, Any] = dict(ceiling_looks(wiring.runs, group_families(elec)))
     rows = rough.room_rows(view.room, view.plane)
     drops = rough.view_drops(view)
+    if cut is not None:
+        axis, at, k = cut
+        view = split_view(view, wiring, axis, at)[k]
+        rows, drops = part_rows(rows, view), part_drops(drops, view)
     rooms = room_geometries(plan, contours)
     panel = ceiling_panel(
         view, wiring, paths, turns, layers, looks, rows, drops, scale, "ru", bundles, rooms
@@ -284,3 +292,32 @@ def test_end_label_names_the_group_only_without_a_mark() -> None:
     assert _end_label(drop) == "↓5–7 · QF1"
     board = CeilingEnd("board", Vec(0, 0), (), ("ЩР",), ("w",))
     assert _end_label(board, groups=False) == "ЩР"
+
+
+def test_a_part_draws_its_piece_its_cut_lines_and_where_the_room_goes_on() -> None:
+    """A part of the view (ceiling_parts.split_view): the heading names the part and, under it,
+    the cut line and the tab the room goes on in; the cut line is drawn across the room with
+    its letter at both ends; the cables stay in the part's window; no label clash."""
+    from floorplan_engine.drawing.ceilings import CUT_MM, LW_CUT, part_tab
+
+    whole = _drawn(scale=20.0)[4]
+    view, _, layers, _, panel, psp = _drawn(scale=20.0, cut=("x", [2000.0], 0))
+    assert view.part == 1 and view.cuts and view.window is not None
+    texts = [e.dxf.text for e in psp.query("TEXT")]
+    assert any("часть 1 из 2" in t and "М 1:20" in t for t in texts)
+    assert f"Линия разреза А–А: продолжение на листе «{part_tab('ceiling', 2, 'ru')}»" in texts
+    assert part_tab("ceiling", 2, "ru") == "Потолок, часть 2"
+    letters = [e for e in psp.query("TEXT") if e.dxf.text == "А"]
+    assert len(letters) == 2 and all(e.dxf.height == CUT_MM for e in letters)
+    chain = [e for e in psp.query("LINE") if e.dxf.lineweight == LW_CUT]
+    assert chain and len({round(e.dxf.start.x, 3) for e in chain}) == 1  # one line across
+    assert panel.width < whole.width  # half the room
+    # The cables of the part end at the cut: none goes right of the chain line
+    cut_x = chain[0].dxf.start.x
+    cables = [
+        e
+        for e in psp.query("LWPOLYLINE")
+        if isinstance(e, LWPolyline) and e.dxf.layer in set(layers.values())
+    ]
+    assert cables and all(x <= cut_x + 1e-6 for e in cables for x, *_ in e.get_points())
+    assert view_clashes(psp) == []

@@ -86,9 +86,12 @@ def frame_x(e: WallElevation, scale: float, pitch: float) -> Callable[[float], f
     return x_of
 
 
-def bend_labels(e: WallElevation, turns: Mapping[tuple[str, float], Turn]) -> list[tuple[str, Vec]]:
+def bend_labels(
+    e: WallElevation, turns: Mapping[tuple[str, float], Turn], usual: float | None = None
+) -> list[tuple[str, Vec]]:
     """One radius label per turning bundle: "R130–160" inner to outer, "R138" for one cable;
-    with the middle of the outer lane's arc it names."""
+    with the middle of the outer lane's arc it names. A bundle whose radii are all the usual one
+    (elevations.usual_radius, in the notes) gets none."""
     groups: dict[tuple[float, float], list[tuple[float, Vec, Vec]]] = {}
     for c in e.cables:
         turn = turns.get((c.run, c.x))
@@ -111,6 +114,8 @@ def bend_labels(e: WallElevation, turns: Mapping[tuple[str, float], Turn]) -> li
     for key, members in groups.items():
         _, corner, centre = max(members, key=lambda m: m[0])  # the outer lane
         lo, hi = radii_by[key][0], radii_by[key][-1]
+        if usual is not None and round(lo) == round(hi) == round(usual):
+            continue
         label = f"R{lo:.0f}" if round(lo) == round(hi) else f"R{lo:.0f}–{hi:.0f}"
         out.append((label, centre + (corner - centre) * math.sqrt(0.5)))
     return out

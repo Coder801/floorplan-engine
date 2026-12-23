@@ -18,7 +18,10 @@ from shapely.geometry import LineString, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from floorplan_engine.drawing.elevations import (
+from floorplan_engine.drawing.ids import tagged
+from floorplan_engine.drawing.layers import E_ELEV, MIN_TEXT_MM, add_text
+from floorplan_engine.drawing.openings import door_leaf, opening_gap
+from floorplan_engine.drawing.views import (
     DARK,
     GREY,
     JOG,
@@ -29,9 +32,6 @@ from floorplan_engine.drawing.elevations import (
     TICK,
     spread,
 )
-from floorplan_engine.drawing.ids import tagged
-from floorplan_engine.drawing.layers import E_ELEV, MIN_TEXT_MM, add_text
-from floorplan_engine.drawing.openings import door_leaf, opening_gap
 from floorplan_engine.electrical.ceilings import CeilingView, dimension_key, dimension_spots
 from floorplan_engine.electrical.wiring_model import Wiring
 from floorplan_engine.model.geometry import RoomGeometry, Vec
@@ -147,8 +147,12 @@ def draw_room(
                 a, b = op.offset, op.offset + op.width
                 for frac in (0.0, 0.5, 1.0):
                     shift = seg.outward * (seg.thickness * frac)
-                    p, q = pen.at(seg.point_at(a) + shift), pen.at(seg.point_at(b) + shift)
-                    pen.line(p, q, LW_OPENING, DARK)
+                    p, q = seg.point_at(a) + shift, seg.point_at(b) + shift
+                    # Of a part of the view, the piece in it (ceiling_parts.view_part)
+                    line = LineString([p.as_tuple(), q.as_tuple()])
+                    for part in _parts(line.intersection(view.clip.buffer(1.0))):
+                        ends = [pen.at(Vec(x, y)) for x, y in part.coords]
+                        pen.line(ends[0], ends[-1], LW_OPENING, DARK)
     return faces
 
 
@@ -199,8 +203,9 @@ def draw_dims(
     o = at(view.origin)
     th = LABEL_MM
     xs, ys = offsets
+    x_lo, x_hi, y_lo, y_hi = view.span  # of a part, its piece of the room
     wanted = [o.x + v / scale for v in xs]
-    places = spread(wanted, th + ORD_GAP, o.x - th, o.x + view.size.x / scale + th)
+    places = spread(wanted, th + ORD_GAP, o.x + x_lo / scale - th, o.x + x_hi / scale + th)
     for v, want, place in zip(xs, wanted, places, strict=True):
         with tagged(psp, *dimension_key(view, "x", v).split(":", 1)):
             for p in lows.get(v, ()):
@@ -216,7 +221,7 @@ def draw_dims(
                 align=TextEntityAlignment.MIDDLE_RIGHT,
             )
     wanted = [o.y + v / scale for v in ys]
-    places = spread(wanted, th + ORD_GAP, o.y - th, o.y + view.size.y / scale + th)
+    places = spread(wanted, th + ORD_GAP, o.y + y_lo / scale - th, o.y + y_hi / scale + th)
     for v, want, place in zip(ys, wanted, places, strict=True):
         with tagged(psp, *dimension_key(view, "y", v).split(":", 1)):
             for p in rights.get(v, ()):

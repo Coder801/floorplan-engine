@@ -13,28 +13,29 @@ SOCKET_STACK_MAX) or per conduit (mounting_conduits.CONDUIT_CABLES).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 from ezdxf.colors import RGB
-from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
 
 from floorplan_engine.drawing.ceiling_bundles import FRAME_PAD
 from floorplan_engine.drawing.ceiling_marks import MARK_MM
 from floorplan_engine.drawing.ceiling_rows import CLIP_R_MM, DROP_MM, MARK_INK, PAD_MM
 from floorplan_engine.drawing.ceilings import END_R, common_radius
-from floorplan_engine.drawing.elevations import BOX, DARK, ElevationPanel
-from floorplan_engine.drawing.layers import (
-    A_TEXT,
-    FLOOR_LINETYPE,
-    WIRE_INK,
-    add_text,
-    text_width,
-    wrap,
-)
+from floorplan_engine.drawing.layers import A_TEXT, FLOOR_LINETYPE, WIRE_INK, add_text, text_width
 from floorplan_engine.drawing.mounting import Turns
-from floorplan_engine.drawing.wire_style import LW_BOX, WireLook, ceiling_family_look, run_family
-from floorplan_engine.electrical.boxes import BOX_SIZE_MM
+from floorplan_engine.drawing.view_legend import (
+    SAMPLE_MM,
+    Sample,
+    attribs,
+    box_sample,
+    bundle_sample,
+    legend_panel,
+    line_sample,
+    mark_sample,
+)
+from floorplan_engine.drawing.views import DARK, ElevationPanel
+from floorplan_engine.drawing.wire_style import WireLook, ceiling_family_look, run_family
 from floorplan_engine.electrical.bundles import SOCKET_STACK_MAX, STACK_MAX, Bundle
 from floorplan_engine.electrical.ceilings import CeilingView
 from floorplan_engine.electrical.colors import LED_FAMILY, LOW_VOLTAGE
@@ -48,17 +49,7 @@ from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.schema import Conduit
 from floorplan_engine.model.texts import Language, tr
 
-TITLE_MM = 2.5
-TEXT_MM = 2.0
-ROW_MM = 5.0  # legend row, sheet mm
-SAMPLE_MM = 12.0  # line sample
-CAPTION_GAP = 3.0
-NOTES_W = 120.0  # the notes wrap at this width, sheet mm
-NOTE_STEP = TEXT_MM * 1.6
-GAP_MM = 3.0  # between the legend and the notes
 FAMILY_ORDER = (str(Kind.LIGHT), str(Kind.SOCKETS), str(Kind.HEAVY), LOW_VOLTAGE, LED_FAMILY)
-LEFT = TextEntityAlignment.MIDDLE_LEFT
-Sample = Callable[[Paperspace, Vec], None]  # draws from the middle of the sample's left end
 
 
 def ceiling_legend(
@@ -73,37 +64,11 @@ def ceiling_legend(
     language: Language,
     marked: bool = False,
 ) -> ElevationPanel:
-    """The legend of the view and its notes, one under the other; families: the colour family of
-    each group (colors.group_families)."""
+    """The legend of the view and its notes, one under the other (view_legend.legend_panel);
+    families: the colour family of each group (colors.group_families)."""
     legend = legend_rows(view, wiring, bundles, rows, drops, families, language, marked)
     notes = ceiling_notes(view, bundles, turns, conduit, language, marked)
-    lines = [f"{n}. {s}" for n, s in enumerate(notes, 1)]
-    wrapped = [part for line in lines for part in wrap(line, NOTES_W, TEXT_MM)]
-    legend_w = max(SAMPLE_MM + CAPTION_GAP + text_width(c, TEXT_MM) for c, _ in legend)
-    width = max(
-        legend_w,
-        text_width(tr("legend", language), TITLE_MM),
-        *(text_width(s, TEXT_MM) for s in wrapped),
-    )
-    legend_h = TITLE_MM + 1.5 + len(legend) * ROW_MM
-    height = legend_h + GAP_MM + TITLE_MM + 1.5 + len(wrapped) * NOTE_STEP
-
-    def draw(psp: Paperspace, top_left: Vec) -> None:
-        x, y = top_left.x, top_left.y
-        _text(psp, tr("legend", language), Vec(x, y - TITLE_MM / 2), TITLE_MM)
-        y -= TITLE_MM + 1.5
-        for caption, sample in legend:
-            mid = y - ROW_MM / 2
-            sample(psp, Vec(x, mid))
-            _text(psp, caption, Vec(x + SAMPLE_MM + CAPTION_GAP, mid), TEXT_MM)
-            y -= ROW_MM
-        y -= GAP_MM
-        _text(psp, tr("ceiling_notes", language), Vec(x, y - TITLE_MM / 2), TITLE_MM)
-        y -= TITLE_MM + 1.5
-        for k, s in enumerate(wrapped):
-            _text(psp, s, Vec(x, y - (k + 0.5) * NOTE_STEP), TEXT_MM)
-
-    return ElevationPanel(width, height, draw)
+    return legend_panel(legend, notes, language)
 
 
 def legend_rows(
@@ -127,14 +92,14 @@ def legend_rows(
             look = ceiling_family_look(family)
             if floor:
                 look = WireLook(FLOOR_LINETYPE, look.lineweight)
-            out.append((tr(f"wires_{family}", language), _line(look)))
+            out.append((tr(f"wires_{family}", language), line_sample(look)))
     if floor:
-        out.append((tr("ceiling_floor_line", language), _line(WireLook(FLOOR_LINETYPE, 25))))
-    out.append((tr("ceiling_mark", language), _mark))
+        out.append((tr("ceiling_floor_line", language), line_sample(WireLook(FLOOR_LINETYPE, 25))))
+    out.append((tr("ceiling_mark", language), mark_sample))
     index = {r.id: k for k, r in enumerate(wiring.runs)}
     on_view = {index[rid] for rid in view.runs}
     if any(len(set(b.runs)) > 1 and set(b.runs) <= on_view for b in bundles):
-        out.append((tr("ceiling_bundle", language), _bundle))
+        out.append((tr("ceiling_bundle", language), bundle_sample))
     if marked:
         prefix = tr("bundle_prefix", language)
         out.append((tr("ceiling_bundle_mark", language), _bundle_mark(f"{prefix}1")))
@@ -146,7 +111,7 @@ def legend_rows(
     if "board" in kinds:
         out.append((tr("ceiling_board", language), _end("board")))
     if view.boxes:
-        out.append((tr("ceiling_box", language), _box))
+        out.append((tr("ceiling_box", language), box_sample))
     spots = [s for r in rows for s in r.spots]
     clips = [all(k.startswith(f"{CLIP}.") for k in s.keys) for s in spots]
     if not all(clips):
@@ -185,48 +150,11 @@ def ceiling_notes(
     return out
 
 
-def _text(psp: Paperspace, s: str, at: Vec, size: float) -> None:
-    add_text(psp, s, at, size, A_TEXT.name, align=LEFT, color=DARK, scale=1.0)
-
-
-def _attribs(lw: int, color: int, linetype: str = "Continuous") -> dict[str, object]:
-    return {"layer": A_TEXT.name, "lineweight": lw, "true_color": color, "linetype": linetype}
-
-
-def _line(look: WireLook) -> Sample:
-    def draw(psp: Paperspace, at: Vec) -> None:
-        attribs = _attribs(look.lineweight, WIRE_INK, look.linetype)
-        psp.add_lwpolyline([at.as_tuple(), (at.x + SAMPLE_MM, at.y)], dxfattribs=attribs)
-
-    return draw
-
-
-def _mark(psp: Paperspace, at: Vec) -> None:
-    y = at.y - 1.2
-    psp.add_line((at.x, y), (at.x + SAMPLE_MM, y), dxfattribs=_attribs(25, WIRE_INK))
-    s = "QF3 3×1,5"
-    size = min(MARK_MM, MARK_MM * SAMPLE_MM / text_width(s, MARK_MM))
-    add_text(psp, s, Vec(at.x, y + 0.5 + size / 2), size, A_TEXT.name, align=LEFT,
-             color=WIRE_INK, scale=1.0)  # fmt: skip
-
-
-def _bundle(psp: Paperspace, at: Vec) -> None:
-    for dy in (-1.4, -0.6, 0.2):
-        psp.add_line((at.x, at.y + dy), (at.x + 5.0, at.y + dy), dxfattribs=_attribs(25, WIRE_INK))
-    x = at.x + 2.5
-    for a, b in (
-        ((x, at.y - 2.0), (x, at.y + 0.8)),
-        ((x, at.y + 0.8), (x + 2.0, at.y + 2.4)),
-        ((x + 2.0, at.y + 2.4), (at.x + SAMPLE_MM, at.y + 2.4)),
-    ):
-        psp.add_line(a, b, dxfattribs=_attribs(18, WIRE_INK))
-
-
 def _bundle_mark(label: str) -> Sample:
     def draw(psp: Paperspace, at: Vec) -> None:
         for dy in (-0.9, 0.9):
             y = at.y + dy
-            psp.add_line((at.x, y), (at.x + SAMPLE_MM, y), dxfattribs=_attribs(25, WIRE_INK))
+            psp.add_line((at.x, y), (at.x + SAMPLE_MM, y), dxfattribs=attribs(25, WIRE_INK))
         w = text_width(label, MARK_MM) + 2 * FRAME_PAD
         h = MARK_MM + 2 * FRAME_PAD
         c = Vec(at.x + SAMPLE_MM / 2, at.y)
@@ -239,7 +167,7 @@ def _bundle_mark(label: str) -> Sample:
         back = psp.add_hatch(dxfattribs={"layer": A_TEXT.name, "true_color": 0xFFFFFF})
         back.set_solid_fill(rgb=RGB(255, 255, 255))
         back.paths.add_polyline_path(corners, is_closed=True)
-        psp.add_lwpolyline(corners, close=True, dxfattribs=_attribs(25, WIRE_INK))
+        psp.add_lwpolyline(corners, close=True, dxfattribs=attribs(25, WIRE_INK))
         add_text(psp, label, c, MARK_MM, A_TEXT.name, color=WIRE_INK, scale=1.0)
 
     return draw
@@ -251,23 +179,17 @@ def _end(kind: str) -> Sample:
         r = END_R
         if kind == "board":
             pts = [(c.x - r, c.y - r), (c.x + r, c.y - r), (c.x + r, c.y + r), (c.x - r, c.y + r)]
-            psp.add_lwpolyline(pts, close=True, dxfattribs=_attribs(25, DARK))
+            psp.add_lwpolyline(pts, close=True, dxfattribs=attribs(25, DARK))
             return
-        psp.add_circle(c.as_tuple(), r, dxfattribs=_attribs(25, WIRE_INK))
+        psp.add_circle(c.as_tuple(), r, dxfattribs=attribs(25, WIRE_INK))
         if kind == "drop":
-            psp.add_circle(c.as_tuple(), r / 3, dxfattribs=_attribs(25, WIRE_INK))
+            psp.add_circle(c.as_tuple(), r / 3, dxfattribs=attribs(25, WIRE_INK))
         else:
             d = r * 0.7
-            psp.add_line((c.x - d, c.y - d), (c.x + d, c.y + d), dxfattribs=_attribs(13, WIRE_INK))
-            psp.add_line((c.x - d, c.y + d), (c.x + d, c.y - d), dxfattribs=_attribs(13, WIRE_INK))
+            psp.add_line((c.x - d, c.y - d), (c.x + d, c.y + d), dxfattribs=attribs(13, WIRE_INK))
+            psp.add_line((c.x - d, c.y + d), (c.x + d, c.y - d), dxfattribs=attribs(13, WIRE_INK))
 
     return draw
-
-
-def _box(psp: Paperspace, at: Vec) -> None:
-    c, h = Vec(at.x + SAMPLE_MM / 2, at.y), BOX_SIZE_MM / 2
-    pts = [(c.x - h, c.y - h), (c.x + h, c.y - h), (c.x + h, c.y + h), (c.x - h, c.y + h)]
-    psp.add_lwpolyline(pts, close=True, dxfattribs=_attribs(LW_BOX, BOX))
 
 
 def _fill(psp: Paperspace, pts: Sequence[tuple[float, float]]) -> None:
@@ -283,7 +205,7 @@ def _pad(psp: Paperspace, at: Vec) -> None:
 
 def _clip(psp: Paperspace, at: Vec) -> None:
     c = Vec(at.x + SAMPLE_MM / 2, at.y)
-    psp.add_circle(c.as_tuple(), CLIP_R_MM, dxfattribs=_attribs(18, MARK_INK))
+    psp.add_circle(c.as_tuple(), CLIP_R_MM, dxfattribs=attribs(18, MARK_INK))
 
 
 def _wall_drop(psp: Paperspace, at: Vec) -> None:

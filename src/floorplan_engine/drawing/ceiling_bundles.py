@@ -8,7 +8,9 @@ many. Smaller bundles keep their leader (ceiling_marks.py).
 Numbering per view, the same for the drawing and the table: the sets of cables in reading order
 of where their stretches lie (left to right, then top to bottom, by the middle of the longest
 piece), "Ж1", "Ж2"…; stretches with the same cables share the mark, so a long bundle broken by a
-turn or a passage carries it more than once; a changed set is a new mark.
+turn or a passage carries it more than once; a changed set is a new mark. A room drawn in parts
+(electrical/ceiling_parts.py) is numbered as a whole: each part shows and lists its marks under
+the room's numbers (shown_marks), a bundle crossing the cut line has one mark on both.
 
 The mark goes beside the bundle, off every line and label, at spots along its longest pieces;
 with no such room it goes over the bundle itself on a white ground. Its frame and text are part
@@ -50,7 +52,8 @@ MAX_SHELF = 4  # a shelf of more lines than this is a bundle mark and a table ro
 FRAME_PAD = 0.5  # from the text to its frame, sheet mm
 GAPS = (0.6, 1.6)  # from the outer lane to the frame, sheet mm
 LW_FRAME = 25
-ROW_H = 5.5  # table rows: one cable line each
+ROW_H = 5.5  # table rows
+CABLES_MM = 90.0  # the cable lines on one row of the table, sheet mm
 Box = tuple[float, float, float, float]
 
 
@@ -96,16 +99,35 @@ def bundle_marks(
     ]
 
 
+def shown_marks(
+    view: CeilingView,
+    wiring: Wiring,
+    paths: Sequence[Sequence[Vec]],
+    bundles: Sequence[Bundle],
+    marks: Sequence[BundleMark],
+    scale: float,
+) -> list[BundleMark]:
+    """Of the marks of a whole room (bundle_marks), those with a stretch on view at 1:scale (a
+    part of the room, electrical/ceiling_parts.py): its table lists them, under the same labels as
+    on the other parts."""
+    index = {r.id: k for k, r in enumerate(wiring.runs)}
+    here = [index[rid] for rid in view.runs]
+    on = {s.runs for s in stretches(view, bundles, lambda p: p * (1 / scale), here)}
+    return [m for m in marks if m.runs in on]
+
+
 def bundles_table(
     view: CeilingView, marks: Sequence[BundleMark], language: Language
 ) -> Table | None:
-    """The table "Пучки" beside the view: a line per cable line of a mark, the mark and the count
-    on its first line; None without marks."""
+    """The table "Пучки" beside the view: a mark's cable lines in lane order, one after another
+    on a row, "QF6 3×1,5; QF14 3×2,5;", as many as fit CABLES_MM, then the next row; the mark
+    and the count on its first row (2026-12-23: a row per cable made a room's table taller than
+    the sheet); None without marks."""
     if not marks:
         return None
     rows: list[tuple[str, str, str]] = []
     for m in marks:
-        for n, (s, _) in enumerate(m.lines):
+        for n, s in enumerate(cable_rows([s for s, _ in m.lines])):
             rows.append((m.label, s, str(m.count)) if n == 0 else ("", s, ""))
     titles = (
         tr("bundles_mark", language),
@@ -119,6 +141,18 @@ def bundles_table(
     plane = text(f"plane_{view.plane}", language)
     title = tr("bundles_title", language, room=view.room_name, plane=plane)
     return Table(title, columns, tuple(rows), row_h=ROW_H)
+
+
+def cable_rows(lines: Sequence[str]) -> list[str]:
+    """The cable lines of a mark on table rows, in order: on a row as many as fit CABLES_MM,
+    "; " between, a row that goes on ends with ";"."""
+    rows: list[list[str]] = []
+    for s in lines:
+        if rows and text_width("; ".join([*rows[-1], s]) + ";", TEXT_DIM_MM) <= CABLES_MM:
+            rows[-1].append(s)
+        else:
+            rows.append([s])
+    return ["; ".join(r) + (";" if k + 1 < len(rows) else "") for k, r in enumerate(rows)]
 
 
 def _width(texts: Sequence[str]) -> float:

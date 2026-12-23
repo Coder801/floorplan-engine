@@ -1,4 +1,5 @@
-"""Wall elevations (elevations.py, drawing/elevations.py) on a synthetic room."""
+"""Wall elevations as data (electrical/elevations.py) on a synthetic room; the drawing is tested in
+tests/drawing/test_elevations.py."""
 
 from __future__ import annotations
 
@@ -8,7 +9,6 @@ from dataclasses import replace
 
 import pytest
 
-from floorplan_engine.drawing.elevations import elevation_panel, spread
 from floorplan_engine.electrical.elevation_views import (
     WallElevation,
     WaterView,
@@ -148,13 +148,6 @@ def test_points_at_one_spot_share_a_frame_with_low_voltage_last() -> None:
     assert "slot" not in points["s2"]
 
 
-def test_spread_keeps_order_gap_and_bounds() -> None:
-    assert spread([0, 1, 2], 2.0, 0, 100) == [0, 2, 4]
-    assert spread([10, 30], 2.0, 0, 100) == [10, 30]  # far apart: in their own places
-    out = spread([98, 99, 100], 2.0, 0, 100)
-    assert out == [96, 98, 100]  # at the edge: shifted back, not past the boundary
-
-
 def test_point_above_ceiling_extends_view_and_warns() -> None:
     plan = make_plan(WALLS)
     _, contours = validate_plan(plan)
@@ -164,16 +157,6 @@ def test_point_above_ceiling_extends_view_and_warns() -> None:
     warn = [i for i in validate_electrical(elec, plan, contours) if "выше потолка" in i.message]
     assert len(warn) == 1 and warn[0].severity is Severity.WARNING
     assert "по умолчанию" in warn[0].message
-
-
-def test_panel_size_follows_scale() -> None:
-    plan = make_plan(WALLS)
-    _, contours = validate_plan(plan)
-    elec = _elec([{"id": "s1", "offset": 1000, "height": 300, **SOCKETS}])
-    (e,) = [x for x in wall_elevations(plan, contours, elec, None) if x.wall == "w2"]
-    small, big = elevation_panel(e, 100, "ru"), elevation_panel(e, 50, "ru")
-    assert big.width > small.width and big.height > small.height
-    assert big.width >= 4000 / 50  # wall at scale
 
 
 def test_behind_names_neighbour_and_its_wall() -> None:
@@ -205,19 +188,6 @@ def test_behind_names_neighbour_and_its_wall() -> None:
     assert behind(a, a.contour.segments[2], geoms) == (Behind("b", "B", "w1"),)
     assert behind(b, b.contour.segments[0], geoms) == (Behind("a", "A", "w3"),)
     assert behind(a, a.contour.segments[0], geoms) == ()
-
-
-def test_elevation_side_line() -> None:
-
-    from floorplan_engine.drawing.elevations import _side
-
-    plan = make_plan(WALLS, [DOOR])
-    _, contours = validate_plan(plan)
-    elec = _elec([{"id": "s1", "offset": 1000, "height": 300, **SOCKETS}])
-    w2 = next(e for e in wall_elevations(plan, contours, elec, None) if e.wall == "w2")
-    assert _side(w2, "ru") == "вид изнутри · за стеной: вне квартиры"
-    neighbours = replace(w2, behind=(("Кухня, коридор", "2.B"), ("Спальня", None)))
-    assert _side(neighbours, "ru") == "вид изнутри · за стеной: Кухня, коридор (2.B); Спальня"
 
 
 def test_back_side_points_mirrored_onto_this_wall() -> None:
@@ -523,39 +493,6 @@ def test_cables_of_one_conduit_up_the_wall_are_one_lane() -> None:
     assert lanes == [f"wire:{board.runs[0]}"] * 3
 
 
-def test_thermostat_on_an_elevation_is_a_square_with_a_dial() -> None:
-    """On a wall elevation a floor heating controller is neither a socket (circle) nor a switch
-    (plain square): a square with a round dial inside."""
-    from ezdxf.entities.lwpolyline import LWPolyline
-    from ezdxf.filemanagement import new as ezdxf_new
-
-    from floorplan_engine.model.geometry import Vec
-
-    plan = make_plan(WALLS)
-    _, contours = validate_plan(plan)
-    wall = {"room": "r", "wall": "w2", "height": 1500, "group": "QF1"}
-
-    def shapes(kind: str) -> tuple[int, int]:
-        elec = _elec([{"id": "p1", "type": kind, "offset": 1000, **wall}])
-        (e,) = [x for x in wall_elevations(plan, contours, elec, None) if x.wall == "w2"]
-        doc = ezdxf_new()
-        psp = doc.paperspace()
-        elevation_panel(e, 50, "ru").draw(psp, Vec(0, 0))
-        closed = [
-            p
-            for p in psp.query("LWPOLYLINE")
-            if isinstance(p, LWPolyline) and p.closed and len(p) == 4
-        ]
-        return len(closed), len(psp.query("CIRCLE"))
-
-    switch, socket, thermostat = shapes("switch"), shapes("socket"), shapes("thermostat")
-    assert thermostat[0] == switch[0] and thermostat[1] == switch[1] + 1
-    assert thermostat[0] > socket[0]
-    data = wall_elevations(plan, contours, _elec([{"id": "p1", "type": "thermostat",
-                                                   "offset": 1000, **wall}]), None)  # fmt: skip
-    assert [p.type.value for e in data for p in e.points] == ["thermostat"]
-
-
 # Left side of the room in two parts with no corner between them (turn 180): 3000 + 1000
 SPLIT = [
     {"length": 3000, "turn": 180},
@@ -643,44 +580,6 @@ def test_cable_between_points_on_one_vertical_is_drawn_up_the_wall() -> None:
     mine = [c for c in w3.cables if c.run == jumper.id]
     assert len(mine) == 1
     assert (mine[0].y0, mine[0].y1) == (900 + BOX_HALF_MM, 1700 - BOX_HALF_MM)
-
-
-def test_elevation_cables_and_boxes_are_drawn_as_on_the_wiring_sheet() -> None:
-    """Graphite (2026-12-10): a cable down the wall in the wiring ink with its line's weight and
-    pattern (low voltage a short dash), not in its group colour, on its plan cable layer: the
-    viewer recolours W-CABLE-* for its theme."""
-    from ezdxf.filemanagement import new as ezdxf_new
-
-    from floorplan_engine.drawing.layers import LOW_LINETYPE, WIRE_INK, new_document
-    from floorplan_engine.drawing.wire_style import run_looks
-    from floorplan_engine.drawing.wiring import cable_layer
-    from floorplan_engine.electrical.colors import group_families
-    from floorplan_engine.electrical.panel import line_classes
-    from floorplan_engine.model.geometry import Vec
-
-    plan = make_plan(WALLS, [DOOR])
-    _, contours = validate_plan(plan)
-    elec = _elec(
-        [
-            {**SOCKETS, "id": "s1", "offset": 1000, "height": 300},
-            {"id": "d1", "room": "r", "wall": "w2", "type": "data", "offset": 2500, "height": 300},
-        ]
-    )
-    wiring = box_wiring(plan, contours, elec)
-    assert wiring is not None
-    (e,) = [x for x in wall_elevations(plan, contours, elec, wiring) if x.wall == "w2"]
-    looks = run_looks(wiring.runs, group_families(elec))
-    classes = line_classes(plan, elec)
-    layers = {r.id: cable_layer(r, classes) for r in wiring.runs}
-    psp = new_document().layouts.new("t")
-    elevation_panel(e, 50, "ru", looks, layers).draw(psp, Vec(0, 0))
-    cables = [ln for ln in psp.query("LINE") if ln.dxf.true_color == WIRE_INK]
-    assert cables and all(ln.dxf.layer.startswith("W-CABLE-") for ln in cables)
-    assert {ln.dxf.lineweight for ln in cables} == {30, 18}
-    assert any(ln.dxf.linetype == LOW_LINETYPE for ln in cables)
-    bare = ezdxf_new().paperspace()
-    elevation_panel(e, 50, "ru").draw(bare, Vec(0, 0))  # without looks: thin and solid
-    assert all(ln.dxf.linetype == "BYLAYER" for ln in bare.query("LINE"))
 
 
 def test_sconce_over_a_block_slants_in_and_the_block_takes_the_cable_at_its_edge() -> None:

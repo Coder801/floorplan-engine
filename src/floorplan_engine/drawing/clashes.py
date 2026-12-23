@@ -5,7 +5,12 @@ a box square is hidden by it and does not count).
 
 Used by the tests (tests/drawing/test_ceilings.py) and by scripts/check_layout.py on the built
 out/project.dxf of every project: the views place their labels only where this finds nothing, so
-the count is zero by construction and stays so (decision 2026-12-22).
+the count is zero by construction and stays so.
+
+The wall elevations (drawing/elevations.py) are counted by wall_clashes: a
+text of a wall over another of its texts (a value, a number, a mark, a step), over a ring (a
+flush box, an output) or over a small closed outline (a frame, a face, a box square) — its own
+label wholly inside an outline (a box "К3", the panel name) excepted.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from ezdxf.entities.arc import Arc
 from ezdxf.entities.circle import Circle
 from ezdxf.entities.dxfgfx import DXFGraphic
 from ezdxf.entities.hatch import Hatch
@@ -27,6 +33,7 @@ Box = tuple[float, float, float, float]  # x0, y0, x1, y1 in sheet mm
 PLANES = ("ceiling", "floor")
 EPS = 0.05  # touching is not a clash, sheet mm
 END_MAX = 3.0  # a line end marker (ring, panel square) is smaller than this, sheet mm
+FRAME_MAX = 15.0  # a frame or a box on a wall is lower than this; an opening is higher, sheet mm
 
 
 @dataclass(frozen=True)
@@ -70,6 +77,33 @@ def view_clashes(entities: Iterable[DXFGraphic]) -> list[Clash]:
         for what, owner, b in marks:
             if (owner != key or not key.startswith("vbox:")) and hit(box, b):
                 out.append(Clash(s, what, centre))
+    return out
+
+
+def wall_clashes(entities: Iterable[DXFGraphic]) -> list[Clash]:
+    """The clashes on the wall elevations among these primitives (a sheet or a layout)."""
+    texts: dict[str, list[tuple[str, Box]]] = {}
+    marks: dict[str, list[Box]] = {}
+    for e in entities:
+        oid = object_id(e)
+        if oid is None or oid[0] != "elevation" or _on_view(*oid):
+            continue
+        if isinstance(e, Text):
+            texts.setdefault(oid[1], []).append((e.dxf.text, text_box(e)))
+        elif isinstance(e, Circle) and not isinstance(e, Arc):  # a turn is an arc, not a ring
+            marks.setdefault(oid[1], []).append(_ring(e))
+        elif isinstance(e, LWPolyline) and e.closed:
+            box = _bounds(e.get_points("xy"))
+            if box is not None and box[3] - box[1] < FRAME_MAX:
+                marks.setdefault(oid[1], []).append(box)
+    out: list[Clash] = []
+    for wall, items in texts.items():
+        for k, (s, box) in enumerate(items):
+            centre = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+            out += [Clash(s, other, centre) for other, b in items[k + 1 :] if hit(box, b)]
+            for b in marks.get(wall, ()):
+                if hit(box, b) and not _inside(box, b):
+                    out.append(Clash(s, f"elevation:{wall}", centre))
     return out
 
 

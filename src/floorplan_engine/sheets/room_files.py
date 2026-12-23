@@ -2,34 +2,45 @@
 in order — the room's plan (points, boxes and cables only: the "Electrical" and "Wiring" layers),
 its ceiling (and the floor route plane, each its own tab) and each of its walls with electrical
 items. Every tab has the frame and the title block of the set; the title block names the room and
-what the tab shows.
+what the tab shows. A wall's tab has a paper of its own: its view, table of
+points and legend at the largest scale of WALL_SCALES (1:10, 1:20, 1:25) on which they fit one
+page of a wall paper (wall_papers: from the smallest landscape candidate, A3 for "auto", up to the
+room file's paper, both orientations), on the smallest such paper (elevation_sheets.wall_fit). So
+a wall is neither small on the large paper a big ceiling gives the file nor larger than it. A
+ceiling's tab chooses its scale and paper from the same papers (elevation_sheets.ceiling_fit):
+whole at 1:20, else whole at the set's scale, else — its drawing larger than a page at 1:20 —
+in parts at 1:20, a tab each, "Потолок, часть 1" (electrical/ceiling_parts.py).
 
 The model holds the plan and the electrical stage only: no plumbing, floor heating or furniture is
 drawn (not frozen — absent). It is drawn once for all rooms; each room gets its own sheets,
 saved, and the next room's replace them (`room_documents`). The ceiling and wall blocks are the
-ones of the "Electrical elevations" sheets (sheets/elevation_sheets.py), at the set's scale:
-call inside drawing_scale.
+ones of the "Electrical elevations" sheets (sheets/elevation_sheets.py), the ceilings at the
+set's scale: call inside drawing_scale.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from functools import partial
 
 from ezdxf.document import Drawing
 from shapely.geometry import LineString, Polygon
 
+from floorplan_engine.drawing.ceilings import part_tab
 from floorplan_engine.drawing.electrical import legend_rows, wiring_legend_rows
 from floorplan_engine.drawing.fields import finalize_fields
 from floorplan_engine.drawing.layers import A_VPORT, ALL_LAYERS, new_document, sheet_texts
 from floorplan_engine.drawing.plan import draw_plan, plan_stamp
 from floorplan_engine.drawing.symbols import define_blocks
 from floorplan_engine.drawing.titleblock import format_candidates
+from floorplan_engine.drawing.wall_table import wall_links
 from floorplan_engine.drawing.wire_style import run_family
 from floorplan_engine.drawing.wiring import draw_wiring
+from floorplan_engine.electrical.ceilings import CeilingView
 from floorplan_engine.electrical.colors import group_families, line_families
-from floorplan_engine.electrical.elevation_views import electrical_walls
+from floorplan_engine.electrical.elevation_views import WallElevation, electrical_walls
 from floorplan_engine.electrical.elevations import wall_elevations
 from floorplan_engine.electrical.panel import line_classes
 from floorplan_engine.electrical.wiring_model import Wiring
@@ -38,7 +49,16 @@ from floorplan_engine.model.scale import sheet_scale
 from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.model.texts import Language, tr
 from floorplan_engine.sheets.document import add_sheet, fitting_paper
-from floorplan_engine.sheets.elevation_sheets import cable_looks, ceiling_blocks, wall_block
+from floorplan_engine.sheets.elevation_sheets import (
+    WALL_SCALES,
+    CeilingKit,
+    cable_looks,
+    ceiling_fit,
+    ceiling_kit,
+    view_blocks,
+    wall_blocks,
+    wall_fit,
+)
 from floorplan_engine.sheets.layout import Panel, Paper, SheetSpec, fit_specs
 from floorplan_engine.sheets.stage_panels import legend_columns
 from floorplan_engine.sheets.stages import (
@@ -54,12 +74,38 @@ DEFAULT_LAYOUT = "Layout1"  # the empty sheet ezdxf makes
 
 
 @dataclass(frozen=True)
+class RoomTab:
+    """A tab of a room file as laid out: its name, the title block's drawing title, its paper and
+    what is on it."""
+
+    tab: str
+    image: str
+    paper: Paper
+    spec: SheetSpec
+
+
+Own = Callable[[Sequence[Paper], Paper], list[RoomTab]]
+
+
+@dataclass(frozen=True)
 class RoomSheet:
-    """One tab of a room file: its name, the title block's drawing title and what is on it."""
+    """One view of a room file: its tab name, the title block's drawing title and what is on it
+    (spec: a wall or a ceiling at the set's scale, what the file's paper is chosen by); a wall
+    and a ceiling choose their own scale and paper (own: by the tab's papers and the file's
+    paper), a ceiling may take more than one tab (its parts)."""
 
     tab: str
     image: str
     spec: SheetSpec
+    own: Own | None = None
+
+    def on(self, paper: Paper, papers: Sequence[Paper]) -> list[RoomTab]:
+        """The tabs of the view in a file on paper: the file's paper and spec; a wall — the
+        largest scale and the smallest of its papers (wall_papers) for it; a ceiling — its scale,
+        parts and paper (ceiling_tabs)."""
+        if self.own is None:
+            return [RoomTab(self.tab, self.image, paper, self.spec)]
+        return self.own(wall_papers(papers, paper), paper)
 
 
 @dataclass(frozen=True)
@@ -79,8 +125,10 @@ def room_files(
     lang = plan.language
     scale = sheet_scale()
     looks, layers = cable_looks(plan, elec, wiring) if wiring is not None else ({}, {})
-    ceilings = ceiling_blocks(plan, contours, elec, wiring, layers) if wiring else []
+    kit = ceiling_kit(plan, contours, elec, wiring, layers) if wiring else None
+    ceilings = [(v, view_blocks(kit, v, scale)) for v in kit.views] if kit is not None else []
     walls = electrical_walls(wall_elevations(plan, contours, elec, wiring))
+    links = wall_links(elec, wiring, lang)
     pointed = {p.room for p in elec.points}
     out: list[RoomFile] = []
     for g in room_geometries(plan, contours):
@@ -107,25 +155,85 @@ def room_files(
         ]
         for view, blocks in views:
             plane = "ceiling" if view.plane == "ceiling" else "floor"
+            assert kit is not None
             sheets.append(
                 RoomSheet(
                     tr(f"room_tab_{plane}", lang),
                     tr(f"room_{plane}_image", lang, room=room.name),
                     _paged(f"room_tab_{plane}", f"room_{plane}_image", blocks),
+                    partial(ceiling_tabs, kit, view),
                 )
             )
         for e in own:
             code = e.name.code if e.name is not None else e.wall
-            block = wall_block(e, scale, lang, looks, layers)
+
+            def blocks_at(s: float, e: WallElevation = e) -> list[Panel]:
+                return wall_blocks(e, s, lang, looks, layers, links)
+
+            tab = tr("room_tab_wall", lang, code=code)
+            image = tr("room_wall_image", lang, room=room.name, code=code)
+
+            def wall_tab(
+                papers: Sequence[Paper],
+                _: Paper,
+                blocks_at: Callable[[float], list[Panel]] = blocks_at,
+                tab: str = tab,
+                image: str = image,
+            ) -> list[RoomTab]:
+                s, paper = wall_fit(blocks_at, papers)
+                spec = _paged("room_tab_wall", "room_wall_image", blocks_at(s))
+                return [RoomTab(tab, image, paper, spec)]
+
             sheets.append(
                 RoomSheet(
-                    tr("room_tab_wall", lang, code=code),
-                    tr("room_wall_image", lang, room=room.name, code=code),
-                    _paged("room_tab_wall", "room_wall_image", [block]),
+                    tab,
+                    image,
+                    _paged("room_tab_wall", "room_wall_image", blocks_at(WALL_SCALES[-1])),
+                    wall_tab,
                 )
             )
         out.append(RoomFile(room.id, tuple(sheets)))
     return out
+
+
+def ceiling_tabs(
+    kit: CeilingKit, view: CeilingView, papers: Sequence[Paper], paper: Paper
+) -> list[RoomTab]:
+    """The tabs of a ceiling (a floor route plane) in a room file on paper, papers the tab's
+    (wall_papers): the view whole at 1:20 if it fits one page, else whole at the set's scale,
+    else in parts at 1:20, a tab each, "Стеля, частина 1" (elevation_sheets.ceiling_fit); nothing
+    fits — at the set's scale on the file's paper, page by page, as before."""
+    lang = kit.plan.language
+    plane = "ceiling" if view.plane == "ceiling" else "floor"
+    tab, image = f"room_tab_{plane}", f"room_{plane}_image"
+    fit = ceiling_fit(kit, view, papers)
+    if fit is None:
+        blocks = view_blocks(kit, view, sheet_scale())
+        return [RoomTab(tr(tab, lang), tr(image, lang, room=view.room_name), paper,
+                        _paged(tab, image, blocks))]  # fmt: skip
+    _, own, parts = fit
+    if len(parts) == 1:
+        return [RoomTab(tr(tab, lang), tr(image, lang, room=view.room_name), own,
+                        _paged(tab, image, parts[0]))]  # fmt: skip
+    of = len(parts)
+    return [
+        RoomTab(
+            part_tab(view.plane, n, lang),
+            tr("room_part_image", lang, image=tr(image, lang, room=view.room_name), n=n, of=of),
+            own,
+            _paged(tab, image, blocks),
+        )
+        for n, blocks in enumerate(parts, 1)
+    ]
+
+
+def wall_papers(papers: Sequence[Paper], paper: Paper) -> list[Paper]:
+    """The papers a wall's tab may take in a file on paper, smallest first: of the candidates
+    (format_candidates) from the smallest landscape one (A3 for "auto"; A4 if it is the only one)
+    up to the file's paper by area, both orientations; the file's paper if none."""
+    start = next((k for k, p in enumerate(papers) if p[1] > p[2]), 0)
+    area = paper[1] * paper[2]
+    return [p for p in papers[start:] if p[1] * p[2] <= area + 0.5] or [paper]
 
 
 def _legends(
@@ -190,8 +298,9 @@ def room_documents(
 ) -> Iterator[tuple[str, Drawing]]:
     """Room id and its document, room by room (room_files). The model — the plan with the
     electrical stage — is drawn once: each yielded document is the same Drawing with only this
-    room's sheets, save it before taking the next one. Paper: the smallest of the set's candidates
-    on which every tab of the room fits (room.yaml `sheet.format` fixes it)."""
+    room's sheets, save it before taking the next one. Paper: the smallest of the set's
+    candidates on which every tab of the room fits (room.yaml `sheet.format` fixes it, a wall at
+    the set's scale); a wall's tab takes a paper of its own, no larger (RoomSheet.on)."""
     files = room_files(plan, contours, elec, wiring)
     if not files:
         return
@@ -225,19 +334,22 @@ def room_documents(
 def _add_sheets(
     doc: Drawing, plan: Plan, f: RoomFile, paper: Paper, today: date | None
 ) -> list[str]:
-    """The room's tabs on paper, numbered in the title block; a view that needs more than one page
-    continues on a "(продолжение)" tab right after it. Returns the tab names."""
+    """The room's tabs on paper (a wall's on its own, RoomSheet.on), numbered in the title block;
+    a view that needs more than one page continues on a "(продолжение)" tab right after it.
+    Returns the tab names."""
     lang = plan.language
-    pages: list[tuple[str, str, SheetSpec]] = []
+    papers = format_candidates(plan.sheet.format)
+    pages: list[tuple[str, str, SheetSpec, Paper]] = []
     for s in f.sheets:
-        for k, spec in enumerate(fit_specs([s.spec], paper)):
-            more = f" {tr('sheet_continued', lang)}" if k else ""
-            pages.append((s.tab + more, s.image + more, spec))
+        for t in s.on(paper, papers):
+            for k, spec in enumerate(fit_specs([t.spec], t.paper)):
+                more = f" {tr('sheet_continued', lang)}" if k else ""
+                pages.append((t.tab + more, t.image + more, spec, t.paper))
     names: list[str] = []
-    for no, (tab, image, spec) in enumerate(pages, 1):
+    for no, (tab, image, spec, own) in enumerate(pages, 1):
         name = _unique(tab, names)
         stamp = replace(plan_stamp(plan, "plan_image", no, len(pages), today), image=image)
-        add_sheet(doc, spec, name, stamp, paper)
+        add_sheet(doc, spec, name, stamp, own)
         names.append(name)
     return names
 

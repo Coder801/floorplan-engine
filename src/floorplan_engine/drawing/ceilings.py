@@ -22,7 +22,7 @@ cable takes (drawing/mounting.lane_turns); the usual radius of a single cable is
 is in the notes beside the view, common_radius), a bundle turn is, "R70–95", and a single cable
 with a radius of its own, where there is room.
 
-Fixings (decisions 2026-12-22 and 2026-12-23, drawing/ceiling_rows.py): the rows of
+Fixings (drawing/ceiling_rows.py): the rows of
 electrical/fixing_layout.py pale under the cables, without numbers; on a straight piece of a line
 its step "шаг 500" where there is room (ceiling_rows.draw_steps), no rows table on the sheet.
 Boxes "К3". Line ends: a ring with a dot is a drop down a wall (its
@@ -40,6 +40,11 @@ dimensioned spot to its value; a
 value with its leaders and spots is its own object, "dim:<room>.ceiling.x1450": hovering it in the
 viewer lights what it measures.
 
+A part of a view (a big room in a room file, electrical/ceiling_parts.py) is drawn the same way,
+its piece of the room only, with the offsets from the room's walls; "…, часть 1 из 2" in the
+heading, under it a line per cut line, "Линия разреза А–А: продолжение на листе «Потолок, часть
+2»", and the cut line itself across the room, a thick dash and dot with its letter at each end.
+
 The whole view is the object "elevation:<room>.ceiling" (".floor" for a floor plane): the viewer
 pages it with the walls; a line with its marks and shelf lines, a box, a row, a spot and a wall
 drop are objects of their own, "lane:…", "vbox:…", "frow:…", "fix:…", "clamp:…". Cables, fixings
@@ -55,12 +60,12 @@ from ezdxf.colors import RGB
 from ezdxf.entities.dxfgfx import DXFGraphic
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point
 from shapely.geometry import box as shape_box
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from floorplan_engine.drawing.ceiling_bundles import bundle_marks, draw_bundle_marks
+from floorplan_engine.drawing.ceiling_bundles import BundleMark, bundle_marks, draw_bundle_marks
 from floorplan_engine.drawing.ceiling_marks import Board, draw_line_marks
 from floorplan_engine.drawing.ceiling_room import (
     CODE_GAP,
@@ -73,17 +78,6 @@ from floorplan_engine.drawing.ceiling_room import (
     draw_room,
 )
 from floorplan_engine.drawing.ceiling_rows import draw_axes, draw_marks, draw_steps
-from floorplan_engine.drawing.elevations import (
-    BOX,
-    DARK,
-    GREY,
-    JOG,
-    LIGHT,
-    LW_THIN,
-    LW_WALL,
-    TICK,
-    ElevationPanel,
-)
 from floorplan_engine.drawing.ids import set_object_id, tagged
 from floorplan_engine.drawing.layers import (
     BOX_TEXT_MM,
@@ -95,6 +89,17 @@ from floorplan_engine.drawing.layers import (
     text_width,
 )
 from floorplan_engine.drawing.mounting import Bend, Turns, bend_label, rounded
+from floorplan_engine.drawing.views import (
+    BOX,
+    DARK,
+    GREY,
+    JOG,
+    LIGHT,
+    LW_THIN,
+    LW_WALL,
+    TICK,
+    ElevationPanel,
+)
 from floorplan_engine.drawing.wire_style import LW_BOX, WireLook
 from floorplan_engine.electrical.boxes import BOX_SIZE_MM
 from floorplan_engine.electrical.bundles import Bundle
@@ -117,6 +122,10 @@ from floorplan_engine.model.texts import Language, tr
 TITLE_MM = 3.5
 SUB_MM = 2.0
 HEAD = TITLE_MM + 1.2 + SUB_MM + 2.0  # the heading and the line under it, then a gap
+SUB_STEP = SUB_MM + 1.0  # the cut note of a part under the line under the heading
+CUT_MM = CODE_MM  # the cut letters "А" at the ends of a cut line, as large as the wall codes
+LW_CUT = 50  # the cut line: a thick dash and dot, as on a drawing
+CUT_DASH, CUT_GAP, CUT_DOT = 6.0, 1.0, 0.5  # sheet mm
 CODE_SHIFTS = (0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0)  # a code along its wall, sheet mm
 CODE_SPACE = 1.2  # between two codes, sheet mm
 END_R = 0.75  # line end marker radius, sheet mm
@@ -141,22 +150,33 @@ def ceiling_panel(
     language: Language,
     bundles: Sequence[Bundle] = (),
     rooms: Sequence[RoomGeometry] = (),
+    marks: Sequence[BundleMark] | None = None,
 ) -> ElevationPanel:
     """The view of one plane of one room at 1:scale; paths are the line lanes and bundles their
     pieces (lay_out), turns their radii and fillets (lane_turns), cable_layers the layer of each
     line (wiring.cable_layer), looks its weight and pattern (wire_style.ceiling_looks), all of the
     whole wiring; rows and drops the fixing rows of this view and the wall drops it marks
     (fixing_layout: RoughIn.room_rows, RoughIn.view_drops); rooms the room geometries, for the
-    doors and windows in its walls; draw is from the block's top-left corner."""
+    doors and windows in its walls; marks the bundle marks (ceiling_bundles.bundle_marks), of the
+    whole room for a part of it, so the parts number the bundles alike; draw is from the block's
+    top-left corner."""
     xs, ys = view_offsets(view, wiring)
     x0, y0, x1, y1 = view.clip.bounds
     w, h = (x1 - x0) / scale, (y1 - y0) / scale
+    notes = cut_notes(view, language)
+    head = HEAD + SUB_STEP * len(notes)
     width = max(
         w + 2 * CODE_PAD + _ord_width(ys) + JOG,
         text_width(_title(view, scale, language), TITLE_MM),
         text_width(_sub(view, language), SUB_MM),
+        *(text_width(n, SUB_MM) for n in notes),
     )
-    height = HEAD + CODE_PAD + h + CODE_PAD + _ord_width(xs) + JOG
+    height = head + CODE_PAD + h + CODE_PAD + _ord_width(xs) + JOG
+    big = (
+        list(marks)
+        if marks is not None
+        else bundle_marks(view, wiring, paths, bundles, scale, language)
+    )
 
     def draw(psp: Paperspace, top_left: Vec) -> None:
         origin = Vec(top_left.x + CODE_PAD, top_left.y - HEAD - CODE_PAD - h)
@@ -166,7 +186,7 @@ def ceiling_panel(
         with tagged(psp, "elevation", f"{view.room}.{view.plane}"):
             lanes = _draw(
                 psp, view, wiring, paths, bundles, turns, cable_layers, looks, rows, drops,
-                rooms, scale, language, top_left, origin,
+                rooms, scale, language, top_left, origin, big,
             )  # fmt: skip
         # Each line's lanes and marks are an object of their own (lane_key): its row in the side
         # panel lights it, the viewer pages it with the view (walls.ownerOf); so is each box with
@@ -180,7 +200,30 @@ def ceiling_panel(
 
 def _title(view: CeilingView, scale: float, language: Language) -> str:
     plane = text(f"plane_{view.plane}", language)
+    if view.part:
+        part = tr("ceiling_part", language, n=view.part, of=view.parts)
+        plane = f"{plane}, {part}"
     return tr("ceiling_view_title", language, room=view.room_name, plane=plane, scale=f"{scale:g}")
+
+
+def part_tab(plane: str, part: int, language: Language) -> str:
+    """The tab of a part of a view in a room file: "Стеля, частина 2"; the cut notes name it."""
+    tab = tr("room_tab_ceiling" if plane == "ceiling" else "room_tab_floor", language)
+    return tr("room_tab_part", language, tab=tab, n=part)
+
+
+def cut_notes(view: CeilingView, language: Language) -> list[str]:
+    """A line per cut line of a part, under the heading: "Лінія розрізу А–А — продовження на
+    аркуші «Стеля, частина 2»"."""
+    return [
+        tr(
+            "ceiling_cut_note",
+            language,
+            letter=c.letter,
+            sheet=part_tab(view.plane, c.other, language),
+        )
+        for c in view.cuts
+    ]
 
 
 def _sub(view: CeilingView, language: Language) -> str:
@@ -201,7 +244,7 @@ def common_radius(view: CeilingView, turns: Turns) -> float:
     """The usual bend radius of a single cable on the view, model mm: the one most of its single
     turns in the room take (the smaller of equally many); without such turns the bare cable's
     norm. It is in the notes, not on the drawing; a single turn with another radius is signed."""
-    inner = Polygon([v.as_tuple() for v in view.outline]).buffer(0)
+    inner = view.inner
     here = set(view.runs)
     radii = Counter(
         round(b.radii[0])
@@ -229,6 +272,7 @@ def _draw(
     language: Language,
     top_left: Vec,
     origin: Vec,
+    big: Sequence[BundleMark],
 ) -> list[tuple[DXFGraphic, str]]:
     """Draw the view; returns the primitives with objects of their own: the cable lanes and their
     marks (lane_key), the boxes with their labels (box_key), the fixing rows, spots and wall
@@ -236,14 +280,18 @@ def _draw(
     bx0, by0, _, _ = view.clip.bounds
     pen = Pen(psp, origin, bx0, by0, scale)
     at = pen.at
-    inner = Polygon([v.as_tuple() for v in view.outline]).buffer(0)
+    inner = view.inner
     taken: list[Box] = []
 
     pen.label(_title(view, scale, language), Vec(top_left.x, top_left.y - TITLE_MM / 2), TITLE_MM)
     sub_at = Vec(top_left.x, top_left.y - TITLE_MM - 1.2 - SUB_MM / 2)
     pen.label(_sub(view, language), sub_at, SUB_MM, color=GREY)
+    for k, note in enumerate(cut_notes(view, language), 1):
+        pen.label(note, sub_at - Vec(0, SUB_STEP * k), SUB_MM)
     faces = draw_room(pen, view, inner, rooms)
-    codes: list[Box] = []
+    # The cut lines of a part, their letters before the wall codes: the codes keep off them
+    codes: list[Box] = _draw_cuts(pen, view, faces)
+    taken += codes
     for wall in view.walls:
         mid = (wall.start + wall.end) * 0.5
         spot = at(mid + wall.outward * wall.thickness) + wall.outward * (CODE_GAP + CODE_MM / 2)
@@ -326,7 +374,6 @@ def _draw(
     pen.layer = E_ELEV.name
     # Dense bundles first: a short mark "Ж1" by the bundle (ceiling_bundles.py), then the marks of
     # single cables and the leaders of the other bundles (ceiling_marks.py)
-    big = bundle_marks(view, wiring, paths, bundles, scale, language)
     lanes += draw_bundle_marks(psp, at, view, wiring, paths, bundles, big, E_ELEV.name, board)
     marks, marked = draw_line_marks(
         psp, at, view, wiring, paths, bundles, cable_layers, E_ELEV.name, board, language,
@@ -366,6 +413,47 @@ def _draw(
     # The step of the fixings on the lines, last: where a mark, an end or a radius left room
     lanes += draw_steps(psp, at, rows, M_FIX.name, board, language)
     return lanes
+
+
+def _draw_cuts(pen: Pen, view: CeilingView, faces: list[LineString]) -> list[Box]:
+    """The cut lines of a part along its edges, a thick dash and dot past the walls, a letter
+    at each end out of the room; the line goes to faces (the labels keep off it). Returns the
+    letters' boxes."""
+    x0, y0, x1, y1 = view.clip.bounds
+    lo, hi = pen.at(Vec(x0, y0)), pen.at(Vec(x1, y1))
+    reach = CODE_GAP  # past the outer faces of the walls
+    out: list[Box] = []
+    pen.layer = E_ELEV.name
+    for cut in view.cuts:
+        if cut.axis == "x":
+            c = pen.at(Vec(cut.at, y0)).x
+            a, b = Vec(c, lo.y - reach), Vec(c, hi.y + reach)
+            ends = [Vec(c, b.y + CUT_MM / 2 + 0.3), Vec(c, a.y - CUT_MM / 2 - 0.3)]
+        else:
+            c = pen.at(Vec(x0, cut.at)).y
+            a, b = Vec(lo.x - reach, c), Vec(hi.x + reach, c)
+            w = text_width(cut.letter, CUT_MM) / 2
+            ends = [Vec(a.x - w - 0.3, c), Vec(b.x + w + 0.3, c)]
+        _chain(pen, a, b)
+        faces.append(LineString([a.as_tuple(), b.as_tuple()]))
+        tw, th = text_width(cut.letter, CUT_MM) / 2, CUT_MM / 2
+        for e in ends:
+            pen.label(cut.letter, e, CUT_MM, align=TextEntityAlignment.MIDDLE_CENTER)
+            out.append((e.x - tw, e.y - th, e.x + tw, e.y + th))
+    return out
+
+
+def _chain(pen: Pen, a: Vec, b: Vec) -> None:
+    """A dash and dot line as separate pieces: it looks the same in DXF, PNG and the viewer."""
+    length = (b - a).length()
+    d = (b - a) * (1 / length)
+    t = 0.0
+    while t < length:
+        pen.line(a + d * t, a + d * min(t + CUT_DASH, length), LW_CUT, DARK)
+        t += CUT_DASH + CUT_GAP
+        if t < length:
+            pen.line(a + d * t, a + d * min(t + CUT_DOT, length), LW_CUT, DARK)
+        t += CUT_DOT + CUT_GAP
 
 
 def _signed(bend: Bend, inner: BaseGeometry, usual: float) -> bool:

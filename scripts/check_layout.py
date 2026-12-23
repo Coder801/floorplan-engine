@@ -1,9 +1,12 @@
 """Sheet layout of built projects, checked by code without images: paper size, scale, overflow,
-tables placed over the plan (the set and the room plans of out/rooms/) and, on the ceiling and
+tables placed over the plan (the set and the room plans of out/rooms/), the ceiling tabs of the room
+files (a ceiling in parts: every part on one page) and, on the ceiling and
 floor views of the built out/project.dxf and out/rooms/*.dxf, labels over other labels, boxes,
-line ends or fixing marks (drawing/clashes.py).
+line ends or fixing marks; on the wall elevations labels over labels, flush boxes and frames
+(drawing/clashes.py).
 
     uv run python scripts/check_layout.py nahirna-16 vavilovykh-11
+    uv run python scripts/check_layout.py /path/to/a/copy  # a path with "/" is taken as is
 
 Exit code 1 means an overflowing sheet, a table on top of the plan or a label clash.
 """
@@ -16,7 +19,7 @@ from pathlib import Path
 from ezdxf.document import Drawing
 from ezdxf.filemanagement import readfile
 
-from floorplan_engine.drawing.clashes import view_clashes
+from floorplan_engine.drawing.clashes import view_clashes, wall_clashes
 from floorplan_engine.drawing.titleblock import format_candidates
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.model.scale import drawing_scale, sheet_scale
@@ -31,10 +34,12 @@ from floorplan_engine.pipeline import (
 )
 from floorplan_engine.plumbing.network import build_network
 from floorplan_engine.sheets.document import choose_paper_and_scale, fitting_paper
-from floorplan_engine.sheets.layout import Paper, SheetSpec, place, view_size
-from floorplan_engine.sheets.room_files import room_files
+from floorplan_engine.sheets.layout import Paper, SheetSpec, fit_specs, place, view_size
+from floorplan_engine.sheets.room_files import RoomTab, room_files
 from floorplan_engine.sheets.stages import draw_stages
 from floorplan_engine.validation.validate import Report
+
+CEILING_TABS = ("room_tab_ceiling", "room_tab_floor")
 
 
 def check(project: Path) -> bool:
@@ -106,22 +111,40 @@ def _rooms_ok(project: Path, report: Report, doc: Drawing) -> bool:
             ok = False
             continue
         ok = _sheet_ok(doc, f.sheets[0].spec, paper, f"{project.name}: rooms/{f.room}.dxf") and ok
+        for s in f.sheets:
+            if s.spec.tab_key in CEILING_TABS:
+                ok = _ceiling_ok(f"{project.name}: rooms/{f.room}.dxf", s.on(paper, papers)) and ok
+    return ok
+
+
+def _ceiling_ok(label: str, tabs: list[RoomTab]) -> bool:
+    """The ceiling tabs of a room file (room_files.ceiling_tabs): each on one page; a ceiling in
+    parts must not continue on more pages (one that fits nowhere goes page by page, as in the
+    set)."""
+    ok = True
+    for t in tabs:
+        pages = len(fit_specs([t.spec], t.paper))
+        fine = pages == 1 or len(tabs) == 1
+        state = "ok" if pages == 1 else f"страниц: {pages}" + ("" if fine else " — часть не влезла")
+        print(f"{label} — {t.tab} — {t.paper[0]} {t.paper[1]:g}×{t.paper[2]:g} — {state}")
+        ok = ok and fine
     return ok
 
 
 def clashes(project: Path, dxf: Path) -> bool:
-    """Labels that clash on the ceiling and floor views of the last build (out/project.dxf and
-    the room files)."""
+    """Labels that clash on the ceiling and floor views and on the wall elevations of the last
+    build (out/project.dxf and the room files)."""
     if not dxf.exists():
         print(f"{project.name}: виды потолка — нет {dxf}, наложения не проверены")
         return True
-    found = [c for layout in readfile(dxf).layouts for c in view_clashes(layout)]
-    print(f"{project.name}: {dxf.name}, виды потолка — наложений подписей: {len(found)}")
+    layouts = list(readfile(dxf).layouts)
+    found = [c for layout in layouts for c in (*view_clashes(layout), *wall_clashes(layout))]
+    print(f"{project.name}: {dxf.name}, виды потолка и стен — наложений подписей: {len(found)}")
     for c in found:
         print(f"  {c}")
     return not found
 
 
 if __name__ == "__main__":
-    results = [check(Path("projects") / name) for name in sys.argv[1:]]
+    results = [check(Path(n) if "/" in n else Path("projects") / n) for n in sys.argv[1:]]
     sys.exit(0 if all(results) else 1)

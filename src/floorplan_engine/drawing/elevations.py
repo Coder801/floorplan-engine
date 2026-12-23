@@ -1,98 +1,125 @@
-"""Wall elevation on the sheet (elevations.py → sheet block): drawn directly on the sheet at
-the set's scale, like the panel front view. Below: offsets from the left wall corner; on the
-right: heights from the floor (ordinate dimensions: close values are spread out, a bent
-leader points to the place).
+"""Wall elevation on the sheet (electrical/elevations.py → sheet block), drawn directly on the sheet
+at the view's scale. The view reads as a working drawing, the installer marks
+the wall by it without the viewer (as the ceiling views, drawing/ceilings.py).
+
+The heading as on an engineering sheet: "Спальня — стена 8.B. Развёртка   М 1:20" in large type,
+under it the size, "вид изнутри" and what is behind the wall. The wall: the clean floor a thick
+line, the ceiling and the corners thinner; the openings with their reveals (a door its leaf with
+the lines to the hinges, a window its frame, mullion and sill).
+
+Points (drawing/wall_frames.py): each frame in its real size, the flush boxes Ø68 in it and the
+face of each mechanism (socket, switch, internet…), an output a ring; the number of the point
+beside it (as on the electrical sheet), what it is in the table of points beside the view
+(drawing/wall_table.py). The outlets of the far side faint, with their numbers.
+
+Cables in the wiring ink, each kind by its weight and pattern as on the
+ceiling (wire_style.ceiling_look), those of one drop side by side; a turn past an opening an arc
+of its bend radius, signed only when it is not the usual one of the wall (usual_radius: in the
+notes). Marks and fixings (drawing/wall_marks.py): "QF3 3×1,5" along a single drop, a leader and
+a shelf at a drop of several cables, the fixings pale strokes with the step "крок 450" on the
+line. Chases a pale band under everything.
+
+Dimensions (drawing/wall_dims.py): chains under the floor from the left corner, the heights from
+the clean floor on the right, the level marks "±0,000" and of the ceiling on the left. No label
+lies on another label or a frame (counted by drawing/clashes.wall_clashes in the tests and
+scripts/check_layout.py).
+
+The whole view is the object "elevation:<room>.<wall>": the viewer pages the walls by it (the
+viewer draws a wall from the .epd data, elevations.elevation_data; the primitives are for print
+and PNG).
 """
 
 from __future__ import annotations
 
+import itertools
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
 
 from ezdxf.colors import RGB
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.layouts.layout import Paperspace
+from shapely.geometry import LineString
+from shapely.ops import unary_union
 
+from floorplan_engine.drawing.ceiling_marks import Board
+from floorplan_engine.drawing.ceiling_room import CODE_MM, LABEL_MM, Pen
 from floorplan_engine.drawing.elevation_cables import bend_labels, cable_turns, frame_x, quarter_arc
-from floorplan_engine.drawing.elevation_labels import ORD_TEXT, Box, place_label
 from floorplan_engine.drawing.ids import tagged
-from floorplan_engine.drawing.layers import (
-    E_ELEV,
-    MIN_TEXT_MM,
-    TEXT_DIM_MM,
-    TEXT_SMALL_MM,
-    WIRE_INK,
-    add_text,
-    text_width,
+from floorplan_engine.drawing.layers import BOX_TEXT_MM, E_ELEV, add_text, text_width
+from floorplan_engine.drawing.views import (
+    BACK,
+    BOX,
+    DARK,
+    GREY,
+    LIGHT,
+    LW_FLOOR,
+    LW_THIN,
+    LW_WALL,
+    ElevationPanel,
 )
+from floorplan_engine.drawing.wall_dims import (
+    LEVEL_ROOM,
+    chain_rows,
+    chains_height,
+    draw_chains,
+    draw_heights,
+    draw_levels,
+    heights_width,
+    level_text,
+    levels_width,
+)
+from floorplan_engine.drawing.wall_frames import (
+    FacePen,
+    draw_post,
+    frame_box,
+    has_frame,
+    post_centres,
+)
+from floorplan_engine.drawing.wall_marks import (
+    Lane,
+    draw_drop_marks,
+    draw_fixing,
+    draw_step,
+    place_label,
+)
+from floorplan_engine.drawing.wall_table import WallLinks
 from floorplan_engine.drawing.wire_style import LW_BOX, SOLID, WireLook
-from floorplan_engine.electrical.elevations import (
-    WallElevation,
-    behind_text,
-)
-from floorplan_engine.electrical.frames import POST_PITCH_MM
+from floorplan_engine.electrical.elevations import WallElevation, behind_text
+from floorplan_engine.electrical.frames import BOX_HALF_MM, POST_PITCH_MM
+from floorplan_engine.electrical.mounting_norms import PRACTICE
 from floorplan_engine.electrical.point_numbers import ranges
 from floorplan_engine.model.geometry import Vec
-from floorplan_engine.model.schema import SWITCH_TYPES, PointType
 from floorplan_engine.model.texts import Language, tr
 
-DARK = 0x29251F
-GREY = 0x9A9288
-LIGHT = 0xD9D3C8
-CHASE = 0xE4DED3
-CHASE_LOW = 0xCFE3F3
-BACK = 0xB0A99D  # outlets on the far side of the wall are drawn faint
-LOW = 0x1F6FB2  # low-voltage
-BOX = WIRE_INK  # junction boxes and cables as on the wiring sheet (decision 2026-12-10)
+CHASE = 0xECE8E1  # a chase: a pale band under the cables
 WATER = {"cold": 0x1F77B4, "hot": 0xD62728, "sewer": 0x8C564B}  # as on the "Plumbing" sheet
-
-LW_FLOOR = 50
-LW_WALL = 25
-GLASS = 0xA9D3F2  # window glass
+CHASE_MM, WIDE_CHASE_MM = 30.0, 50.0  # chase width for one or two cables, for more
+LW_CEILING = 35
+LW_OPENING = 35
+REVEAL_MM = 60.0  # the reveal of an opening (its frame) on the view, mm
+SILL_MM = 50.0  # a window sill goes past the opening either side, mm
 HANDLE_MM = 1000.0  # door handle above the floor: a mark on the drawing, not a size
 HANDLE_INSET_MM, HANDLE_END_MM = 60.0, 180.0  # handle from the free edge of the leaf
-LW_THIN = 13
-FIXING_HALF_MM = 1.6  # half the fixing stroke across a cable drop, sheet mm
-CABLE_PITCH_SHEET = 0.9  # cables of one drop side by side on the sheet, mm
+CABLE_PITCH_SHEET = 1.2  # cables of one drop side by side on the sheet, mm
 LW_CABLE = 15  # cables along the wall without a look of their own, 1/100 mm
 DEFAULT_LOOK = WireLook(SOLID, LW_CABLE)
 CABLE_OUT = 2.0  # a cable from the ceiling or floor goes on past the wall edge, sheet mm
-FIXING_ALPHA = 0.5  # fixings are half transparent: the cables show through them
-CABLE_ROOM = 0.5  # either side of a cable that labels keep off, sheet mm
+MIN_SYMBOL = 1.0  # flush box radius on the sheet, not less than this, mm
 
-TITLE_H = TEXT_DIM_MM
-SIDE_H = TEXT_SMALL_MM  # line under the heading: view from inside, what is behind the wall
-SIDE_GAP = 1.0
-TITLE_GAP = 3.0
-HEAD = TITLE_H + SIDE_GAP + SIDE_H + TITLE_GAP  # heading above the wall
-ORD_GAP = 0.8  # between neighbouring labels
-TICK = 1.2  # leader up to the bend
-JOG = 2.0  # bend
-MIN_SYMBOL = 1.0  # symbol radius on the sheet, not less than this, mm
-DASH, DASH_GAP = 0.8, 0.6  # dashed leaders from an outlet to the scales, sheet mm
-
-LOW_TYPES = frozenset({PointType.DATA, PointType.TV})
-DIAL = 0.5  # floor heating controller: dial radius as a share of the symbol half-size
+TITLE_MM = 3.5
+SUB_MM = 2.0
+HEAD = TITLE_MM + 1.2 + SUB_MM + 3.0  # heading above the wall
+NUMBER_MM = CODE_MM  # point numbers: larger than the dimensions, they are what the table names
 
 
-def spread(wanted: Sequence[float], gap: float, lo: float, hi: float) -> list[float]:
-    """Label positions along an axis: as close to wanted as possible (ascending), at least gap
-    apart, within lo…hi if they fit."""
-    out: list[float] = []
-    for w in wanted:
-        out.append(max(w, lo, out[-1] + gap) if out else max(w, lo))
-    if out and out[-1] > hi:
-        out[-1] = hi
-        for k in range(len(out) - 2, -1, -1):
-            out[k] = min(out[k], out[k + 1] - gap)
-    return out
-
-
-@dataclass(frozen=True)
-class ElevationPanel:
-    width: float
-    height: float
-    draw: Callable[[Paperspace, Vec], None]
+def usual_radius(e: WallElevation) -> float:
+    """The usual bend radius of the wall's turns, mm: the one most of its cables take (the
+    smaller of equally many); without turns the bare cable's norm. It is in the notes; a turn with
+    another radius is signed on the view."""
+    radii = Counter(round(c.radius) for c in e.cables if c.x1 is not None and c.radius)
+    if not radii:
+        return PRACTICE.bare_bend
+    return float(min(radii, key=lambda r: (-radii[r], r)))
 
 
 def elevation_panel(
@@ -101,43 +128,64 @@ def elevation_panel(
     language: Language,
     looks: Mapping[str, WireLook] | None = None,
     cable_layers: Mapping[str, str] | None = None,
+    links: WallLinks | None = None,
 ) -> ElevationPanel:
     """Elevation of wall e on the sheet at 1:scale; draw is from the block's top-left corner.
-    Cables and boxes in the wiring ink (layers.WIRE_INK, decision 2026-12-10); looks: the weight
-    and pattern of each line by its id, as on the wiring sheet (wire_style.run_looks), thin and
+    looks: the weight and pattern of each line by its id (wire_style.ceiling_looks), thin and
     solid without; cable_layers: the layer of each line (wiring.cable_layer), as on the plan: the
-    viewer recolours W-CABLE-* for its theme, E-ELEV without."""
+    viewer recolours W-CABLE-* for its theme, E-ELEV without; links: the marks of the lines
+    (without them the cables are not signed)."""
     w, h = e.length / scale, e.top / scale
-    right = _ord_width([*e.heights(), e.height])
-    bottom = _ord_width([*e.offsets(), 0.0, e.length])
+    left = levels_width(_levels(e))
+    right = heights_width([s for _, s in _heights(e)])
+    rows = chain_rows(e)
     width = max(
-        w + right + JOG,
-        text_width(_title(e, language), TITLE_H),
-        text_width(_side(e, language), SIDE_H),
+        left + w + right,
+        text_width(_title(e, scale, language), TITLE_MM),
+        text_width(_sub(e, language), SUB_MM),
     )
-    height = HEAD + h + bottom + JOG
+    height = _head(e, scale) + h + chains_height(len(rows))
 
     def draw(psp: Paperspace, top_left: Vec) -> None:
         with tagged(psp, "elevation", e.key):
-            _draw(psp, e, scale, language, top_left, w, h, looks or {}, cable_layers or {})
+            _draw(psp, e, scale, language, top_left, left, looks or {}, cable_layers or {},
+                  links or WallLinks())  # fmt: skip
 
     return ElevationPanel(width, height, draw)
 
 
-def _title(e: WallElevation, language: Language) -> str:
-    return tr("elev_title", language, title=e.title, length=f"{e.length:.0f}")
+def _head(e: WallElevation, scale: float) -> float:
+    """Room above the wall: the heading, and the ceiling's level mark if it stands at the top."""
+    return HEAD + max(0.0, LEVEL_ROOM - (e.top - e.height) / scale)
 
 
-def _side(e: WallElevation, language: Language) -> str:
-    """Second line: which side the view is from and what is behind the wall. A shared partition has
-    two elevations, and each names the other."""
-    return tr("elev_side", language, behind=behind_text(e, language))
+def _title(e: WallElevation, scale: float, language: Language) -> str:
+    code = e.name.code if e.name is not None else e.wall
+    return tr("elev_view_title", language, room=e.room_name, code=code, scale=f"{scale:g}")
 
 
-def _ord_width(values: Sequence[float]) -> float:
-    """Room for ordinate dimensions: leader, bend and the longest label."""
-    longest = max((text_width(f"{v:.0f}*", ORD_TEXT) for v in values), default=0.0)
-    return TICK + JOG + 0.5 + longest
+def _sub(e: WallElevation, language: Language) -> str:
+    """Second line: the size, which side the view is from and what is behind the wall. A shared
+    partition has two elevations, and each names the other."""
+    return tr(
+        "elev_view_sub",
+        language,
+        w=f"{e.length:.0f}",
+        h=f"{e.height:.0f}",
+        behind=behind_text(e, language),
+    )
+
+
+def _levels(e: WallElevation) -> list[str]:
+    return [level_text(0.0), level_text(e.height) + ("*" if e.height_assumed else "")]
+
+
+def _heights(e: WallElevation) -> list[tuple[float, str]]:
+    """The heights on the right: points, boxes, panel, water and the opening edges, mm."""
+    ys = set(e.heights())
+    for o in e.openings:
+        ys |= {float(round(o.y1))} | ({float(round(o.y0))} if o.y0 > 0.5 else set())
+    return [(y, f"{y:.0f}") for y in sorted(ys) if 0 < y <= e.top]
 
 
 def _draw(
@@ -146,20 +194,20 @@ def _draw(
     scale: float,
     language: Language,
     top_left: Vec,
-    w: float,
-    h: float,
+    left: float,
     looks: Mapping[str, WireLook],
     cable_layers: Mapping[str, str],
+    links: WallLinks,
 ) -> None:
-    x0 = top_left.x
-    floor = top_left.y - HEAD - h
-    top = floor + h
+    x0 = top_left.x + left
+    w = e.length / scale
+    floor = top_left.y - _head(e, scale) - e.top / scale
+    top = floor + e.top / scale
     ceil = floor + e.height / scale  # ceiling; higher only if a point is above the ceiling
+    pen = Pen(psp, Vec(x0, floor), 0.0, 0.0, scale)
+    at = pen.at
 
-    def at(x: float, y: float) -> Vec:
-        return Vec(x0 + x / scale, floor + y / scale)
-
-    r = max(34.0 / scale, MIN_SYMBOL)  # flush box Ø68
+    r = max(BOX_HALF_MM / scale, MIN_SYMBOL)  # flush box Ø68
     pitch = max(POST_PITCH_MM / scale, 2 * r)
     in_frame = frame_x(e, scale, pitch)
 
@@ -167,159 +215,178 @@ def _draw(
         """Spot of a chase, cable or fixing: at a frame's side where the frame is drawn."""
         return Vec(x0 + in_frame(x), floor + y / scale)
 
-    def line(
-        a: Vec,
-        b: Vec,
-        lw: int = LW_THIN,
-        color: int = DARK,
-        linetype: str = SOLID,
-        layer: str = E_ELEV.name,
-    ) -> None:
-        attribs = {"layer": layer, "lineweight": lw, "true_color": color}
-        if linetype != SOLID or layer != E_ELEV.name:  # a cable layer may be dashed
-            attribs["linetype"] = linetype
-        psp.add_line(a.as_tuple(), b.as_tuple(), dxfattribs=attribs)
+    pen.label(_title(e, scale, language), Vec(top_left.x, top_left.y - TITLE_MM / 2), TITLE_MM)
+    sub_at = Vec(top_left.x, top_left.y - TITLE_MM - 1.2 - SUB_MM / 2)
+    pen.label(_sub(e, language), sub_at, SUB_MM, color=GREY)
 
-    def rect(b: Box, lw: int = LW_THIN, color: int = DARK, fill: int | None = None) -> None:
-        bx0, by0, bx1, by1 = b
-        if fill is not None:
-            hatch = psp.add_hatch(dxfattribs={"layer": E_ELEV.name})
-            hatch.set_solid_fill(rgb=RGB.from_hex(f"#{fill:06x}"))
-            hatch.paths.add_polyline_path(
-                [(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)], is_closed=True
-            )
-        pts = [(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)]
-        psp.add_lwpolyline(
-            pts,
-            close=True,
-            dxfattribs={"layer": E_ELEV.name, "lineweight": lw, "true_color": color},
-        )
+    _chases(psp, e, scale, on_wall)
+    wires, lanes = _cables(psp, e, scale, on_wall, looks, cable_layers)
 
-    def dashed(a: Vec, b: Vec, color: int = GREY) -> None:
-        """Dashes as separate segments, so the line looks the same in DXF, PNG and the viewer."""
-        length = (b - a).length()
-        if length < 1e-6:
-            return
-        step = (b - a) * (1 / length)
-        t = 0.0
-        while t < length:
-            line(a + step * t, a + step * min(t + DASH, length), LW_THIN, color)
-            t += DASH + DASH_GAP
+    # Wall: the clean floor is thicker, the ends are room corners
+    pen.line(Vec(x0, floor), Vec(x0 + w, floor), LW_FLOOR, DARK)
+    pen.line(Vec(x0, ceil), Vec(x0 + w, ceil), LW_CEILING, DARK)
+    pen.line(Vec(x0, floor), Vec(x0, top), LW_WALL, DARK)
+    pen.line(Vec(x0 + w, floor), Vec(x0 + w, top), LW_WALL, DARK)
+    outlines = _openings(pen, e)
 
-    def text(
-        s: str,
-        p: Vec,
-        hgt: float = ORD_TEXT,
-        angle: float = 0.0,
-        align: TextEntityAlignment = TextEntityAlignment.MIDDLE_LEFT,
-        color: int = DARK,
-    ) -> None:
-        size = max(hgt, MIN_TEXT_MM)
-        add_text(psp, s, p, size, E_ELEV.name, angle, align, color=color, scale=1.0)
+    board = Board([], unary_union([*wires, *outlines]), (x0, floor, x0 + w, top))
+    face = FacePen(psp, E_ELEV.name, DARK)
+    if e.board is not None:
+        bd = e.board
+        a = at(Vec(bd.x - bd.width / 2, bd.y - bd.height / 2))
+        b = at(Vec(bd.x + bd.width / 2, bd.y + bd.height / 2))
+        face.rect((a.x, a.y, b.x, b.y), LW_WALL, white=True)
+        centre = (a + b) * 0.5
+        pen.label(bd.name, centre, LABEL_MM, align=TextEntityAlignment.MIDDLE_CENTER)
+        board.taken.append((a.x, a.y, b.x, b.y))
 
-    text(
-        _title(e, language),
-        Vec(x0, top_left.y - TITLE_H / 2),
-        TITLE_H,
-        align=TextEntityAlignment.MIDDLE_LEFT,
-    )
-    text(
-        _side(e, language),
-        Vec(x0, top_left.y - TITLE_H - SIDE_GAP - SIDE_H / 2),
-        SIDE_H,
-        align=TextEntityAlignment.MIDDLE_LEFT,
-    )
+    for bx in e.boxes:
+        c = at(Vec(bx.x, bx.y))
+        half = max(bx.size / 2 / scale, 1.2)
+        box_pen = FacePen(psp, E_ELEV.name, BOX)
+        box_pen.rect((c.x - half, c.y - half, c.x + half, c.y + half), LW_BOX, white=True)
+        board.taken.append((c.x - half, c.y - half, c.x + half, c.y + half))
+        fit = min(BOX_TEXT_MM, 2 * half * 0.8 / max(text_width(bx.label, 1.0), 1e-9))
+        if fit >= 1.2:
+            add_text(psp, bx.label, c, fit, E_ELEV.name, align=TextEntityAlignment.MIDDLE_CENTER,
+                     color=BOX, scale=1.0)  # fmt: skip
+        else:
+            place_label(psp, bx.label, c, (half, half), board, E_ELEV.name, BOX)
 
-    # Chases go under everything else
+    # The far side's outlets faint, under our own frames
+    faint = FacePen(psp, E_ELEV.name, BACK)
+    backs: list[tuple[str, Vec, tuple[float, float]]] = []
+    for p in e.back:
+        c = at(Vec(p.x, p.y))
+        frame = frame_box(c, p.frame, scale, pitch, r)
+        if has_frame(p.type):
+            faint.rect(frame, LW_THIN)
+        board.taken.append(frame)
+        for post in post_centres(p, c, pitch):
+            draw_post(faint, p.type, post, r, faint=True)
+        backs.append((str(p.number), c, ((frame[2] - frame[0]) / 2, (frame[3] - frame[1]) / 2)))
+
+    # Our frames: the outline over the cables on white, then the posts
+    blocks: dict[tuple[float, float], tuple[list[int], Vec, tuple[float, float]]] = {}
+    for p in e.points:
+        c = at(Vec(p.x, p.y))
+        key = (round(c.x, 2), round(c.y, 2))
+        frame = frame_box(c, p.frame, scale, pitch, r)
+        if key not in blocks:
+            if has_frame(p.type):
+                face.rect(frame, LW_WALL, white=True)
+            board.taken.append(frame)
+            blocks[key] = ([], c, ((frame[2] - frame[0]) / 2, (frame[3] - frame[1]) / 2))
+        blocks[key][0].append(p.number)
+        for post in post_centres(p, c, pitch):
+            draw_post(face, p.type, post, r)
+    for nums, c, extent in blocks.values():
+        place_label(psp, ranges(nums), c, extent, board, E_ELEV.name, DARK, NUMBER_MM)
+
+    _water(psp, e, scale, at, board, language)
+
+    # The marks of the drops, the fixings with their step, the radii off the usual
+    def layer_of(run: str) -> str:
+        return cable_layers.get(run, E_ELEV.name)
+
+    drops = [lanes[x] for x in sorted(lanes)]
+    draw_drop_marks(psp, drops, links.marks, layer_of, board, language)
+    _fixings(psp, e, on_wall, lanes, board, language)
+    turns = cable_turns(e, _by_x(e), CABLE_PITCH_SHEET, scale, on_wall)
+    for note, arc_mid in bend_labels(e, turns, usual_radius(e)):
+        place_label(psp, note, arc_mid, (0.3, 0.3), board, E_ELEV.name, GREY, LABEL_MM)
+    for number, c, extent in backs:
+        place_label(psp, number, c, extent, board, E_ELEV.name, BACK, LABEL_MM)
+
+    # Dimensions outside the wall
+    draw_chains(pen, chain_rows(e), lambda x: x0 + x / scale, floor)
+    draw_heights(pen, _heights(e), x0 + w, floor, scale, top + LABEL_MM)
+    levels = _levels(e)
+    draw_levels(pen, [(floor, levels[0]), (ceil, levels[1])], x0)
+
+
+def _chases(
+    psp: Paperspace, e: WallElevation, scale: float, on_wall: Callable[[float, float], Vec]
+) -> None:
+    """Chases go under everything else: a pale band, no outline."""
     for ch in e.chases:
-        half = max((50.0 if ch.wide else 30.0) / 2 / scale, 0.3)
-        fill = CHASE_LOW if ch.low else CHASE
+        half = max((WIDE_CHASE_MM if ch.wide else CHASE_MM) / 2 / scale, 0.3)
         a, b = on_wall(ch.x, ch.y0), on_wall(ch.x, ch.y1)
         if ch.x1 is not None and ch.y1 != ch.y0:  # the 45° entry into a wall light
             c = on_wall(ch.x1, ch.y1)
             d = c - a
             n = d.left() * (half / max(d.length(), 1e-9))
-            corners = [
-                (a + n).as_tuple(),
-                (c + n).as_tuple(),
-                (c - n).as_tuple(),
-                (a - n).as_tuple(),
-            ]
-            hatch = psp.add_hatch(dxfattribs={"layer": E_ELEV.name})
-            hatch.set_solid_fill(rgb=RGB.from_hex(f"#{fill:06x}"))
-            hatch.paths.add_polyline_path(corners, is_closed=True)
-            psp.add_lwpolyline(
-                corners,
-                close=True,
-                dxfattribs={"layer": E_ELEV.name, "lineweight": LW_THIN, "true_color": GREY},
-            )
-            continue
-        if ch.x1 is not None:  # the turn past an opening, along the wall
+            corners = [a + n, c + n, c - n, a - n]
+        elif ch.x1 is not None:  # the turn past an opening, along the wall
             c = on_wall(ch.x1, ch.y0)
-            rect(
-                (min(a.x, c.x) - half, a.y - half, max(a.x, c.x) + half, a.y + half),
-                LW_THIN,
-                GREY,
-                fill,
-            )
-            continue
-        rect((a.x - half, a.y, a.x + half, b.y), LW_THIN, GREY, fill)
-    # Cables along the wall (decision 2026-11-12), those of one drop side by side, in the group
-    # colour; a fixing is one line across the cables of its drop, their number at the top one.
-    # A turn past an opening is an arc of its bend radius, one centre for the bundle, signed
-    # "R130–160" (decision 2026-11-13). Labels keep off the cables: a moved one gets a dashed
-    # leader to what it names
-    lane = CABLE_PITCH_SHEET
-    by_x: dict[float, list[str]] = {}  # the lines drawn there: a shared conduit is one
+            lo, hi = min(a.x, c.x) - half, max(a.x, c.x) + half
+            corners = [Vec(lo, a.y - half), Vec(hi, a.y - half), Vec(hi, a.y + half),
+                       Vec(lo, a.y + half)]  # fmt: skip
+        else:
+            corners = [Vec(a.x - half, a.y), Vec(a.x + half, a.y), Vec(a.x + half, b.y),
+                       Vec(a.x - half, b.y)]  # fmt: skip
+        hatch = psp.add_hatch(dxfattribs={"layer": E_ELEV.name, "true_color": CHASE})
+        hatch.set_solid_fill(rgb=RGB.from_hex(f"#{CHASE:06x}"))
+        hatch.paths.add_polyline_path([p.as_tuple() for p in corners], is_closed=True)
+
+
+def _by_x(e: WallElevation) -> dict[float, list[str]]:
+    """The lines drawn at each drop, left to right: a shared conduit is one."""
+    by_x: dict[float, list[str]] = {}
     for cable in e.cables:
         if cable.x1 is None and cable.line not in by_x.setdefault(cable.x, []):
             by_x[cable.x].append(cable.line)
+    return by_x
+
+
+def _cables(
+    psp: Paperspace,
+    e: WallElevation,
+    scale: float,
+    on_wall: Callable[[float, float], Vec],
+    looks: Mapping[str, WireLook],
+    cable_layers: Mapping[str, str],
+) -> tuple[list[LineString], dict[float, list[Lane]]]:
+    """Cables along the wall, those of one drop side by side. A turn past
+    an opening is an arc of its bend radius, one centre for the bundle.
+    Returns the drawn lines (labels keep off them) and the lanes of each drop."""
+    lane = CABLE_PITCH_SHEET
+    by_x = _by_x(e)
     turns = cable_turns(e, by_x, lane, scale, on_wall)
-    cable_boxes: list[Box] = []
+    wires: list[LineString] = []
+    lanes: dict[float, dict[str, Lane]] = {}
+
+    def line(a: Vec, b: Vec, look: WireLook, layer: str) -> None:
+        attribs = {"layer": layer, "lineweight": look.lineweight, "true_color": BOX}
+        if look.linetype != SOLID or layer != E_ELEV.name:  # a cable layer may be dashed
+            attribs["linetype"] = look.linetype
+        psp.add_line(a.as_tuple(), b.as_tuple(), dxfattribs=attribs)
+        wires.append(LineString([a.as_tuple(), b.as_tuple()]))
+
     for cable in e.cables:
-        color = WIRE_INK
         look = looks.get(cable.run, DEFAULT_LOOK)
-        lw, lt = look.lineweight, look.linetype
         layer = cable_layers.get(cable.run, E_ELEV.name)
         turn = turns.get((cable.run, cable.x))
         if cable.x1 is not None and cable.y1 != cable.y0:  # into a wall light at 45°
-            a, b = on_wall(cable.x, cable.y0), on_wall(cable.x1, cable.y1)
-            line(a, b, lw, color, lt, layer)
-            cable_boxes.append(
-                (
-                    min(a.x, b.x) - CABLE_ROOM,
-                    min(a.y, b.y),
-                    max(a.x, b.x) + CABLE_ROOM,
-                    max(a.y, b.y),
-                )
-            )
+            line(on_wall(cable.x, cable.y0), on_wall(cable.x1, cable.y1), look, layer)
             continue
         if cable.x1 is not None:
             if turn is None:
                 continue
             centre, radius, corner, end = turn
-            psp.add_arc(
+            arc = psp.add_arc(
                 centre.as_tuple(),
                 radius,
                 *quarter_arc(corner - centre),
                 dxfattribs={
                     "layer": layer,
-                    "lineweight": lw,
-                    "true_color": color,
-                    "linetype": lt,
+                    "lineweight": look.lineweight,
+                    "true_color": BOX,
+                    "linetype": look.linetype,
                 },
             )
-            line(Vec(centre.x, corner.y), end, lw, color, lt, layer)
-            room = CABLE_ROOM
-            cable_boxes += [
-                (
-                    min(corner.x, centre.x) - room,
-                    min(corner.y, centre.y) - room,
-                    max(corner.x, centre.x) + room,
-                    max(corner.y, centre.y) + room,
-                ),
-                (min(centre.x, end.x), end.y - room, max(centre.x, end.x), end.y + room),
-            ]
+            wires.append(LineString([(p.x, p.y) for p in arc.flattening(0.05)]))
+            line(Vec(centre.x, corner.y), end, look, layer)
             continue
         dx = (by_x[cable.x].index(cable.line) - (len(by_x[cable.x]) - 1) / 2) * lane
         a, b = on_wall(cable.x, cable.y0), on_wall(cable.x, cable.y1)
@@ -332,216 +399,117 @@ def _draw(
                 lo = turn[0].y
             else:
                 hi = turn[0].y
-        line(Vec(a.x + dx, lo), Vec(b.x + dx, hi), lw, color, lt, layer)
-        cable_boxes.append((a.x + dx - CABLE_ROOM, lo, a.x + dx + CABLE_ROOM, hi))
-    bends = bend_labels(e, turns)
-    counts: list[tuple[str, Vec, float]] = []  # fixing counts: label, stroke middle, half
-    tops = {f.x: max(g.y for g in e.fixings if g.x == f.x) for f in e.fixings}
+        line(Vec(a.x + dx, lo), Vec(b.x + dx, hi), look, layer)
+        drop = lanes.setdefault(cable.x, {})
+        had = drop.get(cable.line)
+        if had is None:
+            drop[cable.line] = Lane(a.x + dx, (cable.run,), max(a.y, lo), min(b.y, hi))
+        elif cable.run not in had.runs:
+            drop[cable.line] = Lane(had.x, (*had.runs, cable.run), had.lo, had.hi)
+    out = {x: sorted(d.values(), key=lambda ln: ln.x) for x, d in lanes.items()}
+    return wires, out
+
+
+def _fixings(
+    psp: Paperspace,
+    e: WallElevation,
+    on_wall: Callable[[float, float], Vec],
+    lanes: Mapping[float, Sequence[Lane]],
+    board: Board,
+    language: Language,
+) -> None:
+    """A pale stroke across the drop at each fixing; the step on the line in its widest gap."""
+    by_x: dict[float, list[float]] = {}
     for f in e.fixings:
-        spot = on_wall(f.x, f.y)
-        half = FIXING_HALF_MM + (max(f.count, len(by_x.get(f.x, ()))) - 1) / 2 * lane
-        stroke = psp.add_line(
-            (spot.x - half, spot.y),
-            (spot.x + half, spot.y),
-            dxfattribs={"layer": E_ELEV.name, "lineweight": LW_WALL, "true_color": DARK},
-        )
-        stroke.transparency = FIXING_ALPHA
-        if f.count > 1 and f.y == tops[f.x]:
-            counts.append((f"×{f.count}", spot, half))
+        by_x.setdefault(f.x, []).append(f.y)
+    for x, ys in sorted(by_x.items()):
+        here = lanes.get(x, ())
+        spot = on_wall(x, 0.0)
+        x_lo = min((ln.x for ln in here), default=spot.x)
+        x_hi = max((ln.x for ln in here), default=spot.x)
+        heights = sorted(set(ys))
+        sheet = [on_wall(x, y).y for y in heights]
+        for y in sheet:
+            draw_fixing(psp, x_lo, x_hi, y, E_ELEV.name, board)
+        steps = [b - a for a, b in itertools.pairwise(heights)]
+        draw_step(psp, x_lo - 0.9, x_hi + 0.9, sheet, steps, E_ELEV.name, board, language)
 
-    # Wall: floor and ceiling lines are thicker, the ends are room corners
-    line(Vec(x0, floor), Vec(x0 + w, floor), LW_FLOOR)
-    line(Vec(x0, ceil), Vec(x0 + w, ceil), LW_FLOOR)
-    line(Vec(x0, floor), Vec(x0, top), LW_WALL)
-    line(Vec(x0 + w, floor), Vec(x0 + w, top), LW_WALL)
 
+def _openings(pen: Pen, e: WallElevation) -> list[LineString]:
+    """Openings with their reveals: the outline, a reveal inside it; a door the lines from the
+    free side to the middle of its hinge side and the handle, a window its mullion and its sill.
+    An opening of a typical height is grey with "*". Returns the outlines on the sheet."""
+    at = pen.at
+    out: list[LineString] = []
     for o in e.openings:
-        a, b = at(o.x0, o.y0), at(o.x1, o.y1)
+        a, b = at(Vec(o.x0, o.y0)), at(Vec(o.x1, o.y1))
         color = GREY if o.assumed else DARK
-        rect((a.x, a.y, b.x, b.y), LW_WALL, color, GLASS if o.kind == "window" else 0xFFFFFF)
-        if o.kind == "window":  # window frame
+        rect = [a, Vec(b.x, a.y), b, Vec(a.x, b.y), a]
+        pen.poly(rect, LW_OPENING, color)
+        out.append(LineString([p.as_tuple() for p in rect]))
+        inset = min(REVEAL_MM / pen.scale, (b.x - a.x) / 4, (b.y - a.y) / 4)
+        bottom = a.y if o.kind == "door" else a.y + inset
+        lo_l, lo_r = Vec(a.x + inset, bottom), Vec(b.x - inset, bottom)
+        up_l, up_r = Vec(a.x + inset, b.y - inset), Vec(b.x - inset, b.y - inset)
+        # A door's reveal is open at the floor: the leaf stands on it
+        reveal = [lo_l, up_l, up_r, lo_r] if o.kind == "door" else [lo_l, lo_r, up_r, up_l, lo_l]
+        pen.poly(reveal, LW_THIN, color)
+        if o.kind == "window":
             mid = (a.x + b.x) / 2
-            line(Vec(mid, a.y), Vec(mid, b.y), LW_THIN, color)
-        elif o.kind == "door":  # swing: a triangle pointing to the hinges
-            line(Vec(a.x, a.y), Vec((a.x + b.x) / 2, b.y), LW_THIN, LIGHT)
-            line(Vec(b.x, a.y), Vec((a.x + b.x) / 2, b.y), LW_THIN, LIGHT)
-            if o.hinge is not None:
-                free, back = (o.x1, -1.0) if o.hinge == "start" else (o.x0, 1.0)
-                gap, grip = free + back * HANDLE_INSET_MM, free + back * HANDLE_END_MM
-                line(at(gap, HANDLE_MM), at(grip, HANDLE_MM), LW_WALL, DARK)
+            pen.line(Vec(mid, a.y + inset), Vec(mid, b.y - inset), LW_THIN, color)
+            sill = SILL_MM / pen.scale
+            pen.line(Vec(a.x - sill, a.y), Vec(b.x + sill, a.y), LW_WALL, color)
+        elif o.kind == "door" and o.hinge is not None:
+            # GOST: lines from the corners of the free side meet at the middle of the hinge side
+            hinge_x, free_x = (a.x + inset, b.x - inset) if o.hinge == "start" else (
+                b.x - inset, a.x + inset)  # fmt: skip
+            mid_y = (a.y + b.y - inset) / 2
+            pen.line(Vec(free_x, a.y), Vec(hinge_x, mid_y), LW_THIN, LIGHT)
+            pen.line(Vec(free_x, b.y - inset), Vec(hinge_x, mid_y), LW_THIN, LIGHT)
+            free, back = (o.x1, -1.0) if o.hinge == "start" else (o.x0, 1.0)
+            grip = at(Vec(free + back * HANDLE_INSET_MM, HANDLE_MM))
+            end = at(Vec(free + back * HANDLE_END_MM, HANDLE_MM))
+            pen.line(grip, end, LW_WALL, DARK)
         if o.assumed:
-            text("*", Vec(b.x - 0.4, b.y - ORD_TEXT), align=TextEntityAlignment.MIDDLE_RIGHT)
+            pen.label("*", Vec(b.x - 0.4, b.y - LABEL_MM), LABEL_MM,
+                      align=TextEntityAlignment.MIDDLE_RIGHT)  # fmt: skip
+    return out
 
-    # Dimension scale zones: right of the wall and under the floor; point labels avoid them
-    taken: list[Box] = [
-        (x0 + w, floor - 1.0, x0 + w + TICK + JOG + 12.0, top + 1.0),
-        (x0 - 1.0, floor - TICK - JOG - 12.0, x0 + w + 1.0, floor),
-        *cable_boxes,
-    ]
 
-    def lead(a: Vec, b: Vec) -> None:
-        dashed(a, b, GREY)
-
-    wall = (x0, floor, x0 + w, top)
-
-    if e.board is not None:
-        bd = e.board
-        a = at(bd.x - bd.width / 2, bd.y - bd.height / 2)
-        b = at(bd.x + bd.width / 2, bd.y + bd.height / 2)
-        rect((a.x, a.y, b.x, b.y), LW_WALL, DARK, 0xFFFFFF)
-        centre = Vec((a.x + b.x) / 2, (a.y + b.y) / 2)
-        text(bd.name, centre, align=TextEntityAlignment.MIDDLE_CENTER)
-        taken.append((a.x, a.y, b.x, b.y))
-
-    for bx in e.boxes:
-        c = at(bx.x, bx.y)
-        half = max(bx.size / 2 / scale, 0.8)
-        rect((c.x - half, c.y - half, c.x + half, c.y + half), LW_BOX, BOX, 0xFFFFFF)
-        taken.append((c.x - half, c.y - half, c.x + half, c.y + half))
-        place_label(bx.label, c, half, taken, text, BOX, lead)
-
-    def circle(cx: float, cy: float, radius: float, lw: int, color: int) -> None:
-        psp.add_circle(
-            (cx, cy),
-            radius,
-            dxfattribs={"layer": E_ELEV.name, "lineweight": lw, "true_color": color},
-        )
-
-    # Outlets on the far side of the wall are faint, below their own, without dimensions
-    # (those are on the elevation of that side)
-    for p in e.back:
-        c = at(p.x, p.y)
-        first = c.x + p.slot * pitch - pitch * (p.posts - 1) / 2
-        for k in range(p.posts):
-            cx = first + k * pitch
-            if p.type in SWITCH_TYPES:
-                rect((cx - r, c.y - r, cx + r, c.y + r), LW_THIN, BACK)
-            elif p.type is PointType.THERMOSTAT:
-                rect((cx - r, c.y - r, cx + r, c.y + r), LW_THIN, BACK)
-                circle(cx, c.y, r * DIAL, LW_THIN, BACK)
-            else:
-                psp.add_circle(
-                    (cx, c.y),
-                    r,
-                    dxfattribs={"layer": E_ELEV.name, "lineweight": LW_THIN, "true_color": BACK},
-                )
-
-    # Points: dashes down to the offset scale and right to the height scale, the symbol (each
-    # post of a block gets its own circle), the number
-    labels: dict[tuple[float, float], tuple[list[int], float]] = {}
-    for p in e.points:
-        c = at(p.x, p.y)
-        half_block = r + pitch * (p.frame - 1) / 2
-        dashed(Vec(c.x, c.y - r), Vec(c.x, floor))
-        dashed(Vec(c.x + half_block, c.y), Vec(x0 + w, c.y))
-        color = LOW if p.type in LOW_TYPES else DARK
-        first = c.x + p.slot * pitch - pitch * (p.posts - 1) / 2
-        for k in range(p.posts):
-            cx = first + k * pitch
-            if p.type in SWITCH_TYPES:
-                rect((cx - r, c.y - r, cx + r, c.y + r), LW_WALL, color, 0xFFFFFF)
-            elif p.type is PointType.THERMOSTAT:  # a square face with a round dial
-                rect((cx - r, c.y - r, cx + r, c.y + r), LW_WALL, color, 0xFFFFFF)
-                circle(cx, c.y, r * DIAL, LW_THIN, color)
-            else:
-                psp.add_circle(
-                    (cx, c.y),
-                    r,
-                    dxfattribs={"layer": E_ELEV.name, "lineweight": LW_WALL, "true_color": color},
-                )
-            taken.append((cx - r, c.y - r, cx + r, c.y + r))
-        key = (round(c.x, 1), round(c.y, 1))
-        nums, half = labels.get(key, ([], 0.0))
-        labels[key] = ([*nums, p.number], max(half, half_block))
-    for (cx, cy), (nums, half) in labels.items():
-        place_label(ranges(nums), Vec(cx, cy), half, taken, text, DARK, lead)
-    # Plumbing: pipe rise from the floor in the network colour, a water outlet is a filled circle,
-    # a drain is a circle of the pipe diameter; fixture number as on the "Plumbing" sheet (* =
-    # typical height)
+def _water(
+    psp: Paperspace,
+    e: WallElevation,
+    scale: float,
+    at: Callable[[Vec], Vec],
+    board: Board,
+    language: Language,
+) -> None:
+    """Plumbing: the pipe rise from the floor in the network colour, a water outlet a filled
+    circle, a drain a circle of the pipe diameter; the fixture number as on the "Plumbing" sheet
+    (* = typical height)."""
+    del language
     fixtures: dict[str, tuple[Vec, float, int, bool]] = {}
     for v in e.water:
-        c = at(v.x, v.y)
+        c = at(Vec(v.x, v.y))
         color = WATER[v.kind]
         rr = max(v.d / 2 / scale, MIN_SYMBOL) if v.kind == "sewer" else max(15.0 / scale, 0.6)
-        line(Vec(c.x, floor), Vec(c.x, c.y - rr), LW_WALL, color)
-        dashed(Vec(c.x + rr, c.y), Vec(x0 + w, c.y))
+        floor = at(Vec(v.x, 0.0))
+        psp.add_line(floor.as_tuple(), (c.x, c.y - rr),
+                     dxfattribs={"layer": E_ELEV.name, "lineweight": LW_WALL,
+                                 "true_color": color})  # fmt: skip
         if v.kind == "sewer":
-            psp.add_circle(
-                c.as_tuple(),
-                rr,
-                dxfattribs={"layer": E_ELEV.name, "lineweight": LW_FLOOR, "true_color": color},
-            )
+            psp.add_circle(c.as_tuple(), rr, dxfattribs={"layer": E_ELEV.name,
+                                                          "lineweight": LW_FLOOR,
+                                                          "true_color": color})  # fmt: skip
         else:
             hatch = psp.add_hatch(dxfattribs={"layer": E_ELEV.name, "true_color": color})
             hatch.set_solid_fill(rgb=RGB.from_hex(f"#{color:06x}"))
             hatch.paths.add_edge_path().add_arc(c.as_tuple(), rr, 0, 360)
-        taken.append((c.x - rr, c.y - rr, c.x + rr, c.y + rr))
+        board.taken.append((c.x - rr, c.y - rr, c.x + rr, c.y + rr))
         top_c, top_r, _, assumed = fixtures.get(v.fixture, (c, rr, v.number, v.assumed))
         if c.y >= top_c.y:
             top_c, top_r = c, rr
         fixtures[v.fixture] = (top_c, top_r, v.number, assumed or v.assumed)
     for c, rr, number, assumed in fixtures.values():
-        place_label(f"{number}{'*' if assumed else ''}", c, rr, taken, text, WATER["sewer"], lead)
-    # Fixing counts and turn radii after the numbers, where there is room
-    for note, spot, half in counts:
-        place_label(note, spot, half, taken, text, DARK, lead, wall)
-    for note, arc_mid in bends:
-        place_label(note, arc_mid, 0.3, taken, text, DARK, lead, wall)
-    # Numbers of the far side's outlets come after our own: the spot by the symbol goes to ours
-    # first
-    for p in e.back:
-        c = at(p.x, p.y)
-        place_label(str(p.number), c, r + pitch * (p.frame - 1) / 2, taken, text, BACK)
-
-    _ordinates_x(e, scale, x0, floor, w, line, text)
-    _ordinates_y(e, scale, x0 + w, floor, top, line, text)
-
-
-def _ordinates_x(
-    e: WallElevation,
-    scale: float,
-    x0: float,
-    floor: float,
-    w: float,
-    line: Callable[..., None],
-    text: Callable[..., None],
-) -> None:
-    """Offsets from the left corner, under the floor: vertical labels spread out across the
-    width.
-    """
-    values = sorted({0.0, *e.offsets(), e.length})
-    wanted = [x0 + v / scale for v in values]
-    th = max(ORD_TEXT, MIN_TEXT_MM)
-    places = spread(wanted, th + ORD_GAP, x0 - th, x0 + w + th)
-    for v, want, place in zip(values, wanted, places, strict=True):
-        line(Vec(want, floor), Vec(want, floor - TICK))
-        line(Vec(want, floor - TICK), Vec(place, floor - TICK - JOG))
-        text(
-            f"{v:.0f}",
-            Vec(place, floor - TICK - JOG - 0.5),
-            angle=90.0,
-            align=TextEntityAlignment.MIDDLE_RIGHT,
-        )
-
-
-def _ordinates_y(
-    e: WallElevation,
-    scale: float,
-    right: float,
-    floor: float,
-    ceil: float,
-    line: Callable[..., None],
-    text: Callable[..., None],
-) -> None:
-    """Heights from the floor, right of the wall; ceiling height gets "*" when it is an
-    assumption.
-    """
-    values = sorted({*e.heights(), e.height})
-    wanted = [floor + v / scale for v in values]
-    th = max(ORD_TEXT, MIN_TEXT_MM)
-    places = spread(wanted, th + ORD_GAP, floor, ceil + th)
-    for v, want, place in zip(values, wanted, places, strict=True):
-        line(Vec(right, want), Vec(right + TICK, want))
-        line(Vec(right + TICK, want), Vec(right + TICK + JOG, place))
-        mark = "*" if v == e.height and e.height_assumed else ""
-        text(f"{v:.0f}{mark}", Vec(right + TICK + JOG + 0.5, place))
+        label = f"{number}{'*' if assumed else ''}"
+        place_label(psp, label, c, (rr, rr), board, E_ELEV.name, WATER["sewer"], LABEL_MM)

@@ -8,6 +8,7 @@ from typing import Any
 from ezdxf.document import Drawing
 
 from floorplan_engine.drawing.layers import A_SHEET, FLOOR_HEATING_LAYERS, PLUMBING_LAYERS
+from floorplan_engine.drawing.titleblock import format_candidates
 from floorplan_engine.electrical.colors import LOW_VOLTAGE
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.model.geometry import room_geometries
@@ -15,10 +16,12 @@ from floorplan_engine.model.scale import DEFAULT_SCALE, drawing_scale
 from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.sheets.layout import SheetSpec
 from floorplan_engine.sheets.room_files import (
+    RoomTab,
     room_documents,
     room_electrical,
     room_files,
     room_line_kinds,
+    wall_papers,
 )
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_flat
@@ -133,3 +136,60 @@ def test_room_legends_list_only_what_is_on_the_room_plan() -> None:
         assert room_line_kinds(elec, bath, wiring, geometry["bath"]) == {LOW_VOLTAGE}
         kinds = room_line_kinds(elec, kitchen, wiring, geometry["kitchen"])
         assert LOW_VOLTAGE in kinds and len(kinds) > 1  # the data line leaves the kitchen panel
+
+
+def test_a_wall_tab_is_its_wall_at_the_largest_scale_of_its_paper() -> None:
+    """A wall's tab: its view, table and legend at the largest scale on the
+    smallest of its papers, no larger than the file's; the plan tab is the same on any paper."""
+    plan = make_flat()
+    _, contours = validate_plan(plan)
+    elec = flat_elec()
+    with drawing_scale(DEFAULT_SCALE):
+        wiring = box_wiring(plan, contours, elec)
+        [kitchen] = room_files(plan, contours, elec, wiring)
+        plan_tab, *_, wall = kitchen.sheets
+        a1 = ("A1", 841.0, 594.0)
+        papers = format_candidates("auto")
+        assert plan_tab.own is None
+        assert plan_tab.on(a1, papers) == [RoomTab(plan_tab.tab, plan_tab.image, a1, plan_tab.spec)]
+        assert wall.own is not None and wall.tab.startswith("Стена ")
+        assert len(wall.spec.spill) == 3  # the view, the table of points, the legend
+        [tab] = wall.on(a1, papers)
+        assert tab.tab == wall.tab and tab.image == wall.image
+        assert tab.spec.spill[0].width > wall.spec.spill[0].width  # the view at 1:10, not 1:25
+        assert tab.paper in wall_papers(papers, a1)
+        assert tab.paper[1] * tab.paper[2] < a1[1] * a1[2]
+        assert wall.on(("A3", 420.0, 297.0), papers)[0].paper[0] == "A3"  # never larger
+
+
+def test_a_ceiling_too_large_for_a_sheet_takes_a_tab_per_part() -> None:
+    """A ceiling whose drawing does not fit a page at 1:20 and that fits whole at 1:25 neither
+    goes in parts at 1:20, a tab each: "Потолок, часть 1", the title block "…, часть 1 из 2".
+    Fitting whole it is one "Потолок" tab; its drawing fitting a page but not with its legend, the
+    file's paper page by page as before."""
+    plan = make_flat()
+    _, contours = validate_plan(plan)
+    elec = flat_elec()
+    with drawing_scale(DEFAULT_SCALE):
+        wiring = box_wiring(plan, contours, elec)
+        [kitchen] = room_files(plan, contours, elec, wiring)
+        ceiling = kitchen.sheets[1]
+        assert ceiling.tab == "Потолок" and ceiling.own is not None
+        a3 = ("A3", 420.0, 297.0)
+        [whole] = ceiling.on(a3, format_candidates("auto"))
+        assert (whole.tab, whole.image) == (ceiling.tab, ceiling.image)
+        # Low: the drawing alone at 1:20 is taller than the page, at 1:25 too wide with its legend
+        narrow = [("T", 430.0, 245.0)]
+        tabs = ceiling.on(narrow[0], narrow)
+        n = len(tabs)
+        assert n >= 2
+        assert [t.tab for t in tabs] == [f"Потолок, часть {k}" for k in range(1, n + 1)]
+        assert [t.image for t in tabs] == [
+            f"Кухня: потолок, линии и крепления, часть {k} из {n}" for k in range(1, n + 1)
+        ]
+        assert {t.paper for t in tabs} == {narrow[0]}
+        # The drawing fits at 1:20, not with its legend: no parts (a small room in three), the
+        # file's paper page by page
+        tall = ("T", 305.0, 305.0)
+        [fallback] = ceiling.on(tall, [tall])
+        assert fallback.tab == "Потолок" and fallback.paper == tall
