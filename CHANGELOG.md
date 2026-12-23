@@ -1,3 +1,23 @@
+## v0.45.0 (2026-12-24)
+
+### Feat
+
+- **admin**: feedback list and client page follow-up
+- **viewer**: sheet, price and setup chat follow-up in the web app
+- **service**: viewer threads, access and project store follow-up
+- **electrical**: wiring routes, boxes and mounting follow-up
+- **drawing**: ceiling, elevation and sheet follow-up for the wiring
+- **viewer**: work board replaces the work list in the viewer
+- **service**: work feed and variant comparison in the viewer API
+- **viewer**: ask the assistant about a plan point or drawing object
+- **service**: answer drawing and mounting questions in the chat assistant
+- **plumbing**: switch plumbing off for new projects
+- **drawing**: wall elevations and split ceilings as working drawings
+
+### Fix
+
+- **plumbing**: put the plumbing.yaml heading above its rules in the prompt
+
 ## v0.44.0 (2026-12-23)
 
 ### Feat
