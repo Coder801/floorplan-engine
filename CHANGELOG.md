@@ -1,3 +1,13 @@
+## v0.44.0 (2026-12-23)
+
+### Feat
+
+- **drawing**: ceiling cable view as a working drawing
+
+### Fix
+
+- **electrical**: fixing step is a maximum of 500 mm
+
 ## v0.43.0 (2026-12-22)
 
 ### Feat
