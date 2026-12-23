@@ -86,3 +86,15 @@ questions:
       (і чи потрібен окремий вивід під фільтр зворотного осмосу під мийкою)?
     answer: text
     severity: minor
+  - id: typical_wall_material  # вопрос кода (допущение)
+    stage: plan
+    target: default_wall_material
+    text: "З чого стіни: бетон, керамзитобетон, цегла, газоблок? Від матеріалу залежить ціна штроби в кошторисі."
+    answer: choice
+    options: [concrete, claydite, brick, aerated]
+    option_labels: { concrete: "Бетон", claydite: "Керамзитобетон", brick: "Цегла", aerated: "Газоблок" }
+  - id: typical_media  # вопрос кода (допущение)
+    stage: electrical
+    text: "Де слабкострумовий щит (інтернет і ТБ)? Зараз лінії інтернету і ТБ йдуть від електрощита (допущення)."
+    answer: text
+    severity: minor

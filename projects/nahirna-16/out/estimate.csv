@@ -57,8 +57,8 @@ material_finish;led_psu.20 Вт 24 В;Блок живлення LED гермет
 material_finish;led_psu.35 Вт 24 В;Блок живлення LED герметичний, біля стрічки 35 Вт 24 В;шт;1
 material_finish;led_psu.100 Вт 24 В;Блок живлення LED герметичний, біля стрічки 100 Вт 24 В;шт;3
 rough;work.cable;Прокладання кабелю;м;744,1
-rough;work.chase;Штроба вузька, 1–2 кабелі;м;92,5
-rough;work.chase_wide;Штроба широка, 3–4 кабелі;м;28,2
+rough;work.chase.aerated;Штроба вузька, 1–2 кабелі, газоблок;м;92,5
+rough;work.chase_wide.aerated;Штроба широка, 3–4 кабелі, газоблок;м;28,2
 rough;work.cable_pass;Кабельний прохід;шт;16
 rough;work.socket_box;Свердління і встановлення підрозетника;шт;73
 rough;work.junction_box;Монтаж коробки з опресуванням;шт;17
