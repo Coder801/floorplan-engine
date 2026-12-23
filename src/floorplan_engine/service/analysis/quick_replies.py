@@ -37,6 +37,7 @@ from floorplan_engine.epd.object_info import TEXT
 Intent = Literal["what", "height", "group", "cable", "length"]
 Lang = Literal["ru", "uk", "en"]
 MANIFEST = "manifest.json"  # epd/artifact.MANIFEST
+WIRING = "wiring"  # the stage of the wiring sheet: its chains go up to the panel
 MAX_WORDS = 12  # a longer message is not a plain question
 WORD = re.compile(r"[^\W\d_]+|\d+")
 SENTENCE_END = re.compile(r"[.!?;]+")
@@ -255,13 +256,17 @@ def parse_question(text: str) -> Asked | None:
 
 @dataclass(frozen=True)
 class Cards:
-    """The object cards of a build (`objects` of all its pages; the first page's card of a key)."""
+    """The object cards of a build (`objects` of all its pages; the first page's card of a key)
+    and the wiring sheet's `chains`: of a line, a point or a box — the objects on its way up to
+    the panel (docs/epd-format.md), for the assistant's answers (assistant_answer.py)."""
 
     objects: dict[str, dict[str, Any]] = field(default_factory=dict)
+    chains: dict[str, list[str]] = field(default_factory=dict)
 
 
 def epd_cards(data: bytes) -> Cards:
     objects: dict[str, dict[str, Any]] = {}
+    chains: dict[str, list[str]] = {}
     with zipfile.ZipFile(BytesIO(data)) as zf:
         manifest = json.loads(zf.read(MANIFEST))
         for entry in manifest.get("pages") or []:
@@ -272,7 +277,13 @@ def epd_cards(data: bytes) -> Cards:
             for key, card in (found or {}).items():
                 if isinstance(key, str) and isinstance(card, dict) and key not in objects:
                     objects[key] = card
-    return Cards(objects)
+            linked = page.get("chains") if isinstance(page, dict) else None
+            if entry.get("stage") != WIRING or not isinstance(linked, dict):
+                continue
+            for key, keys in linked.items():
+                if isinstance(key, str) and isinstance(keys, list) and key not in chains:
+                    chains[key] = [k for k in keys if isinstance(k, str)]
+    return Cards(objects, chains)
 
 
 def object_key(raw: str) -> str:
@@ -310,6 +321,11 @@ def _row(card: dict[str, Any], *names: str) -> tuple[str, str] | None:
 def _value(card: dict[str, Any], *names: str) -> str | None:
     found = _row(card, *names)
     return found[1] if found else None
+
+
+def card_group(card: dict[str, Any]) -> str | None:
+    """The group of an object by its card («Автомат (группа)» row); None — no such row."""
+    return _value(card, "group")
 
 
 def _title(card: dict[str, Any]) -> str:

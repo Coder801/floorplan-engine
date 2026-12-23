@@ -1,6 +1,6 @@
-"""The chat assistant, agent 1 (service/analysis/assistant.py): the brief of the project, the
-prompt, the envelope and its check against the project, one run with a retry — on a fake
-backend, no model calls."""
+"""The chat assistant, agent 1 (service/analysis/assistant.py): the prompt, the envelope and its
+check against the project, one run with a retry, a question answered by the first call or
+escalated to the second — on a fake backend, no model calls."""
 
 from __future__ import annotations
 
@@ -12,8 +12,11 @@ from typing import Any
 import pytest
 
 from floorplan_engine.service.analysis import assistant as a
+from floorplan_engine.service.analysis import assistant_answer as aa
+from floorplan_engine.service.analysis.assistant_brief import ProjectBrief
 from floorplan_engine.service.analysis.check_answer import Said
 from floorplan_engine.service.analysis.llm_backends import AnalyzerError, Reply, Usage
+from floorplan_engine.service.analysis.quick_replies import Cards
 
 ROOM_YAML = """
 units: mm
@@ -80,8 +83,8 @@ SAID = Said(
 
 
 @pytest.fixture
-def brief() -> a.ProjectBrief:
-    return a.ProjectBrief.from_files(FILES)
+def brief() -> ProjectBrief:
+    return ProjectBrief.from_files(FILES)
 
 
 @dataclass
@@ -91,13 +94,14 @@ class FakeBackend:
     answers: list[Any]
     name: str = "fake"
     prompts: list[str] = field(default_factory=list)
+    model: str = "fake"  # of the usage: a priced one gets a price
 
     def _next(self, prompt: str) -> Reply:
         self.prompts.append(prompt)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
-        return Reply(answer, Usage(model="fake", input_tokens=100, output_tokens=50))
+        return Reply(answer, Usage(model=self.model, input_tokens=100, output_tokens=50))
 
     def start(self, project: Path, prompt: str) -> Reply:
         return self._next(prompt)
@@ -106,30 +110,7 @@ class FakeBackend:
         return self._next(prompt)
 
 
-def test_brief_from_files(brief: a.ProjectBrief) -> None:
-    assert brief.room_ids == {"kitchen", "bedroom"}
-    kitchen = brief.rooms[0]
-    assert kitchen.zones == ("Кухня", "Вітальня")
-    assert [p.id for p in kitchen.points] == ["k_sock_1", "k_sock_5"]
-    assert brief.groups == {"QF3": "Розетки кухні", "QF4": ""}
-    text = brief.text()
-    assert "kitchen — Кухня-вітальня (зоны: Кухня, Вітальня)" in text
-    assert "k_sock_5: socket (холодильник, QF3)" in text
-    assert "- QF3 — Розетки кухні" in text
-
-
-def test_brief_survives_broken_yaml() -> None:
-    brief = a.ProjectBrief.from_files({"room.yaml": "rooms: [", "electrical.yaml": "- 1"})
-    assert brief.rooms == ()
-    assert brief.text() == "- помещений нет"
-
-
-def test_brief_room_without_points() -> None:
-    brief = a.ProjectBrief.from_files({"room.yaml": ROOM_YAML})
-    assert "    - точек нет" in brief.text()
-
-
-def test_prompt_has_brief_thread_and_pending(brief: a.ProjectBrief) -> None:
+def test_prompt_has_brief_thread_and_pending(brief: ProjectBrief) -> None:
     long = Said(author="user", role="client", label="", text="а" * (a.MAX_TEXT + 10))
     inp = a.AssistantInput(brief, [SAID, long], pending={"summary": "было", "status": "proposed"})
     prompt = a.assistant_prompt(inp)
@@ -140,13 +121,13 @@ def test_prompt_has_brief_thread_and_pending(brief: a.ProjectBrief) -> None:
     assert '"status"' not in prompt  # only what the model needs
 
 
-def test_prompt_keeps_last_messages(brief: a.ProjectBrief) -> None:
+def test_prompt_keeps_last_messages(brief: ProjectBrief) -> None:
     many = [Said("user", "client", "", f"сообщение {n}") for n in range(a.MAX_MESSAGES + 5)]
     prompt = a.assistant_prompt(a.AssistantInput(brief, many))
     assert "сообщение 4\n" not in prompt and "сообщение 5" in prompt
 
 
-def test_kitchen_example(brief: a.ProjectBrief) -> None:
+def test_kitchen_example(brief: ProjectBrief) -> None:
     request, problems = a.check_request(a.parse_request(KITCHEN), brief)
     assert problems == []
     assert request.proposes
@@ -207,13 +188,13 @@ def _with_change(**fields: Any) -> dict[str, Any]:
     ],
 )
 def test_check_finds_wrong_references(
-    brief: a.ProjectBrief, fields: dict[str, Any], problem: str
+    brief: ProjectBrief, fields: dict[str, Any], problem: str
 ) -> None:
     _, problems = a.check_request(a.parse_request(_with_change(**fields)), brief)
     assert any(problem in p for p in problems), problems
 
 
-def test_group_change_needs_no_room(brief: a.ProjectBrief) -> None:
+def test_group_change_needs_no_room(brief: ProjectBrief) -> None:
     raw = _with_change(element="group", target="QF3", room=None, action="change")
     _, problems = a.check_request(a.parse_request(raw), brief)
     assert problems == []
@@ -229,14 +210,12 @@ def test_group_change_needs_no_room(brief: a.ProjectBrief) -> None:
         ({**KITCHEN, "reply": " "}, "reply пустой"),
     ],
 )
-def test_check_kind_against_fields(
-    brief: a.ProjectBrief, raw: dict[str, Any], problem: str
-) -> None:
+def test_check_kind_against_fields(brief: ProjectBrief, raw: dict[str, Any], problem: str) -> None:
     _, problems = a.check_request(a.parse_request(raw), brief)
     assert any(problem in p for p in problems), problems
 
 
-def test_clarification_may_leave_room_open(brief: a.ProjectBrief) -> None:
+def test_clarification_may_leave_room_open(brief: ProjectBrief) -> None:
     raw = _with_change(room=None)
     raw.update(kind="clarification", clarify=["В какой комнате?"], reply="В какой комнате?")
     request, problems = a.check_request(a.parse_request(raw), brief)
@@ -244,47 +223,45 @@ def test_clarification_may_leave_room_open(brief: a.ProjectBrief) -> None:
     assert not request.proposes and request.to_meta()["status"] == "noted"
 
 
-def test_other_is_forwarded(brief: a.ProjectBrief) -> None:
+def test_other_is_forwarded(brief: ProjectBrief) -> None:
     raw = {"kind": "other", "summary": "", "changes": [], "clarify": [], "reply": a.FORWARDED}
     request, problems = a.check_request(a.parse_request(raw), brief)
     assert problems == [] and request.reply == a.FORWARDED
 
 
-def _run(
-    brief: a.ProjectBrief, answers: list[Any], tmp_path: Path
-) -> tuple[a.Outcome, FakeBackend]:
+def _run(brief: ProjectBrief, answers: list[Any], tmp_path: Path) -> tuple[a.Outcome, FakeBackend]:
     backend = FakeBackend(answers)
     return a.ask(lambda: backend, a.AssistantInput(brief, [SAID]), tmp_path), backend
 
 
-def test_ask_first_answer_good(brief: a.ProjectBrief, tmp_path: Path) -> None:
+def test_ask_first_answer_good(brief: ProjectBrief, tmp_path: Path) -> None:
     outcome, backend = _run(brief, [KITCHEN], tmp_path)
     assert outcome.request is not None and outcome.problem == ""
     assert outcome.reply.startswith("Понял так")
     assert len(outcome.usage) == 1 and len(backend.prompts) == 1
 
 
-def test_ask_retries_once_with_problems(brief: a.ProjectBrief, tmp_path: Path) -> None:
+def test_ask_retries_once_with_problems(brief: ProjectBrief, tmp_path: Path) -> None:
     outcome, backend = _run(brief, [_with_change(room="garage"), KITCHEN], tmp_path)
     assert outcome.request is not None
     assert "помещения garage нет" in backend.prompts[1]
     assert len(outcome.usage) == 2
 
 
-def test_ask_gives_up_after_second_bad(brief: a.ProjectBrief, tmp_path: Path) -> None:
+def test_ask_gives_up_after_second_bad(brief: ProjectBrief, tmp_path: Path) -> None:
     bad = _with_change(room="garage")
     outcome, _ = _run(brief, [bad, bad], tmp_path)
     assert outcome.request is None and "garage" in outcome.problem
     assert outcome.reply == a.FORWARDED
 
 
-def test_ask_backend_down(brief: a.ProjectBrief, tmp_path: Path) -> None:
+def test_ask_backend_down(brief: ProjectBrief, tmp_path: Path) -> None:
     outcome, _ = _run(brief, [AnalyzerError("нет ключа")], tmp_path)
     assert outcome.request is None and "ИИ недоступен" in outcome.problem
     assert outcome.usage == []
 
 
-def test_ask_survives_any_error(brief: a.ProjectBrief, tmp_path: Path) -> None:
+def test_ask_survives_any_error(brief: ProjectBrief, tmp_path: Path) -> None:
     """Not only AnalyzerError: the SDK raises its own errors, a backend may fail to start."""
     outcome, _ = _run(brief, [ConnectionError("сети нет")], tmp_path)
     assert outcome.request is None and "сети нет" in outcome.problem
@@ -296,7 +273,7 @@ def test_ask_survives_any_error(brief: a.ProjectBrief, tmp_path: Path) -> None:
     assert "нет пакета" in a.ask(broken, inp, tmp_path).problem
 
 
-def test_ask_counts_a_paid_refusal(brief: a.ProjectBrief, tmp_path: Path) -> None:
+def test_ask_counts_a_paid_refusal(brief: ProjectBrief, tmp_path: Path) -> None:
     spent = Usage(model="claude-haiku-5-5", input_tokens=1000)
     outcome, _ = _run(brief, [AnalyzerError("отказ", spent)], tmp_path)
     assert outcome.usage == [spent]
@@ -309,7 +286,7 @@ def test_a_key_needs_a_priced_model() -> None:
     a.make_assistant_backend("claude-code", model="claude-new")  # the subscription has no price
 
 
-def test_ask_broken_envelope(brief: a.ProjectBrief, tmp_path: Path) -> None:
+def test_ask_broken_envelope(brief: ProjectBrief, tmp_path: Path) -> None:
     outcome, _ = _run(brief, [{"kind": "rewrite"}], tmp_path)
     assert outcome.request is None and "не разобран" in outcome.problem
 
@@ -332,3 +309,115 @@ def test_schema_lists_every_point_type() -> None:
     items = a.SCHEMA["properties"]["changes"]["items"]["properties"]
     assert set(items["element"]["enum"]) == {t.value for t in PointType} | {"group"}
     assert set(a.CHANGE_SCHEMA["required"]) == set(items)
+
+
+# --- Questions: kind = answer (docs/assistant-answers.md, step 1) ---------------------------
+
+QUESTION: dict[str, Any] = {
+    "kind": "answer",
+    "summary": "",
+    "changes": [],
+    "clarify": [],
+    "topic": "drawing",
+    "refs": ["point:k_sock_5"],
+    "needs_reasoning": False,
+    "reply": "Розетка у холодильника на кухне, на высоте 300 мм.",
+}
+CARDS = Cards(
+    objects={
+        "point:k_sock_5": {"title": "Розетка · № 5", "rows": [["Висота", "300 мм"]]},
+        "wire:wire_3": {"title": "QF3: К1 → Розетка", "rows": [["Траса", "по стелі"]]},
+    },
+    chains={"point:k_sock_5": ["wire:wire_3", "point:k_sock_5"]},
+)
+
+
+def test_parse_a_question(brief: ProjectBrief) -> None:
+    request, problems = a.check_request(a.parse_request(QUESTION), brief)
+    assert problems == [] and not request.proposes
+    assert (request.kind, request.topic, request.refs) == ("answer", "drawing", ("point:k_sock_5",))
+    assert request.needs_reasoning is False
+    old = a.parse_request(KITCHEN)  # an envelope without the new fields
+    assert (old.topic, old.refs, old.needs_reasoning) == ("other", (), False)
+
+
+@pytest.mark.parametrize(
+    ("patch", "message"),
+    [
+        ({"topic": "weather"}, "topic"),
+        ({"refs": "point:s1"}, "refs"),
+        ({"needs_reasoning": "да"}, "needs_reasoning"),
+    ],
+)
+def test_parse_rejects_a_wrong_question(patch: dict[str, Any], message: str) -> None:
+    with pytest.raises(a.AssistantError, match=message):
+        a.parse_request({**QUESTION, **patch})
+
+
+@pytest.mark.parametrize(
+    ("patch", "problem"),
+    [
+        ({"changes": KITCHEN["changes"]}, "kind = answer — changes и clarify"),
+        ({"reply": ""}, "reply пустой"),
+        ({"reply": "Это QF3."}, "внутренние обозначения (QF3)"),
+        ({"reply": "Это k_sock_5."}, "внутренние обозначения (k_sock_5)"),
+    ],
+)
+def test_check_a_question(brief: ProjectBrief, patch: dict[str, Any], problem: str) -> None:
+    _, problems = a.check_request(a.parse_request({**QUESTION, **patch}), brief)
+    assert any(problem in p for p in problems), problems
+
+
+def test_a_question_for_the_second_call_may_have_no_reply(brief: ProjectBrief) -> None:
+    for patch in ({"needs_reasoning": True}, {"topic": "mounting"}, {"topic": "estimate"}):
+        _, problems = a.check_request(a.parse_request({**QUESTION, **patch, "reply": ""}), brief)
+        assert problems == [], patch
+
+
+def test_a_request_reply_with_an_id_is_sent_back(brief: ProjectBrief, tmp_path: Path) -> None:
+    bad = {**KITCHEN, "reply": "Понял так: на QF3 ещё две розетки. Верно?"}
+    outcome, backend = _run(brief, [bad, KITCHEN], tmp_path)
+    assert outcome.request is not None and "QF3" in backend.prompts[1]
+
+
+def _ask(
+    brief: ProjectBrief, first: list[Any], second: list[Any], tmp_path: Path, **inp: Any
+) -> tuple[a.Outcome, FakeBackend, FakeBackend]:
+    one, two = FakeBackend(first), FakeBackend(second)
+    fields: dict[str, Any] = {"cards": CARDS, **inp}
+    outcome = a.ask(lambda: one, a.AssistantInput(brief, [SAID], **fields), tmp_path, lambda: two)
+    return outcome, one, two
+
+
+def test_ask_answers_a_simple_question(brief: ProjectBrief, tmp_path: Path) -> None:
+    outcome, one, two = _ask(brief, [QUESTION], [], tmp_path, about="point:k_sock_5")
+    assert outcome.request is None and outcome.answer is not None
+    assert outcome.reply == QUESTION["reply"] and outcome.answer.refs == ("point:k_sock_5",)
+    assert len(outcome.usage) == 1 and two.prompts == []
+    # The first call sees the selected object's card
+    assert "Заказчик выбрал на чертеже объект point:k_sock_5" in one.prompts[0]
+    assert "- point:k_sock_5 «Розетка · № 5»: Висота: 300 мм" in one.prompts[0]
+
+
+def test_ask_escalates_a_why(brief: ProjectBrief, tmp_path: Path) -> None:
+    why = {**QUESTION, "needs_reasoning": True, "reply": ""}
+    said = "Линия идёт по потолку от коробки К1."
+    second = [{"known": True, "reply": said, "refs": ["wire:wire_3"]}]
+    outcome, _, two = _ask(brief, [why], second, tmp_path, variant="- трасса: по потолку")
+    assert outcome.answer == aa.Answer("drawing", ("wire:wire_3",), said)
+    assert outcome.reply == said and len(outcome.usage) == 2
+    assert "путь до щита (point:k_sock_5): wire:wire_3" in two.prompts[0]
+    assert "- трасса: по потолку" in two.prompts[0]
+
+
+def test_ask_is_unsure_without_data(brief: ProjectBrief, tmp_path: Path) -> None:
+    outcome, _, _ = _ask(brief, [{**QUESTION, "refs": ["point:gone"]}], [], tmp_path)
+    assert outcome.answer is None and outcome.unsure and outcome.topic == "drawing"
+    assert outcome.reply == a.UNSURE
+    personal, _, _ = _ask(brief, [{**QUESTION, "topic": "estimate"}], [], tmp_path, personal=True)
+    assert personal.reply == a.UNSURE_PERSONAL and personal.topic == "estimate"
+
+
+def test_ask_forwards_other_questions(brief: ProjectBrief, tmp_path: Path) -> None:
+    outcome, _, _ = _ask(brief, [{**QUESTION, "topic": "other", "reply": ""}], [], tmp_path)
+    assert outcome.answer is None and not outcome.unsure and outcome.reply == a.FORWARDED

@@ -14,6 +14,13 @@ A plain question about the object the client selected on a sheet (meta.about of 
 (analysis/quick_replies.py, docs/automation-plan.md, step 7): no call, no usage row, the answer
 has `by: code`, and it is given over a limit of spend too (not when the assistant is off).
 
+A question about the drawing or the mounting the model answers itself (docs/assistant-answers.md,
+step 1; analysis/assistant_answer.py): the first call reads it, a «почему» and a general question
+about mounting go to the second call (make_answer_backend) with the cards of the latest build, the
+wiring variant and the knowledge file. The answer is an `analyzer` message with `assistant:
+answered`, `topic` and `refs` (the objects it is about, keys of the build's cards); a question
+without data under it — «уточню у студии», forwarded. Both calls go into usage and the limits.
+
 Nothing here changes the model. One run per thread at a time on this server (TaskQueue keyed by
 the thread); messages left `pending` by a stop are queued again on start (recover). A message that
 came during a run stays pending and is answered by the next run.
@@ -37,7 +44,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from floorplan_engine.pipeline import ARTIFACT_FILE
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.analysis import assistant as asst
+from floorplan_engine.service.analysis import assistant_answer as aa
 from floorplan_engine.service.analysis import quick_replies as qr
+from floorplan_engine.service.analysis.assistant_brief import ProjectBrief
 from floorplan_engine.service.analysis.check_answer import Said
 from floorplan_engine.service.analysis.llm_backends import Backend
 from floorplan_engine.service.db import assistant_limits as al
@@ -59,6 +68,8 @@ FORWARDED = "forwarded"  # meta.assistant of an answer without a request: sent t
 ANSWERED = "answered"  # meta.assistant of an answer by the code (quick_replies), with BY_CODE
 BY_CODE = {"by": "code"}  # as answer_check.BY_CODE: made without the AI
 ABOUT = "about"  # the meta key of a client's message: the object selected on a sheet
+TOPIC = "topic"  # the meta keys of an answer by the model: what about (drawing | mounting …)
+REFS = "refs"  # and the objects it is about (keys of the build's cards)
 CACHED_BUILDS = 16  # the cards of so many builds stay in memory: a .epd is megabytes of JSON
 CONFIRM = "confirm"  # meta.assistant of the client's «Да, верно»
 CONFIRMED_TEXT = "Да, верно."
@@ -211,8 +222,10 @@ def _personal(project: Project) -> bool:
 class AssistantReplies:
     """The assistant's queue. make_backend gives a new conversation per run
     (assistant.make_assistant_backend; a fake one in tests); workers=0 runs inside submit;
-    cards — the latest build's object cards for answers by the code (BuildCards; None — every
-    message goes to the model)."""
+    cards — the latest build's object cards for answers by the code and the model (BuildCards;
+    None — every message goes to the model without them); make_answer — the second call of an
+    answer (assistant_answer.make_answer_backend; None — a question that needs it is «уточню у
+    студии»)."""
 
     def __init__(
         self,
@@ -221,9 +234,11 @@ class AssistantReplies:
         workers: int = WORKERS,
         daily_usd: float = al.PLATFORM_DAY_USD,
         cards: CardsOf | None = None,
+        make_answer: Callable[[], Backend] | None = None,
     ) -> None:
         self.sessions = sessions
         self.cards = cards
+        self.make_answer = make_answer
         self.daily_usd = daily_usd  # the whole server's spend per day
         self.make_backend = make_backend
         self._queue = TaskQueue(self._task, workers)
@@ -291,10 +306,13 @@ class AssistantReplies:
                 if version is not None
                 else {}
             )
+            variant = aa.variant_text(
+                files.get("electrical.yaml"), version.variant_yaml if version is not None else None
+            )
             earlier = latest_request(messages)
             proposed = request_of(earlier) if earlier is not None else None
             inp = asst.AssistantInput(
-                brief=asst.ProjectBrief.from_files(files),
+                brief=ProjectBrief.from_files(files),
                 messages=[
                     Said(m.author, m.role, m.author_label, m.text)
                     for m in messages
@@ -302,6 +320,9 @@ class AssistantReplies:
                 ],
                 pending=proposed if proposed and proposed.get("status") == "proposed" else None,
                 personal=_personal(project),
+                about=about_of(pending[-1]),
+                cards=self.cards(db, project) if self.cards is not None else None,
+                variant=variant,
             )
             upto: datetime = pending[-1].created_at
             last_id = pending[-1].id
@@ -315,10 +336,10 @@ class AssistantReplies:
             return backend
 
         with tempfile.TemporaryDirectory(prefix="assistant-") as tmp:
-            outcome = asst.ask(make, inp, Path(tmp))
+            outcome = asst.ask(make, inp, Path(tmp), self.make_answer)
         if outcome.problem:
             log.info("ассистент, тред %s: %s", thread_id, outcome.problem)
-        more = self._write(thread_id, outcome, upto, last_id, inp.brief, used)
+        more = self._write(thread_id, outcome, upto, last_id, inp.brief, used, inp.about)
         if more:
             self.submit(thread_id)
         return True
@@ -382,8 +403,9 @@ class AssistantReplies:
         outcome: asst.Outcome,
         upto: datetime,
         last_id: uuid.UUID,
-        brief: asst.ProjectBrief,
+        brief: ProjectBrief,
         backend: str,
+        about: str = "",
     ) -> bool:
         """The answer into the thread; True — a newer message came during the run."""
         with self.sessions() as db:
@@ -395,8 +417,14 @@ class AssistantReplies:
             meta: dict[str, Any] = {REPLY_TO: str(last_id)}
             if outcome.request is not None:
                 meta[REQUEST] = outcome.request.to_meta(brief)
+            elif outcome.answer is not None:
+                meta.update({META: ANSWERED, **outcome.answer.to_meta()})
+                if about:
+                    meta[ABOUT] = about
             else:
                 meta[META] = FORWARDED
+                if outcome.topic:
+                    meta[TOPIC] = outcome.topic
             th.add_message(db, thread, th.ANALYZER, outcome.reply, meta)
             project = db.get(Project, thread.project_id)
             for u in outcome.usage:

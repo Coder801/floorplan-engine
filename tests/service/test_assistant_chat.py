@@ -69,9 +69,15 @@ class World(Setup):
         super().__init__(auth, tmp_path)
         self.answers: list[Any] = []
         self.told: list[Any] = []
-        self.backend = FakeBackend(self.answers)
+        self.backend = FakeBackend(self.answers, model="claude-haiku-5-5")
+        self.second: list[Any] = []  # the second call of an answer (Sonnet)
+        self.reasoner = FakeBackend(self.second, model="claude-sonnet-5-5")
         self.assistant = ac.AssistantReplies(
-            auth.sessions, lambda: self.backend, workers=0, cards=ac.BuildCards(self.store)
+            auth.sessions,
+            lambda: self.backend,
+            workers=0,
+            cards=ac.BuildCards(self.store),
+            make_answer=lambda: self.reasoner,
         )
         app = create_viewer(
             tmp_path / "market",
@@ -81,7 +87,7 @@ class World(Setup):
             assistant=self.assistant,
         )
         self.client = TestClient(app)
-        with auth.db() as db:  # on by default (decision 2026-12-22)
+        with auth.db() as db:  # on by default
             assert db.get_one(Project, uuid.UUID(self.pid)).assistant_on is True
 
     def say(self, who: str, text: str, about: str | None = None) -> dict[str, Any]:
@@ -185,9 +191,8 @@ def test_a_failure_forwards_to_the_studio(world: World) -> None:
 
 
 def test_on_by_default_without_the_assistant_on_the_server(pg: Engine, tmp_path: Path) -> None:
-    """No SHTROBA_ASSISTANT on the server (no queue): a project on by default (decision
-    2026-12-22) changes nothing — the client's message waits for the studio, the chat heading
-    says nobody answers by itself."""
+    """No SHTROBA_ASSISTANT on the server (no queue): a project on by default changes nothing — the
+    client's message waits for the studio, the chat heading says nobody answers by itself."""
     plain = Setup(Auth(AuthConfig(SECRET, "http://t"), make_sessions(pg)), tmp_path)
     with plain.auth.db() as db:
         assert db.get_one(Project, uuid.UUID(plain.pid)).assistant_on is True
@@ -347,7 +352,7 @@ def test_confirm_rules() -> None:
     assert ac.request_of(user) is None  # only the assistant's
 
 
-# --- «Мой ремонт»: the owner is the client of the chat (decision 2026-12-17) ---------------
+# --- «Мой ремонт»: the owner is the client of the chat ---------------
 
 
 @pytest.fixture
@@ -426,3 +431,118 @@ def test_a_firm_owner_is_still_the_studio(world: World) -> None:
     assert card["side"] == "studio" and card["personal"] is False
     assert world.say("a", "Проверьте щит")["audience"] == "studio"
     assert world.backend.prompts == []
+
+
+# --- Questions about the drawing and the mounting (docs/assistant-answers.md, step 1) -------
+
+QUESTION: dict[str, Any] = {
+    "kind": "answer",
+    "summary": "",
+    "changes": [],
+    "clarify": [],
+    "topic": "drawing",
+    "refs": ["point:s1", "point:gone"],
+    "needs_reasoning": False,
+    "reply": "Эта розетка в комнате К, у стены.",
+}
+
+
+def _usage(world: World) -> list[Usage]:
+    with world.auth.db() as db:
+        rows = list(db.scalars(select(Usage).where(Usage.kind == al.KIND)))
+        db.expunge_all()
+        return rows
+
+
+def test_the_assistant_answers_a_question_about_the_drawing(world: World) -> None:
+    """«Где эта розетка?» is not a plain question for the code: the model answers it; refs only
+    of objects the build has; the answer counts in the person's day and in the spend."""
+    world.answers.append(QUESTION)
+    tid = world.say("client", "Где эта розетка?", about="point:s1")["id"]
+    said, answer = world.messages(tid)
+    assert answer.text == QUESTION["reply"]
+    assert answer.meta == {
+        ac.REPLY_TO: str(said.id),
+        ac.META: ac.ANSWERED,
+        ac.TOPIC: "drawing",
+        ac.REFS: ["point:s1"],
+        ac.ABOUT: "point:s1",
+    }
+    assert world.reasoner.prompts == []  # simple: no second call
+    # The first call saw the selected object's card
+    assert "Заказчик выбрал на чертеже объект point:s1" in world.backend.prompts[0]
+    usage = _usage(world)
+    assert [u.model for u in usage] == ["claude-haiku-5-5"] and usage[0].cost_usd > 0
+    with world.auth.db() as db:
+        assert al.answers_today(db, db.get_one(QuestionThread, uuid.UUID(tid))) == 1
+    # The viewer reads the refs from the message (for «Показать на чертеже»)
+    thread = world.act("client").get(world.url(f"/{tid}")).json()
+    assert thread["messages"][-1]["meta"]["refs"] == ["point:s1"]
+    assert thread["waiting_for"] == "studio"  # the studio sees the answer as before
+
+
+def test_a_why_goes_to_the_second_call(world: World) -> None:
+    world.answers.append({**QUESTION, "needs_reasoning": True, "reply": ""})
+    said = "Розетка подключена через коробку на потолке: так линия короче и её легко проверить."
+    world.second.append({"known": True, "reply": said, "refs": ["point:s1"]})
+    tid = world.say("client", "Почему розетка подключена так?", about="point:s1")["id"]
+    answer = world.messages(tid)[-1]
+    assert answer.text == said and answer.meta[ac.META] == ac.ANSWERED
+    assert answer.meta[ac.REFS] == ["point:s1"]
+    prompt = world.reasoner.prompts[0]
+    assert "Выбранный на чертеже объект: point:s1" in prompt
+    assert "Вариант проводки проекта:\n- раскладка:" in prompt
+    # Both calls are the assistant's spend, each by its model
+    usage = _usage(world)
+    assert sorted(u.model for u in usage) == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    assert all(str(u.thread_id) == tid for u in usage)
+    with world.auth.db() as db:
+        project = db.get_one(Project, uuid.UUID(world.pid))
+        assert al.spent(db, al.month_start(), project=project) == pytest.approx(
+            sum(float(u.cost_usd or 0) for u in usage)
+        )
+
+
+@pytest.mark.parametrize(
+    ("patch", "text"),
+    [
+        ({"topic": "estimate", "reply": ""}, asst.UNSURE),  # prices are hidden for now
+        ({"refs": ["point:gone"]}, asst.UNSURE),  # nothing on the drawing under the answer
+        ({"topic": "other", "reply": ""}, asst.FORWARDED),
+    ],
+)
+def test_a_question_without_data_goes_to_the_studio(
+    world: World, patch: dict[str, Any], text: str
+) -> None:
+    world.answers.append({**QUESTION, **patch})
+    tid = world.say("client", "Сколько это стоит?")["id"]
+    answer = world.messages(tid)[-1]
+    assert answer.text == text and answer.meta[ac.META] == ac.FORWARDED
+    assert ac.REFS not in answer.meta and world.reasoner.prompts == []
+    assert answer.meta[ac.TOPIC] == patch.get("topic", "drawing")
+    thread = world.act("a").get(world.url(f"/{tid}")).json()
+    assert thread["waiting_for"] == "studio"
+
+
+def test_internal_names_never_reach_the_client(world: World) -> None:
+    leak = {**QUESTION, "reply": "Розетка s1 на автомате QF2."}
+    world.answers += [leak, leak]
+    tid = world.say("client", "Где эта розетка?", about="point:s1")["id"]
+    answer = world.messages(tid)[-1]
+    assert answer.text == asst.FORWARDED and "QF2" in world.backend.prompts[1]
+    assert len(_usage(world)) == 2  # both attempts are spent
+
+
+def test_a_mounting_question_is_answered_by_the_knowledge(world: World) -> None:
+    world.answers.append({**QUESTION, "topic": "mounting", "refs": [], "reply": ""})
+    said = "Гофра защищает кабель и позволяет заменить его, не вскрывая стену."
+    world.second.append({"known": True, "reply": said, "refs": []})
+    tid = world.say("client", "Зачем нужна гофра?")["id"]
+    answer = world.messages(tid)[-1]
+    assert answer.text == said and answer.meta[ac.TOPIC] == "mounting"
+    assert answer.meta[ac.REFS] == [] and ac.ABOUT not in answer.meta
+    world.second.append({"known": False, "reply": "", "refs": []})
+    world.answers.append({**QUESTION, "topic": "mounting", "refs": [], "reply": ""})
+    world.say("client", "По какому пункту ДБН?")
+    unsure = world.messages(tid)[-1]
+    assert unsure.text == asst.UNSURE and unsure.meta[ac.TOPIC] == "mounting"

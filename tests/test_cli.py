@@ -153,7 +153,12 @@ def test_assistant_from_the_environment(
     env: dict[str, str], daily: float, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     auth: Any = SimpleNamespace(sessions=None)
-    for name in ("SHTROBA_ASSISTANT", "SHTROBA_ASSISTANT_MODEL", "SHTROBA_ASSISTANT_DAILY_USD"):
+    for name in (
+        "SHTROBA_ASSISTANT",
+        "SHTROBA_ASSISTANT_MODEL",
+        "SHTROBA_ASSISTANT_ANSWER_MODEL",
+        "SHTROBA_ASSISTANT_DAILY_USD",
+    ):
         monkeypatch.delenv(name, raising=False)
     store = LocalObjectStore(tmp_path)
     assert cli._assistant(auth, store) is None
@@ -163,6 +168,7 @@ def test_assistant_from_the_environment(
     replies = cli._assistant(auth, store)
     assert replies is not None and replies.daily_usd == daily
     assert replies.cards is not None  # plain questions about an object — from the builds
+    assert replies.make_answer is not None  # «почему» and mounting — the second call (Sonnet)
 
 
 @pytest.mark.parametrize(
@@ -172,6 +178,7 @@ def test_assistant_from_the_environment(
         ("SHTROBA_ASSISTANT_DAILY_USD", "-1"),
         ("SHTROBA_ASSISTANT_DAILY_USD", "nan"),
         ("SHTROBA_ASSISTANT_MODEL", "claude-unpriced"),
+        ("SHTROBA_ASSISTANT_ANSWER_MODEL", "claude-unpriced"),
     ],
 )
 def test_assistant_does_not_start_without_a_working_limit(

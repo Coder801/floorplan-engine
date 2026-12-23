@@ -3,11 +3,15 @@ thread and turns it into a change request — JSON with the changes and a short 
 the chat. It changes nothing: the request waits for the client's «Да» and the studio's «Принять»,
 then agent 2 (the edit by a note, check_answer.py) patches the model and the core checks it.
 
+A question about the drawing or the mounting it answers (`kind = answer`, docs/assistant-answers.md,
+step 1): a simple one itself, a «почему» and a general question about mounting by a second call
+with the data and the knowledge file (assistant_answer.py). An answer changes nothing either.
+
 No database here, as in check_answer.py: the service gathers the input (AssistantInput), this
 module makes the prompt, parses the envelope (parse_request) and checks its references against the
-project (ProjectBrief); `ask` runs one call with one retry. The model sees a brief of the project,
-not the YAML: a cheap model (Haiku) reads less and names only ids that exist. The rules —
-assistant_prompt.md, the system prompt of this task alone.
+project (ProjectBrief, assistant_brief.py); `ask` runs one call with one retry. The model sees a
+brief of the project, not the YAML: a cheap model (Haiku) reads less and names only ids that
+exist. The rules — assistant_prompt.md, the system prompt of this task alone.
 """
 
 from __future__ import annotations
@@ -18,9 +22,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from floorplan_engine.model.schema.electrical import PointType
+from floorplan_engine.service.analysis import assistant_answer as aa
+from floorplan_engine.service.analysis import quick_replies as qr
+from floorplan_engine.service.analysis.assistant_brief import ProjectBrief
 from floorplan_engine.service.analysis.check_answer import Said, who
 from floorplan_engine.service.analysis.llm_backends import (
     PRICES,
@@ -32,9 +37,10 @@ from floorplan_engine.service.analysis.llm_backends import (
 )
 
 TASK = "Ассистент в чате"
-PROMPT = (Path(__file__).parent / "assistant_prompt.md").read_text(encoding="utf-8")
+PROMPT = aa.first_prompt()  # assistant_prompt.md without the second call's section
 DEFAULT_MODEL = "claude-haiku-5-5"  # docs/ai-agents.md; the service takes ASSISTANT_MODEL
-KINDS = ("modification", "clarification", "other")
+KINDS = ("modification", "clarification", "answer", "other")
+ANSWER = "answer"
 ACTIONS = ("add", "remove", "move", "change", "separate_circuit", "connect")
 GROUP = "group"
 ELEMENTS = (*(t.value for t in PointType), GROUP)
@@ -47,11 +53,15 @@ MAX_QUANTITY = 20
 MAX_HEIGHT_MM = 3000
 REQUEST_VERSION = 1
 FORWARDED = "Передал студии, ответят здесь."  # the reply when the assistant cannot help
-# «Мой ремонт» has no studio: the operator decides (decision 2026-12-17)
+# «Мой ремонт» has no studio: the operator decides
 FORWARDED_PERSONAL = "Передал специалисту, ответят здесь."
+# A question the assistant understood but has no data to answer (docs/assistant-answers.md, 3)
+UNSURE = "Уточню у студии, ответят здесь."
+UNSURE_PERSONAL = "Уточню у специалиста, ответят здесь."
 PERSONAL_RULE = (
     "Это личный проект заказчика: студии нет, решения принимает специалист. В ответе говори "
-    f"«специалист», а не «студия»; вместо «{FORWARDED}» — «{FORWARDED_PERSONAL}»"
+    f"«специалист», а не «студия»; вместо «{FORWARDED}» — «{FORWARDED_PERSONAL}», вместо "
+    f"«{UNSURE}» — «{UNSURE_PERSONAL}»"
 )
 
 _NULLABLE_STR = {"type": ["string", "null"]}
@@ -89,124 +99,27 @@ SCHEMA: dict[str, Any] = {
         "summary": {"type": "string"},
         "changes": {"type": "array", "items": CHANGE_SCHEMA},
         "clarify": {"type": "array", "items": {"type": "string"}},
+        "topic": {"type": "string", "enum": list(aa.TOPICS)},
+        "refs": {"type": "array", "items": {"type": "string"}},
+        "needs_reasoning": {"type": "boolean"},
         "reply": {"type": "string"},
     },
-    "required": ["kind", "summary", "changes", "clarify", "reply"],
+    "required": [
+        "kind",
+        "summary",
+        "changes",
+        "clarify",
+        "topic",
+        "refs",
+        "needs_reasoning",
+        "reply",
+    ],
     "additionalProperties": False,
 }
 
 
 class AssistantError(ValueError):
     """The model's answer has the wrong shape: it cannot be used at all."""
-
-
-# --- The project as the model sees it ------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class PointBrief:
-    id: str
-    type: str
-    note: str = ""
-    group: str = ""
-
-
-@dataclass(frozen=True)
-class RoomBrief:
-    id: str
-    name: str
-    zones: tuple[str, ...] = ()
-    points: tuple[PointBrief, ...] = ()
-
-
-@dataclass(frozen=True)
-class ProjectBrief:
-    """Rooms with their points and the panel groups: what the client can mean by words."""
-
-    rooms: tuple[RoomBrief, ...]
-    groups: dict[str, str] = field(default_factory=dict)  # QF3 -> «Розетки кухні»
-
-    @classmethod
-    def from_files(cls, files: dict[str, str]) -> ProjectBrief:
-        """From room.yaml and electrical.yaml as text. Tolerant: a model with errors still has
-        rooms and points to talk about; what cannot be read is left out."""
-        plan = _yaml(files.get("room.yaml"))
-        electrical = _yaml(files.get("electrical.yaml"))
-        points: dict[str, list[PointBrief]] = {}
-        for p in _list(electrical.get("points")):
-            if isinstance(p.get("id"), str) and isinstance(p.get("room"), str):
-                points.setdefault(p["room"], []).append(
-                    PointBrief(
-                        id=p["id"],
-                        type=str(p.get("type", "")),
-                        note=str(p.get("note") or ""),
-                        group=str(p.get("group") or ""),
-                    )
-                )
-        rooms = tuple(
-            RoomBrief(
-                id=r["id"],
-                name=str(r.get("name") or r["id"]),
-                zones=tuple(str(z["name"]) for z in _list(r.get("zones")) if z.get("name")),
-                points=tuple(points.get(r["id"], [])),
-            )
-            for r in _list(plan.get("rooms"))
-            if isinstance(r.get("id"), str)
-        )
-        raw_groups = electrical.get("groups")
-        groups = {
-            str(k): str((v or {}).get("name") or "") if isinstance(v, dict | None) else ""
-            for k, v in (raw_groups.items() if isinstance(raw_groups, dict) else [])
-        }
-        return cls(rooms=rooms, groups=groups)
-
-    @property
-    def room_ids(self) -> set[str]:
-        return {r.id for r in self.rooms}
-
-    def point_room(self, point_id: str) -> str | None:
-        for room in self.rooms:
-            if any(p.id == point_id for p in room.points):
-                return room.id
-        return None
-
-    def names(self, room: str | None, target: str | None) -> dict[str, str]:
-        """What a person reads instead of the ids of a change: the room's name, the note of the
-        point or the name of the group (empty — none)."""
-        point = next((p for r in self.rooms for p in r.points if p.id == target), None)
-        return {
-            "room_name": next((r.name for r in self.rooms if r.id == room), ""),
-            "target_note": point.note if point else self.groups.get(target or "", ""),
-        }
-
-    def text(self) -> str:
-        lines: list[str] = []
-        for room in self.rooms:
-            zones = f" (зоны: {', '.join(room.zones)})" if room.zones else ""
-            lines.append(f"- {room.id} — {room.name}{zones}")
-            for p in room.points:
-                extra = ", ".join(x for x in (p.note, p.group) if x)
-                lines.append(f"    - {p.id}: {p.type}{f' ({extra})' if extra else ''}")
-            if not room.points:
-                lines.append("    - точек нет")
-        if self.groups:
-            lines.append("Группы щита:")
-            lines += [f"- {k}{f' — {v}' if v else ''}" for k, v in self.groups.items()]
-        return "\n".join(lines) or "- помещений нет"
-
-
-def _yaml(text: str | None) -> dict[str, Any]:
-    if not text:
-        return {}
-    try:
-        data = yaml.safe_load(text)
-    except yaml.YAMLError:
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _list(value: Any) -> list[dict[str, Any]]:
-    return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
 
 
 # --- The request --------------------------------------------------------------------------
@@ -247,6 +160,11 @@ class Request:
     changes: tuple[Change, ...]
     clarify: tuple[str, ...]
     reply: str
+    # A question (kind = answer): drawing | estimate | mounting | other, the objects it is about
+    # (keys of the build's cards), whether the second call with the data answers it
+    topic: str = "other"
+    refs: tuple[str, ...] = ()
+    needs_reasoning: bool = False
 
     @property
     def proposes(self) -> bool:
@@ -275,10 +193,17 @@ class AssistantInput:
     messages: list[Said]  # the thread by order, the client's new message last
     pending: dict[str, Any] | None = None  # the last unconfirmed request (meta.request)
     personal: bool = False  # «Мой ремонт»: a specialist instead of the studio
+    about: str = ""  # the object selected on a sheet with the new message (meta.about)
+    cards: qr.Cards | None = None  # the latest build's object cards; None — no build
+    variant: str = ""  # the project's wiring variant in words (assistant_answer.variant_text)
 
 
 def forwarded(personal: bool) -> str:
     return FORWARDED_PERSONAL if personal else FORWARDED
+
+
+def unsure(personal: bool) -> str:
+    return UNSURE_PERSONAL if personal else UNSURE
 
 
 def _clip(text: str) -> str:
@@ -286,13 +211,23 @@ def _clip(text: str) -> str:
     return text if len(text) <= MAX_TEXT else text[:MAX_TEXT] + " […обрезано]"
 
 
-def assistant_prompt(inp: AssistantInput) -> str:
+def _thread(inp: AssistantInput) -> str:
     said = [f"- [{who(m)}]: {_clip(m.text)}" for m in inp.messages[-MAX_MESSAGES:]]
+    return "\n".join(said) or "- нет"
+
+
+def assistant_prompt(inp: AssistantInput) -> str:
     parts = [
         f"{TASK}.",
         "Сводка проекта (помещения и точки электрики):\n" + inp.brief.text(),
-        "Сообщения треда, по порядку (последнее — новое):\n" + ("\n".join(said) or "- нет"),
+        "Сообщения треда, по порядку (последнее — новое):\n" + _thread(inp),
     ]
+    if inp.about:
+        card = aa.object_context(inp.cards, [inp.about], chain=False)
+        parts.append(
+            f"Заказчик выбрал на чертеже объект {qr.object_key(inp.about)}:\n"
+            + (card or "- карточки нет: сборки нет или объект не найден")
+        )
     if inp.pending:
         shown = {k: inp.pending.get(k) for k in ("summary", "changes", "clarify")}
         parts.append(
@@ -372,12 +307,23 @@ def parse_request(raw: Any) -> Request:
     changes, clarify = raw.get("changes", []), raw.get("clarify", [])
     if not isinstance(changes, list) or not isinstance(clarify, list):
         raise AssistantError("changes и clarify — списки")
+    topic, refs = raw.get("topic", "other"), raw.get("refs", [])
+    if topic not in aa.TOPICS:
+        raise AssistantError(f"topic: {topic!r} — не из {', '.join(aa.TOPICS)}")
+    if not isinstance(refs, list):
+        raise AssistantError("refs — список")
+    reasoning = raw.get("needs_reasoning", False)
+    if not isinstance(reasoning, bool):
+        raise AssistantError("needs_reasoning — не да/нет")
     return Request(
         kind=kind,
         summary=_text(raw.get("summary", ""), "summary"),
         changes=tuple(_change(c, n) for n, c in enumerate(changes)),
         clarify=tuple(q for q in (_text(c, "clarify[]") for c in clarify) if q),
         reply=_text(raw.get("reply", ""), "reply"),
+        topic=topic,
+        refs=tuple(r for r in (_text(x, "refs[]") for x in refs) if r),
+        needs_reasoning=reasoning,
     )
 
 
@@ -419,16 +365,27 @@ def check_request(request: Request, brief: ProjectBrief) -> tuple[Request, list[
         problems.append("kind = modification, но summary пустой")
     if request.kind == "clarification" and not request.clarify:
         problems.append("kind = clarification, но clarify пустой")
-    if request.kind == "other" and (fixed or request.clarify):
-        problems.append("kind = other — changes и clarify должны быть пустыми")
-    if not request.reply:
+    if request.kind in ("other", ANSWER) and (fixed or request.clarify):
+        problems.append(f"kind = {request.kind} — changes и clarify должны быть пустыми")
+    # A question for the second call may come without a reply: that call writes it
+    later = request.kind == ANSWER and (request.needs_reasoning or request.topic != "drawing")
+    if not request.reply and not later:
         problems.append("reply пустой")
+    shown = aa.internals(request.reply, brief.ids)
+    if shown:
+        problems.append(
+            f"reply: внутренние обозначения ({', '.join(shown)}) — заказчик их не читает, "
+            "называй объекты словами, как на чертеже"
+        )
     checked = Request(
         kind=request.kind,
         summary=request.summary,
         changes=tuple(fixed),
         clarify=request.clarify,
         reply=request.reply,
+        topic=request.topic,
+        refs=request.refs,
+        needs_reasoning=request.needs_reasoning,
     )
     return checked, problems
 
@@ -444,23 +401,39 @@ def _with_room(c: Change, room: str | None) -> Change:
 
 @dataclass
 class Outcome:
-    """What the service writes: the request (None — forward the message to the studio as is),
-    the calls' usage and why the assistant gave up."""
+    """What the service writes: the request or the answer to a question (neither — forward the
+    message to the studio as is: «передал студии», or «уточню у студии» when the assistant
+    understood a question it has no data for — unsure), the calls' usage and why the assistant
+    gave up."""
 
     request: Request | None
     usage: list[Usage] = field(default_factory=list)
     problem: str = ""
     personal: bool = False
+    answer: aa.Answer | None = None
+    unsure: bool = False
+    topic: str = ""  # the topic of a question the assistant could not answer
 
     @property
     def reply(self) -> str:
-        return self.request.reply if self.request else forwarded(self.personal)
+        if self.request is not None:
+            return self.request.reply
+        if self.answer is not None:
+            return self.answer.reply
+        return unsure(self.personal) if self.unsure else forwarded(self.personal)
 
 
-def ask(make: Callable[[], Backend], inp: AssistantInput, workdir: Path) -> Outcome:
+def ask(
+    make: Callable[[], Backend],
+    inp: AssistantInput,
+    workdir: Path,
+    make_answer: Callable[[], Backend] | None = None,
+) -> Outcome:
     """Ask the model; problems against the project are sent back once. A failed call, a broken
     envelope or a second bad request is not an error for the chat: the message goes to the
-    studio without a request (docs/assistant-chat.md, decision 5)."""
+    studio without a request (docs/assistant-chat.md, decision 5). A question (`kind = answer`)
+    is answered by `answer`: make_answer — the second call's backend (None — no second call:
+    what needs it is «уточню у студии»)."""
     outcome = Outcome(request=None, personal=inp.personal)
     try:
         backend = make()
@@ -487,11 +460,44 @@ def ask(make: Callable[[], Backend], inp: AssistantInput, workdir: Path) -> Outc
             outcome.problem = f"ответ ИИ не разобран: {exc}"
             return outcome
         if not problems:
-            outcome.request = request
+            if request.kind == ANSWER:
+                answer(make_answer, inp, request, outcome, workdir)
+            else:
+                outcome.request = request
             return outcome
         outcome.problem = "; ".join(problems)
         prompt = retry_prompt(problems)
     return outcome
+
+
+def answer(
+    make_answer: Callable[[], Backend] | None,
+    inp: AssistantInput,
+    request: Request,
+    outcome: Outcome,
+    workdir: Path,
+) -> None:
+    """Answer a question the first call read (assistant_answer.respond) into outcome."""
+    done = aa.respond(
+        make_answer,
+        aa.Question(
+            topic=request.topic,
+            refs=request.refs,
+            needs_reasoning=request.needs_reasoning,
+            draft=request.reply,
+            about=inp.about,
+            cards=inp.cards,
+            thread=_thread(inp),
+            brief=inp.brief.text(),
+            ids=frozenset(inp.brief.ids),
+            variant=inp.variant,
+            personal_rule=PERSONAL_RULE if inp.personal else "",
+        ),
+        workdir,
+    )
+    outcome.usage += done.usage
+    outcome.answer, outcome.unsure, outcome.problem = done.answer, done.unsure, done.problem
+    outcome.topic = request.topic
 
 
 def make_assistant_backend(

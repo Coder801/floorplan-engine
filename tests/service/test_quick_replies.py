@@ -277,3 +277,26 @@ def test_epd_cards_from_all_pages() -> None:
     cards = epd_cards(buf.getvalue())
     assert set(cards.objects) == {"point:s1", "wire:wire_1"}
     assert cards.objects["point:s1"]["title"] == "А"  # the first page's card
+
+
+def test_epd_cards_keep_the_wiring_chains() -> None:
+    """The way of an object up to the panel comes from the wiring sheet only: the lighting and
+    plan sheets have chains of their own meaning."""
+    buf = BytesIO()
+    pages = {
+        "pages/01.json": {"chains": {"point:s1": ["point:s1", "switch_link:x"]}},
+        "pages/02.json": {"chains": {"point:s1": ["wire:wire_1", 5, "point:s1"], "x": "y"}},
+    }
+    manifest = {
+        "pages": [
+            {"file": "pages/01.json", "stage": "lighting"},
+            {"file": "pages/02.json", "stage": "wiring"},
+        ]
+    }
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("manifest.json", json.dumps(manifest))
+        for name, page in pages.items():
+            zf.writestr(name, json.dumps(page))
+    cards = epd_cards(buf.getvalue())
+    assert cards.chains == {"point:s1": ["wire:wire_1", "point:s1"]}
+    assert cards.objects == {}
