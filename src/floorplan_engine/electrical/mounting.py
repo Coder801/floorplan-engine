@@ -3,10 +3,10 @@
 
 Fixings are shot with a mounting gun: conduit gets a clip by conduit diameter, cable without
 conduit a pad with a nail and a tie. Each straight stretch of a route gets a fixing `offset` from
-its ends (a bend, a box, a flush box, the panel) and between them evenly, no closer together than
-the step of its surface (ceiling, wall, floor; decision 2026-11-17: fixings closer than 500 mm
-crowd the sheet and the ceiling). The estimate counts the same spots the sheet
-draws, plus a reserve for misfires.
+its ends (a bend, a box, a flush box, the panel) and between them evenly, no farther apart than
+the step of its surface (ceiling, wall, floor; decision 2026-12-23: the step is the largest gap,
+closer is fine; 2026-11-17: a 300 mm step crowded the sheet and the ceiling). The estimate
+counts the same spots the sheet draws, plus a reserve for misfires.
 
 The norms are a profile (MountingNorms): the studio practice based on DBN, values from the
 studio; a strict "by DBN" profile is added only with clause references from the document — no
@@ -128,9 +128,9 @@ TEXT: dict[str, dict[str, str]] = {
         "дюбель-хомутом.",
     },
     "steps": {
-        "ru": "Шаг креплений — не меньше, мм: кабель без гофры — по потолку {c}, по стене {w}; "
+        "ru": "Шаг креплений — не больше, мм: кабель без гофры — по потолку {c}, по стене {w}; "
         "гофра — по потолку {cc}, по стене {cw}, по полу {f}.",
-        "uk": "Крок кріплень — не менше, мм: кабель без гофри — по стелі {c}, по стіні {w}; "
+        "uk": "Крок кріплень — не більше, мм: кабель без гофри — по стелі {c}, по стіні {w}; "
         "гофра — по стелі {cc}, по стіні {cw}, по підлозі {f}.",
     },
     "offset": {

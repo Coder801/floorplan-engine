@@ -1,11 +1,10 @@
-"""Fixing spots (mounting.py, decisions 2026-11-11, 2026-11-12 and 2026-11-17): along each
-straight stretch `offset` from its ends and evenly between, no closer than the step of the
-surface; a bundle is fixed in one line, a clip per conduit or a pad per bare cable — on the
-plan routes a pad per stack of up to four flat cables (decisions 2026-12-14 and 2026-12-20,
-bundles.STACK_MAX), on the wall drops a dowel clamp per bare cable (decision 2026-12-20); the
-counts by estimate item and surface, as drawn, and the estimate with the reserve. Each plan spot
-knows its row (the stretch it is on): the ceiling views bind the rows (fixing_layout.py).
-"""
+"""Fixing spots (mounting.py, decisions 2026-11-11, 2026-11-12 and 2026-11-17): along each straight
+stretch `offset` from its ends and evenly between, no farther apart than the step of the surface
+(decision 2026-12-23); a bundle is fixed in one line, a clip per conduit or a pad per bare cable —
+on the plan routes a pad per stack of up to four flat cables (decisions 2026-12-14 and 2026-12-20,
+bundles.STACK_MAX), on the wall drops a dowel clamp per bare cable (decision 2026-12-20); the counts
+by estimate item and surface, as drawn, and the estimate with the reserve. Each plan spot knows its
+row (the stretch it is on): the ceiling views bind the rows (fixing_layout.py)."""
 
 from __future__ import annotations
 
@@ -45,15 +44,18 @@ def fixing_key(run: Run, in_conduit: bool, surface: Surface = "ceiling") -> str:
 
 def spots(length: float, step: float, offset: float) -> list[float]:
     """Fixings along a straight stretch, mm from its start: the first and last `offset` from the
-    ends, between them evenly and no closer together than `step` (as many as fit, decision
-    2026-11-17). A stretch whose end fixings would stand closer than `step` gets one in the
-    middle; one shorter than offset gets none (the neighbours' fixings hold it)."""
+    ends, between them evenly, no farther apart than `step` (decision 2026-12-23: the step is
+    the largest gap, closer is fine; before it was the smallest, and gaps came out 500–999 mm).
+    A stretch whose end fixings would stand closer than `step` gets one in the middle: it is no
+    farther than step / 2 + offset from either end, and the next stretch's fixing stands offset
+    past the shared turn, so the gap across the turn stays under `step` (offset ≤ step / 4). One
+    shorter than offset gets none (the neighbours' fixings, offset from its ends, hold it)."""
     if length < offset or length <= 0:
         return []
     inner = length - 2 * offset
     if inner < step - 1e-9:
         return [length / 2]
-    n = max(1, math.floor(inner / step + 1e-9))
+    n = max(1, math.ceil(inner / step - 1e-9))
     return [offset + inner * k / n for k in range(n + 1)]
 
 
@@ -147,7 +149,7 @@ def plan_fixings(
 ) -> list[PlanFixing]:
     """Fixing spots of the plan routes: along each stretch of a bundle line (the bundle pieces
     on one axis line that touch, electrical/bundles.bundles) `offset` from its ends and evenly
-    between, no closer together than the step of the surface (in conduit or bare: on the floor
+    between, no farther apart than the step of the surface (in conduit or bare: on the floor
     always in conduit, on the ceiling as chosen); the same along a slanted piece. A spot holds
     the lines of the bundle piece it falls on: a cable joining or leaving the bundle does not
     start a new row of fixings (decision 2026-11-17: they crowded at every branch). A fixing

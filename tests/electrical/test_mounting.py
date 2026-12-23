@@ -271,7 +271,7 @@ def test_bundle_is_fixed_in_one_line_with_a_fixing_per_cable() -> None:
     three = [f for f in spots_ if len(f.runs) == 3]
     two = [f for f in spots_ if set(f.runs) == {"a", "b"}]
     assert three and two
-    assert all(f.axis == "h" and f.at.y == 0 and 0 < f.at.x < 1500 for f in three)
+    assert all(f.axis == "h" and f.at.y == 0 and 0 < f.at.x <= 1500 for f in three)
     assert all(1500 < f.at.x < 3000 for f in two)
     # The estimate: one fixing per cable at each spot, plus the vertical piece of "c"
     counts = fixing_counts(wiring, "none")
@@ -287,11 +287,12 @@ def test_slanted_piece_is_fixed_on_its_own() -> None:
 
 
 def test_conduit_is_fixed_wider_apart_than_bare_cable() -> None:
-    """Studio norms: conduit on a wall at least 550 mm apart (2026-11-12), everything else at
-    least 500 (2026-11-17: 300 overhead crowded the ceiling)."""
+    """Studio norms: conduit on a wall up to 550 mm apart (2026-11-12), everything else up to 500
+    (decision 2026-12-23: the step is the largest gap)."""
     assert PRACTICE.step("ceiling", True) == 500 and PRACTICE.step("wall", True) == 550
     assert PRACTICE.step("ceiling", False) == 500 and PRACTICE.step("wall", False) == 500
-    run = _run([Vec(0, 0), Vec(3000, 0)], rise_end=1100.0)  # 1000 mm between the end fixings
+    # 1050 mm between the end fixings: bare 3 gaps of 350, conduit 2 of 525
+    run = _run([Vec(0, 0), Vec(3000, 0)], rise_end=1150.0)
     bare = run_fixings(run, "none")
     piped = run_fixings(run, "walls")
     assert len(piped) < len(bare)
@@ -331,7 +332,7 @@ def test_plan_conduits_share_on_the_common_stretch_only() -> None:
     assert conduit_lengths(w, "ceiling") == {32: 2000.0, 20: 2000.0}
     counts = fixing_counts(w, "ceiling")
     step, offset = PRACTICE.step("ceiling", True), PRACTICE.offset
-    # one stretch of 3 m along y = 0 (spots(3000): 50, 630, …, 2950), then b turns for 1 m
+    # one stretch of 3 m along y = 0 (spots(3000): 50, 541,7, …, 2950), then b turns for 1 m
     along = spots(3000.0, step, offset)
     assert counts[("conduit_clip.32", "ceiling")] == sum(t <= 2000.0 for t in along)
     assert counts[("conduit_clip.20", "ceiling")] == sum(t > 2000.0 for t in along) + len(
@@ -362,7 +363,7 @@ def test_rise_from_the_panel_shares_conduit_with_conduit_in_the_walls() -> None:
 
 def test_plan_fixings_do_not_crowd_at_a_branch() -> None:
     """Decision 2026-11-17: a cable leaving a bundle does not start a new row of fixings: the
-    spots go along the whole stretch of the line, no closer together than the step, and each
+    spots go along the whole stretch of the line, no farther apart than the step, and each
     holds the lines lying there."""
     a = replace(_run([Vec(0, 0), Vec(3000, 0)]), id="a")
     b = replace(_run([Vec(0, 0), Vec(1200, 0), Vec(1200, 1000)]), id="b")
@@ -371,7 +372,7 @@ def test_plan_fixings_do_not_crowd_at_a_branch() -> None:
     line = sorted((f for f in plan_fixings(w, "none") if f.axis == "h"), key=lambda f: f.at.x)
     xs = [f.at.x for f in line]
     assert xs == pytest.approx(spots(3000.0, PRACTICE.steps["ceiling"], PRACTICE.offset))
-    assert min(b - a for a, b in itertools.pairwise(xs)) >= PRACTICE.steps["ceiling"] - 1e-6
+    assert max(b - a for a, b in itertools.pairwise(xs)) <= PRACTICE.steps["ceiling"] + 1e-6
     for f in line:
         held = {"a"} | ({"b"} if f.at.x < 1200 else set()) | ({"c"} if f.at.x < 1900 else set())
         assert set(f.runs) == held and f.keys == (PAD,) * len(held)

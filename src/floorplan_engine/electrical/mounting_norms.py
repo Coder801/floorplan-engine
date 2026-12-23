@@ -1,7 +1,7 @@
-"""Cable fixing norms (mounting.py): the smallest gap between fixings by surface, in conduit or
-bare, the offset from a bend, the bend radii of a bare cable and the reserve for misfires. A
-profile: the studio practice based on DBN; a strict "by DBN" one only with clause references.
-"""
+"""Cable fixing norms (mounting.py): the largest gap between fixings by surface, in conduit or bare
+(decision 2026-12-23: no farther apart, closer is fine), the offset from a bend, the bend radii of a
+bare cable and the reserve for misfires. A profile: the studio practice based on DBN; a strict "by
+DBN" one only with clause references."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ SURFACES: tuple[Surface, ...] = ("ceiling", "wall", "floor")
 @dataclass(frozen=True)
 class MountingNorms:
     key: str
-    steps: Mapping[Surface, float]  # mm: the smallest gap between fixings by surface, bare cable
+    steps: Mapping[Surface, float]  # mm: the largest gap between fixings by surface, bare cable
     conduit_steps: Mapping[Surface, float]  # mm: the same for conduit
     offset: float  # mm: from a bend, box, flush box or the panel to the nearest fixing
     bare_bend: float  # mm: the standard bend radius of a cable without conduit (one cable)
@@ -27,12 +27,13 @@ class MountingNorms:
     source: Mapping[Language, str]  # where the values come from, for the sheet
 
     def step(self, surface: Surface, in_conduit: bool) -> float:
-        """The smallest gap between fixings on this surface, in conduit or bare."""
+        """The largest gap between fixings on this surface, in conduit or bare."""
         return (self.conduit_steps if in_conduit else self.steps)[surface]
 
 
-# Studio practice (answers 2026-11-11): the step is at least 500 mm everywhere (2026-11-17: 300
-# overhead crowded the ceiling); conduit is stiffer, on a wall every 550 mm (2026-11-12); a cable
+# Studio practice (answers 2026-11-11): fixings no farther apart than 500 mm everywhere (decision
+# 2026-12-23; 2026-11-17: a 300 mm step overhead crowded the ceiling); conduit is stiffer, on a
+# wall up to 550 mm (2026-11-12); a cable
 # without conduit turns at 70 mm (decision 2026-11-18, was 150), a thick one at no less than 10
 # thicknesses (for the studio cables up to 3×6 that is no more than 70)
 PRACTICE = MountingNorms(

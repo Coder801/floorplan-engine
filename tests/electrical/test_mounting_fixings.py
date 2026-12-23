@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import math
 from dataclasses import replace
 
 import pytest
@@ -19,15 +20,34 @@ from floorplan_engine.model.geometry import Vec
 from tests.electrical.test_estimate import _wiring
 
 
-def test_spots_offset_from_ends_and_no_closer_than_step() -> None:
-    """Decision 2026-11-17: the step is the smallest gap, as many fixings as fit."""
-    got = spots(1000.0, 300.0, 50.0)
-    assert got[0] == pytest.approx(50.0) and got[-1] == pytest.approx(950.0)
-    gaps = [b - a for a, b in itertools.pairwise(got)]
-    assert min(gaps) >= 300.0 - 1e-6 and len(got) == 4  # 900 mm inside: 3 gaps of 300
+@pytest.mark.parametrize("length", [40.0, 300.0, 549.0, 600.0, 1000.0, 1100.0, 1101.0, 3000.0])
+def test_spots_are_even_and_no_farther_apart_than_the_step(length: float) -> None:
+    """Decision 2026-12-23: the step is the largest gap, closer is fine. The end fixings offset
+    from the ends, the gaps between them equal and none over the step; a stretch too short for
+    two fixings a step apart — one in the middle; shorter than the offset — none."""
+    step, offset = 500.0, 50.0
+    found = spots(length, step, offset)
+    if length < offset:
+        assert found == []
+        return
+    if length - 2 * offset < step:
+        assert found == [length / 2]
+        assert length / 2 <= step / 2 + offset  # from either end, so across a turn under a step
+        return
+    assert found[0] == pytest.approx(offset) and found[-1] == pytest.approx(length - offset)
+    gaps = [b - a for a, b in itertools.pairwise(found)]
+    assert all(g <= step + 1e-9 for g in gaps)
+    assert max(gaps) - min(gaps) < 1e-9  # evenly
+    assert len(gaps) == math.ceil((length - 2 * offset) / step - 1e-9)  # no more than needed
+
+
+def test_spots_examples() -> None:
+    """A step is the largest gap (2026-12-23): 900 mm inside at 300 — three gaps of 300; at 500 —
+    two of 450, not one of 900; 1050 inside — three of 350."""
+    assert spots(1000.0, 300.0, 50.0) == pytest.approx([50.0, 350.0, 650.0, 950.0])
     assert spots(400.0, 300.0, 50.0) == pytest.approx([50.0, 350.0])  # exactly one step
-    assert spots(1150.0, 500.0, 50.0) == pytest.approx([50.0, 575.0, 1100.0])  # 2 gaps of 525
-    assert len(spots(1000.0, 500.0, 50.0)) == 2  # 900 inside: not two gaps of 450
+    assert spots(1000.0, 500.0, 50.0) == pytest.approx([50.0, 500.0, 950.0])
+    assert spots(1150.0, 500.0, 50.0) == pytest.approx([50.0, 400.0, 750.0, 1100.0])
 
 
 def test_spots_short_pieces() -> None:

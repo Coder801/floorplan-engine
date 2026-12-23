@@ -253,7 +253,9 @@ def test_variant_summary_differs_by_mode_and_route() -> None:
     std, prem = summaries["standard-ceiling-boxes"], summaries["proper-ceiling-boxes"]
     floor = summaries["standard-floor-boxes"]
     assert std is not None and prem is not None and floor is not None
-    assert prem.total > std.total  # premium: RCBOs, surge protector
+    # premium: RCBOs, surge protector (its total is not compared: premium lays the ceiling in
+    # conduit, and clips every 500 mm can cost less than bare-cable pads, 2026-12-23)
+    assert prem.devices > std.devices and prem.total != std.total
     assert floor.cable_m != std.cable_m  # on the floor: different routes
     d = std.as_dict()
     assert d["key"] == "standard-ceiling-boxes" and d["currency"] == "грн" and not d["edited"]
