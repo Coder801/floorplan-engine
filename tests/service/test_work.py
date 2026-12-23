@@ -88,7 +88,7 @@ def test_non_finite_numbers_are_refused(value: float) -> None:
 
 @pytest.mark.usefixtures("plumbing_on")
 def test_plan_skips_tasks_of_switched_off_services(world: World) -> None:
-    """Decision 2026-11-25: plumbing ticked off in the admin page — its draft tasks do not make
+    """Plumbing ticked off in the admin page — its draft tasks do not make
     the plan; nothing left of the switched-on services — no draft."""
     water = {**DRAFT["tasks"][0], "key": "plumbing.water", "domain": "plumbing", "after": []}
     draft = {**DRAFT, "tasks": [*DRAFT["tasks"], water]}
@@ -134,7 +134,7 @@ def test_plan_life_and_close(world: World, monkeypatch: pytest.MonkeyPatch) -> N
         world.status(task, "accepted", world.client)
     with fails(409, "не оплачены"):
         work.plan_action(world.db, world.project, plan, "close", world.owner)
-    # While prices are off a sum left from before holds nothing back (decision 2026-12-17)
+    # While prices are off a sum left from before holds nothing back
     with monkeypatch.context() as off, world.db.begin_nested() as undo:
         off.setattr(price_layers, "PRICES_SHOWN", False)
         work.plan_action(world.db, world.project, plan, "close", world.owner)
@@ -213,7 +213,7 @@ def test_status_rules(world: World) -> None:
 
 
 def test_acceptance_needs_the_whole_checklist(world: World) -> None:
-    """Decision 2026-11-24: review → accepted only with every item of the criterion ticked, for
+    """Review → accepted only with every item of the criterion ticked, for
     the client, the code and the studio for the client alike; a task without a criterion — as is."""
     plan, chases, cable = world.approved()
     chases.result = ["штроба выбрана", "мусор убран", "глубина 25 мм"]
@@ -290,7 +290,7 @@ def test_sums_follow_fact_and_materials(world: World) -> None:
 
 
 def test_studio_acts_for_the_client_only_with_a_channel(world: World) -> None:
-    """Decision 2026-11-12: a work_accept action by the studio needs on_behalf (how the client
+    """A work_accept action by the studio needs on_behalf (how the client
     confirmed); the client never sends it; other actions do not take it."""
     work.create_plan(world.db, world.project, world.build, DRAFT, world.owner)
     plan = world.plan()
@@ -742,7 +742,7 @@ def test_api_ticks_merge_and_acting_for_the_client(
     assert approved.json()["plan"] and client.get(url).json()["plan"]["approved_by"] == "a"
 
 
-# --- The draft after a new build (decision 2026-12-21): remade if untouched, else outdated -------
+# --- The draft after a new build: remade if untouched, else outdated -------
 
 OTHER: dict[str, Any] = {**DRAFT, "tasks": DRAFT["tasks"][:1]}  # the new build's draft
 

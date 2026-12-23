@@ -4,9 +4,9 @@ db/work_tasks.py; photos, comments and payments — db/work_records.py.
 
 The plan is made from the .epd `work_plan` draft of the latest build (pipeline/work_plan.py); the
 service does not recount it. A new build remakes a draft plan the studio has not edited and marks
-a plan not yet approved as outdated when its draft is not the latest one (decision 2026-12-21,
-refresh_draft, outdated). Plan: draft → proposed → approved → closed, one plan that is not
-closed per project. Task: proposed → todo → in_progress → review → accepted, or review →
+a plan not yet approved as outdated when its draft is not the latest one (refresh_draft, outdated).
+Plan: draft → proposed → approved → closed, one plan that is not closed per project. Task: proposed
+→ todo → in_progress → review → accepted, or review →
 returned → in_progress | review; a task added after approval is extra and starts in proposed
 until the client agrees to it. Sums are not stored: totals() counts them from the lines.
 
@@ -79,7 +79,7 @@ PLAN_ACTIONS: dict[str, tuple[tuple[str, ...], str | None, acc.Action]] = {
     "close": (("approved",), "closed", "work_manage"),
     "discard": (("draft", "proposed"), None, "work_manage"),  # remove a plan not yet approved
 }
-# The studio acts for the client (decision 2026-11-12): how the client confirmed it
+# The studio acts for the client: how the client confirmed it
 CHANNELS = ("phone", "telegram", "other")
 CLIENT_ROLES = frozenset({"client", "client_code"})  # act for themselves, never "for the client"
 NOTE_MAX = 500
@@ -299,9 +299,9 @@ def parse_line(position: int, data: Mapping[str, Any], where: str) -> WorkLine:
 
 
 def service_tasks(project: Project, draft: object) -> list[dict[str, Any]]:
-    """The draft's tasks of the project's switched-on services (decision 2026-11-25,
-    db/services.py): a service ticked off in the admin page gives no tasks, as it gives no viewer
-    sheets. A task's `after` naming a dropped one waits for nothing (waiting finds no such task)."""
+    """The draft's tasks of the project's switched-on services (db/services.py): a service ticked
+    off in the admin page gives no tasks, as it gives no viewer sheets. A task's `after` naming a
+    dropped one waits for nothing (waiting finds no such task)."""
     tasks = draft.get("tasks") if isinstance(draft, dict) else None
     if not isinstance(tasks, list):
         return []
@@ -454,7 +454,7 @@ def outdated(project: Project, plan: WorkPlan, latest: Build | None, draft: obje
 def refresh_draft(
     session: Session, project: Project, build: Build, draft: object
 ) -> WorkPlan | None:
-    """After a build (decision 2026-12-21): a plan in draft nobody has edited (edited) is remade
+    """After a build: a plan in draft nobody has edited (edited) is remade
     from the build's draft when that draft is another one; with the same draft it only moves to
     the new build and model version. A plan edited, proposed, approved or closed is left as it is
     (outdated marks it). The new plan, None — nothing remade."""
@@ -620,7 +620,7 @@ def change_status(
 ) -> WorkTask:
     """A status change by the rules of docs/work-tasks.md: only in an approved plan; a task with
     photo: required is handed in only with a photo; returned only with a comment; accepted only
-    with every item of the acceptance criterion ticked (decision 2026-11-24; a task without a
+    with every item of the acceptance criterion ticked (a task without a
     criterion — as is); a task waiting for others is started only by the studio; the studio
     agrees, accepts or returns only for the client, with on_behalf in body. Goes to the task feed
     and the journal."""

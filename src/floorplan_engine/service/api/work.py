@@ -197,8 +197,8 @@ def work_state(
         "approved_by": (approver.name or approver.email) if approver else plan.approved_label,
         "approved_on_behalf": _on_behalf(plan.approved_on_behalf, plan.approved_note),
         "closed_at": _at(plan.closed_at),
-        # Not approved yet and made from another draft than the latest build's (decision
-        # 2026-12-21): the studio may remake it — discard + create
+        # Not approved yet and made from another draft than the latest build's: the studio may
+        # remake it — discard + create
         "outdated": work.outdated(project, plan, build, draft),
         "totals": {
             "work": money_sum(t["work_total"] for t in tasks),
@@ -237,7 +237,7 @@ def install_work_routes(
         """The project, its current plan and the caller; a broken rule — its HTTP status."""
         with auth.db() as db:
             project = project_of(db, request, key)
-            # Tasks are a function of the project (decision 2026-12-21, db/services.py, WORK)
+            # Tasks are a function of the project (db/services.py, WORK)
             if not services.enabled(project.services, services.WORK):
                 raise HTTPException(404, "задачи выключены для проекта")
             role = getattr(request.state, "role", None)
