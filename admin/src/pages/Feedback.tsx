@@ -1,8 +1,9 @@
-// Product feedback from the viewer ("Оставить отзыв", decision 2026-11-12), full width: a status
+// Product feedback from the viewer ("Оставить отзыв"), full width: a status
 // filter with counts, a kind filter and a search over the text and the author; each message with
 // the date, kind, author, project, text, what the page attached and the screenshots (a click opens
 // one full size). The status moves in one click (new → seen → done, or any by the segmented), the
-// note is saved by a button (greyed out until the note changes). A change stays in place even if it leaves the filter.
+// note is saved by a button (greyed out until the note changes). A change stays in place even if it
+// leaves the filter.
 import { useEffect, useState } from "react";
 import * as api from "@/shared/api";
 import { agentOf, applyChange, authorOf, contextOf, FEEDBACK_KINDS, FEEDBACK_STATUSES, nextStatus } from "@/shared/feedback";

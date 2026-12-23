@@ -1,6 +1,7 @@
-// Admin layout (variant B, decision 2026-11-03): sections | list | detail. The summary, the queue,
-// the clients, the feedback and the log take the list and detail columns together. Only an active platform
-// owner gets in: the API answers 403 to others, and the page says so before asking for anything.
+// Admin layout (variant B): sections | list | detail. The summary, the queue,
+// the clients, the feedback and the log take the list and detail columns together. Only an active
+// platform owner gets in: the API answers 403 to others, and the page says so before asking for
+// anything.
 import { useCallback, useState } from "react";
 import * as api from "@/shared/api";
 import { who } from "@/shared/format";
@@ -46,7 +47,8 @@ function Admin({ me, name }: { me: string; name: string }) {
   // New feedback is counted next to its section
   const fresh = useLoad(() => api.feedback({ status: "new", limit: 1 }), [version]);
   const unread = fresh.data?.counts.new ?? 0;
-  // "Мой ремонт" projects waiting for the operator, counted from the queue itself (the summary has no such field)
+  // "Мой ремонт" projects waiting for the operator, counted from the queue itself (the summary has
+  // no such field)
   const queue = useLoad(api.intake, [version]);
   const waiting = queue.data ? waitingCount(queue.data) : 0;
   return (

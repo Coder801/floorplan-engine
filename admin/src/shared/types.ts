@@ -79,7 +79,7 @@ export interface ClientRow {
 
 export interface Member { user: UserBrief; role: string; since: string | null }
 // A project member (client, outside installer) with the access term: expires — when it ends,
-// null — no term (decision 2026-11-28). Studio employees have no term
+// null — no term. Studio employees have no term
 export interface ProjectMember extends Member { expires: string | null }
 
 export interface InviteRow {
@@ -99,7 +99,8 @@ export interface StudioDetail extends StudioBrief {
   projects: ProjectBrief[];
   invites: InviteRow[];
   // Read only: the studio price list (YAML as stored, text null — none) and its profile
-  // (organization, stage, signatures — stamp data for the sheets; null — none); an old server sends neither
+  // (organization, stage, signatures — stamp data for the sheets; null — none); an old server sends
+  // neither
   prices?: { text: string | null; updated: string | null };
   profile?: StudioProfile | null;
   assistant?: AssistantSpend;  // an old server sends none
@@ -146,7 +147,7 @@ export interface EventRow {
   payload: Record<string, unknown>;
 }
 
-// Product feedback from the viewer ("Оставить отзыв", decision 2026-11-12): about the service,
+// Product feedback from the viewer ("Оставить отзыв"): about the service,
 // not about a work task. GET /api/admin/feedback, PATCH /api/admin/feedback/{id}
 export type FeedbackKind = "bug" | "idea" | "other";
 export type FeedbackStatus = "new" | "seen" | "done";
