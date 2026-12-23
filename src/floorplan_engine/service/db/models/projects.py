@@ -55,23 +55,23 @@ class Project(Base):
     state: Mapped[str] = mapped_column(String(20), default="created")
     message: Mapped[str] = mapped_column(Text, default="")
     round: Mapped[int] = mapped_column(Integer, default=0)
-    # Enabled services (decision 2026-11-23, db/services.py): keys of services.SERVICES;
+    # Enabled services (db/services.py): keys of services.SERVICES;
     # None — all of them (projects made before the column lose nothing)
     services: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     # The chat assistant (db/assistant_limits.py): answers the client by itself — on by default
-    # (decision 2026-12-22; off until then), the admin switches it off; its spend per month, $
+    # (off until then), the admin switches it off; its spend per month, $
     # (None — the default)
     assistant_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     assistant_usd: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False))
-    # The client's setup chat of the first visit (decision 2026-12-22, db/setup_talk.py):
+    # The client's setup chat of the first visit (db/setup_talk.py):
     # [{who: assistant | client, text, at}], as the viewer rendered it; None — none was kept.
     # Loaded on first use: the project lists do not need it
     setup_talk: Mapped[list[dict[str, Any]] | None] = mapped_column(
         JSONB(none_as_null=True), nullable=True, deferred=True
     )
-    # The operator's queue for a project uploaded in «Мой ремонт» (decision 2026-12-05,
-    # db/intake_queue.py): queued → in_progress → ready | needs_input. None — the project is not
-    # in the intake flow (studio projects, everything made before): it behaves as always,
+    # The operator's queue for a project uploaded in «Мой ремонт» (db/intake_queue.py): queued →
+    # in_progress → ready | needs_input. None — the project is not in the intake flow (studio
+    # projects, everything made before): it behaves as always,
     # in the flow. Loaded on first use (deferred, one group): migration 0022 reads projects
     # through this model on a schema without these columns
     intake_status: Mapped[str | None] = mapped_column(
@@ -83,7 +83,7 @@ class Project(Base):
     intake_since: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), deferred=True, deferred_group="intake"
     )
-    # Uploaded without an account (decision 2026-12-17, db/guest_upload.py): where the letters
+    # Uploaded without an account (db/guest_upload.py): where the letters
     # about the project go, and their language. Not verified: it opens nothing
     contact_email: Mapped[str | None] = mapped_column(
         String(320), deferred=True, deferred_group="intake"
@@ -121,7 +121,7 @@ class ProjectMember(Base):
         ForeignKey("app_user.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = _created()
-    # Access term (decision 2026-11-28, access.ACCESS_DAYS): after it the person no longer sees
+    # Access term (access.ACCESS_DAYS): after it the person no longer sees
     # the project (access.project_role); NULL — no term
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -161,7 +161,7 @@ class Invite(Base):
 class AccessCode(Base):
     """Project access code (db/access_codes.py): the studio issues a code, a person enters it on the
     login screen and opens that one project without an account. role: viewer — read only,
-    client_code — the client also answers and sets the project up (decision 2026-11-11). Only the
+    client_code — the client also answers and sets the project up. Only the
     sha256 of the code is stored; label says who it was given to, for the list."""
 
     __tablename__ = "access_code"

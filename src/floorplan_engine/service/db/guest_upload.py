@@ -1,4 +1,4 @@
-"""Upload without an account (decision 2026-12-17, docs/my-renovation-launch.md, «Загрузка без
+"""Upload without an account (docs/my-renovation-launch.md, «Загрузка без
 входа»): a person leaves an e-mail and files and gets a project access code (db/access_codes.py,
 client_code) — with it they see the status and, once published, the drawing.
 

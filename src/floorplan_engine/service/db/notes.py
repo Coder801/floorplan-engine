@@ -16,7 +16,7 @@ its number in the project and the side of its author (audience: studio | client 
 - No `superseded` chain: there is no question to ask anew, the same thread goes on.
 - intake.yaml, answers.yaml, push and pull do not know notes; the folder viewer has none.
 
-A general thread (kind general, decision 2026-12-15; migration 0027) is a message to the studio
+A general thread (kind general; migration 0027) is a message to the studio
 with neither a question nor an anchor: anyone with the `note` right writes one (write_general).
 One live (open, checking) general thread per person and project — the user, or the access code
 of a code session — which they continue; a new one starts once it is closed, resolved or applied.

@@ -18,7 +18,7 @@ Notes on sheets (docs/notes-mode.md) are threads too (kind note, db/notes.py): l
 all of them; a message to a note needs the right `note` instead of `answer`. Putting a pin and
 the redraw are api/viewer_notes.py.
 
-A general thread (kind general, decision 2026-12-15; db/notes.write_general) is a message to the
+A general thread (kind general; db/notes.write_general) is a message to the
 studio with neither a question nor an anchor: POST /threads with {text} (right `note`) writes into
 the caller's open general thread or starts one; listed with `?kind=general`; seen, written,
 accepted and closed as a note (the side of its author, the right `note`).
@@ -89,7 +89,7 @@ ThreadCheck = Callable[[uuid.UUID, uuid.UUID], None]
 ANSWER_CHECK_ENV = "SHTROBA_ANSWER_CHECK"
 LAST_MESSAGES = 3  # messages of a thread in the list
 KINDS = ("question", nt.KIND, nt.GENERAL)  # GET /threads?kind=…
-# Why a thread takes no messages: only an open one is written to (decision 2026-11-28)
+# Why a thread takes no messages: only an open one is written to
 READ_ONLY = {
     "checking": "на проверке",
     "applied": "правка ждёт перерисовки",
@@ -315,7 +315,7 @@ def install_thread_routes(
     ) -> dict[str, Any]:
         """{text} — a message of the caller (right `answer`; in a note — `note`), only to an open
         thread: a thread on check or over (resolved, superseded, closed; a note applied) is
-        read-only (decision 2026-11-28). The person of a «Мой ремонт» project writing in a
+        read-only. The person of a «Мой ремонт» project writing in a
         question thread or the chat — a notice to the operator, who accepts it
         (api/notify.py). about — the object selected on a sheet, only in a general thread
         (about_meta)."""

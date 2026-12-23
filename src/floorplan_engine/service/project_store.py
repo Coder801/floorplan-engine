@@ -23,11 +23,19 @@ from typing import Any
 
 import yaml
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from floorplan_engine.electrical.price_list import CORE_PRICES_FILE, PRICES_FILE
 from floorplan_engine.epd.artifact import MANIFEST
-from floorplan_engine.pipeline import ARTIFACT_FILE, OUT_DIR, AuditError, build_project
+from floorplan_engine.pipeline import (
+    ARTIFACT_FILE,
+    OUT_DIR,
+    VARIANTS_FILE,
+    AuditError,
+    build_project,
+    cached_comparison,
+)
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import notes, questions, revisions, work
 from floorplan_engine.service.db import repositories as repo
@@ -69,7 +77,7 @@ def lock(session: Session, project: Project) -> None:
 
 def studio_files(session: Session, studio_id: uuid.UUID) -> dict[str, str]:
     """Files of a studio next to its project folders: prices.yaml (as written, with comments),
-    prices.core.yaml (the core studio's list, the bottom price layer, decision 2026-12-05; not
+    prices.core.yaml (the core studio's list, the bottom price layer; not
     for the core studio itself) and studio.yaml (the profile: organization, stage, signatures)."""
     files: dict[str, str] = {}
     prices = session.scalar(select(PriceList).where(PriceList.studio_id == studio_id))
@@ -119,7 +127,7 @@ def project_files(
     return files
 
 
-KEEP_BUILDS = 3  # builds of a project in storage (decision 2026-11-04)
+KEEP_BUILDS = 3  # builds of a project in storage
 
 
 @contextmanager
@@ -158,7 +166,7 @@ def build(
     (the error is in the report). Waits for another build of the same project. A build that came
     out puts the applied notes of its version and older on the drawing (notes.resolve_applied):
     any build, not only the redraw (docs/notes-mode.md, «Состояния»), and remakes a draft work
-    plan nobody has edited from its work_plan (work.refresh_draft, decision 2026-12-21). An older
+    plan nobody has edited from its work_plan (work.refresh_draft). An older
     version (a revision rebuilt with today's code, db/revisions.py) only gets its files: the code
     questions, the notes and the work plan follow the latest version."""
     lock(session, project)
@@ -280,6 +288,54 @@ def build_file(session: Session, build: Build, name: str) -> BuildFile | None:
     return session.scalar(
         select(BuildFile).where(BuildFile.build_id == build.id, BuildFile.name == name)
     )
+
+
+def build_variants(
+    session: Session, store: ObjectStore, project: Project, build: Build
+) -> dict[str, Any] | None:
+    """The full wiring variants comparison of a build (GET …/variants, pipeline.cached_comparison):
+    the build's variants.json if it has one; otherwise counted in a folder of the build's model
+    version with its .epd and kept as a file of that build (variants.json, the same key as the
+    other files: pruned with the build). None — the build has no .epd or the project no variants.
+    One count per project at a time: an advisory lock of its own (not the build's — a rebuild does
+    not wait for a comparison), held to the end of the transaction; the second request waits and
+    reads the first one's file. Raises FileNotFoundError if the build's .epd is lost."""
+    found = build_file(session, build, VARIANTS_FILE)
+    if found is None:
+        key = f"variants:{project.id}"
+        session.execute(select(func.pg_advisory_xact_lock(func.hashtext(key))))
+        found = build_file(session, build, VARIANTS_FILE)  # counted while we waited
+    if found is not None:
+        try:
+            saved = json.loads(store.get(found.object_key))
+        except (FileNotFoundError, ValueError):
+            saved = None
+        block = saved.get("variants") if isinstance(saved, dict) else None
+        if isinstance(block, dict):
+            return block
+    epd = build_file(session, build, ARTIFACT_FILE)
+    if epd is None:
+        return None
+    version = session.get(ModelVersion, build.model_version_id)
+    with workdir(session, store, project, version) as folder:
+        out = folder / OUT_DIR
+        out.mkdir()
+        (out / ARTIFACT_FILE).write_bytes(store.get(epd.object_key))
+        block = cached_comparison(folder)
+        if block is None:
+            return None
+        data = (out / VARIANTS_FILE).read_bytes()
+    key = build_key(project.id, build.id, VARIANTS_FILE)
+    store.put(key, data)
+    if found is None:
+        try:
+            with session.begin_nested():
+                session.add(
+                    BuildFile(build_id=build.id, kind="json", name=VARIANTS_FILE, object_key=key)
+                )
+        except IntegrityError:  # the build was pruned meanwhile: its file goes too
+            store.delete_prefix(key)
+    return block
 
 
 def delete_project(session: Session, store: ObjectStore, project: Project) -> None:

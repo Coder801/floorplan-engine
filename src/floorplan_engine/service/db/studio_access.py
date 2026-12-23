@@ -1,4 +1,4 @@
-"""Team and access of a studio (decision 2026-11-28, docs/database.md, "Доступ"): the owner or a
+"""Team and access of a studio (docs/database.md, "Доступ"): the owner or a
 designer of a firm gives access themselves, on the "Команда и доступ" screen of the viewer
 (api/studio_access.py) — staff invites and roles, project members with an access term, project
 invites and access codes.
@@ -336,7 +336,7 @@ def _project(session: Session, project: Project) -> dict[str, Any]:
                 "created": _time(c.created_at),
                 "expires": _time(c.expires_at),
                 "state": state,
-                # The code to copy, only while it works (like the admin, decision 2026-11-23)
+                # The code to copy, only while it works (like the admin)
                 "code": access_codes.format_code(c.code) if c.code and state == "active" else None,
             }
         )

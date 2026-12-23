@@ -1,4 +1,4 @@
-"""Material purchase (decision 2026-12-21, docs/purchasing.md): what to buy for the electrical
+"""Material purchase (docs/purchasing.md): what to buy for the electrical
 work tasks, which product, who buys and what is bought.
 
 The need is not stored: it is the material lines of the current work plan's electrical tasks
@@ -39,7 +39,7 @@ from floorplan_engine.service.db.work import (
     text_field,
 )
 
-DOMAIN = "electrical"  # only electrical for now (decision 2026-12-21)
+DOMAIN = "electrical"  # only electrical for now
 BUYERS = ("studio", "client")
 STATUSES = ("needed", "ordered", "bought", "on_site")
 CLIENT_STATUSES = ("needed", "ordered", "bought")  # the client does not confirm the site

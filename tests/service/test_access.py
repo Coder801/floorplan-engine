@@ -166,7 +166,7 @@ def test_studio_invite_makes_member(db: Session) -> None:
 
 
 def test_price_list_only_for_owner_and_designer(db: Session) -> None:
-    """The studio price list (decision 2026-11-28): owner and designer of a studio account, a
+    """The studio price list: owner and designer of a studio account, a
     superuser; not an installer of the studio, not a client, not a user without a workspace."""
     owner = user(db, "owner", "pro")
     studio = acc.own_studio(db, owner)
@@ -370,7 +370,7 @@ def test_same_name_in_two_studios(db: Session) -> None:
 
 
 def test_one_core_studio(db: Session) -> None:
-    """Decision 2026-12-05: one core studio at a time (its price list is the base of the others);
+    """One core studio at a time (its price list is the base of the others);
     a new one takes over, "Мой ремонт" cannot be it; the database refuses a second one too."""
     a = acc.register_firm(db, user(db, "a"), "А", "electric")
     b = acc.register_firm(db, user(db, "b"), "Б", "design")

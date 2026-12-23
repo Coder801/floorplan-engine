@@ -1,4 +1,4 @@
-"""Project revisions (decision 2026-11-28; docs/database.md, «Редакции»): the short list of named
+"""Project revisions (docs/database.md, «Редакции»): the short list of named
 points in the viewer's version list — v1 after generation, v2 after the client's edits… A model
 version appears on every answer, variant and push; a revision is fixed on one of them explicitly
 by the studio (API, CLI), except v1: the first model version of a project is v1 by itself

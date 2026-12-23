@@ -1,4 +1,4 @@
-"""The plan of a workspace (decision 2026-12-05, docs/free-plan.md): `studio.plan` = free | pro,
+"""The plan of a workspace (docs/free-plan.md): `studio.plan` = free | pro,
 the same for a firm and «Мой ремонт». The core knows nothing of it: the watermark and the closed
 DXF and Excel are the service's business when it hands files out (steps 2–3 of free-plan.md, not
 yet). Invites are closed on free (`check_invite`, decision 8 of docs/my-renovation-launch.md):

@@ -52,7 +52,7 @@ class ModelVersion(Base):
 
 
 class Revision(Base):
-    """A named point of the project (decision 2026-11-28, db/revisions.py): v1, v2… in the viewer's
+    """A named point of the project (db/revisions.py): v1, v2… in the viewer's
     version list, fixed by the studio on a model version; the versions in between are not listed.
     The first model version is v1 by itself. author: system (v1) | user | operator (the CLI)."""
 
@@ -169,7 +169,7 @@ class QuestionThread(Base):
     AI edit is in the model, the drawing not rebuilt yet) → resolved by the next build; or open
     again; open → closed.
 
-    A general thread (kind general, decision 2026-12-15) is a message to the studio with neither a
+    A general thread (kind general) is a message to the studio with neither a
     question nor an anchor: the side of its author (audience) and who opened it (author_user_id or
     author_code_id: one live general thread per person and project). Its states are a note's.
     """
@@ -346,7 +346,7 @@ class PriceList(Base):
     board_kit: Mapped[list[Any]] = mapped_column(default=list)
     # prices.yaml as written, with its comments: the truth; the columns above are its parsed copy
     text: Mapped[str | None] = mapped_column(Text)
-    # When the list was last written (decision 2026-11-28, shown in the admin); rows written
+    # When the list was last written (shown in the admin); rows written
     # before the column have none
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=now, onupdate=now

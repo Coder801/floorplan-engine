@@ -1,4 +1,4 @@
-"""File storage by key (decision 2026-11-03, docs/database.md, "Переезд проектов из папок в базу"):
+"""File storage by key (docs/database.md, "Переезд проектов из папок в базу"):
 sources, built sheets, DXF and estimates are addressed by a key written in the database, not by a
 project folder. Two implementations behind one protocol: a folder on the server volume
 (LocalObjectStore) and an S3-compatible bucket — Cloudflare R2 (S3ObjectStore), chosen by

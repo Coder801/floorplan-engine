@@ -1,4 +1,4 @@
-"""Login by phone number through a Telegram bot (decision 2026-11-01, docs/database.md,
+"""Login by phone number through a Telegram bot (docs/database.md,
 "Login"): the page asks for a ticket and opens the link t.me/<bot>?start=<token>; the person
 taps Start and the "Share number" button; the bot receives their contact (the number is
 confirmed by Telegram itself) and puts the number into the ticket; the page polls the ticket

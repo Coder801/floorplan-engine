@@ -1,14 +1,14 @@
-"""Project access code (decision 2026-11-02, docs/database.md, "Login"): the studio issues a code
+"""Project access code (docs/database.md, "Login"): the studio issues a code
 (`floorplan-engine access code projects/<name>`), a person enters it on the login screen and
 opens that one project, without an account (access.project_role). The code has a role: `viewer`
-only views, `client_code` (decision 2026-11-11) also answers questions and sets the project up in
+only views, `client_code` also answers questions and sets the project up in
 the wizard — for a studio client who has no account.
 
 A code is CODE_LENGTH characters from CODE_ALPHABET (no 0/O and 1/I, so they are not confused
 by ear or in chat), shown as "XXXX-XXXX"; it is valid for CODE_DAYS, can be used any number of
 times and can be revoked by the studio. The database (`access_code`) finds a code by its sha256
-and also keeps the code itself, so the admin can copy it from the list (decision 2026-11-23;
-codes issued before have none). Functions do not commit, like access/.
+and also keeps the code itself, so the admin can copy it from the list (codes issued before have
+none). Functions do not commit, like access/.
 """
 
 from __future__ import annotations

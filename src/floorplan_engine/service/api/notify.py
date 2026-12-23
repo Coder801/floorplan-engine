@@ -1,4 +1,4 @@
-"""Notices of «Мой ремонт» (decision 2026-12-05, docs/my-renovation-launch.md, steps 3–5).
+"""Notices of «Мой ремонт» (docs/my-renovation-launch.md, steps 3–5).
 
 - The operator: a new project, files added, a person's message in a question thread or the chat — a
   message of the login bot (api/telegram.py) to OPERATOR_TELEGRAM_CHAT_ID (comma-separated) and
@@ -88,7 +88,7 @@ USER_TEXTS: dict[str, dict[str, tuple[str, str]]] = {
     },
 }
 
-# The same for a project uploaded without an account (decision 2026-12-17, db/guest_upload.py): the
+# The same for a project uploaded without an account (db/guest_upload.py): the
 # way in is the code. «accepted» goes to an address nobody has verified, so it carries no text of
 # the uploader's (the project name): the open page must not send other people's words to strangers
 GUEST_TEXTS: dict[str, dict[str, tuple[str, str]]] = {

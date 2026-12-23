@@ -1,4 +1,4 @@
-"""Platform admin API /api/admin/* (decision 2026-11-03, docs/database.md, "Admin"): CRUD over
+"""Platform admin API /api/admin/* (docs/database.md, "Admin"): CRUD over
 studios, users, projects, members, invites, access codes, support and project services for the
 superuser. The admin page is its own front (admin/). Access: Auth.check lets only an active
 superuser in (the rest get 403); rules and views live in db/admin.py.

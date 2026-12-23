@@ -1,4 +1,4 @@
-"""Material purchase in the viewer (decision 2026-12-21, docs/purchasing.md): the project's list
+"""Material purchase in the viewer (docs/purchasing.md): the project's list
 (/api/projects/{key}/purchase…) and the studio product catalog (/api/catalog). Only with the
 database and only when the project's `work` function is on, like the tasks (api/work.py). The
 middleware (auth.Auth.check) lets anyone who sees the project through (view) and puts the role

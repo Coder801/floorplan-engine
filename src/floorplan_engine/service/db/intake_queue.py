@@ -1,4 +1,4 @@
-"""The operator's queue of «Мой ремонт» (decision 2026-12-05, docs/my-renovation-launch.md): a
+"""The operator's queue of «Мой ремонт» (docs/my-renovation-launch.md): a
 person uploads a design project, the operator parses it by hand and publishes it.
 
 `project.intake_status`: queued (uploaded, waiting) → in_progress (the operator pulled it) →

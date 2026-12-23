@@ -1,4 +1,4 @@
-"""Login by e-mail code (decision 2026-10-31, docs/database.md, "Login"): a person enters an
+"""Login by e-mail code (docs/database.md, "Login"): a person enters an
 e-mail, gets 6 digits, enters them and is in. No passwords; the code confirms the e-mail, so a
 code login is a provider account "email" with a confirmed address (access.oauth_login): the
 same e-mail from Google is the same user.

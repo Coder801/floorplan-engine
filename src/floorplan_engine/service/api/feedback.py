@@ -1,4 +1,4 @@
-"""Product feedback API (decision 2026-11-12, docs/service-api.md, "Отзывы"): the viewer's
+"""Product feedback API (docs/service-api.md, "Отзывы"): the viewer's
 "Оставить отзыв" and its admin side. Only with projects in the database (create_viewer with
 store): the folder viewer has no such routes, and /api/auth/me answers `feedback: false` there.
 

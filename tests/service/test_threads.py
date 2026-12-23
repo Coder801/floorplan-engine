@@ -291,7 +291,7 @@ def test_migration_fills_threads_and_keeps_the_yaml(pg: Engine, tmp_path: Path) 
 
 def test_accepted_answers_and_the_check_resolves(db: Session, tmp_path: Path) -> None:
     """Panel groups of a studio question are answered by the form only; a value question takes an
-    accepted message too (decision 2026-12-20: the code reads a plain number); a text answer
+    accepted message too (the code reads a plain number); a text answer
     written by the check (the accepted message, resolved) is not repeated in the thread and does
     not resolve it past the check."""
     project, _ = _owner(db)

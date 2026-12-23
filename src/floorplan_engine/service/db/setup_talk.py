@@ -1,4 +1,4 @@
-"""The client's setup chat as it was (decision 2026-12-22, docs/service-api.md, POST /wizard): the
+"""The client's setup chat as it was (docs/service-api.md, POST /wizard): the
 conversation of the first visit (web/src/widgets/SetupChat), already rendered by the viewer as
 text in the client's language, is kept on the project (project.setup_talk) so the chat history
 starts with it. It is not a chat message: no thread, no assistant run, no notice.

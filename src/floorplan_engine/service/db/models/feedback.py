@@ -1,4 +1,4 @@
-"""Product feedback (decision 2026-11-12, db/feedback.py)."""
+"""Product feedback (db/feedback.py)."""
 
 from __future__ import annotations
 

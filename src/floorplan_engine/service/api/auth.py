@@ -3,8 +3,8 @@ guest.
 
 Turned on by the environment (SHTROBA_AUTH=on); without it the viewer is open, as before
 (locally). Access rules live in db/access/; this is the web part: routes /api/auth/*,
-/api/invites/* and the middleware that checks access to /api/projects/{name}/… (decisions
-2026-10-28, docs/database.md, "Login").
+/api/invites/* and the middleware that checks access to /api/projects/{name}/… (docs/database.md,
+"Login").
 
 Environment:
   SHTROBA_AUTH=on              turn login on
@@ -86,7 +86,7 @@ GOOGLE_METADATA = "https://accounts.google.com/.well-known/openid-configuration"
 OPEN_PREFIXES = ("/api/auth/", "/api/invites/")
 OPEN_PATHS = ("/api/intake",)  # the upload without an account (api/uploads.py)
 PRICES_PATH = "/api/prices"  # studio price page (viewer.py): studio accounts only
-# Studio product catalog (api/purchase.py, decision 2026-12-21): the same people as the price page
+# Studio product catalog (api/purchase.py): the same people as the price page
 CATALOG_PATH = "/api/catalog"
 
 # Re-exported: callers and tests import the settings from here

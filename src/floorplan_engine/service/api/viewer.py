@@ -4,8 +4,8 @@ Projects are built in Claude Code (`/plan`, `/electrical`, `build`); here they a
 stages, questions with answers, remarks, sheets, out/ files, sources and model YAML. There is
 no analysis. Writes: answers (answers.yaml) and the wiring variant (variant.yaml). The studio price
 list is only shown here: it lives in the database and is edited on the price page of the database
-viewer (decision 2026-11-27); prices.yaml next to the projects is a working copy from `studio
-pull`. Routes are not edited in the viewer (decision 2026-11-16): the build computes them; a
+viewer; prices.yaml next to the projects is a working copy from `studio
+pull`. Routes are not edited in the viewer: the build computes them; a
 wiring.yaml left in a project is still applied by the core.
 
 GET /                                   what this service is and where the page is
@@ -16,6 +16,7 @@ GET /api/projects/{name}/source/{path}  a source from source/
 GET /api/projects/{name}/model/{file}   model YAML
 GET /api/projects/{name}/sheets         sheet manifest from out/project.epd
 GET /api/projects/{name}/sheets/{n}     sheet n (1, 2…): vector primitives for canvas
+GET /api/projects/{name}/variants       full wiring variants comparison (api/viewer_variants.py)
 GET /api/projects/{name}/result         estimate report as HTML for the PDF (api/report.py)
 GET /api/projects/{name}/result.pdf     the same report printed to PDF (api/pdf.py)
 GET /api/projects/{name}/result.xlsx    the chosen estimate sections as Excel (api/report.py)
@@ -30,7 +31,7 @@ GET /api/auth/me                        who is logged in ({"auth": false} means 
 Login (service/api/auth.py) is turned on by SHTROBA_AUTH=on: then the project list holds only
 what the caller can see, and project requests are checked against their role (db/access/).
 
-The viewer page is a separate project, web/ (React + TypeScript, decision 2026-10-27): it calls
+The viewer page is a separate project, web/ (React + TypeScript): it calls
 this API at /api through a proxy (Vite in development, a reverse proxy in deployment). This is
 API only: no HTML and no static files. Sheets are drawn in the browser (canvas) straight from
 the .epd artifact; no PNGs are needed for display.
@@ -58,6 +59,7 @@ from floorplan_engine.pipeline import (
     ARTIFACT_FILE,
     OUT_DIR,
     PROJECT_FILE,
+    VARIANTS_FILE,
     AnswerSaved,
     AuditError,
     BuildResult,
@@ -90,6 +92,7 @@ from floorplan_engine.service.api.viewer_db import install_db_routes, project_fi
 from floorplan_engine.service.api.viewer_notes import NoteIndex, install_note_routes
 from floorplan_engine.service.api.viewer_revisions import install_revision_routes
 from floorplan_engine.service.api.viewer_threads import ThreadCheck, install_thread_routes, no_check
+from floorplan_engine.service.api.viewer_variants import install_folder_variant_routes
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db.services import normalize
 from floorplan_engine.service.objects import ObjectStore
@@ -246,7 +249,7 @@ def _read_routes(
             "answers": answers,
             "artifact": ARTIFACT_FILE in out,
             "dxf": PROJECT_FILE if PROJECT_FILE in out else None,
-            "files": [f for f in out if "/" not in f],
+            "files": [f for f in out if "/" not in f and f != VARIANTS_FILE],
             "sources": _files(path / SOURCE_DIR),
             # What was parsed (intake.yaml, sources): file relative to source/ and the parse note
             "parsed": [
@@ -401,9 +404,9 @@ def _edit_routes(
 
 
 def _price_routes(app: FastAPI, root: Path, studio_dir: Callable[[Request], Path]) -> None:
-    """The studio price page, read only: the price list lives in the database (decision
-    2026-11-27), here its working copy is shown (prices.yaml from `studio pull`, over the core
-    studio's prices.core.yaml if it lies next to it)."""
+    """The studio price page, read only: the price list lives in the database, here its working copy
+    is shown (prices.yaml from `studio pull`, over the core studio's prices.core.yaml if it lies
+    next to it)."""
 
     @app.get("/api/prices")
     def prices(request: Request) -> dict[str, Any]:
@@ -522,6 +525,7 @@ def create_viewer(
         return path
 
     _read_routes(app, root, auth, project_dir)
+    install_folder_variant_routes(app, project_dir)
     _edit_routes(app, auth, project_dir)
     _price_routes(app, root, studio_dir)
     _file_routes(app, project_dir, inside)

@@ -76,17 +76,17 @@ CAN: dict[Action, frozenset[str]] = {
     # client ones, the installer (since 2026-11-28) only the ones asked of them
     # (pipeline.for_client, for_installer; docs/question-threads.md, «Права и видимость»)
     "answer": frozenset({"owner", "designer", "installer", "client", "client_code", "superuser"}),
-    # A note on a sheet: put a pin and write in a note's thread (docs/notes-mode.md, decision
-    # 2026-11-28): everyone working on the project, a client code too; whose notes — by the side
-    # (db/notes.side_of). A view code only views
+    # A note on a sheet: put a pin and write in a note's thread (docs/notes-mode.md): everyone
+    # working on the project, a client code too; whose notes — by the side (db/notes.side_of). A
+    # view code only views
     "note": frozenset({"owner", "designer", "installer", "client", "client_code", "superuser"}),
-    # Accept a thread message as the answer or close the thread (decision 2026-11-28), and the
-    # older review of a client answer (decision 2026-11-11): the studio that leads the project
+    # Accept a thread message as the answer or close the thread, and the
+    # older review of a client answer: the studio that leads the project
     "review": frozenset({"owner", "designer", "superuser"}),
     # Wiring variant and the setup wizard (docs/wiring-variants.md): the studio, the owner of
     # "Мой ремонт" and, since 2026-11-11, a studio client — it is their flat, by invite or by a
     # client code (client_code). A view code (viewer) only views. Routes are not edited by
-    # anyone in the viewer (decision 2026-11-16): the build computes them
+    # anyone in the viewer: the build computes them
     "choose_variant": frozenset(
         {"owner", "designer", "installer", "client", "client_code", "support", "superuser"}
     ),
@@ -100,7 +100,7 @@ CAN: dict[Action, frozenset[str]] = {
     "work_do": frozenset({"owner", "designer", "installer", "superuser"}),
     "work_accept": frozenset({"owner", "designer", "client", "client_code", "superuser"}),
     "work_manage": frozenset({"owner", "designer", "superuser"}),
-    # Material purchase (docs/purchasing.md, decision 2026-12-21): the studio keeps the whole
+    # Material purchase (docs/purchasing.md): the studio keeps the whole
     # list; the client marks what they buy (rows with buyer client) and adds their own extras;
     # the installer confirms what is on site. A view code only views
     "purchase_manage": frozenset({"owner", "designer", "superuser"}),
@@ -108,21 +108,21 @@ CAN: dict[Action, frozenset[str]] = {
     "purchase_site": frozenset({"installer"}),
 }
 STUDIO_ROLES = frozenset({"owner", "designer", "installer"})
-# The client side (decision 2026-11-11): sees and answers only the questions asked of the client
+# The client side: sees and answers only the questions asked of the client
 # and the panel settings (pipeline.answers.for_client), never the studio's questions
 CLIENT_SIDE = frozenset({"client", "client_code", "viewer"})
-# The installer side (decision 2026-11-28): sees and answers only the questions asked of the
+# The installer side: sees and answers only the questions asked of the
 # installer (pipeline.answers.for_installer)
 INSTALLER_SIDE = frozenset({"installer"})
 PROJECT_ROLES = frozenset({"client", "installer"})
-# Who opens and edits the studio price list (decision 2026-11-28): the owner and the designer of a
+# Who opens and edits the studio price list: the owner and the designer of a
 # studio account; an installer of the studio does not
 PRICE_ROLES = frozenset({"owner", "designer"})
 
 SESSION_DAYS = 30
 INVITE_DAYS = 7
 SUPPORT_HOURS = 72
-# Terms a studio gives project access and access codes for (decision 2026-11-28, "Команда и
+# Terms a studio gives project access and access codes for ("Команда и
 # доступ", db/studio_access.py); a project member may also have no term
 ACCESS_DAYS = (7, 30, 90)
 
@@ -177,17 +177,17 @@ def can(role: str | None, action: Action) -> bool:
 
 def personal_owner(role: str | None, project: Project | None) -> bool:
     """The person of a «Мой ремонт» project: they own its space, but there is no studio in it, so
-    in the chat, the threads and the notes they are the client and the operator is the studio
-    (decision 2026-12-17). What they see and may do is still the owner's."""
+    in the chat, the threads and the notes they are the client and the operator is the studio. What
+    they see and may do is still the owner's."""
     return role in ("owner", "designer") and (
         project is not None and project.studio.kind == "personal"
     )
 
 
 def withheld(role: str | None, project: Project | None) -> frozenset[Action]:
-    """Rights the role has by CAN but not in this project's workspace (decisions 2026-12-05,
-    docs/my-renovation-launch.md, 7 and 8): in «Мой ремонт» (`studio.kind = personal`) the
-    operator accepts answers and closes threads, so `review` — the superuser's only; a workspace
+    """Rights the role has by CAN but not in this project's workspace (docs/my-renovation-launch.md,
+    7 and 8): in «Мой ремонт» (`studio.kind = personal`) the operator accepts answers and closes
+    threads, so `review` — the superuser's only; a workspace
     on the free plan invites nobody, so `invite` — the superuser's only. The plan is read as
     plans.plan_of does (anything but pro is free). A superuser, a folder without a row: nothing."""
     if role == "superuser" or project is None:

@@ -1,4 +1,4 @@
-"""One top-level section of a YAML file replaced as text (decision 2026-11-15, the targeted
+"""One top-level section of a YAML file replaced as text (the targeted
 analysis `--stages floor_heating`): the rest of the file — other sections, their comments, the
 field order — stays byte for byte.
 

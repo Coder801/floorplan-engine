@@ -95,7 +95,7 @@ def test_pull_round_trip_and_conflicts(db: Session, tmp_path: Path) -> None:
 
 
 def test_studio_files_only_come_out_of_the_database(db: Session, tmp_path: Path) -> None:
-    """The studio price list and profile live only in the database (decision 2026-11-27): pull
+    """The studio price list and profile live only in the database: pull
     writes working copies, nothing reads them back."""
     from floorplan_engine.service.db.models import StudioProfile
 
@@ -495,7 +495,7 @@ CORE_PRICES = (
 
 
 def test_core_prices_under_every_other_studio(db: Session, tmp_path: Path) -> None:
-    """Decision 2026-12-05: the core studio's list is the bottom price layer of every other studio
+    """The core studio's list is the bottom price layer of every other studio
     and the only one of "Мой ремонт": a database build and a pulled folder price the same; the
     core studio itself gets no base file; a key removed from a studio list falls back to it."""
     from floorplan_engine.pipeline import load_price_layers

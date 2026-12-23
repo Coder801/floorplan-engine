@@ -126,7 +126,7 @@ def test_project_sheets_and_files_from_storage(
         "review": False,
         "invite": False,
     }
-    # No route editing in the viewer (decision 2026-11-16): the address is gone for everyone
+    # No route editing in the viewer: the address is gone for everyone
     assert client.post(f"/api/projects/{pid}/wiring", json={}).status_code in (404, 405)
 
 
@@ -181,7 +181,7 @@ def test_price_list_of_own_studio(
 def test_price_list_only_for_owner_and_designer(
     setup: tuple[TestClient, LocalObjectStore, dict[str, str]], auth: Auth
 ) -> None:
-    """Decision 2026-11-28: an installer of the studio neither reads nor edits its price list;
+    """An installer of the studio neither reads nor edits its price list;
     the designer edits it; /api/auth/me tells the front by `prices`."""
     client, _, tokens = setup
     tokens.update({name: _login(auth, name) for name in ("designer", "installer")})
@@ -220,7 +220,7 @@ def test_price_list_only_for_owner_and_designer(
 def test_price_page_over_the_core_list(
     setup: tuple[TestClient, LocalObjectStore, dict[str, str]], auth: Auth
 ) -> None:
-    """Decision 2026-12-05: firm A is the core studio, firm B branches off it: B's row keeps its
+    """Firm A is the core studio, firm B branches off it: B's row keeps its
     own price ("price") and A's ("base"); removing B's price falls back to A's; A's own page is
     the core one, without a base."""
     client, _, tokens = setup
@@ -413,7 +413,7 @@ def test_wizard_is_one_new_version_by_the_studio_client(
 def test_wizard_keeps_the_setup_talk(
     setup: tuple[TestClient, LocalObjectStore, dict[str, str]], auth: Auth
 ) -> None:
-    """POST /wizard with talk (decision 2026-12-22, db/setup_talk.py): kept on the project once
+    """POST /wizard with talk (db/setup_talk.py): kept on the project once
     the save went through, one `at` for all lines, shown to the client and the studio; a new talk
     replaces it, none leaves it, a refused save or a broken talk keeps nothing, the reset leaves
     it. Not a chat message: no thread."""
@@ -526,7 +526,7 @@ def test_room_files_are_served_like_project_dxf(
 ) -> None:
     """The room files for the installer (rooms.zip, rooms/*.dxf) are in the build's files and
     are served like project.dxf, the free plan too: they close with it in step 2 of
-    docs/free-plan.md (decision 2026-12-22)."""
+    docs/free-plan.md."""
     client, _, tokens = setup
     pid = tokens["id"]
     client.cookies.set(COOKIE, tokens["a"])

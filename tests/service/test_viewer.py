@@ -10,6 +10,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from floorplan_engine.epd.artifact import FORMAT_VERSION
 from floorplan_engine.pipeline import build_project
 from floorplan_engine.pipeline import prices as price_layers
 from floorplan_engine.service.api.viewer import create_viewer
@@ -59,7 +60,7 @@ def root(tmp_path: Path) -> Path:
     }
     (project / "out" / "report.json").write_text(json.dumps(report), "utf-8")
     (project / "out" / "project.dxf").write_text("0\nEOF\n", "utf-8")
-    _epd(project / "out" / "project.epd", version=1)
+    _epd(project / "out" / "project.epd", version=FORMAT_VERSION)
     (project / "out" / ".DS_Store").write_bytes(b"")
     (project / "source" / "план.pdf").write_bytes(b"%PDF")
     (tmp_path / "secret.txt").write_text("нет", "utf-8")
@@ -141,7 +142,7 @@ def test_result_pdf_goes_through_the_service(root: Path, monkeypatch: pytest.Mon
 def test_result_of_a_priced_build_while_prices_are_off(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A build made with prices is downloaded as a bill of quantities (decision 2026-12-17)."""
+    """A build made with prices is downloaded as a bill of quantities."""
     row = ["1", "Прокладка кабеля", "м", "10", "34", "340"]
     estimate = {
         "title": "Смета электрики",
@@ -282,8 +283,7 @@ items:
 
 def test_price_page_is_read_only(root: Path) -> None:
     """The folder viewer shows the working copy of the studio list (prices.yaml from `studio
-    pull`) but does not edit it: the price list lives only in the database (decision
-    2026-11-27)."""
+    pull`) but does not edit it: the price list lives only in the database."""
     (root / "prices.yaml").write_text(
         "# прайс\ncurrency: грн\nitems:\n  work.chase: 200  # узкая\n"
         '  cable.3x1.5: { price: 45, name: "Кабель ВВГнг 3×1,5" }\n'
@@ -295,7 +295,7 @@ def test_price_page_is_read_only(root: Path) -> None:
     page = client.get("/api/prices").json()
     assert page["editable"] is False and page["issues"] == []
     rows = {r["key"]: r for r in page["rows"]}
-    # Works first, then materials (decision 2026-11-25); a key with a parameter from the file is
+    # Works first, then materials; a key with a parameter from the file is
     # a row of its own after its base item, under its own name
     kinds = [r["kind"] for r in page["rows"]]
     assert kinds == sorted(kinds, key=lambda k: k != "work") and "material" in kinds
@@ -304,7 +304,7 @@ def test_price_page_is_read_only(root: Path) -> None:
     assert keys.index("cable.3x1.5") == keys.index("cable") + 1
     assert rows["cable.3x1.5"]["price"] == 45
     assert rows["cable.3x1.5"]["name"]["uk"] == "Кабель ВВГнг 3×1,5"
-    # Finish materials have no price (decision 2026-11-27): no row; the list's own price of one
+    # Finish materials have no price: no row; the list's own price of one
     # is reported as stale; no mock price for an empty row
     assert "socket" not in rows and "breaker" not in rows and page["stale"] == ["socket"]
     assert rows["socket_box"]["kind"] == "material" and rows["socket_box"]["price"] is None

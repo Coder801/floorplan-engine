@@ -1,4 +1,4 @@
-"""Data isolation between studios in the database viewer (decision 2026-12-03: a test instead of
+"""Data isolation between studios in the database viewer (a test instead of
 Postgres row-level security for now). Every /api route is either under /api/projects/{key}/… —
 the project guard (api/auth.py, Auth.check) — or in the explicit list of routes outside a
 project. People of firm A get 404 on every route of firm B's project, and B's thread, task, line,

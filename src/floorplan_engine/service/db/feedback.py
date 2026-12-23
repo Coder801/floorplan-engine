@@ -1,4 +1,4 @@
-"""Product feedback (decision 2026-11-12, docs/database.md, "Отзывы"): a viewer user tells us
+"""Product feedback (docs/database.md, "Отзывы"): a viewer user tells us
 about the service itself — a bug, an idea, other — with up to three photos; the platform
 superuser reads it in the admin, marks it seen or done and leaves a note. This is not feedback on
 a work task (db/work.py).

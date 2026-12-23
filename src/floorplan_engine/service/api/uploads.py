@@ -1,4 +1,4 @@
-"""Upload of a design project in «Мой ремонт» (decision 2026-12-05, docs/my-renovation-launch.md,
+"""Upload of a design project in «Мой ремонт» (docs/my-renovation-launch.md,
 step 2; docs/service-api.md, «Просмотр: загрузка в «Мой ремонт»»). Only with projects in the
 database (create_viewer with store).
 
@@ -6,7 +6,7 @@ POST /api/projects                 multipart: name, files (repeated), consent, c
 POST /api/projects/{key}/sources   multipart: files — more files to a project waiting for data
 POST /api/intake                   the same form and email, without logging in → an access code
 
-/api/intake (decision 2026-12-17, db/guest_upload.py) is open to everyone: GUEST_TRIES requests per
+/api/intake (db/guest_upload.py) is open to everyone: GUEST_TRIES requests per
 address in GUEST_WINDOW seconds and a declared size up to GUEST_BODY_MAX, both refused before the
 body is read. The answer shows the code and puts it into the session, as POST /api/auth/code does.
 

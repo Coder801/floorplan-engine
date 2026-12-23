@@ -387,7 +387,7 @@ def test_dump_needs_docker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_send_refuses_price_lists(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Price lists live only in the database (decision 2026-11-27): send never ships one."""
+    """Price lists live only in the database: send never ships one."""
     _project(tmp_path, monkeypatch, "x: 1\n")
     calls = _server_file(monkeypatch, "items:\n  work.cable: 30\n")
     with pytest.raises(server.ServerError, match="можно только"):
@@ -471,7 +471,7 @@ def test_main_studio_prices(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_studio_prices_bring_the_core_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Decision 2026-12-05: the core studio's list comes too (projects/prices.core.yaml), one ssh;
+    """The core studio's list comes too (projects/prices.core.yaml), one ssh;
     a core file the server no longer gives is removed — a stale layer would skew folder builds."""
     path = _studio(tmp_path, monkeypatch, "items: {}\n")
     core = path.parent / "prices.core.yaml"

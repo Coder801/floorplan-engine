@@ -72,9 +72,8 @@ Side = Literal["studio", "client", "installer"]
 
 
 def side_of(role: str | None) -> Side:
-    """Whose questions a project role sees and answers: the client side only the client ones
-    (decision 2026-11-11), the installer only theirs (decision 2026-11-28), the rest — all, as
-    the studio. Login off (no role) — the studio."""
+    """Whose questions a project role sees and answers: the client side only the client ones, the
+    installer only theirs, the rest — all, as the studio. Login off (no role) — the studio."""
     if role in acc.CLIENT_SIDE:
         return "client"
     if role in acc.INSTALLER_SIDE:
@@ -93,8 +92,8 @@ def chat_side(role: str | None, project: Project | None) -> Side:
 
 
 def client_side(request: Request) -> bool:
-    """The caller is the client side: sees and answers only the client questions (decision
-    2026-11-11). Login off (no role) — the studio."""
+    """The caller is the client side: sees and answers only the client questions. Login off (no
+    role) — the studio."""
     return request_side(request) == "client"
 
 
@@ -186,7 +185,7 @@ def wizard_body(
 def wizard_talk(
     data: dict[str, Any], allowed: Callable[[acc.Action], bool]
 ) -> list[TalkLine] | None:
-    """`talk` of POST /wizard (decision 2026-12-22, db/setup_talk.py): the setup chat as the viewer
+    """`talk` of POST /wizard (db/setup_talk.py): the setup chat as the viewer
     rendered it; None — not sent. Kept by the one who sets the project up: either right of the
     wizard is enough."""
     raw = data.get("talk")

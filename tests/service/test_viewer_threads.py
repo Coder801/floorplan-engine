@@ -194,8 +194,8 @@ def test_accept_needs_the_studio_and_starts_the_check(world: Setup) -> None:
     assert world.act("a").post(world.url(f"/{q1}/close"), json={}).status_code == 409
     busy = world.act("client").post(world.url(f"/{q1}/messages"), json={"text": "ещё"})
     assert busy.status_code == 409 and "на проверке" in busy.json()["detail"]
-    # A message of another thread; a studio value question takes a message as well (decision
-    # 2026-12-20: a plain number is put in by the code, the rest is checked by the AI)
+    # A message of another thread; a studio value question takes a message as well (a plain number
+    # is put in by the code, the rest is checked by the AI)
     threads = world.threads("a")
     q3 = threads["q3"]["id"]
     other = world.act("a").post(world.url(f"/{q3}/accept"), json={"message_id": mid})
@@ -234,7 +234,7 @@ def test_form_answer_resolves_the_thread(world: Setup) -> None:
 
 
 def test_the_installer_answers_their_questions(world: Setup) -> None:
-    """Decision 2026-11-28: the installer has `answer`, but only for the installer questions; the
+    """The installer has `answer`, but only for the installer questions; the
     project card shows them only those."""
     card = world.act("installer").get(f"/api/projects/{world.pid}").json()
     assert card["can"]["answer"] is True and card["can"]["review"] is False

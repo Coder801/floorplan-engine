@@ -1,12 +1,12 @@
-"""Services of a project (decision 2026-11-23, docs/database.md, «Сервисы проекта»): which
+"""Services of a project (docs/database.md, «Сервисы проекта»): which
 sections of the work the flat gets — the admin ticks them in the admin page, the viewer hides
 the sections of the services that are off.
 
 The catalog is ordered and its keys are machine ones: electrical (floor heating is part of it),
 plumbing, demolition (mounting and demolition — not built yet: the tick exists, the build and
-the viewer ignore it), and work — installation by tasks with the material purchase (decision
-2026-12-21, docs/purchasing.md): a function of the project, not a section of the drawing; off —
-no "Tasks" tab and the /work routes answer 404. Project.services is None for all services:
+the viewer ignore it), and work — installation by tasks with the material purchase
+(docs/purchasing.md): a function of the project, not a section of the drawing; off — no "Tasks" tab
+and the /work routes answer 404. Project.services is None for all services:
 projects made before the column lose nothing.
 
 A service switched off in code (off()) is never enabled: it is dropped from every list and the admin

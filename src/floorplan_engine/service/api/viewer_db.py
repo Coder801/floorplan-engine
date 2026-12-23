@@ -9,7 +9,7 @@ Writes keep the core as it is: an answer or a wiring variant is applied by the s
 function (save_answer, save_wizard) in a temporary folder with the latest version (intake.yaml and
 answers.yaml made from the question tables), the changed files become a new model version by the
 user — its answers become answer revisions (db/questions.py) — and the project is rebuilt.
-Routes are not edited in the viewer (decision 2026-11-16). The studio price list is the caller's
+Routes are not edited in the viewer. The studio price list is the caller's
 studio row in price_list (text with comments).
 
 Turned on by create_viewer(..., store=…): login (auth) is required.
@@ -37,6 +37,7 @@ from floorplan_engine.model.intake import ANSWERS_FILE, INTAKE_FILE, AnswerNote
 from floorplan_engine.pipeline import (
     ARTIFACT_FILE,
     PROJECT_FILE,
+    VARIANTS_FILE,
     AnswerSaved,
     price_page,
     reset_setup,
@@ -70,6 +71,7 @@ from floorplan_engine.service.api.viewer_common import (
     wizard_talk,
 )
 from floorplan_engine.service.api.viewer_revisions import shown_build
+from floorplan_engine.service.api.viewer_variants import install_db_variant_routes
 from floorplan_engine.service.api.work import install_work_routes
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import intake_queue as iq
@@ -251,7 +253,7 @@ def _read_routes(
                 "answers": answers,
                 "artifact": ARTIFACT_FILE in names,
                 "dxf": PROJECT_FILE if PROJECT_FILE in names else None,
-                "files": sorted(n for n in names if "/" not in n),
+                "files": sorted(n for n in names if "/" not in n and n != VARIANTS_FILE),
                 "sources": sorted(
                     db.scalars(select(Source.file_name).where(Source.project_id == p.id))
                 ),
@@ -514,8 +516,8 @@ def _edit_routes(
 
 
 def _price_routes(app: FastAPI, auth: Auth, market_root: Path) -> None:
-    """The studio price page: the studio's price_list row over the core studio's (decision
-    2026-12-05): a row shows the studio's own price and the core one as its base."""
+    """The studio price page: the studio's price_list row over the core studio's: a row shows the
+    studio's own price and the core one as its base."""
 
     def list_text(db: Session, studio_id: uuid.UUID) -> str | None:
         row = db.scalar(select(PriceList).where(PriceList.studio_id == studio_id))
@@ -593,6 +595,7 @@ def install_db_routes(app: FastAPI, auth: Auth, store: ObjectStore, market_root:
     _read_routes(app, auth, store, project_of, allowed)
     _edit_routes(app, auth, store, project_of, allowed)
     install_work_routes(app, auth, store, project_of)
+    install_db_variant_routes(app, auth, store, project_of)
     install_purchase_routes(app, auth, project_of)
     install_feedback_routes(app, auth, store)
     _price_routes(app, auth, market_root)

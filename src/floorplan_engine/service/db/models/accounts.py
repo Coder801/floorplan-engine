@@ -34,7 +34,7 @@ class Studio(Base):
     owner (`personal`, one project). The access boundary is the studio."""
 
     __tablename__ = "studio"
-    # At most one core studio (decision 2026-12-05)
+    # At most one core studio
     __table_args__ = (
         CheckConstraint("plan IN ('free', 'pro')", name="studio_plan"),
         Index("uq_studio_one_core", "core", unique=True, postgresql_where=text("core")),
@@ -51,10 +51,10 @@ class Studio(Base):
     # Folder of the studio's projects in the viewer root (access.studio_folder): None — its own
     # folder named by id, "" — the root itself (the operator's projects/, access.claim_root)
     folder: Mapped[str | None] = mapped_column(String(100))
-    # Plan of the workspace (decision 2026-12-05, docs/free-plan.md, db/plans.py): free | pro
+    # Plan of the workspace (docs/free-plan.md, db/plans.py): free | pro
     # Only a server default: an insert does not name the column (tests write on older schemas)
     plan: Mapped[str] = mapped_column(String(10), server_default="free")
-    # The core studio (the operator's, decision 2026-12-05): its price list is the base layer of
+    # The core studio (the operator's): its price list is the base layer of
     # every other studio's and the only one of "Мой ремонт" (access.core_studio, set_core)
     core: Mapped[bool] = mapped_column(Boolean, default=False)
     # The chat assistant's spend per month, $: None — the default (db/assistant_limits.py)

@@ -168,7 +168,7 @@ def test_client_answers_only_their_questions_and_panel_settings(project: Path) -
 
 
 def test_installer_answers_only_their_questions(project: Path) -> None:
-    """Decision 2026-11-28: the installer answers only the questions asked of them."""
+    """The installer answers only the questions asked of them."""
     intake = yaml.safe_load((project / "intake.yaml").read_text("utf-8"))
     intake["questions"].append(
         {
@@ -432,7 +432,7 @@ def test_terms_go_after_the_estimate_and_into_the_work_scope(project: Path) -> N
     assert "**Всего со сопутствующими:" in md
     assert "- Не обговорено с заказчиком: подъём и занос материалов," in md
     assert "- Расходники на инструмент (диски, буры, коронки, свёрла) учтены в работах" in md
-    assert "Вне сметы" not in md  # the note and the section are gone (decision 2026-11-22)
+    assert "Вне сметы" not in md  # the note and the section are gone
     scope = (project / "out" / "work-scope.md").read_text("utf-8")
     assert "Договорённость: студия, фиксированная сумма — 1 500,00 грн" in scope
     assert "вне сметы" not in scope
@@ -515,7 +515,7 @@ def test_whom_a_question_is_for(fields: dict[str, Any], client: bool, installer:
 def test_prices_off_leaves_quantities_only(
     project: Path, monkeypatch: pytest.MonkeyPatch, shown: bool
 ) -> None:
-    """PRICES_SHOWN (decision 2026-12-17): the files, the sheets' data and the work tasks have
+    """PRICES_SHOWN: the files, the sheets' data and the work tasks have
     quantities without prices, sums or words about them; the quantities are the same."""
     monkeypatch.setattr(price_layers, "PRICES_SHOWN", shown)
     (project / "intake.yaml").unlink()

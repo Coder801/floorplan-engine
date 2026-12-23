@@ -1,4 +1,4 @@
-"""Platform admin (decision 2026-11-03, docs/database.md, "Admin"): what the superuser sees and
+"""Platform admin (docs/database.md, "Admin"): what the superuser sees and
 changes — studios (with their price list and profile, read-only), users, clients, projects,
 members, invites, access codes, support, the audit log.
 
