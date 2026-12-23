@@ -181,7 +181,7 @@ export function PurchaseStage({ projectKey, control, taskOrder = [] }: Props) {
 
   return (
     <div className={css.stage}>
-      <Stack gap={5} className={css.inner}>
+      <Stack gap={5}>
         <header className={css.head}>
           <Heading level={1}>{t("purchase.title")}</Heading>
           <Stack direction="row" gap={2} align="center">

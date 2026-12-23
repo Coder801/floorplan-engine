@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item, Page } from "@/shared/types";
-import { buildDrawing, DRAWING_STAGES, drawingLayers, isLabel, layerGroup, layerRows, layerShown, objectLayers, shiftOf } from "./drawing";
+import { buildDrawing, DRAWING_STAGES, drawingLayers, isLabel, layerGroup, layerRows, layerShown, objectLayers, shiftOf, stageOfObject } from "./drawing";
 
 const item = (l: string, d: string, o?: string): Item => ({ k: "s", c: "#000000", l, d, o });
 
@@ -146,5 +146,25 @@ describe("isLabel", () => {
     expect(isLabel(item("f", "E-SOCKET"))).toBe(false);
     expect(isLabel(item("f", "M-FIX"))).toBe(false);  // a row number stays the size of its mark
     expect(isLabel(item("f", "A-SHEET"))).toBe(false);
+  });
+});
+
+describe("stageOfObject", () => {
+  const plan = page("plan", 0, [item("A-WALL", "M20 20L80 20", "room:hall")], { stage: "plan", objects: { "room:hall": { title: "Коридор", rows: [] } } });
+  const elec = page("electrical", 0, [item("E-SOCKET", "M60 30L62 30", "point:s1")], {
+    stage: "electrical", objects: { "point:s1": { title: "Розетка", rows: [] }, "device:QF1": { title: "Автомат", rows: [] } },
+  });
+  const wiring = page("wiring", 0, [item("W-CABLE", "M20 30L60 30", "wire:w1"), item("E-SOCKET", "M60 30L62 30", "point:s1")], { stage: "wiring" });
+  const d = buildDrawing([plan, elec, wiring]);
+
+  it("лист, который рисует объект первым", () => {
+    expect(stageOfObject(d, "point:s1")).toBe("electrical");
+    expect(stageOfObject(d, "wire:w1")).toBe("wiring");
+    expect(stageOfObject(d, "room:hall")).toBe("plan");
+  });
+
+  it("без рисунка — лист с карточкой, иначе нет листа", () => {
+    expect(stageOfObject(d, "device:QF1")).toBe("electrical");
+    expect(stageOfObject(d, "box:b9")).toBeNull();
   });
 });

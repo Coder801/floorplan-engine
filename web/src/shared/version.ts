@@ -11,11 +11,11 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION = __APP_VERSION__;
 export const STAGE = "alpha";
 // The product name is a brand: always in Latin letters and the brand font ($brand), the same in
-// every language; it is not in the i18n dictionaries (decision 2026-11-03)
+// every language; it is not in the i18n dictionaries
 export const BRAND = "Shtroba";
 
 // .epd format version this page understands (artifact.FORMAT_VERSION)
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 const EVERY_MS = 5 * 60_000;
 

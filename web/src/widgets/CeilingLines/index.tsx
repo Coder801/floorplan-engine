@@ -1,9 +1,10 @@
-// Side panel of a ceiling (floor) view on the elevations (decision 2026-11-17), for the installer:
+// Side panel of a ceiling (floor) view on the elevations, for the installer:
 // the lines of the room by panel group. Header: the count and the cable per mark in the room.
 // A group row: badge in its colour, cable, lines and length in the room, an eye that hides the
 // group on the view (filter3d.groups, as the group eyes of the sheet tables; the header eye hides
-// or shows them all; the filter is dropped when the view changes); open, the group is its chain (tree.ts):
-// the feed, then box by box the lines that leave it. A line only passing through the room is
+// or shows them all; the filter is dropped when the view changes); open, the group is its chain
+// (tree.ts): the feed, then box by box the lines that leave it. A line only passing through the
+// room is
 // "transit"; a group of such lines goes last. Hover lights lanes (a group, a box's lines, a line),
 // a click pins the line; rows have one height and nothing appears on hover, so the list does
 // not jump. The list scrolls only to a line pinned (on the view or here), opening its group; the

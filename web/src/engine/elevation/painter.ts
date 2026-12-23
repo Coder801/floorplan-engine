@@ -79,7 +79,7 @@ export class ElevationPainter extends ElevationCanvas {
     this.painting = e === d;
     const x0 = this.sx(o.from), x1 = this.sx(o.to), floor = this.sy(0), ceil = this.sy(d.height), top = this.sy(d.top);
     const r = Math.max(SYMBOL_MM * s, MIN_R), pitch = Math.max(PITCH_MM * s, 2 * r + 1);
-    // The cable goes into a block at its side (decision 2026-11-17): symbols are drawn no
+    // The cable goes into a block at its side: symbols are drawn no
     // smaller than MIN_R, so a block may be wider on screen than on the wall, and a drop at its
     // side stays at the side of the drawn one
     const frames = e.points.map((p) => [p.x, p.block ?? p.posts] as const);
@@ -131,8 +131,8 @@ export class ElevationPainter extends ElevationCanvas {
       ctx.fillRect(this.fx(c.x) - half, this.sy(c.y1), 2 * half, (c.y1 - c.y0) * s);
     }
     // Cables along the wall, those of one drop side by side in their group colour, those of a
-    // shared conduit as one line (decision 2026-12-15); a fixing is one line across the drop, their number "×5" at the top one (the clips snap
-    // together: decision 2026-11-12)
+    // shared conduit as one line; a fixing is one line across the drop, their number "×5" at the
+    // top one (the clips snap together)
     const lane = Math.max(CABLE_PITCH_MM * s, 3);
     const cables = elec ? e.cables ?? [] : [];
     const { drops, places: inDrop, colors } = cableLanes(cables);
@@ -264,8 +264,9 @@ export class ElevationPainter extends ElevationCanvas {
       this.hit(b.key, box);
     }
 
-    // Points: each frame post gets its own symbol; the outline is the group colour, thicker when highlighted.
-    // Points at one spot are side by side in one frame (slot: shift from the block centre in posts)
+    // Points: each frame post gets its own symbol; the outline is the group colour, thicker when
+    // highlighted. Points at one spot are side by side in one frame (slot: shift from the block
+    // centre in posts)
     const blocks = new Map<string, Rect>();
     for (const p of last(points)) {
       const cx = this.sx(p.x) + (p.slot ?? 0) * pitch, cy = this.sy(p.y), half = r + (pitch * (p.posts - 1)) / 2;

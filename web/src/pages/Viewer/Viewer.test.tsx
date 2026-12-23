@@ -16,7 +16,9 @@ pace.instant = true;  // the sketch chat does not type here: its questions are t
 // with stand-ins that only say which page they got. The engines are tested on their own
 vi.mock("@/widgets/SheetStage", () => ({
   LIGHT_MODES: ["wiring", "links"],
-  SheetStage: ({ page: pg }: { page: Page }) => <div data-testid="drawing">Чертёж: {pg.name}</div>,
+  SheetStage: ({ page: pg, onAsk }: { page: Page; onAsk?: (key: string) => void }) => (
+    <div data-testid="drawing">Чертёж: {pg.name}{onAsk && <button onClick={() => onAsk("point:s1")}>Спросить ассистента</button>}</div>
+  ),
 }));
 vi.mock("@/widgets/SketchPlan", () => ({ SketchPlan: ({ page: pg }: { page: Page }) => <div data-testid="sketch">Эскиз: {pg.name}</div> }));
 vi.mock("@/widgets/PanelStage", () => ({ PanelStage: ({ page: pg }: { page: Page }) => <div data-testid="drawing">Щит: {pg.name}</div> }));
@@ -109,6 +111,45 @@ describe("Viewer", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Общие сведения" })).toBeInTheDocument();
     const tabs = screen.getByRole("navigation", { name: "Листы" });
     expect(within(tabs).getAllByRole("button").map((b) => b.textContent)).toEqual(["Общие сведения"]);
+  });
+
+  it("the manifest with only the chosen variant: the comparison is read apart, a quiet line meanwhile", async () => {
+    let answer: (v: unknown) => void = () => {};
+    const partial = variants({ items: [variants().items[0]], complete: false });
+    const sent = serve({
+      [`GET ${P}/sheets`]: manifest({ variants: partial }),
+      [`GET ${P}/variants`]: () => new Promise((resolve) => { answer = resolve; }),
+    });
+    location.hash = "#p1";
+    render(<Viewer />);
+    await waitFor(() => expect(screen.getByText(/Считаем сравнение/)).toHaveAttribute("role", "status"));
+    expect(screen.queryByRole("heading", { name: "Что если поменять один пункт" })).toBeNull();
+    expect(sent.some((r) => r.path === `${P}/variants`)).toBe(true);
+    await act(async () => answer(variants({ complete: true })));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Что если поменять один пункт" })).toBeInTheDocument());
+    expect(screen.queryByText(/Считаем сравнение/)).toBeNull();
+  });
+
+  it("an older manifest (no complete key) is the whole comparison: nothing more is read", async () => {
+    const sent = serve();
+    location.hash = "#p1";
+    render(<Viewer />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Что если поменять один пункт" })).toBeInTheDocument());
+    expect(sent.some((r) => r.path.includes("/variants"))).toBe(false);
+  });
+
+  it("a failed comparison leaves the chosen variant on screen and ends the wait", async () => {
+    const sent = serve({
+      [`GET ${P}/sheets`]: manifest({ variants: variants({ items: [variants().items[0]], complete: false }) }),
+      [`GET ${P}/variants`]: fail(500, "упало"),
+    });
+    location.hash = "#p1";
+    render(<Viewer />);
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Вариант проводки" })).toBeInTheDocument());
+    await waitFor(() => expect(sent.some((r) => r.path === `${P}/variants`)).toBe(true));
+    await waitFor(() => expect(screen.queryByText(/Считаем сравнение/)).toBeNull());
+    expect(screen.queryByRole("heading", { name: "Что если поменять один пункт" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("a question is answered from the header panel and the project is read again", async () => {
@@ -317,12 +358,49 @@ describe("Viewer: the client's chat", () => {
     expect(screen.getByRole("main")).toContainElement(button);
   });
 
-  it("the installer keeps the questions tab", async () => {
+  // The stand-in of the sheet has the hint's button when the page gives onAsk (widgets/Tip)
+  const plan = async () => {
+    location.hash = "#p1";
+    render(<Viewer />);
+    const tabs = await screen.findByRole("navigation", { name: "Листы" });
+    await userEvent.click(within(tabs).getByRole("button", { name: "План" }));
+    await screen.findByText(/^Чертёж: План/);
+  };
+
+  it("«Спросить ассистента» in the pinned hint opens the chat about the object, the input focused", async () => {
+    serve({ [`GET ${P}`]: project({ side: "client", work: true, can }), ...threads() });
+    await plan();
+    act(() => view.set({ pinned: "point:s1" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Спросить ассистента" }));
+    const chat = screen.getByRole("dialog", { name: "Чат" });
+    expect(await within(chat).findByText(/^Вопрос о/)).toBeInTheDocument();
+    await waitFor(() => expect(within(chat).getByRole("textbox", { name: "Сообщение студии" })).toHaveFocus());
+    expect(view.get().pinned).toBe("point:s1");  // opening the chat keeps the selection
+  });
+
+  it("no «Спросить ассистента» when the assistant is off", async () => {
+    const off = threads({ [`GET ${P}/threads?kind=general`]: { threads: [], waiting_for_you: 0, assistant: { on: false } } });
+    serve({ [`GET ${P}`]: project({ side: "client", work: true, can }), ...off });
+    await plan();
+    expect(screen.queryByRole("button", { name: "Спросить ассистента" })).toBeNull();
+  });
+
+  it("no «Спросить ассистента» for a view code (no note right)", async () => {
+    serve({ [`GET ${P}`]: project({ side: "client", work: true, can: { ...can, note: false } }), ...threads() });
+    await plan();
+    expect(screen.queryByRole("button", { name: "Спросить ассистента" })).toBeNull();
+  });
+
+  it("the installer keeps the questions tab, no «Спросить ассистента»", async () => {
     serve({ [`GET ${P}`]: project({ side: "installer", work: true, can, report: { questions: [question()], issues: [] } }), ...threads() });
     location.hash = "#p1";
     render(<Viewer />);
     expect(await screen.findByRole("radio", { name: "Вопросы: открытых 1" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Чат/ })).toBeNull();
+    const tabs = screen.getByRole("navigation", { name: "Листы" });
+    await userEvent.click(within(tabs).getByRole("button", { name: "План" }));
+    await screen.findByText(/^Чертёж: План/);
+    expect(screen.queryByRole("button", { name: "Спросить ассистента" })).toBeNull();
   });
 
   it("an older revision has no chat", async () => {

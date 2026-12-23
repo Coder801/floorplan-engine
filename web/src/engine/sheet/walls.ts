@@ -114,7 +114,7 @@ export function wallRooms(walls: readonly { title: string }[]): WallRoom[] {
   return out;
 }
 
-// A room's ceiling (decision 2026-11-12) or floor route plane on the elevations sheets: one more
+// A room's ceiling or floor route plane on the elevations sheets: one more
 // page of the pager, "elevation:<room>.ceiling" / ".floor"; it has no wall data
 export const isPlane = (key: string): boolean => /\.(ceiling|floor)$/.test(key);
 
@@ -126,10 +126,9 @@ export function pagePlanes(page: Page): Set<string> {
 }
 
 // The elevation page an object belongs to: an elevation itself, or a ceiling scale value
-// (dim:bath.ceiling.x1450, decision 2026-11-12), a box on a ceiling (vbox:bath.ceiling.box_2,
-// 2026-11-18) or a line on a ceiling (lane:bath.ceiling.wire_3,
-// decision 2026-11-17) — its ceiling (elevation:bath.ceiling); null otherwise.
-// Fixings on a view (decision 2026-12-22): a row frow:<room>.<plane>.Р3 and a spot
+// (dim:bath.ceiling.x1450), a box on a ceiling (vbox:bath.ceiling.box_2) or a line on a
+// ceiling (lane:bath.ceiling.wire_3) — its ceiling (elevation:bath.ceiling); null otherwise.
+// Fixings on a view: a row frow:<room>.<plane>.Р3 and a spot
 // fix:<room>.<plane>.Р3.2 — their plane; a wall drop clamp:<room>.<wall>.<x> names its wall,
 // not the view: it is on the view of its room among planes (the ceiling, else the floor)
 export function ownerOf(o: string, planes?: ReadonlySet<string>): string | null {

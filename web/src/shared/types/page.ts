@@ -22,8 +22,8 @@ export interface LegendEntry {
   items: Item[];
 }
 
-// One point of a frame: its kind (socket, switch, pass_switch, cross_switch, data, tv…), its posts and whether
-// it is the point the hint is about
+// One point of a frame: its kind (socket, switch, pass_switch, cross_switch, data, tv…), its posts
+// and whether it is the point the hint is about
 export interface BlockItem {
   type: string;
   posts: number;
@@ -75,7 +75,7 @@ export interface BoxData {
   place?: BoxPlace;         // where the box stands; absent in older builds and without a room view
 }
 
-// Where a junction box stands (key place of box, docs/epd-format.md, decision 2026-12-22), model
+// Where a junction box stands (key place of box, docs/epd-format.md), model
 // mm: the centre x and y from the walls x_from (left) and y_from (bottom) as the fixing rows
 // (FixingData), null — from the room's edge; the inner outline of the room from the same origin, Y up;
 // wall — the wall code of a box on a wall, else null
@@ -159,9 +159,9 @@ export interface SpliceJoint {
   sleeves: number;        // crimp sleeves: 1 with crimp, 0 with wago
 }
 
-// Flush box of a point where wires are joined (switches of lights in a chain; decision
-// 2026-11-25: looped sockets have none, their jumpers go through the double terminals): how, the
-// cables in and out (as in BoxData) and the joints. A cable of out that is not in the joint of a
+// Flush box of a point where wires are joined (switches of lights in a chain: looped sockets have
+// none, their jumpers go through the double terminals): how, the cables in and out (as in BoxData)
+// and the joints. A cable of out that is not in the joint of a
 // conductor runs on from the device terminals (the switched wire, travellers)
 export interface SpliceData {
   method: SpliceMethod;      // the studio setting in its price list
@@ -182,9 +182,9 @@ export interface ObjectCard {
   fixing?: FixingData; // fixing row, spot or wall drop on a ceiling (floor) view of the elevations; absent in older builds
 }
 
-// Binding of a fixing on a ceiling (floor) view (key fixing, docs/epd-format.md, decisions
-// 2026-12-20 and 2026-12-22: the rough-in sheets merged into the ceiling views of the elevations),
-// model mm. A row (frow:) and a spot (fix:) are on the ceiling or the floor: the row axis is
+// Binding of a fixing on a ceiling (floor) view (key fixing, docs/epd-format.md: the rough-in
+// sheets merged into the ceiling views of the elevations), model mm. A row (frow:) and a spot
+// (fix:) are on the ceiling or the floor: the row axis is
 // offset from a wall across the row, the first spot from a wall along it; x and y are counted
 // from the walls x_from (left) and y_from (bottom), null — from the room's edge. axis: "h" (along
 // X) or "v" (along Y); the format names them "x" | "y"; null — a slanted piece. A spot adds its

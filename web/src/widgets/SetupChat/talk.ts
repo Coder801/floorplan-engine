@@ -9,7 +9,7 @@ import {
   LATER, UNKNOWN, applyPick, initialPicks, isPicked, isRequired, wizardSteps, type Picks, type Setup, type Step, type StepId,
 } from "@/widgets/Wizard/steps";
 
-// The talk is a chat: it only grows, nothing in it moves or goes away (decision 2026-12-18). step —
+// The talk is a chat: it only grows, nothing in it moves or goes away. step —
 // an answered question with its answer (value: missing in talks saved before), note — the client's
 // own words sent to the studio, rest — "decide the rest for me", change — "I want to change this
 // answer": the question is asked anew at the bottom and the old answer stays, marked as changed;
@@ -19,7 +19,7 @@ export type Entry =
   | { kind: "change"; id: StepId } | { kind: "keep"; id: StepId };
 export interface Talk { picks: Picks; log: Entry[]; reopened?: StepId }  // reopened: an answer being changed
 
-// What a client is asked (decision 2026-12-17): only what a person knows about their own home. The
+// What a client is asked: only what a person knows about their own home. The
 // rest of the wizard is for the studio: the wiring stays as the project has it, the open panel
 // questions keep the assumptions of the model (typical)
 const ASKED: ReadonlySet<StepId> = new Set(["ceiling", "rough", "phases", "standby", "backup", "reserve", "master"]);
@@ -76,7 +76,8 @@ export const decideRest = (setup: Setup, talk: Talk): Talk =>
   ({ picks: settled(setup, talk.picks), log: [...talk.log.filter((e) => e.kind !== "rest"), { kind: "rest" }] });
 
 // A line of the talk as shown. An answer is live (it can be changed), changed (a later answer stands
-// under it, or it is being changed now) or gone (the question is not asked any more after another answer)
+// under it, or it is being changed now) or gone (the question is not asked any more after another
+// answer)
 export type Shown =
   | { kind: "step"; id: StepId; value: string; state: "live" | "changed" | "gone" }
   | { kind: "note"; text: string } | { kind: "rest" } | { kind: "change"; id: StepId } | { kind: "keep"; id: StepId };

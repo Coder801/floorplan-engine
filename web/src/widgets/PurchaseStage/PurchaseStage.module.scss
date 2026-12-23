@@ -7,7 +7,6 @@
   position: absolute; inset: 0; @include scroll-box;
   padding: var(--space-4) var(--space-4) calc(var(--space-10) + var(--float-room, 0px)); background: var(--bg);
 }
-.inner { max-width: 1200px; }
 .center {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-3);
   padding: var(--space-6) var(--space-4); background: var(--bg);
@@ -41,7 +40,9 @@
 .who { padding-left: var(--space-4); }
 .product {
   display: grid; gap: 2px; min-width: 160px;
-  a { color: var(--accent-text); text-decoration: none; &:hover { text-decoration: underline; } }
+  // A link to the shop: the text colour, underlined, like Button variant="link" (--accent-text is
+  // the colour on the accent fill — white on the light theme)
+  a { color: inherit; text-decoration: underline; text-underline-offset: 2px; &:hover { color: var(--hl); } }
 }
 
 .addForm {

@@ -1,11 +1,12 @@
-// An opened question or note thread (docs/question-threads.md, "Просмотр"), as a chat (decision
-// 2026-12-20): at the top a follow-up thread links to the previous one and quotes the answer
-// accepted there; then what the panel adds (the form of a value, choice or groups question, "show
+// An opened question or note thread (docs/question-threads.md, "Просмотр"), as a chat: at the top a
+// follow-up thread links to the previous one and quotes the answer accepted there; then what the
+// panel adds (the form of a value, choice or groups question, "show
 // on the drawing"); the message feed, oldest first — an AI check message with its reason and what
 // it changed in the model; the state under it; the reply field — a choice asked of the client or
-// the installer offers its options as buttons that fill it. The studio (review) accepts a person's message as the answer — the thread
-// goes to checking, the card shows it and polls until the check ends (useThread) — or closes the
-// thread, with an optional comment. A thread that is not open only reads (decision 2026-11-28).
+// the installer offers its options as buttons that fill it. The studio (review) accepts a person's
+// message as the answer — the thread goes to checking, the card shows it and polls until the check
+// ends (useThread) — or closes the
+// thread, with an optional comment. A thread that is not open only reads.
 // A note (kind note, docs/notes-mode.md) is the same card: accepting it makes the AI edit the
 // model; applied — the edit is in the model and waits for the redraw (the studio is told so, the
 // author — that it will show after the redraw); its own words for the check and the hints.

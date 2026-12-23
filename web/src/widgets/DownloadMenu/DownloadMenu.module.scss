@@ -4,6 +4,8 @@
 
 // It is the frame for the menu itself (absolute), menu.wrap is not needed
 .download { position: relative; }
+// Format tags of one width (PNG, DXF, ZIP, A4): the labels start in one column
+.format { min-width: 34px; justify-content: center; }
 .icon {
   width: 16px; height: 16px;
   fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;

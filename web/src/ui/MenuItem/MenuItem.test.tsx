@@ -13,6 +13,14 @@ describe("MenuItem", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it("puts the hint on a second line under the label, not in the note column", () => {
+    render(<MenuItem hint="план, потолок и стены" note="ZIP">DXF по комнатам</MenuItem>);
+    const item = screen.getByRole("menuitem");
+    const hint = screen.getByText("план, потолок и стены");
+    expect(hint.parentElement).toBe(screen.getByText("DXF по комнатам").parentElement);
+    expect(item.lastElementChild).toHaveTextContent("ZIP");
+  });
+
   it("with href is a download link, but a disabled one is a disabled button", () => {
     const { rerender } = render(<MenuItem href="/out/project.dxf" download="project.dxf">DXF</MenuItem>);
     expect(screen.getByRole("menuitem", { name: "DXF" })).toHaveAttribute("download", "project.dxf");

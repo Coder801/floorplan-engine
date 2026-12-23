@@ -1,10 +1,11 @@
-// The login screen: one card with two tabs (decision 2026-12-17). "I'm new here" — upload a project
+// The login screen: one card with two tabs. "I'm new here" — upload a project
 // without an account (pages/Upload); "I have a project" — its access code and, quieter, an account by
 // Telegram, Google or an e-mail code (the e-mail form opens on demand). The first login also creates
 // an account: "Create an account" of the first tab leads there. Both panels stay mounted, so a typed
 // code and a started login survive a switch. The first tab is open at the start, later the last one
-// used in this browser (lastTab.ts); after a revoked code or a failed login, the second. No tabs when there is nothing to choose, the account goes first: an
-// invite (?invite=…) is accepted only by an account, so the upload does not distract; without
+// used in this browser (lastTab.ts); after a revoked code or a failed login, the second. No tabs
+// when there is nothing to choose, the account goes first: an invite (?invite=…) is accepted only
+// by an account, so the upload does not distract; without
 // Me.upload the server takes no uploads.
 
 import { type ReactNode, useId, useRef, useState } from "react";

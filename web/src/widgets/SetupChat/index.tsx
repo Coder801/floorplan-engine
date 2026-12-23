@@ -1,10 +1,12 @@
 // The chat beside the preliminary sketch (pages/Sketch): the questions of the setup wizard a client
-// can answer, asked by the assistant one at a time (talk.ts); the rest is settled as typical. Options are cards under the question, a number and the
-// client's own words go through the input (a height with its unit too: "2900 мм", "2,9 м"); words that are no answer go to the studio as a general
+// can answer, asked by the assistant one at a time (talk.ts); the rest is settled as typical.
+// Options are cards under the question, a number and the client's own words go through the input (a
+// height with its unit too: "2900 мм", "2,9 м"); words that are no answer go to the studio as a
+// general
 // message (POST /threads, the right note, only with the database) and the question stays. Any
 // answer can be changed until the end. Nothing is written before "Build the project": then all
 // the answers go together, with one rebuild (as in widgets/Wizard). No prices here: the summary
-// of variants is not read for them. A new message rises with a fade (decision 2026-12-18): the
+// of variants is not read for them. A new message rises with a fade: the
 // answer first, then the next question and its options one after another. It reads as a chat: a
 // frame, the assistant with its mark in the head and beside its messages, and the dots of typing
 // before each of its messages (typed.ts): the options come with the question, a click on the dots

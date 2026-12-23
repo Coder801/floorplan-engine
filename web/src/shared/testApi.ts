@@ -2,7 +2,7 @@
 // answer, so a widget renders from synthetic data and a test checks which requests a click sent.
 // A path is looked up with its query first, then without it. An answer is JSON data, text(…) for
 // a plain-text body (getText), fail(status, detail, code?) for an error with the server's reason (detail
-// may be an object: a 422 refusal of an answer; code — a machine reason, plan_required), or a function of the request body. A JSON body
+// may be an object: a 422 refusal of an answer; code — a machine reason, plan_required), or a function of the request body (it may return a promise: the answer waits for it). A JSON body
 // is parsed, a multipart one (FormData) is kept as is. A request without an answer fails the test.
 // The same idea as admin/src/shared/testApi.ts; the projects share no code.
 import { vi } from "vitest";
@@ -31,7 +31,8 @@ export function stubApi(routes: Record<string, Answer>): Sent[] {
     const key = `${method} ${path}`;
     const found = key in routes ? routes[key] : routes[key.split("?")[0]];
     if (found === undefined) throw new Error(`no stub for ${key}`);
-    const answer = typeof found === "function" ? (found as (b: unknown) => unknown)(body) : found;
+    // A function may answer with a promise: the test holds the request open until it resolves
+    const answer: unknown = await (typeof found === "function" ? (found as (b: unknown) => unknown)(body) : found);
     if (answer instanceof Fail) {
       const body = answer.code === undefined ? { detail: answer.detail } : { detail: answer.detail, code: answer.code };
       return new Response(JSON.stringify(body), { status: answer.status, statusText: "Error" });

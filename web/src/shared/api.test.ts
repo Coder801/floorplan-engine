@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  AnswerRefused, base, behalfBody, FeedbackError, sendFeedback, deleteWorkPayment, editWorkLine, editWorkTask, getWork, isProject, mergeWorkTask, moveWorkLines,
+  AnswerRefused, base, behalfBody, FeedbackError, sendFeedback, deleteWorkPayment, editWorkLine, editWorkTask, getVariants, getWork, isProject, mergeWorkTask, moveWorkLines,
   saveAnswer, setWorkCheck, setWorkStatus, uploadWorkPhoto, WorkError, workPlanAction,
 } from "./api";
 
@@ -14,6 +14,25 @@ describe("project key", () => {
   });
   it("puts the key into the API address", () => {
     expect(base("кв 1")).toBe("/api/projects/%D0%BA%D0%B2%201");
+  });
+});
+
+describe("сравнение вариантов проводки", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("полный блок — по адресу проекта и ревизии; 404 — нет сравнения; другая ошибка — исключение", async () => {
+    const asked: string[] = [];
+    const reply = (status: number, body: unknown) => vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+      return new Response(JSON.stringify(body), { status });
+    });
+    reply(200, { active: "a", default: "a", items: [], complete: true });
+    await expect(getVariants("kv", 3)).resolves.toMatchObject({ complete: true });
+    expect(asked).toEqual(["/api/projects/kv/variants?revision=3"]);
+    reply(404, { detail: "нет вариантов" });
+    await expect(getVariants("kv")).resolves.toBeNull();
+    reply(500, { detail: "упало" });
+    await expect(getVariants("kv")).rejects.toThrow("500: упало");
   });
 });
 

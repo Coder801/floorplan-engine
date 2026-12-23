@@ -19,7 +19,7 @@ export interface Question {
   state: string;
   text: string;
   answer: "value" | "choice" | "text" | "groups";
-  // Who is asked (decision 2026-11-11, installer — 2026-11-28): the client's and the installer's
+  // Who is asked (installer — 2026-11-28): the client's and the installer's
   // answer only clarifies, the studio accepts it in a thread (docs/question-threads.md); an older
   // build has no audience — the studio's
   audience?: Audience;
@@ -29,7 +29,7 @@ export interface Question {
   assumption?: unknown;
   unit?: string;
   target?: string;
-  // The element of the drawing the question is about (decision 2026-12-15): point:<id> or
+  // The element of the drawing the question is about: point:<id> or
   // wall:<room>.<wall>, the key of a note's anchor and of the page objects; missing — none
   object?: string;
 }
@@ -170,7 +170,8 @@ export interface OverviewPlumbing {
   };
   sewer: { pipes: { d: number; m: number }[]; risers: number; bends: number; tees: number; errors: number };
   weak: number;  // plumbing weak spots
-  // Plumbing estimate total (out/plumbing-estimate.*): goes into the project total together with electrical
+  // Plumbing estimate total (out/plumbing-estimate.*): goes into the project total together with
+  // electrical
   estimate?: { total: number; material?: number; work?: number; currency: string; unpriced: number };  // material, work: no key — an older build
 }
 
@@ -179,7 +180,8 @@ export interface OverviewPlumbing {
 export type VariantMode = "economy" | "standard" | "proper";
 export type VariantRoute = "ceiling" | "floor";
 export type VariantDistribution = "boxes" | "loop";
-// axes: on the ceiling cables share a few lines, from each wall drop square to the line of the room's boxes
+// axes: on the ceiling cables share a few lines, from each wall drop square to the line of the
+// room's boxes
 export type VariantPath = "right" | "shortest" | "axes";
 export type VariantPlaster = "after" | "before";
 // LED power supplies: at the strip (230 V from the room box) or in the panel (a 12 V line each)
@@ -225,4 +227,8 @@ export interface Variants {
   conduit?: VariantConduit | null;  // what was chosen; null: "don't know", by the mode; none: an older build
   led?: boolean;          // the project has LED outputs: the LED supply is asked; none: an older build
   items: VariantSummary[];  // the modes and the chosen one, also if it is a set from the wizard
+  // false: the manifest holds only the chosen set, the neighbours come from GET …/variants
+  // (pages/Viewer/useProjectData.ts); none: an older build, the summary is complete
+  complete?: boolean;
+  routes?: VariantRoute[];  // routes the project has (electrical.yaml routes); none: read from items
 }

@@ -1,9 +1,11 @@
 // The frame of a point from the front, where it stands on the wall: every post of it (a socket
-// with its pins and earth clips, a switch key — split when it has two keys, internet and TV jacks, a floor heating
-// thermostat), the back boxes behind them dashed, the frame size and the post pitch to scale; the
+// with its pins and earth clips, a switch key — split when it has two keys, internet and TV jacks,
+// a floor heating thermostat), the back boxes behind them dashed, the frame size and the post pitch
+// to scale; the
 // wall start, its end (when the build knows the wall length) and the floor closer than they
-// are, with the distances to the frame centre as numbers. Posts of the other points of the frame are dimmed. Shown in the hint of every point
-// that stands in a frame, at the cursor and pinned (decision 2026-12-22, replaced the frame scheme)
+// are, with the distances to the frame centre as numbers. Posts of the other points of the frame
+// are dimmed. Shown in the hint of every point that stands in a frame, at the cursor and pinned
+// (replaced the frame scheme)
 
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";

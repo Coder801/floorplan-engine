@@ -1,6 +1,6 @@
-// The revisions of the project next to its name in the header (decision 2026-11-28,
-// shared/revisions.ts): "v2 ▾" opens the list, newest first — "Current" while the latest state is
-// not fixed, then v2 «Правки заказчика 28.11», v1 «Після генерації»… (labels are in the project
+// The revisions of the project next to its name in the header (shared/revisions.ts): "v2 ▾" opens
+// the list, newest first — "Current" while the latest state is not fixed, then v2 «Правки заказчика
+// 28.11», v1 «Після генерації»… (labels are in the project
 // language, written by the server). Picking an older one opens it read only (the page puts
 // ?revision=N into the address); the current one goes back to the live page. The studio (can_fix)
 // fixes the current state as the next revision, with an optional label: the server may build it

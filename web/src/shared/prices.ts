@@ -1,4 +1,4 @@
-// Prices in the interface (decision 2026-12-17: "for now only the scope of work"). Off — no price
+// Prices in the interface ("for now only the scope of work"). Off — no price
 // or sum is shown anywhere: the estimate is a bill of quantities, the wizard and the overview
 // compare metres and devices, tasks have lines without money, the studio has no price list. The
 // wording without prices is in i18n/volumes.ts. The twin switch of the build and the downloads is

@@ -10,7 +10,6 @@ import { SidePanel } from "@/widgets/SidePanel";
 import { Wizard } from "@/widgets/Wizard";
 import { WorkBoard } from "@/widgets/WorkBoard";
 import { WorkCard } from "@/widgets/WorkCard";
-import { WorkList } from "@/widgets/WorkList";
 import { WorkPlanActions } from "@/widgets/WorkPlanActions";
 import { CLIENT, STUDIO, draftState, workState } from "@/widgets/WorkStage/mock";
 import { WorkSummary } from "@/widgets/WorkSummary";
@@ -59,7 +58,7 @@ describe("prices off", () => {
 
   it("no string of the interface names a price or an estimate, but for the parts that are hidden", () => {
     // Shown only with prices on, or about the price list itself
-    const hidden = /^(prices\.|overview\.(col|total|openEstimate|plumbingEstimate|unpriced)|wizard\.(noPrices|done\.total$)|work\.(unpriced|paid|summary\.|card\.)|studio\.sections\.plumbing)/;
+    const hidden = /^(prices\.|overview\.(col|total|openEstimate|plumbingEstimate|unpriced)|wizard\.(noPrices|comparing|done\.total$)|work\.(unpriced|paid|summary\.|card\.)|studio\.sections\.plumbing)/;
     const words = { ru: /цен[аыуе]([^а-я]|$)|смет|прайс/i, uk: /цін[аиу]([^а-яі]|$)|кошторис|прайс/i, en: /\bprices?\b|\bestimates?\b/i };
     const leaves = (v: unknown, path: string): string[] =>
       (typeof v === "string" ? [path] : Object.entries(v as object).flatMap(([k, x]) => leaves(x, path ? `${path}.${k}` : k)));
@@ -98,8 +97,8 @@ describe("prices off", () => {
     noMoney();
   });
 
-  it("tasks: the board, the client's list and the summary without sums", () => {
-    render(<><WorkBoard state={workState({ can: STUDIO })} {...work} /><WorkList state={workState({ can: CLIENT })} {...work} />
+  it("tasks: the studio's and the client's board and the summary without sums", () => {
+    render(<><WorkBoard state={workState({ can: STUDIO })} {...work} /><WorkBoard state={workState({ can: CLIENT })} {...work} />
       <WorkSummary state={workState()} /></>);
     expect(screen.getAllByText("2 из 9").length).toBeGreaterThan(0);
     noMoney();

@@ -1,6 +1,6 @@
 // Flush box scheme as in the pinned hint (320 px card): a switch with the switched wire off its
-// terminals (only switches of lights in a chain have joints, decision 2026-11-25), a pass switch with only neutral and earth joined, crimp
-// sleeves, no feed, dark and English. Rows are buttons: a click logs
+// terminals (only switches of lights in a chain have joints), a pass switch with only neutral and
+// earth joined, crimp sleeves, no feed, dark and English. Rows are buttons: a click logs
 // the line in Actions
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SpliceScheme } from ".";

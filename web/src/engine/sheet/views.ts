@@ -3,7 +3,7 @@
 // (electrical) with different layers; lighting also has its links view (the lighting sheet).
 // The printed sheets stay as they are, the views live only here. Labels and boxes share a
 // layer across systems, so they follow their object, not the layer.
-// Navigation and filters do not share words (decision 2026-11-16): the wiring view shows every
+// Navigation and filters do not share words: the wiring view shows every
 // system, a system of its own is its view, a combination of systems is the "Layers" panel.
 
 import { expand } from "@/shared/page";
@@ -34,7 +34,8 @@ export function systemOf(l: string): System | null {
   return null;
 }
 
-// Sheets whose labels and boxes are shown by their object; on wiring that matters once a cable layer is off
+// Sheets whose labels and boxes are shown by their object; on wiring that matters once a cable
+// layer is off
 const SCOPED = new Set(["electrical", "lighting", "wiring"]);
 export const scoped = (page: Page) => SCOPED.has(page.stage || "");
 
@@ -82,8 +83,8 @@ export const repeatsNumbers = (page: Page, it: { o?: string; l: string }) =>
   page.stage === "lighting" && it.l === "E-TEXT" && !!it.o?.startsWith("label:");
 
 // A cable length label of the wiring sheet (`wire_len:<line>,<line>`, the lines of its bundle) is
-// drawn only while one of its lines is selected and not switched off with its group (decision
-// 2026-11-22: the framed labels were noise on the sheet); the album PNG keeps them all
+// drawn only while one of its lines is selected and not switched off with its group (the framed
+// labels were noise on the sheet); the album PNG keeps them all
 const LENGTH = "wire_len:";
 export function lengthHidden(o: string | undefined, selected: Set<string> | null, off?: Set<string>): boolean {
   if (!o?.startsWith(LENGTH)) return false;

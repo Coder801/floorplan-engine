@@ -1,13 +1,13 @@
 // Studio price list, a section of the studio settings (#@studio/prices): electrical works with
 // the studio price and the market spread (min — median — max of public price lists,
-// market.yaml), then the materials with the studio price alone (decision 2026-11-25: every item
+// market.yaml), then the materials with the studio price alone (every item
 // the price list holds), and a footnote on the period and sources. The studio edits its prices
-// here (POST /api/prices) → its price list in the database, the only place it lives (decision
-// 2026-11-27); the folder viewer shows it read only. Estimates take the prices at the next build,
-// a project's own list changes only the keys it names. Above the tables — how wires
+// here (POST /api/prices) → its price list in the database, the only place it lives; the folder
+// viewer shows it read only. Estimates take the prices at the next build, a project's own list
+// changes only the keys it names. Above the tables — how wires
 // are joined in the flush boxes of switches (splice: Wago clamps or crimping), saved with the
 // prices by the same button.
-// Inheritance (decision 2026-12-05): a studio list holds only the prices it changed; a row without
+// Inheritance: a studio list holds only the prices it changed; a row without
 // an own price takes the core studio's price (base, Shtroba) and shows it muted, "as in Shtroba".
 // Typing makes the price the studio's own; an own price unlike the base can be returned to it
 // (an empty field — null on save). The core studio's own page says its prices are the base.

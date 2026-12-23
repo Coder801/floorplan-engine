@@ -79,7 +79,8 @@ export const smallBox = (): BoxData => {
 
 // A two-gang switch №3 on a 4x1.5 (brown phase, black and grey keys, yellow-green earth): key 1
 // to the light №4, key 2 to the light №7 — which key is which is assumed. The light №7 has no
-// earth terminal: its yellow-green core is spare. The pass switch №8 and its light are in different boxes
+// earth terminal: its yellow-green core is spare. The pass switch №8 and its light are in different
+// boxes
 export const twoGangBox = (): BoxData => lightBox({
   out: [branch(0, { mark: "4x1.5" }), branch(1), branch(4)],
   wires: {
@@ -100,7 +101,7 @@ export const twoGangBox = (): BoxData => lightBox({
   },
 });
 
-// Light from three places, each switch on two 2x1.5 (decision 2026-12-18): pass switch A №3 —
+// Light from three places, each switch on two 2x1.5: pass switch A №3 —
 // cable 1 brown L, blue spare, cable 2 brown T1, blue T2; the intermediate switch №5 — cable 1
 // brown T1, blue T2 (in from A), cable 2 brown T1', blue T2' (out to B); pass switch B №8 —
 // cable 1 brown switched phase to the light №4, blue spare, cable 2 brown T1', blue T2'. A blue

@@ -3,9 +3,10 @@
 // estimate), the wiring variant and a comparison with its neighbours (one wizard step answered
 // otherwise), source data and questions, and
 // the project total: electrical of the chosen variant + plumbing. While prices are off
-// (shared/prices.ts) there is no total and the comparison is in metres and devices. Read only: every choice,
-// the ceiling height too, is made in the setup wizard.
-// Everything is computed by code at build time (epd/overview.py, pipeline.variant_block); this only displays it.
+// (shared/prices.ts) there is no total and the comparison is in metres and devices. Read only:
+// every choice, the ceiling height too, is made in the setup wizard.
+// Everything is computed by code at build time (epd/overview.py, pipeline.variant_block); this only
+// displays it.
 
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -34,6 +35,7 @@ const lowerFirst = (s: string) => (/^.\p{Ll}/u.test(s) ? s[0].toLocaleLowerCase(
 interface Props {
   overview: Overview | null;
   variants: Variants | null;
+  comparing?: boolean;  // the neighbours of the chosen set are still being read: a quiet line instead of the comparison
   project: Project;
   openQuestions: number;
   canChoose: boolean;
@@ -64,7 +66,7 @@ function SetupNote({ total, open }: { total: number; open: StepId[] }) {
 
 const kw = (w: number) => (w / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-export function OverviewStage({ overview, variants, project, openQuestions, canChoose, refreshing = false, onEstimate, onDrawer, onWizard, onReset, setup }: Props) {
+export function OverviewStage({ overview, variants, comparing = false, project, openQuestions, canChoose, refreshing = false, onEstimate, onDrawer, onWizard, onReset, setup }: Props) {
   const { t, i18n } = useTranslation();
   const { on, tip } = useTooltip();
   const num = (n: number, digits = 2) => n.toLocaleString(i18n.language, { maximumFractionDigits: digits });
@@ -242,6 +244,7 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
           <Card as="section" className={css.card}>
             <Heading level={2}>{t("overview.variant")}</Heading>
             <VariantInfo variants={variants} canChoose={canChoose} onEdit={onWizard} />
+            {comparing && others.length === 0 && <Text size="small" tone="muted" role="status">{t("overview.comparing")}</Text>}
             {current && others.length > 0 && (
               <>
                 <Heading level={3}>{t("overview.compare")}</Heading>
@@ -304,7 +307,7 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
             <Text as="h2" size="small" tone="muted" weight="medium" className={css.totalTitle}>{t("overview.total")}{parts && <> · {parts}</>}</Text>
             <p className={css.sum}>{cash(grand.total, grand.currency)}</p>
             {grand.work !== undefined && grand.material !== undefined && (
-              // Work and materials apart: material prices are not market prices yet (decision 2026-11-12)
+              // Work and materials apart: material prices are not market prices yet
               <dl className={css.split}>
                 <div><dt>{t("overview.work")}</dt><dd>{cash(grand.work, grand.currency)}</dd></div>
                 <div><dt>{t("overview.materials")}</dt><dd>{cash(grand.material, grand.currency)}</dd></div>
@@ -318,10 +321,10 @@ export function OverviewStage({ overview, variants, project, openQuestions, canC
   );
 }
 
-// Tab side panel (decision 2026-11-11): what is left to do, always in sight while the page
+// Tab side panel: what is left to do, always in sight while the page
 // scrolls: the setup progress (wizard steps, an open one opens the wizard on it) and the
 // unresolved questions by weight (the drawer opens from the header tabs). When every step is
-// decided, the list folds into one line with a secondary "Change" (decision 2026-12-08); the
+// decided, the list folds into one line with a secondary "Change"; the
 // yellow "Set up the project" is there only while steps are open. Below the narrow breakpoint
 // the panel folds under the drawing, so the page keeps its own note and "Source data" card there
 interface SummaryProps {

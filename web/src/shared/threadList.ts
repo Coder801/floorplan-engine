@@ -60,11 +60,13 @@ export const answeredByForm = (kind: Question["answer"] | undefined, audience: Q
 export const formOnly = (kind: Question["answer"] | undefined, audience: Question["audience"] | undefined): boolean =>
   kind === "groups" && (audience ?? "studio") === "studio";
 
-// What a person may do in a thread (docs/service-api.md; decision 2026-11-28: a thread that is not
+// What a person may do in a thread (docs/service-api.md: a thread that is not
 // open only reads): write — with the right answer or review; accept a message as the answer — the
-// studio (review), not in a studio groups question (formOnly); close — the studio. All only in an open thread
+// studio (review), not in a studio groups question (formOnly); close — the studio. All only in an
+// open thread
 export interface ThreadRights { write: boolean; accept: boolean; close: boolean }
-// A note and a general thread are written with the right note (docs/notes-mode.md), a question — with answer
+// A note and a general thread are written with the right note (docs/notes-mode.md), a question —
+// with answer
 export function rightsOf(t: Pick<Thread, "state" | "question" | "kind">, can: { answer?: boolean; review?: boolean; note?: boolean } | undefined): ThreadRights {
   const open = t.state === "open";
   const review = can?.review === true;

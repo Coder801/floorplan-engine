@@ -25,5 +25,8 @@
   &:hover:not(:disabled), &:focus-visible { background: var(--soft); outline: none; }
   &:disabled { opacity: .45; cursor: default; }
 }
-.note { @include type(small); color: var(--muted); }
+.note { @include type(small); color: var(--muted); white-space: nowrap; }
+// Label with a hint under it (MenuItem hint): the row grows, the hint wraps inside the label column
+.label { display: grid; gap: 1px; padding: var(--space-2) 0; }
+.hint { @include type(small); color: var(--muted); }
 .icon { width: 18px; height: 18px; flex: none; }

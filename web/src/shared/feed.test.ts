@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clientSpoke, dialog, feedItems, feedWord, linkOf, optionText, queueOf, quoteOf, RECENT, sayText, setupLines, valueText, type Line } from "./feed";
+import { clientSpoke, dialog, feedItems, feedWord, linkOf, optionText, queueOf, quoteOf, RECENT, refsLink, refsOf, sayText, setupLines, valueText, type Line } from "./feed";
 import i18n from "./i18n";
 import { note, noteMessage } from "./testData";
 import type { Thread, ThreadMessage, ThreadQuestion } from "./threads";
@@ -242,6 +242,36 @@ describe("что строка показывает на листе", () => {
     expect(linkOf(item, stages, (k) => k === "wall:living.w3")).toEqual({ kind: "question", stage: "electrical", key: "wall:living.w3" });
     expect(linkOf(item, stages, () => false)).toBeNull();
     expect(linkOf({ ...item, thread: general }, stages)).toBeNull();
+  });
+});
+
+describe("ответ ассистента об объектах чертежа", () => {
+  const answer = (meta: ThreadMessage["meta"]) => message({ id: "a1", author: "analyzer", mine: false, role: "", text: "Линия идёт по потолку",
+                                                            created_at: "2026-12-14T08:31:00Z", meta: { assistant: "answered", ...meta } });
+  const general = (m: ThreadMessage) => thread({
+    id: "g", kind: "general", question: null, waiting_for: "studio", waiting_for_you: false, messages_count: 2,
+    messages: [message({ id: "g1", text: "Почему так?", created_at: "2026-12-14T08:30:00Z" }), m],
+  });
+  const lineOf = (m: ThreadMessage) => dialog(feedItems([general(m)])).lines.find((l) => l.id === "a1");
+
+  it("refs ответа — на строке ассистента; пустые refs — строки без них", () => {
+    expect(lineOf(answer({ topic: "drawing", refs: ["wire:w1", "box:b1", "wire:w1"] }))).toMatchObject({ kind: "assistant", own: true, refs: ["wire:w1", "box:b1"] });
+    expect(lineOf(answer({ topic: "mounting", refs: [] }))).not.toHaveProperty("refs");
+  });
+
+  it("ответ кодом без refs — объект, о котором спросили; у модели и у «передал студии» — нет", () => {
+    expect(refsOf(answer({ by: "code", about: "point:s1" }))).toEqual(["point:s1"]);
+    expect(refsOf(answer({ refs: [], about: "point:s1" }))).toEqual([]);
+    expect(refsOf(answer({ assistant: "forwarded", about: "point:s1" }))).toEqual([]);
+  });
+
+  it("ссылка: только объекты на чертеже, лист — первого", () => {
+    const stageOf = (k: string) => (k.startsWith("wire:") || k.startsWith("box:") ? "wiring" : k.startsWith("point:") ? "electrical" : null);
+    const present = (k: string) => k !== "box:gone";
+    expect(refsLink(["point:s1", "box:gone", "wire:w1", "room:x"], stageOf, present)).toEqual({ kind: "objects", stage: "electrical", key: "point:s1", also: ["wire:w1"] });
+    expect(refsLink(["box:gone"], stageOf, present)).toBeNull();
+    expect(refsLink([], stageOf, present)).toBeNull();
+    expect(refsLink(["point:s1"], undefined, present)).toBeNull();
   });
 });
 

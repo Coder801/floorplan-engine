@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { DRAWING_STAGES } from "@/engine/sheet/drawing";
-import { getManifest, getPage, getProject, getRevisions, listProjects } from "@/shared/api";
+import { getManifest, getPage, getProject, getRevisions, getVariants, listProjects } from "@/shared/api";
 import { isWallStage } from "@/shared/consts";
 import { pendingOf } from "@/shared/intake";
 import { servicePages } from "@/shared/domains";
@@ -27,7 +27,8 @@ function cachedPage(cache: { current: Map<number, Promise<Page>> }, project: str
   return p;
 }
 
-// Where the project was open in this browser: a sheet, the "Estimate", "Overview" or "Tasks" tab (place:<project>)
+// Where the project was open in this browser: a sheet, the "Estimate", "Overview" or "Tasks" tab
+// (place:<project>)
 function savedPlace(name: string): { sheet: number; estimate: boolean; info: boolean; work: boolean } | null {
   try {
     const v = JSON.parse(remembered(`place:${name}`) || "null") as { sheet?: unknown; estimate?: unknown; info?: unknown; work?: unknown } | null;
@@ -68,13 +69,17 @@ export function useProjectData(current: string | null, revisionParam: number | n
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [reloads, setReloads] = useState(0);
-  // Rebuilding the same project: the previous data stays on screen under placeholders until the new data arrives
+  // Rebuilding the same project: the previous data stays on screen under placeholders until the new
+  // data arrives
   const [refreshing, setRefreshing] = useState(false);
   const [shown, setShown] = useState(0);  // the reloads the drawing was drawn with: the Boundary key changes with the data
   const reloadsRef = useRef(0);
   reloadsRef.current = reloads;
   const prevProject = useRef<string | null>(null);
-  const [variants, setVariants] = useState<Variants | null>(null);  // wiring variants (manifest)
+  const [variants, setVariants] = useState<Variants | null>(null);  // wiring variants (manifest, then GET …/variants)
+  // The manifest holds only the chosen variant (complete false): the comparison with its
+  // neighbours is being read. A failure or 404 leaves the chosen one alone and ends the wait
+  const [comparing, setComparing] = useState(false);
   const drawnRef = useRef(drawn);
   drawnRef.current = drawn;
   // Revisions (shared/revisions.ts, the database viewer only): the list; read is the revision the
@@ -106,6 +111,7 @@ export function useProjectData(current: string | null, revisionParam: number | n
     const again = sameProject && prevRevision.current === revisionParam && placed.current === current;
     prevProject.current = current;
     prevRevision.current = revisionParam;
+    setComparing(false);  // a comparison still being read belongs to the data read before
     if (again) {
       setRefreshing(true);  // the same project: reset nothing so blocks do not disappear
       setError(null);       // only an old failure, for example sheets read in the middle of a rebuild
@@ -136,12 +142,21 @@ export function useProjectData(current: string | null, revisionParam: number | n
         if (art && !art.artifact) { setRefreshing(false); return; }
         const m = await getManifest(current, rev);
         if (!alive) return;
-        // The point schedule is for print; in the viewer it is in the side panel of the electrical sheet.
-        // Sheets of a switched-off service are not there at all (decision 2026-11-23)
+        // The point schedule is for print; in the viewer it is in the side panel of the electrical
+        // sheet. Sheets of a switched-off service are not there at all
         const shown = servicePages(m.pages.filter((pg) => pg.stage !== "points"), p.services);
         setPages(shown);
         setSceneSheet(m.pages.find((pg) => pg.stage === "wiring")?.index);
         setVariants(m.variants ?? null);
+        // The neighbours are counted on request (seconds after a build): the chosen set works now.
+        // alive drops an answer of another project, revision or build
+        const partial = m.variants?.complete === false;
+        setComparing(partial);
+        if (partial) {
+          getVariants(current, rev).then(
+            (full) => { if (alive) { if (full) setVariants(full); setComparing(false); } },
+            () => { if (alive) setComparing(false); });
+        }
         setOverview(m.overview ?? null);
         const saved = savedPlace(current);
         const has = (i: unknown) => shown.some((pg) => pg.index === i);
@@ -204,6 +219,6 @@ export function useProjectData(current: string | null, revisionParam: number | n
 
   return {
     list, listed, project, setProject, pages, sheet, setSheet, page, loaded, drawn, elevs, scene, error,
-    overview, variants, revisions, setRevisions, refreshing, setRefreshing, setReloads, shown, drawingSheets, sheetStage, elevSheets,
+    overview, variants, comparing, revisions, setRevisions, refreshing, setRefreshing, setReloads, shown, drawingSheets, sheetStage, elevSheets,
   };
 }

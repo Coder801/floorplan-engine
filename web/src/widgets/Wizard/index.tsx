@@ -2,7 +2,7 @@
 // pictures or a field. What it asks depends on the project (steps.ts). Nothing is written until
 // "Recalculate" (on every step, off until something changes; with panel answers among the changes
 // also while a required step, one that changes the price, has no answer; a change of the wiring
-// alone leaves the open panel questions to their assumptions, decision 2026-11-22): the choices go
+// alone leaves the open panel questions to their assumptions): the choices go
 // together, with one rebuild (api.saveWizard).
 // Until then they are a draft
 // that survives a reload (draft.ts). An unanswered step stays an open question; the assumption of
@@ -48,6 +48,7 @@ const unitOf = (id: StepId) => (id === "ceiling" ? "units.mm" : id === "power" ?
 interface Props {
   project: Project;
   variants: Variants | null;
+  comparing?: boolean;  // the neighbours of the saved set are still being read: the cards wait for their prices
   ceiling: { height: number; assumed: boolean } | null;
   scene?: Scene | null;  // the flat in 3D: the ceiling step shows it cut away (FlatCut)
   reserve: OverviewReserve | null;
@@ -58,7 +59,7 @@ interface Props {
   start?: StepId;  // open on this step (from the overview's "Progress" list); a saved draft yields to it
 }
 
-export function Wizard({ project, variants, ceiling, scene = null, reserve, master = null, onApply, onClose, onQuestions, start }: Props) {
+export function Wizard({ project, variants, comparing = false, ceiling, scene = null, reserve, master = null, onApply, onClose, onQuestions, start }: Props) {
   const { t } = useTranslation();
   const say = anyKey(t);  // keys built from a step and its values
   const setup = useMemo(() => setupOf(project, variants, ceiling?.height ?? null, reserve, master), [project, variants, ceiling, reserve, master]);
@@ -86,7 +87,7 @@ export function Wizard({ project, variants, ceiling, scene = null, reserve, mast
   const body = wizardBody(setup, picks);
   const changed = !!body.variant || !!body.answers;
   // Required steps (those that change the price) with no answer: they hold back answers of the
-  // panel, not a change of the wiring alone (decision 2026-11-22)
+  // panel, not a change of the wiring alone
   const missing = blockingSteps(steps, picks, body);
   const pick = (id: StepId, value: string) => { setPicks((p) => applyPick(p, id, value)); setError(null); };
   const go = (delta: number) => setAt(steps[index + delta]?.id ?? DONE);
@@ -281,7 +282,9 @@ export function Wizard({ project, variants, ceiling, scene = null, reserve, mast
                   </div>
                 </div>
               )}
-              {PRICES.shown && VARIANT_STEPS.has(step.id) && !priced && <Text size="small" tone="muted">{t("wizard.noPrices")}</Text>}
+              {PRICES.shown && VARIANT_STEPS.has(step.id) && !priced && (
+                <Text size="small" tone="muted" role={comparing ? "status" : undefined}>{t(comparing ? "wizard.comparing" : "wizard.noPrices")}</Text>
+              )}
               {step.id === "plaster" && kept && <p className={css.fact}>{t(`wizard.chasesKept.${kept}`)}</p>}
               {step.question && WITH_FACTS.has(step.id) && (
                 <p className={css.fact}><b>{t("wizard.inProject")}</b> {step.question.text}</p>
@@ -309,7 +312,7 @@ export function Wizard({ project, variants, ceiling, scene = null, reserve, mast
                     : t("wizard.routeFacts", { cable: Math.round(estimate.cable_m), chases: Math.round(estimate.chases_m) })}
                   <span className="muted"> · {t("wizard.done.totalNote")}</span>
                 </Text>
-              ) : variants && changed && <Text size="small" tone="muted">{t("wizard.done.totalLater")}</Text>}
+              ) : variants && changed && <Text size="small" tone="muted">{t(comparing ? "wizard.done.totalComparing" : "wizard.done.totalLater")}</Text>}
               {others > 0 && (
                 <Text size="small">
                   {t("wizard.done.others", { n: others })}{" "}

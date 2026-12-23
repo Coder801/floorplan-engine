@@ -39,23 +39,24 @@ export function DownloadMenu({ onPng, dxf, rooms, report, revision }: Props) {
       </Button>
       {open && (
         <Menu closing={closing} minWidth={300}>
-          <MenuItem icon={<Tag variant="mono">PNG</Tag>} note={FILES_PAUSED ? t("download.paused") : "A3, 150 dpi"}
+          <MenuItem icon={<Tag variant="mono" className={css.format}>PNG</Tag>} note={FILES_PAUSED ? undefined : "A3, 150 dpi"}
+                    hint={FILES_PAUSED ? t("download.paused") : undefined}
                     disabled={FILES_PAUSED || !onPng}
                     onClick={() => { onPng?.(); setOpen(false); }}>{t("download.sheet")}</MenuItem>
           {FILES_PAUSED ? (
-            <MenuItem icon={<Tag variant="mono">DXF</Tag>} note={t("download.paused")} disabled>{t("download.dxf")}</MenuItem>
+            <MenuItem icon={<Tag variant="mono" className={css.format}>DXF</Tag>} hint={t("download.paused")} disabled>{t("download.dxf")}</MenuItem>
           ) : dxf ? (
-            <MenuItem icon={<Tag variant="mono">DXF</Tag>} note={t("download.allSheets")} href={dxf.href} download={dxf.name}
+            <MenuItem icon={<Tag variant="mono" className={css.format}>DXF</Tag>} note={t("download.allSheets")} href={dxf.href} download={dxf.name}
                       onClick={() => setOpen(false)}>{t("download.dxf")}</MenuItem>
           ) : (
-            <MenuItem icon={<Tag variant="mono">DXF</Tag>} disabled>{t("download.notBuilt")}</MenuItem>
+            <MenuItem icon={<Tag variant="mono" className={css.format}>DXF</Tag>} disabled>{t("download.notBuilt")}</MenuItem>
           )}
           {rooms && (
-            <MenuItem icon={<Tag variant="mono">ZIP</Tag>} note={t("download.roomsNote")} href={rooms.href} download={rooms.name}
+            <MenuItem icon={<Tag variant="mono" className={css.format}>ZIP</Tag>} hint={t("download.roomsNote")} href={rooms.href} download={rooms.name}
                       onClick={() => setOpen(false)}>{t("download.rooms")}</MenuItem>
           )}
           {report !== undefined && (
-            <MenuItem icon={<Tag variant="mono">A4</Tag>} note={report ? "HTML" : t("download.notBuilt")} disabled={!report}
+            <MenuItem icon={<Tag variant="mono" className={css.format}>A4</Tag>} note={report ? "HTML" : t("download.notBuilt")} disabled={!report}
                       onClick={() => { setOpen(false); setReportOpen(true); }}>{t("download.report")}</MenuItem>
           )}
         </Menu>

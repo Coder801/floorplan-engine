@@ -11,7 +11,7 @@ export const palette = {
   noteStudio: "#6b3fc0", noteClient: "#1f7a4d", noteInstaller: "#b0600a", noteGone: "#9aa3b1", noteInk: "#ffffff",
 };
 
-// The "Families" palette (decision 2026-12-21; core drawing/layers.*_INK, electrical/colors.FAMILIES):
+// The "Families" palette (core drawing/layers.*_INK, electrical/colors.FAMILIES):
 // the print colour of a point symbol or a group, as the .epd has it → the same tone lighter for
 // the dark theme and for "blueprint" (contrast at least 3:1 on their sheet). The light theme draws
 // the print colour itself. A colour not listed (an older build, plumbing) stays as it is
@@ -81,7 +81,7 @@ export function screenItemColor(it: { c: string; l: string; k: string }): string
   return screenColor(it.c);
 }
 
-// Screen colour of a sheet primitive by its layer (decision 2026-12-10, "Graphite"): the colour of
+// Screen colour of a sheet primitive by its layer ("Graphite"): the colour of
 // a cable, a box and a symbol on the wiring tab is the theme's token, whatever the .epd says (its
 // c is the print colour: PNG and PDF are drawn from the same .epd without a theme). Width and
 // dash stay the sheet's. A white fill is a backdrop (the frame under a label, the inside of a

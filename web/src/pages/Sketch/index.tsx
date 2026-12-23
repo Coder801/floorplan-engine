@@ -1,6 +1,7 @@
-// The first visit of a client (decision 2026-12-17): instead of the project page — a preliminary
-// sketch of the electrics and, beside it (under it on a narrow screen), a chat with the questions of the setup wizard. No prices,
-// works, sheets or cable routes until the answers are in: then the project is built and the viewer
+// The first visit of a client: instead of the project page — a preliminary
+// sketch of the electrics and, beside it (under it on a narrow screen), a chat with the questions
+// of the setup wizard. No prices, works, sheets or cable routes until the answers are in: then the
+// project is built and the viewer
 // opens. The same screen asks anew after "Reset settings" (widgets/ResetSetup), then with a way back
 // to the project (onLeave). Who sees it and when — pages/Viewer/useSketch.ts.
 

@@ -6,7 +6,7 @@ import type { Answer } from "./questions";
 import type {
   AccessCodeRole, AccessDays, CatalogEntry, CatalogPage, FeedbackBody, Manifest, Page, PricePage, Project, ProjectGuestRole, ProjectSummary, Revision, RevisionList, SpliceMethod,
   Product, PurchaseBuyer, PurchaseExtra, PurchaseRow, PurchaseState, PurchaseStatus,
-  SetupLine, StudioAccess, WorkDomain, WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
+  SetupLine, StudioAccess, Variants, WorkDomain, WorkOnBehalf, WorkPhotoRule, WorkState, WorkStatus,
 } from "./types";
 import { upload, type UploadOptions } from "./upload";
 import { FORMAT_VERSION } from "./version";
@@ -79,6 +79,15 @@ export async function getManifest(name: string, revision: number | null = null):
     throw new Error(i18n.t("api.format", { version: m.version, supported: FORMAT_VERSION }));
   }
   return m;
+}
+// The full wiring variant comparison (the chosen set and its neighbours): the manifest carries
+// only the chosen one (variants.complete false), the server builds the rest on first request and
+// keeps it. No comparison (404): null; any other failure throws
+export async function getVariants(name: string, revision: number | null = null): Promise<Variants | null> {
+  const r = await fetch(withRevision(`${base(name)}/variants`, revision));
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`${r.status}: ${await detail(r)}`);
+  return (await r.json()) as Variants;
 }
 export const getPage = (name: string, index: number, revision: number | null = null) =>
   get<Page>(withRevision(`${base(name)}/sheets/${index}`, revision));

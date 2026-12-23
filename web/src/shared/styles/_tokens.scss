@@ -69,7 +69,7 @@
   --signal: #ffd400; --signal-text: #14213a; --signal-line: #14213a;
   --hl: #e63c00; --hl-row: #ffe7dc; --pin: #1d5fd0; --badge: #c62828;
   --paper: #ffffff; --ink: none; --shade: #a9b3c2; --wall-hatch: none;  // the sheet's own colour
-  // Sheet ink by layer ("Graphite", decision 2026-12-10; palette.ts, sheetColor): cables and their
+  // Sheet ink by layer ("Graphite"; palette.ts, sheetColor): cables and their
   // labels, junction boxes (outline and label, on paper) and point symbols on the wiring tab. The
   // same as the build writes for print; on screen they are the theme's, whatever the .epd holds
   --sheet-cable: #34465a; --sheet-box: #34465a; --sheet-symbol: #8a9099;

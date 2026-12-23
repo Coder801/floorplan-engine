@@ -1,4 +1,4 @@
-// Revisions of a project in the viewer (decision 2026-11-28, docs/service-api.md, «Просмотр:
+// Revisions of a project in the viewer (docs/service-api.md, «Просмотр:
 // редакции»): the list v1, v2… the studio fixes, and which one the page shows. The chosen revision
 // lives in the address (?revision=N), so a link opens the same one; no parameter — the current
 // state, as before. An older revision is read only: the sheets, the estimate and the files of its

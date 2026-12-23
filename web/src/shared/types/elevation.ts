@@ -62,7 +62,7 @@ export interface ElevWall {
 }
 
 // A line on a room's ceiling (floor) view (key ceilings of the "Elevations" pages,
-// ceilings.ceiling_data, decision 2026-11-17): key is its lanes on the view
+// ceilings.ceiling_data): key is its lanes on the view
 // (lane:<room>.<plane>.<run>); ends as on the sheets (from, to) and by id (source, target:
 // board, media, a box or a point id — the side panel chains a group by them); length inside
 // the room with its walls, mm; transit: no end in the room. Older .epd: no source, target,
@@ -87,7 +87,8 @@ export interface CeilingData {
   lines: CeilingLine[];
 }
 
-// Neighbouring wall at a corner: the inner angle (90 means visible together with the elevation) and what is on it
+// Neighbouring wall at a corner: the inner angle (90 means visible together with the elevation) and
+// what is on it
 export interface ElevSide extends ElevWall {
   turn: number;
 }

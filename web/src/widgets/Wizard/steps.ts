@@ -194,8 +194,9 @@ function masterShown(step: PanelStep, setup: Setup, picks: Picks): boolean {
 }
 
 // All of the backup waits for "a provision for backup: calculate now" ("provide and skip" asks
-// none of it); a backup fixed in YAML has no such question. With a backup other than the inverter the report has no inverter questions: they
-// appear with the answer. With the inverter in the model the report is exact: a missing one is
+// none of it); a backup fixed in YAML has no such question. With a backup other than the inverter
+// the report has no inverter questions: they appear with the answer. With the inverter in the model
+// the report is exact: a missing one is
 // fixed in YAML
 function shown(step: PanelStep, setup: Setup, picks: Picks): boolean {
   if (MASTER.has(step.id)) return masterShown(step, setup, picks);
@@ -278,8 +279,8 @@ export const optionKey = (step: StepId, value: string): string =>
 export const isPicked = (pick: string | undefined) => pick !== undefined && pick !== "";
 
 // The answer "there will be none" of a step that asks whether to have a thing at all: the step is
-// decided, and its name in "What is decided" on the overview is struck through. The N-PE step is not here: its
-// "no" is a fact about the inverter, and it adds a contactor to the panel
+// decided, and its name in "What is decided" on the overview is struck through. The N-PE step is
+// not here: its "no" is a fact about the inverter, and it adds a contactor to the panel
 const DECLINED: Partial<Record<StepId, string>> = {
   conduit: "none", rough: "no", labels: "no", insulation: "no", protection: "no", standby: "no", pv: "0", master: "no",
 };
@@ -298,7 +299,7 @@ export function missingSteps(steps: Step[], picks: Picks): Step[] {
 
 // Required steps that keep "Recalculate" off for this change: all of them when it answers panel
 // questions (an answer without the others makes a panel nobody asked for), none for a change of
-// the wiring alone: the open questions stay with the assumptions of the model (decision 2026-11-22)
+// the wiring alone: the open questions stay with the assumptions of the model
 export function blockingSteps(steps: Step[], picks: Picks, body: WizardBody): Step[] {
   return body.answers ? missingSteps(steps, picks) : [];
 }

@@ -1,6 +1,7 @@
 // What stays on the backup bus: the groups of the project with their installed power and the
-// design peak against the power of the source (decision 2026-11-11: not everything runs at once). Used on the "Panel" page (ReserveStage) and in the setup wizard. A
-// sum near or over the limit only warns, with a sign and a word: not everything runs at once,
+// design peak against the power of the source (not everything runs at once). Used on the "Panel"
+// page (ReserveStage) and in the setup wizard. A sum near or over the limit only warns, with a sign
+// and a word: not everything runs at once,
 // and the source may be larger.
 
 import { useState } from "react";

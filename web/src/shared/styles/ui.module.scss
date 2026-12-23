@@ -21,7 +21,7 @@
   pointer-events: none;
   > * { pointer-events: auto; }
 }
-// Drawing options in the top-right corner, one right-aligned row (decision 2026-11-14; two rows on
+// Drawing options in the top-right corner, one right-aligned row (two rows on
 // a narrow screen). On the right (.optionsRow) is what is always there, with Download last: its
 // menu must not be clipped by scrolling. What 3D opens (.strip) appears to the left of it,
 // so clicking it moves nothing; the strip is the part that shrinks and scrolls if too wide.

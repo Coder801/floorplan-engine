@@ -29,7 +29,7 @@ type Item = OverviewReserve["items"][number];
 // Share in the peak: an older build has none, the group counts whole
 const share = (g: Item) => ({ steady: g.steady ?? g.power, peak: g.peak ?? 0 });
 
-// Design peak (decision 2026-11-11, point_loads.backup_peak): steady parts of the chosen groups and one
+// Design peak (point_loads.backup_peak): steady parts of the chosen groups and one
 // occasional appliance, the largest — on a backup source they run one at a time
 export function peakOf(items: Item[]): number {
   let steady = 0;
@@ -46,8 +46,8 @@ export const reservePeak = (r: OverviewReserve, value: string[]) => peakOf(r.ite
 
 // Quick picks: "lighting only" — the least that keeps the flat usable; "most by power" — as many
 // groups as the source holds: lighting first, then sockets, then heavy, smaller ones first, while
-// the design peak stays within the source power. Without a known power heavy loads are left out: there is
-// nothing to check them against. "manual": a set that is neither of them.
+// the design peak stays within the source power. Without a known power heavy loads are left out:
+// there is nothing to check them against. "manual": a set that is neither of them.
 export type ReservePreset = "light" | "max" | "manual";
 
 export const lightOnly = (r: OverviewReserve) => r.items.filter((g) => g.kind === "light").map((g) => g.id);

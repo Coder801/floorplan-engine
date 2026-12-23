@@ -1,7 +1,7 @@
 // Tab and mode keys and display settings
 
 // Labels live in the i18n dictionaries (src/i18n): only keys here
-// Sheet topics of the wall elevations (decision 2026-11-18): each section has its own, with only
+// Sheet topics of the wall elevations: each section has its own, with only
 // its walls — electrical (with the ceilings) and plumbing
 export const WALL_STAGES: ReadonlySet<string> = new Set(["elevations", "plumbing_elevations"]);
 export const isWallStage = (stage: string | undefined) => WALL_STAGES.has(stage ?? "");
@@ -15,7 +15,7 @@ export type SideTab = (typeof SIDE_TABS)[number] | (typeof CEILING_TABS)[number]
 export const DRAWER_TABS = ["questions", "notes", "sources", "project"] as const;
 export type DrawerTab = (typeof DRAWER_TABS)[number];
 // The header panels the page offers: notes only where the server has them (the database viewer).
-// One set for everyone (decision 2026-12-21): the client and the installer see the same screen
+// One set for everyone: the client and the installer see the same screen
 export const drawerTabsOf = (notes = false): readonly DrawerTab[] => DRAWER_TABS.filter((k) => k !== "notes" || notes);
 export const THEMES = ["system", "light", "dark"] as const;
 // Themes only the platform owner (superuser) can pick: "Sinka", the muted blueprint, is being tried
@@ -39,7 +39,8 @@ export const LABEL_BOLD_MM = 0.15; // labels on screen are outlined by this (she
 export const STACK_MS = 180;      // a place of several symbols opening on hover (engine/sheet/stacks.ts)
 export const STACK_HOLD_MS = 250; // an open place closes this long after the pointer leaves its area
 export const CABLE_MIN_PX = 2;   // wiring lines on screen are at least this thick (0.25 mm on the sheet is under 1 px)
-// Layers that exist only on the DXF sheet (frame, title block, tables): not on screen, but in the album PNG
+// Layers that exist only on the DXF sheet (frame, title block, tables): not on screen, but in the
+// album PNG
 export const SHEET_ONLY = new Set(["A-SHEET", "A-VPORT"]);
 export const VIEW_PAD = 16;
 export const FIT_SHRINK = 0.93;     // "whole drawing" is 7 % smaller than a tight fit so the labels at the bottom are not cut off
