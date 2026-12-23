@@ -37,7 +37,7 @@ import yaml
 
 from floorplan_engine.model.furniture import FURNITURE_FILE
 from floorplan_engine.model.intake import ANSWERS_FILE, INTAKE_FILE, Answers, TextAnswer
-from floorplan_engine.model.plumbing import PLUMBING_FILE
+from floorplan_engine.model.plumbing import PLUMBING_ENABLED, PLUMBING_FILE
 from floorplan_engine.service.analysis import analysis_cache, defaults, prompt_sections
 from floorplan_engine.service.analysis.analyzer import (
     MODEL_FILES,
@@ -83,7 +83,7 @@ def step_context(project: Path, task: str = "", targeted: tuple[str, ...] = ()) 
     parts = []
     if task:
         parts.append(task)
-    current = {name: _read(project / name) for name in MODEL_FILES}
+    current = {name: _read(project / name) for name in WRITTEN_FILES}
     if any(current.values()):
         parts.append("Текущая модель:")
         parts += [f"--- {name}\n{text}" for name, text in current.items() if text is not None]
@@ -215,8 +215,12 @@ class Step:
         return prompt_sections.system_prompt(need)
 
 
+# Plumbing switched off (model/plumbing.PLUMBING_ENABLED): the analyzer neither writes nor reads
+# plumbing.yaml, and its rules are not sent (prompt_sections: by the files of the step)
+_PLUMBING = (PLUMBING_FILE,) if PLUMBING_ENABLED else ()
+WRITTEN_FILES = tuple(f for f in MODEL_FILES if f != PLUMBING_FILE or PLUMBING_ENABLED)
 PLAN_FILES = (INTAKE_FILE, ROOM_FILE)
-ELECTRICAL_FILES = (INTAKE_FILE, ELECTRICAL_FILE, PLUMBING_FILE, FURNITURE_FILE)
+ELECTRICAL_FILES = (INTAKE_FILE, ELECTRICAL_FILE, *_PLUMBING, FURNITURE_FILE)
 # Targeted analysis (`stages`): what each stage writes
 STAGE_PARTS = {"furniture": FURNITURE_FILE, "floor_heating": FLOOR_HEATING_PART}
 PLAN_TASK = (
@@ -225,11 +229,23 @@ PLAN_TASK = (
     "electrical и plumbing в intake.yaml не добавляй, текстовые ответы про них не разбирай."
 )
 ELECTRICAL_TASK = (
-    "Этот шаг — электрика и сантехника. План уже готов (room.yaml ниже) — не меняй его, "
-    "ссылайся на его комнаты и стены. Пиши electrical.yaml, plumbing.yaml (если в источниках "
-    "есть приборы или стояки), furniture.yaml (если в источниках есть план мебели) и "
-    "intake.yaml: сохрани все источники, этапы и вопросы из текущего intake.yaml и добавь этапы "
-    "electrical, plumbing и furniture и их вопросы; id вопросов продолжай после последнего."
+    (
+        "Этот шаг — электрика и сантехника. План уже готов (room.yaml ниже) — не меняй его, "
+        "ссылайся на его комнаты и стены. Пиши electrical.yaml, plumbing.yaml (если в "
+        "источниках есть приборы или стояки), furniture.yaml (если в источниках есть план "
+        "мебели) и intake.yaml: сохрани все источники, этапы и вопросы из текущего intake.yaml и "
+        "добавь этапы electrical, plumbing и furniture и их вопросы; id вопросов продолжай после "
+        "последнего."
+    )
+    if PLUMBING_ENABLED
+    else (
+        "Этот шаг — электрика. План уже готов (room.yaml ниже) — не меняй его, ссылайся на его "
+        "комнаты и стены. Пиши electrical.yaml, furniture.yaml (если в источниках есть план "
+        "мебели) и intake.yaml: сохрани все источники, этапы и вопросы из текущего intake.yaml "
+        "и добавь этапы electrical и furniture и их вопросы; id вопросов продолжай после "
+        "последнего. Сантехника пока выключена: plumbing.yaml не пиши, этап plumbing и вопросы "
+        "по нему не добавляй."
+    )
 )
 
 
@@ -272,7 +288,7 @@ class LlmAnalyzer:
             make = self.make_electrical or self.make_backend
             return [Step(files, stages_task(self.stages), make, targeted=True)]
         if self.make_electrical is None:
-            return [Step(MODEL_FILES, "", self.make_backend)]
+            return [Step(WRITTEN_FILES, "", self.make_backend)]
         return [
             Step(PLAN_FILES, PLAN_TASK, self.make_backend),
             Step(ELECTRICAL_FILES, ELECTRICAL_TASK, self.make_electrical),

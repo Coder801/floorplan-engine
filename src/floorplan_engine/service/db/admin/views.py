@@ -32,7 +32,7 @@ from floorplan_engine.service.db.models import (
     UserSession,
 )
 from floorplan_engine.service.db.plans import plan_of
-from floorplan_engine.service.db.services import normalize
+from floorplan_engine.service.db.services import normalize, off
 
 EVENTS_LIMIT = 200
 
@@ -118,6 +118,7 @@ def project_brief(project: Project) -> dict[str, Any]:
         "state": project.state,
         # Enabled services in catalog order (db/services.py): None in the row — all
         "services": normalize(project.services),
+        "services_off": off(),  # switched off in code: the admin greys the tick out
         **intake_card(project),  # «Мой ремонт» queue (db/intake_queue.py); None — not in it
         "created": _time(project.created_at),
     }

@@ -86,6 +86,7 @@ def test_non_finite_numbers_are_refused(value: float) -> None:
         work.number_field(value, "qty")
 
 
+@pytest.mark.usefixtures("plumbing_on")
 def test_plan_skips_tasks_of_switched_off_services(world: World) -> None:
     """Decision 2026-11-25: plumbing ticked off in the admin page — its draft tasks do not make
     the plan; nothing left of the switched-on services — no draft."""

@@ -25,7 +25,7 @@ from floorplan_engine.service.db.models import (
     ProjectMember,
     Studio,
 )
-from floorplan_engine.service.db.services import SERVICES, normalize, unknown
+from floorplan_engine.service.db.services import SERVICES, normalize, switched_off, unknown
 
 
 def set_active(session: Session, admin: AppUser, user: AppUser, active: bool) -> None:
@@ -177,13 +177,17 @@ def remove_project_member(
 
 
 def set_services(session: Session, admin: AppUser, project: Project, services: list[str]) -> None:
-    """Enabled services of a project (decision 2026-11-23): keys of the catalog, an empty list
-    is allowed (nothing on). Stored in catalog order without repeats."""
+    """Enabled services of a project: keys of the catalog, an empty list
+    is allowed (nothing on). Stored in catalog order without repeats. A service switched off in
+    code (services.off()) is refused."""
     bad = unknown(services)
     if bad:
         raise AccessError(
             f"services: неизвестный сервис {', '.join(bad)}; допустимы: {', '.join(SERVICES)}"
         )
+    off = switched_off(services)
+    if off:
+        raise AccessError(f"services: сервис {', '.join(off)} пока выключен — включить его нельзя")
     chosen = normalize(services)
     project.services = chosen
     session.flush()

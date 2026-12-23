@@ -36,7 +36,7 @@ import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 from floorplan_engine.model.intake import INTAKE_FILE
-from floorplan_engine.model.plumbing import PLUMBING_FILE, SEWER_INLET_MM
+from floorplan_engine.model.plumbing import PLUMBING_FILE, SEWER_INLET_MM, plumbing_enabled
 from floorplan_engine.validation.issues import ELECTRICAL_FILE, ROOM_FILE
 
 SOCKET_HEIGHT = 300.0
@@ -364,7 +364,8 @@ def wanted_questions(files: Mapping[str, str]) -> list[dict[str, Any]]:
             continue
         asked |= {str(p) for p in [q.get("target"), *(q.get("also") or [])] if p}
     room, elec = _load(files.get(ROOM_FILE)), _load(files.get(ELECTRICAL_FILE))
-    plumbing = _load(files.get(PLUMBING_FILE))
+    # Plumbing switched off (model/plumbing.py): no sewer question
+    plumbing = _load(files.get(PLUMBING_FILE)) if plumbing_enabled() else None
     lang = _language(room)
     out: list[dict[str, Any]] = []
     if isinstance(room, dict) and room.get("default_wall_material") is None:

@@ -149,6 +149,7 @@ def test_block_ends_sessions(auth: Auth, tmp_path: Path) -> None:
     assert [u["email"] for u in boss.get("/api/admin/users?q=USER").json()] == ["user@example.com"]
 
 
+@pytest.mark.usefixtures("plumbing_on")
 def test_project_services_from_admin(auth: Auth, tmp_path: Path) -> None:
     """Services of a project (db/services.py): all by default, the admin ticks them, an unknown
     key is a rule broken (409), an empty list is allowed, the change is in the audit log."""
@@ -181,6 +182,28 @@ def test_project_services_from_admin(auth: Auth, tmp_path: Path) -> None:
     log = boss.get(f"/api/admin/events?project={pid}").json()
     changes = [e["payload"]["services"] for e in log if e["action"] == "admin_project_services"]
     assert changes == [[], ["electrical", "plumbing"]]  # newest first
+
+
+def test_switched_off_service_cannot_be_ticked(auth: Auth, tmp_path: Path) -> None:
+    """Plumbing switched off in code (db/services.off): never in the
+    project's services, the admin gets it in services_off, ticking it is refused (409)."""
+    owner = _login(auth, "owner")
+    with auth.db() as db:
+        o = acc.session_user(db, owner)
+        assert o is not None
+        acc.set_account_type(db, o, "pro")
+        pid = str(acc.create_project_for(db, o, "Кв 1", "kv1").id)
+    boss = _client(auth, tmp_path, _login(auth, "boss"))
+    base = f"/api/admin/projects/{pid}"
+
+    card = boss.get(base).json()
+    assert card["services"] == ["electrical", "demolition", "work"]
+    assert card["services_off"] == ["plumbing"]
+    bad = boss.put(f"{base}/services", json={"services": ["electrical", "plumbing"]})
+    assert bad.status_code == 409 and "plumbing пока выключен" in bad.json()["detail"]
+    assert boss.get(base).json()["services"] == ["electrical", "demolition", "work"]  # unchanged
+    ok = boss.put(f"{base}/services", json={"services": ["work", "electrical"]})
+    assert ok.status_code == 200 and ok.json()["services"] == ["electrical", "work"]
 
 
 def test_clients_of_three_kinds(auth: Auth, tmp_path: Path) -> None:

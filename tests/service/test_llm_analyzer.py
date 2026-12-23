@@ -112,14 +112,17 @@ def test_electrical_is_a_separate_step(tmp_path: Path) -> None:
     elec_reply = _envelope(None)
     elec_reply["files"].append({"name": "room.yaml", "content": "мусор: ["})
     elec_reply["files"].append({"name": "electrical.yaml", "content": yaml.safe_dump(electrical)})
+    elec_reply["files"].append({"name": "plumbing.yaml", "content": "risers: []\n"})
     plan, elec = FakeBackend([plan_reply]), FakeBackend([elec_reply])
     result = LlmAnalyzer(lambda: plan, lambda: elec).analyze(project, 1)
     assert result.calls == 2
-    assert "только план" in plan.prompts[0] and "электрика и сантехника" in elec.prompts[0]
+    assert "только план" in plan.prompts[0] and "Этот шаг — электрика." in elec.prompts[0]
     assert "--- room.yaml" in elec.prompts[0]  # electrical sees the finished plan
-    # Each step writes only its own files
+    # Each step writes only its own files; plumbing is switched off (model/plumbing.py)
     assert yaml.safe_load((project / "room.yaml").read_text("utf-8")) == ROOM
     assert "r_socket_1" in (project / "electrical.yaml").read_text("utf-8")
+    assert "Сантехника пока выключена" in elec.prompts[0]
+    assert not (project / "plumbing.yaml").exists()
 
 
 def test_no_plan_no_electrical_step(tmp_path: Path) -> None:
@@ -309,6 +312,9 @@ def test_each_step_gets_only_its_sections_of_the_rules(tmp_path: Path) -> None:
     assert "# Черновой план по масштабу" in plan.system  # the source is a PDF
     assert "# electrical.yaml — электрика" in elec.system
     assert "# Проверка ответа" not in plan.system + elec.system
+    # Plumbing switched off: its rules are not sent, the main rules say it is off
+    assert "# plumbing.yaml" not in plan.system + elec.system
+    assert "Сантехника пока выключена" in elec.system
 
 
 def test_second_identical_run_makes_no_call(tmp_path: Path) -> None:

@@ -6,7 +6,9 @@ from typing import Any
 import pytest
 import yaml
 
+from floorplan_engine.model.intake import Stage
 from floorplan_engine.model.schema import Electrical, Plan
+from floorplan_engine.validation.assess import assess
 from floorplan_engine.validation.electrical import validate_electrical
 from floorplan_engine.validation.issues import (
     Issue,
@@ -326,6 +328,7 @@ def _heated(tmp_path: Path, **files: Any) -> Report:
     return validate_project(tmp_path)
 
 
+@pytest.mark.usefixtures("plumbing_on")
 def test_floor_heating_ignores_plumbing_that_is_not_built(tmp_path: Path) -> None:
     bath = {"id": "b", "room": "r", "type": "bath", "rect": [0, 0, 1700, 750]}
     good = _heated(tmp_path, **{"plumbing.yaml": {"obstacles": [bath]}})
@@ -335,6 +338,28 @@ def test_floor_heating_ignores_plumbing_that_is_not_built(tmp_path: Path) -> Non
     bad = _heated(tmp_path, **{"plumbing.yaml": {"obstacles": [bath], "fixtures": [wc]}})
     assert any(i.file == "plumbing.yaml" for i in bad.errors)
     assert bad.electrical is not None and bad.electrical.floor_heating[0].fixtures == []
+
+
+def test_plumbing_switched_off_still_cuts_floor_heating(tmp_path: Path) -> None:
+    """Plumbing off (model/plumbing.PLUMBING_ENABLED): a valid plumbing.yaml still cuts its
+    fixtures out of floor heating — the electrical drawing does not change; the file's errors,
+    the stage and its questions are not reported, one warning instead."""
+    bath = {"id": "b", "room": "r", "type": "bath", "rect": [0, 0, 1700, 750]}
+    good = _heated(tmp_path, **{"plumbing.yaml": {"obstacles": [bath]}})
+    assert good.plumbing is None
+    assert good.electrical is not None and len(good.electrical.floor_heating[0].fixtures) == 1
+    assert [(i.file, i.severity) for i in good.issues] == [("plumbing.yaml", Severity.WARNING)]
+    wc = {"id": "wc", "room": "r", "type": "wc", "wall": "w9", "offset": 500}
+    bad = _heated(tmp_path, **{"plumbing.yaml": {"obstacles": [bath], "fixtures": [wc]}})
+    assert not bad.errors
+    assert bad.electrical is not None and bad.electrical.floor_heating[0].fixtures == []
+    question = {"id": "q1", "stage": "plumbing", "text": "Где стояк?", "severity": "critical"}
+    (tmp_path / "intake.yaml").write_text(yaml.safe_dump({"questions": [question]}), "utf-8")
+    (tmp_path / "plumbing.yaml").unlink()
+    report = validate_project(tmp_path)
+    assert report.questions == [] and report.intake is not None
+    assert [r.stage for r in assess(report)] == [Stage.PLAN, Stage.ELECTRICAL]
+    assert not report.warnings  # no file — nothing to say
 
 
 def test_floor_heating_ignores_furniture_that_is_not_drawn(tmp_path: Path) -> None:

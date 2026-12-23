@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 from floorplan_engine.model.plumbing import Plumbing
@@ -12,6 +13,9 @@ from floorplan_engine.validation.plan import validate_plan
 from floorplan_engine.validation.plumbing import validate_plumbing
 from floorplan_engine.validation.validate import validate_project
 from tests.conftest import make_flat
+
+# The plumbing stage itself, switched on (model/plumbing.PLUMBING_ENABLED is off since 2026-12-23)
+pytestmark = pytest.mark.usefixtures("plumbing_on")
 
 
 def check(**data: Any) -> list[str]:

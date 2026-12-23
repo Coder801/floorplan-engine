@@ -31,6 +31,20 @@ from pydantic import Field, model_validator
 from floorplan_engine.model.schema import ID_PATTERN, StrictModel
 
 PLUMBING_FILE = "plumbing.yaml"
+# The one switch of the plumbing stage (off for now, the code stays). Off:
+# validation reads plumbing.yaml only for the floor heating cut-outs and drops its questions,
+# so the build makes no plumbing sheets, estimate or .epd pages; the analyzer does not write
+# the file; the "plumbing" project service cannot be switched on (service/db/services.py).
+PLUMBING_ENABLED = False
+PLUMBING_OFF = "сантехника пока выключена — файл не строится и не проверяется"
+
+
+def plumbing_enabled() -> bool:
+    """The switch read at run time: a test turns plumbing on by patching PLUMBING_ENABLED here
+    (tests/conftest.plumbing_on)."""
+    return PLUMBING_ENABLED
+
+
 SEWER_INLET_MM = 100.0  # riser inlet axis from the finished floor; an assumption if unset
 
 

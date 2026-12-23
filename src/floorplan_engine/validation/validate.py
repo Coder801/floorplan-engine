@@ -34,7 +34,12 @@ from floorplan_engine.model.intake import (
     Stage,
     index_path,
 )
-from floorplan_engine.model.plumbing import PLUMBING_FILE, Plumbing
+from floorplan_engine.model.plumbing import (
+    PLUMBING_FILE,
+    PLUMBING_OFF,
+    Plumbing,
+    plumbing_enabled,
+)
 from floorplan_engine.model.schema import (
     Electrical,
     HeatingExclude,
@@ -101,8 +106,13 @@ class Report:
 
     @property
     def questions(self) -> list[Question]:
-        """All project questions: from intake.yaml and built by code."""
-        return [*(self.intake.questions if self.intake else []), *self.auto_questions]
+        """All project questions: from intake.yaml and built by code. Plumbing switched off
+        (model/plumbing.PLUMBING_ENABLED): its questions are not in the report; intake.yaml keeps
+        them, so the paths questions[k] of the remarks stay true."""
+        own = self.intake.questions if self.intake else []
+        if not plumbing_enabled():
+            own = [q for q in own if q.stage is not Stage.PLUMBING]
+        return [*own, *self.auto_questions]
 
     @property
     def errors(self) -> list[Issue]:
@@ -245,7 +255,10 @@ def _validate_stages(report: Report, raw: dict[Stage, Any], project_dir: Path) -
     if plumbing is not None:
         plumbing_issues += validate_plumbing(plumbing, plan, report.contours, elec)
     # Floor heating takes the fixture spots from plumbing and the solid furniture — only from a
-    # stage that is drawn (pipeline/assessment.plumbing_of, furniture_of): they are read first
+    # stage that is drawn (pipeline/assessment.plumbing_of, furniture_of): they are read first.
+    # Plumbing switched off: its spots still cut floor heating if the file is valid (its hidden
+    # questions no longer block them), so heating stays off the fixtures; the file's remarks
+    # and the stage are not reported.
     spots = (
         heating_spots(plan, report.contours, plumbing)
         if plumbing is not None and _stage_draws(report, Stage.PLUMBING, plumbing_issues)
@@ -254,6 +267,10 @@ def _validate_stages(report: Report, raw: dict[Stage, Any], project_dir: Path) -
     furniture = _validate_furniture(report, raw, plan)
     if elec is not None:
         _validate_electrical(report, elec, project_dir, plan, chosen, spots, furniture)
+    if not plumbing_enabled():
+        if Stage.PLUMBING in raw:
+            report.issues.append(Issue(PLUMBING_FILE, "", PLUMBING_OFF, Severity.WARNING))
+        return
     report.issues += plumbing_issues
     report.plumbing = plumbing
 

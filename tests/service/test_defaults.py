@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from floorplan_engine.service.analysis import defaults
@@ -215,15 +216,25 @@ def test_no_questions_when_the_source_gave_everything() -> None:
     assert fill_defaults(_files(**{"room.yaml": room, "electrical.yaml": elec})).changes == []
 
 
+SEWER_RISERS = (
+    "risers:\n  - { id: riser_1, room: r, at: [100, 100] }\n"
+    "  - { id: riser_2, room: r, at: [900, 100], sewer: false }\n"
+    "  - { id: riser_3, room: r, at: [500, 100], sewer_inlet: 50 }\n"
+)
+
+
+@pytest.mark.usefixtures("plumbing_on")
 def test_sewer_inlet_question() -> None:
-    plumbing = (
-        "risers:\n  - { id: riser_1, room: r, at: [100, 100] }\n"
-        "  - { id: riser_2, room: r, at: [900, 100], sewer: false }\n"
-        "  - { id: riser_3, room: r, at: [500, 100], sewer_inlet: 50 }\n"
-    )
+    plumbing = SEWER_RISERS
     qs = _questions(fill_defaults(_files(**{"plumbing.yaml": plumbing})).files["intake.yaml"])
     assert qs[Q_SEWER]["target"] == "risers.riser_1.sewer_inlet" and "also" not in qs[Q_SEWER]
     assert qs[Q_SEWER]["assumption"] == 100 and qs[Q_SEWER]["stage"] == "plumbing"
+
+
+def test_no_sewer_question_while_plumbing_is_off() -> None:
+    """Plumbing switched off (model/plumbing.PLUMBING_ENABLED): no question about its file."""
+    files = fill_defaults(_files(**{"plumbing.yaml": SEWER_RISERS})).files
+    assert Q_SEWER not in _questions(files.get("intake.yaml", ""))
 
 
 def test_questions_key_missing_empty_or_null() -> None:

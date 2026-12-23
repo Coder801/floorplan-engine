@@ -12,6 +12,7 @@ from floorplan_engine.electrical.price_list import PriceList
 from floorplan_engine.electrical.pricing import Prices
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_model import Wiring
+from floorplan_engine.model import plumbing as plumbing_model
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
 from floorplan_engine.pipeline import prices as price_layers
 from floorplan_engine.sheets import stages
@@ -44,6 +45,13 @@ def no_local_env(monkeypatch: pytest.MonkeyPatch) -> None:
     bot token. Tests never read that file; load_env with any other path works as usual."""
     real = cli.load_env
     monkeypatch.setattr(cli, "load_env", lambda path: None if path == Path(".env") else real(path))
+
+
+@pytest.fixture
+def plumbing_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Plumbing switched on (model/plumbing.PLUMBING_ENABLED, off since 2026-12-23): the tests of
+    the stage itself keep running; the rest see it off, as the product does."""
+    monkeypatch.setattr(plumbing_model, "PLUMBING_ENABLED", True)
 
 
 @pytest.fixture

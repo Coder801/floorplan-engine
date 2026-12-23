@@ -45,6 +45,8 @@ export interface ProjectBrief {
   created: string | null;
   // Services switched on for the project (SERVICES keys); an old server may send none
   services?: string[];
+  // Services switched off in code (db/services.off): the tick is greyed out; an old server sends none
+  services_off?: string[];
   // "Мой ремонт" intake (db/intake_queue.card): the status, what the operator asked for, since when
   intake_status?: IntakeStatus | null;
   intake_reason?: string | null;

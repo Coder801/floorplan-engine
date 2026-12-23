@@ -91,7 +91,8 @@ def test_project_sheets_and_files_from_storage(
     client.cookies.set(COOKIE, tokens["a"])
     [card] = client.get("/api/projects").json()
     assert (card["id"], card["name"], card["stale"], card["preview"]) == (pid, "kv", False, True)
-    assert card["services"] == ["electrical", "plumbing", "demolition", "work"]  # None — all
+    # None — all but the switched off in code (plumbing, db/services.off)
+    assert card["services"] == ["electrical", "demolition", "work"]
     p = client.get(f"/api/projects/{pid}").json()
     assert p["artifact"] and p["dxf"] == "project.dxf" and p["sources"] == ["plan.pdf"]
     assert p["model"] == ["room.yaml", "electrical.yaml"]
@@ -486,6 +487,7 @@ def test_answers_need_the_right(
     assert client.post(url, json={"id": "q1", "answer": 1}).status_code == 404
 
 
+@pytest.mark.usefixtures("plumbing_on")
 def test_services_of_the_project_in_the_card(
     setup: tuple[TestClient, LocalObjectStore, dict[str, str]], auth: Auth
 ) -> None:
@@ -502,6 +504,21 @@ def test_services_of_the_project_in_the_card(
     p = client.get(f"/api/projects/{pid}").json()
     assert p["services"] == ["electrical", "plumbing"]
     assert p["work"] is False  # tasks are a function: not ticked — no "Tasks" tab
+
+
+def test_switched_off_service_is_not_in_the_card(
+    setup: tuple[TestClient, LocalObjectStore, dict[str, str]], auth: Auth
+) -> None:
+    """A stored tick of plumbing, switched off in code (db/services.off), does not reach the
+    viewer: its sections stay hidden."""
+    client, _, tokens = setup
+    pid = tokens["id"]
+    with auth.db() as db:
+        project = db.get(Project, uuid.UUID(pid))
+        assert project is not None
+        project.services = ["plumbing", "electrical"]
+    client.cookies.set(COOKIE, tokens["a"])
+    assert client.get(f"/api/projects/{pid}").json()["services"] == ["electrical"]
 
 
 def test_room_files_are_served_like_project_dxf(

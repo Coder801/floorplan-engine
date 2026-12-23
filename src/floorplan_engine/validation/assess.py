@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 
 from floorplan_engine.model.furniture import FURNITURE_FILE
 from floorplan_engine.model.intake import QSeverity, Question, Stage
-from floorplan_engine.model.plumbing import PLUMBING_FILE
+from floorplan_engine.model.plumbing import PLUMBING_FILE, plumbing_enabled
 from floorplan_engine.validation.issues import ELECTRICAL_FILE, ROOM_FILE, QuestionState
 
 if TYPE_CHECKING:  # validate.py uses stage_questions_block before the report is assessed
@@ -138,6 +138,8 @@ def _stages_in_play(report: Report) -> list[Stage]:
     if report.intake is not None:
         present |= set(report.intake.stages)
     present |= {q.stage for q in report.questions}
+    if not plumbing_enabled():  # switched off (model/plumbing.py): not even "no data"
+        present.discard(Stage.PLUMBING)
     return [s for s in Stage if s in present]
 
 

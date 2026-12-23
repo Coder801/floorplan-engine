@@ -59,6 +59,8 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
   const update = (d: ProjectDetail) => { detail.set(d); onChanged(); };
   // An old server sends no services: every service is on
   const on = p.services ?? SERVICES.map((s) => s.key);
+  // Switched off in code (plumbing for now): cannot be ticked
+  const off = p.services_off ?? [];
   const issued = (title: string) => (v: string | null) => {
     setOpen(null);
     if (v) { setSecret({ title, value: v }); detail.reload(); }
@@ -86,11 +88,12 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
         <div className={css.checks}>
           {SERVICES.map((s) => (
             <label key={s.key} className={css.check}>
-              <input type="checkbox" checked={on.includes(s.key)} disabled={action.busy}
+              <input type="checkbox" checked={on.includes(s.key)} disabled={action.busy || off.includes(s.key)}
                 onChange={(e) => action.run(() => api.setProjectServices(id,
                   e.target.checked ? SERVICES.map((x) => x.key).filter((k) => k === s.key || on.includes(k)) : on.filter((k) => k !== s.key)), update)} />
               {s.label}
               {s.soon && <span className={css.muted}>(скоро: пока не строится)</span>}
+              {off.includes(s.key) && <span className={css.muted}>(пока выключена)</span>}
             </label>
           ))}
         </div>

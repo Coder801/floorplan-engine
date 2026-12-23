@@ -7,6 +7,7 @@ import json
 import zipfile
 from pathlib import Path
 
+import pytest
 import yaml
 
 from floorplan_engine.electrical.estimate import Estimate, Line
@@ -88,6 +89,7 @@ def test_build_puts_the_draft_into_the_epd(tmp_path: Path) -> None:
     assert keys != [t["key"] for t in draft["tasks"]]
 
 
+@pytest.mark.usefixtures("plumbing_on")
 def test_plumbing_only_project_has_plumbing_tasks(tmp_path: Path) -> None:
     (tmp_path / "room.yaml").write_text(
         yaml.safe_dump(make_flat().model_dump(mode="json"), allow_unicode=True), "utf-8"

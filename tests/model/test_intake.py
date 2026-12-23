@@ -194,7 +194,7 @@ def test_client_choice_is_one_of_the_options(tmp_path: Path) -> None:
 
 
 def test_installer_question_clarifies_like_a_client_one(tmp_path: Path) -> None:
-    """Decision 2026-11-28 (docs/question-threads.md): an installer question has no target, its
+    """An installer question (docs/question-threads.md) has no target, its
     answer is { text } and is never put into the model; the report says whom it is asked."""
     q = _q(audience="installer", answer="value", unit="mm", severity="major")
     assert Question.model_validate(q).clarifying
@@ -272,6 +272,7 @@ def test_code_question_prefixes_are_reserved(tmp_path: Path, qid: str) -> None:
     assert f"«{qid}»" in issue.message and "panel_, heating_" in issue.message
 
 
+@pytest.mark.usefixtures("plumbing_on")
 def test_stage_statuses(tmp_path: Path) -> None:
     intake = {
         "stages": {

@@ -447,20 +447,54 @@ def test_terms_errors_name_the_field(project: Path) -> None:
     ]
 
 
-def test_plumbing_estimate_has_no_outside_note(tmp_path: Path) -> None:
-    """The plumbing estimate keeps its notes but has no "Вне сметы: …" line (2026-11-22)."""
-    (tmp_path / "room.yaml").write_text(
+FLAT_PLUMBING = {
+    "risers": [{"id": "r1", "room": "bath", "at": [150, 150]}],
+    "fixtures": [{"id": "wc", "room": "bath", "type": "wc", "wall": "w4", "offset": 600}],
+}
+
+
+def _plumbing_flat(project: Path) -> None:
+    (project / "room.yaml").write_text(
         yaml.safe_dump(make_flat().model_dump(mode="json"), allow_unicode=True), "utf-8"
     )
-    plumbing = {
-        "risers": [{"id": "r1", "room": "bath", "at": [150, 150]}],
-        "fixtures": [{"id": "wc", "room": "bath", "type": "wc", "wall": "w4", "offset": 600}],
-    }
-    (tmp_path / "plumbing.yaml").write_text(yaml.safe_dump(plumbing), "utf-8")
+    (project / "plumbing.yaml").write_text(yaml.safe_dump(FLAT_PLUMBING), "utf-8")
+
+
+@pytest.mark.usefixtures("plumbing_on")
+def test_plumbing_estimate_has_no_outside_note(tmp_path: Path) -> None:
+    """The plumbing estimate keeps its notes but has no "Вне сметы: …" line (2026-11-22)."""
+    _plumbing_flat(tmp_path)
     assert build_project(tmp_path).built
     md = (tmp_path / "out" / "plumbing-estimate.md").read_text("utf-8")
     assert "Узел ввода" in md and "Расходники на инструмент" in md
     assert "Вне сметы" not in md
+
+
+def test_plumbing_switched_off_is_skipped_by_the_build(tmp_path: Path) -> None:
+    """Plumbing is off (model/plumbing.PLUMBING_ENABLED): plumbing.yaml is
+    left as it is, the build makes no plumbing estimate, sheet or .epd page, the report has one
+    warning and neither the stage nor its questions."""
+    _plumbing_flat(tmp_path)
+    question = {"id": "q1", "stage": "plumbing", "text": "Где стояк?", "severity": "minor"}
+    intake = {"stages": {"plumbing": {"status": "found"}}, "questions": [question]}
+    (tmp_path / "intake.yaml").write_text(yaml.safe_dump(intake, allow_unicode=True), "utf-8")
+    old = tmp_path / "out" / "plumbing-estimate.md"
+    old.parent.mkdir()
+    old.write_text("старая смета", "utf-8")
+    source = (tmp_path / "plumbing.yaml").read_text("utf-8")
+    result = build_project(tmp_path)
+    assert result.built and result.plumbing_estimate == []
+    assert not old.exists() and not (tmp_path / "out" / "sewer-routes.json").exists()
+    assert (tmp_path / "plumbing.yaml").read_text("utf-8") == source
+    with zipfile.ZipFile(tmp_path / "out" / "project.epd") as zf:
+        manifest = json.loads(zf.read("manifest.json"))
+    assert all(p["stage"] not in ("plumbing", "plumbing_elevations") for p in manifest["pages"])
+    assert "plumbing" not in manifest.get("overview", {})
+    report = json.loads((tmp_path / "out" / "report.json").read_text("utf-8"))
+    assert [s["stage"] for s in report["stages"]] == ["plan", "electrical"]
+    assert report["questions"] == []
+    assert [(i["file"], i["severity"]) for i in report["issues"]] == [("plumbing.yaml", "warning")]
+    assert "сантехника пока выключена" in report["issues"][0]["message"]
 
 
 @pytest.mark.parametrize(
@@ -513,7 +547,7 @@ def test_prices_off_leaves_quantities_only(
 
 
 def test_build_writes_the_fixings_csv_and_the_rows_on_the_ceiling_views(project: Path) -> None:
-    """Decisions 2026-12-20 and 2026-12-22: the fixings go to out/fixings.csv and to the ceiling
+    """The fixings go to out/fixings.csv and to the ceiling
     views of the elevations with their cards and rows table; no rough-in sheets."""
     result = build_project(project)
     assert result.fixings is not None and result.fixings.name == "fixings.csv"

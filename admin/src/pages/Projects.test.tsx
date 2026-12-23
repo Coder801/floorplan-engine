@@ -70,6 +70,15 @@ describe("ProjectView", () => {
     expect(screen.getByRole("checkbox", { name: "Сантехника" })).toBeChecked();
   });
 
+  it("a service switched off in code is greyed out with a note and cannot be ticked", async () => {
+    stubApi({ [DETAIL]: projectDetail({ services: ["electrical"], services_off: ["plumbing"] }) });
+    render(<ProjectView id="p1" onChanged={vi.fn()} />);
+    const plumbing = await screen.findByRole("checkbox", { name: /Сантехника.*пока выключена/ });
+    expect(plumbing).toBeDisabled();
+    expect(plumbing).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Электрика" })).toBeEnabled();
+  });
+
   it("an old server without services: every tick is on", async () => {
     stubApi({ [DETAIL]: projectDetail({ services: undefined }) });
     render(<ProjectView id="p1" onChanged={vi.fn()} />);
