@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
-from floorplan_engine.drawing.ceiling_rows import rows_table
+from floorplan_engine.drawing.ceiling_bundles import bundle_marks, bundles_table
+from floorplan_engine.drawing.ceiling_legend import ceiling_legend
 from floorplan_engine.drawing.ceilings import ceiling_panel
 from floorplan_engine.drawing.elevations import ElevationPanel, elevation_panel
 from floorplan_engine.drawing.mounting import bends_table, fixings_table, lane_turns
-from floorplan_engine.drawing.wire_style import WireLook, run_looks
+from floorplan_engine.drawing.wire_style import WireLook, ceiling_looks, run_looks
 from floorplan_engine.drawing.wiring import cable_layer, lay_out
 from floorplan_engine.electrical.ceilings import CeilingView, ceiling_views
 from floorplan_engine.electrical.colors import group_families
@@ -29,7 +30,7 @@ from floorplan_engine.electrical.mounting import text as mounting_text
 from floorplan_engine.electrical.mounting_norms import PRACTICE
 from floorplan_engine.electrical.panel import line_classes
 from floorplan_engine.electrical.wiring_model import Wiring
-from floorplan_engine.model.geometry import Contour
+from floorplan_engine.model.geometry import Contour, room_geometries
 from floorplan_engine.model.scale import sheet_scale
 from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.model.texts import Language, tr
@@ -69,7 +70,7 @@ def electrical_elevations_spec(
     ceilings: dict[str, list[Panel]] = {}
     if wiring is not None:
         looks, layers = cable_looks(plan, elec, wiring)
-        for view, blocks in ceiling_blocks(plan, contours, elec, wiring, looks, layers):
+        for view, blocks in ceiling_blocks(plan, contours, elec, wiring, layers):
             ceilings.setdefault(view.room, []).extend(blocks)
     if not walls and not ceilings:
         return None
@@ -149,21 +150,28 @@ def ceiling_blocks(
     contours: dict[str, Contour],
     elec: Electrical,
     wiring: Wiring,
-    looks: Mapping[str, WireLook],
     cable_layers: Mapping[str, str],
 ) -> list[tuple[CeilingView, list[Panel]]]:
     """Ceiling views room by room in plan order (a floor route plane after the ceiling) at the
-    set's scale, each with its fixing rows and, right after it, the table of their binding
-    (decision 2026-12-22): the page flow puts it under the view or in the next column, never over
-    it. The elevations sheets and the room files (sheets/room_files.py) share them."""
+    set's scale, each with its fixing rows, then its legend and notes (decision 2026-12-23), the
+    table of its dense bundles "Пучки" (ceiling_bundles.bundles_table, 2026-12-23): the page flow
+    puts them under the view or in the next column, never over it. No table of the rows' binding
+    (2026-12-23, it replaced the decision of 2026-12-22): the step is signed on the lines, the
+    spots are in the viewer's cards and out/fixings.csv. The lines look as on a ceiling view
+    (wire_style.ceiling_looks), not as on the wiring sheet. The elevations sheets and the room
+    files (sheets/room_files.py) share them."""
     lang = plan.language
     conduit = elec.conduit_level
-    paths, _ = lay_out(wiring)
+    paths, bundles = lay_out(wiring)
+    families = group_families(elec)
+    looks = ceiling_looks(wiring.runs, families)
+    rooms = room_geometries(plan, contours)
     turns = lane_turns(wiring, paths, conduit)
     rough = fixing_layout(plan, contours, elec, wiring)
     out: list[tuple[CeilingView, list[Panel]]] = []
     for view in ceiling_views(plan, contours, elec, wiring):
         rows = rough.room_rows(view.room, view.plane)
+        drops = rough.view_drops(view)
         block = ceiling_panel(
             view,
             wiring,
@@ -172,14 +180,20 @@ def ceiling_blocks(
             cable_layers,
             looks,
             rows,
-            rough.view_drops(view),
+            drops,
             sheet_scale(),
             lang,
+            bundles,
+            rooms,
         )
-        blocks = [_panel(block)]
-        table = rows_table(view, rows, lang)
-        if table is not None:
-            blocks.append(table_panel(table))
+        marks = bundle_marks(view, wiring, paths, bundles, sheet_scale(), lang)
+        legend = ceiling_legend(
+            view, wiring, bundles, turns, rows, drops, families, conduit, lang, bool(marks)
+        )
+        blocks = [_panel(block), _panel(legend)]
+        marked = bundles_table(view, marks, lang)
+        if marked is not None:
+            blocks.append(table_panel(marked))
         out.append((view, blocks))
     return out
 

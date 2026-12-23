@@ -79,7 +79,7 @@ def room_files(
     lang = plan.language
     scale = sheet_scale()
     looks, layers = cable_looks(plan, elec, wiring) if wiring is not None else ({}, {})
-    ceilings = ceiling_blocks(plan, contours, elec, wiring, looks, layers) if wiring else []
+    ceilings = ceiling_blocks(plan, contours, elec, wiring, layers) if wiring else []
     walls = electrical_walls(wall_elevations(plan, contours, elec, wiring))
     pointed = {p.room for p in elec.points}
     out: list[RoomFile] = []

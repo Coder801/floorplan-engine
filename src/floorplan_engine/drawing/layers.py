@@ -134,6 +134,8 @@ FLOOR_LINETYPE = "W_FLOOR_DASHDOT"
 SURFACE_LINETYPE = "P_SURFACE_DASH"  # sewer along the wall above the floor (in a box)
 LOW_LINETYPE = "W_LOW_DASH"  # low-voltage cable on the wiring sheet (decision 2026-12-10)
 LED_WIRE_LINETYPE = "W_LED_DASHDOTDOT"  # 12 V line from an LED supply in the panel (2026-12-10)
+HEAVY_LINETYPE = "W_HEAVY_LONGDASH"  # heavy line on a ceiling view (2026-12-23): thick long dash
+LIGHT_LINETYPE = "W_LIGHT_DOT"  # lighting line on a ceiling view (2026-12-23): fine dots
 # Line type patterns, sheet mm: dash, -gap, ... (a dot is a short dash). Sheet mm, not model mm
 # (2026-12-10): a viewport scales a model line type by its scale (AutoCAD with $PSLTSCALE = 1
 # and the ezdxf drawing engine of the preview and the .epd alike), so a pattern given in model
@@ -145,6 +147,8 @@ LINETYPES: dict[str, tuple[str, tuple[float, ...]]] = {
     FLOOR_LINETYPE: ("По полу __ . __ . __", (6.0, -1.5, 0.5, -1.5)),
     LOW_LINETYPE: ("Слаботочка - - - -", (2.0, -1.0)),
     LED_WIRE_LINETYPE: ("LED 12 В __ . . __ . .", (4.0, -1.0, 0.5, -1.0, 0.5, -1.0)),
+    HEAVY_LINETYPE: ("Силовая линия ____ ____", (9.0, -1.5)),
+    LIGHT_LINETYPE: ("Освещение . . . . . .", (0.5, -0.7)),
 }
 
 TEXT_DIM_MM = 1.8  # dimensions (GOST 2.304 minimum)

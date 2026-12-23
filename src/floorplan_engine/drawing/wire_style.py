@@ -6,6 +6,13 @@ dash; a 12 V LED line from the panel dash-dot-dot; on the ceiling solid, in the 
 (as the cable layers, layers.W_CABLES). The group colours stay where a group is told by colour:
 the panel, its stickers, the 3D view and the .epd data (colors.FAMILIES); the viewer lights a
 selected group in its own highlight colour.
+
+The ceiling views (drawing/ceilings.py, decision 2026-12-23) have looks of their own, spread wider
+so a kind reads at a glance on A3 without the mark: lighting fine dots 0,25 (a thin solid line
+0,18 next to sockets 0,50 merged on a PNG), sockets a solid 0,50, heavy lines a thick long
+dash 0,70, low voltage a thin short dash, 12 V LED dash-dot-dot, in the screed dash-dot at the
+kind's weight (ceiling_look); the wiring sheet keeps its quieter looks (run_look): there a mark
+sits on every line.
 """
 
 from __future__ import annotations
@@ -13,7 +20,13 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from floorplan_engine.drawing.layers import FLOOR_LINETYPE, LED_WIRE_LINETYPE, LOW_LINETYPE
+from floorplan_engine.drawing.layers import (
+    FLOOR_LINETYPE,
+    HEAVY_LINETYPE,
+    LED_WIRE_LINETYPE,
+    LIGHT_LINETYPE,
+    LOW_LINETYPE,
+)
 from floorplan_engine.electrical.colors import LED_FAMILY, LOW_VOLTAGE
 from floorplan_engine.electrical.loads import Kind
 from floorplan_engine.electrical.wiring_model import Run
@@ -23,6 +36,14 @@ FAMILY_WEIGHTS: dict[str, int] = {
     Kind.LIGHT: 25,
     Kind.SOCKETS: 30,
     Kind.HEAVY: 40,
+    LOW_VOLTAGE: 18,
+    LED_FAMILY: 25,
+}
+# The ceiling views (2026-12-23): weights two steps apart, heavy lines a long dash besides
+CEILING_WEIGHTS: dict[str, int] = {
+    Kind.LIGHT: 25,  # dotted: thinner dots fade out
+    Kind.SOCKETS: 50,
+    Kind.HEAVY: 70,
     LOW_VOLTAGE: 18,
     LED_FAMILY: 25,
 }
@@ -68,3 +89,26 @@ def run_look(run: Run, families: Mapping[str, str]) -> WireLook:
 def run_looks(runs: Sequence[Run], families: Mapping[str, str]) -> dict[str, WireLook]:
     """run_look of every line by its id."""
     return {r.id: run_look(r, families) for r in runs}
+
+
+def ceiling_family_look(family: str) -> WireLook:
+    """The look of a colour family's line on a ceiling view (and its legend sample)."""
+    linetype = {
+        LOW_VOLTAGE: LOW_LINETYPE,
+        LED_FAMILY: LED_WIRE_LINETYPE,
+        Kind.HEAVY: HEAVY_LINETYPE,
+        Kind.LIGHT: LIGHT_LINETYPE,
+    }.get(family, SOLID)
+    return WireLook(linetype, CEILING_WEIGHTS.get(family, CEILING_WEIGHTS[Kind.SOCKETS]))
+
+
+def ceiling_look(run: Run, families: Mapping[str, str]) -> WireLook:
+    """The look of a line on a ceiling or floor view: its family's (ceiling_family_look); in the
+    screed dash-dot at the family's weight."""
+    look = ceiling_family_look(run_family(run, families))
+    return WireLook(FLOOR_LINETYPE, look.lineweight) if run.route == "floor" else look
+
+
+def ceiling_looks(runs: Sequence[Run], families: Mapping[str, str]) -> dict[str, WireLook]:
+    """ceiling_look of every line by its id."""
+    return {r.id: ceiling_look(r, families) for r in runs}

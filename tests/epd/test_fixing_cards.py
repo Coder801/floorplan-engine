@@ -50,10 +50,10 @@ def test_conduit_clip_spots_list_lines_and_drops_name_the_clip() -> None:
     assert drop.fixing is not None and drop.fixing["item"] == "conduit_clip.20"
 
 
-def test_side_tables_a_rows_table_per_view_as_on_the_sheet() -> None:
-    """The elevations side panel (2026-12-22): a rows table per plane view, its lines as beside
-    the view on the sheet; a line lights its row and spots. No wall drops table: the drops are on
-    the wall elevations."""
+def test_side_tables_a_rows_table_per_view() -> None:
+    """The elevations side panel (2026-12-22): a rows table per plane view, a line per row
+    (FixingRow.cells; not on the sheet since 2026-12-23); a line lights its row and spots. No
+    wall drops table: the drops are on the wall elevations."""
     plan, contours, elec, wiring = _room()
     rough = fixing_layout(plan, contours, elec, wiring)
     (rows,) = fixing_tables(rough, "ru")

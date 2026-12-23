@@ -39,15 +39,14 @@ from floorplan_engine.drawing.layers import A_SHEET, MIN_TEXT_MM
 from floorplan_engine.drawing.titleblock import frame_region
 from floorplan_engine.sheets.preview import (
     BACKGROUND,
+    MIN_LINE_MM,
+    MM_PER_INCH,
+    PT_PER_MM,
     draw_sheet_layout,
     frozen_in_viewports,
     paper_size,
     sheet_layouts,
 )
-
-MM_PER_INCH = 25.4
-PT_PER_MM = 72.0 / MM_PER_INCH  # matplotlib line width is in points
-MIN_LINE_MM = 0.1  # nothing prints thinner than this
 
 FRAME_TOL_MM = 0.5  # tolerance for sticking out of the frame (line width)
 

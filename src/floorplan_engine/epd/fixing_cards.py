@@ -186,8 +186,9 @@ def _drop_card(d: WallDrop, runs: dict[str, Run], language: Language) -> ObjectI
 
 def fixing_tables(rough: RoughIn, language: Language) -> list[SideTable]:
     """The side panel of the electrical elevations (decision 2026-12-22): a table of the rows of
-    each plane view, as beside the view on the sheet (FixingRow.cells); a row lights its axis
-    and spots. The page keeps the tables of the views drawn on it (artifact.drawn_rows)."""
+    each plane view (FixingRow.cells; the sheet has no such table since 2026-12-23, only the step
+    on the lines — the binding stays here and in out/fixings.csv); a row lights its axis and
+    spots. The page keeps the tables of the views drawn on it (artifact.drawn_rows)."""
     out: list[SideTable] = []
     for room, view in rough.views.items():
         for plane in ("ceiling", "floor"):

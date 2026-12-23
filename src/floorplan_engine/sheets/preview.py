@@ -34,6 +34,9 @@ BACKGROUND = "#ffffff"
 LONG_SIDE_INCHES = 14.0
 MARGIN = 0.03
 EDGE_PAD = 0.005
+MM_PER_INCH = 25.4
+PT_PER_MM = 72.0 / MM_PER_INCH  # matplotlib line width is in points
+MIN_LINE_MM = 0.1  # nothing prints thinner than this
 
 # ACI colours that are hard to see on white → darker shades (preview only)
 _DARKEN = {
@@ -117,7 +120,14 @@ def render_png(doc: Drawing, layout: Paperspace, png_path: Path, dpi: int = PREV
     fig = plt.figure(figsize=(width * scale, height * scale), dpi=dpi)
     try:
         ax = fig.add_axes((MARGIN, MARGIN, 1 - 2 * MARGIN, 1 - 2 * MARGIN))
-        config = Configuration(lineweight_policy=LineweightPolicy.RELATIVE)
+        # line weights as printed, shrunk with the sheet (2026-12-23: the relative policy drew
+        # 0.18 and 0.50 mm alike, one pixel, and the kinds of the ceiling lines merged)
+        shrink = scale * MM_PER_INCH * (1 - 2 * MARGIN)
+        config = Configuration(
+            lineweight_policy=LineweightPolicy.ABSOLUTE,
+            lineweight_scaling=PT_PER_MM * shrink,
+            min_lineweight=MIN_LINE_MM * PT_PER_MM * shrink,
+        )
         draw_sheet_layout(doc, layout, MatplotlibBackend(ax), config)
         save_axes(fig, ax, width, height, png_path, dpi)
     finally:

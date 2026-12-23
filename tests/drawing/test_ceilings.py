@@ -1,27 +1,32 @@
 """Ceiling view on the "Elevations" sheets (drawing/ceilings.py) with its fixing rows
-(drawing/ceiling_rows.py) on a synthetic room."""
+(drawing/ceiling_rows.py), line marks and bundle leaders (drawing/ceiling_marks.py) and its
+legend (drawing/ceiling_legend.py) on a synthetic room."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from ezdxf.entities.lwpolyline import LWPolyline
 from ezdxf.layouts.layout import Paperspace
 from shapely.geometry import LineString
+from shapely.geometry import box as shape_box
 
-from floorplan_engine.drawing.ceilings import _Pen, _place, ceiling_panel
+from floorplan_engine.drawing.ceiling_room import Pen
+from floorplan_engine.drawing.ceiling_rows import MARK_INK
+from floorplan_engine.drawing.ceilings import _place, ceiling_panel
 from floorplan_engine.drawing.clashes import hit, view_clashes
 from floorplan_engine.drawing.elevations import ElevationPanel
 from floorplan_engine.drawing.ids import object_id
 from floorplan_engine.drawing.layers import E_ELEV, M_FIX, WIRE_INK, new_document
 from floorplan_engine.drawing.mounting import lane_turns
-from floorplan_engine.drawing.wire_style import run_looks
+from floorplan_engine.drawing.wire_style import ceiling_looks
 from floorplan_engine.drawing.wiring import cable_layer, lay_out
 from floorplan_engine.electrical.ceilings import ceiling_views
 from floorplan_engine.electrical.colors import group_families
 from floorplan_engine.electrical.fixing_layout import RoughIn, fixing_layout
 from floorplan_engine.electrical.panel import line_classes
 from floorplan_engine.electrical.wiring import box_wiring
-from floorplan_engine.model.geometry import Vec
+from floorplan_engine.model.geometry import Vec, room_geometries
 from floorplan_engine.model.schema import Electrical
 from floorplan_engine.validation.plan import validate_plan
 from tests.conftest import make_plan
@@ -39,15 +44,18 @@ def _drawn(
     wiring = box_wiring(plan, contours, elec)
     assert wiring is not None
     view = ceiling_views(plan, contours, elec, wiring)[0]
-    paths, _ = lay_out(wiring)
+    paths, bundles = lay_out(wiring)
     turns = lane_turns(wiring, paths, elec.conduit_level)
     rough = fixing_layout(plan, contours, elec, wiring)
     classes = line_classes(plan, elec)
     layers = {r.id: cable_layer(r, classes) for r in wiring.runs}
-    looks: dict[str, Any] = dict(run_looks(wiring.runs, group_families(elec)))
+    looks: dict[str, Any] = dict(ceiling_looks(wiring.runs, group_families(elec)))
     rows = rough.room_rows(view.room, view.plane)
     drops = rough.view_drops(view)
-    panel = ceiling_panel(view, wiring, paths, turns, layers, looks, rows, drops, scale, "ru")
+    rooms = room_geometries(plan, contours)
+    panel = ceiling_panel(
+        view, wiring, paths, turns, layers, looks, rows, drops, scale, "ru", bundles, rooms
+    )
     doc = new_document()
     psp = doc.layouts.new("t")
     panel.draw(psp, Vec(0, 0))
@@ -122,26 +130,31 @@ def _boxes(psp: Paperspace, kinds: tuple[str, ...]) -> list[tuple[str, tuple[flo
     return out
 
 
-def test_fixing_rows_are_marks_and_numbers_without_a_binding() -> None:
-    """Decision 2026-12-22: on the view a row is its dashed axis, a filled square per pad spot and
-    its number "Р3"; the binding is not on the drawing (it is in the table beside the view); no
-    fixing stroke across the bundle any more. The labels do not overlap each other."""
-    _, rough, _, _, _, psp = _drawn()
-    numbers = [e.dxf.text for e in psp.query("TEXT") if (object_id(e) or ("",))[0] == "frow"]
-    assert sorted(numbers) == sorted(r.label for r in rough.rows)
-    assert not any("шаг" in e.dxf.text for e in psp.query("TEXT"))
+def test_fixing_rows_are_pale_marks_without_labels() -> None:
+    """Decision 2026-12-23: on the view a row is its dashed axis and a filled square per pad
+    spot, pale; no row number "Р3", no "×2"; the only text of a row is its step on the line,
+    "шаг 500", part of the row (no rows table beside the view)."""
+    _, rough, _, _, _, psp = _drawn(scale=25.0)
+    row_texts = [e for e in psp.query("TEXT") if (object_id(e) or ("",))[0] in ("frow", "fix")]
+    assert row_texts and all(object_id(e)[0] == "frow" for e in row_texts)  # type: ignore[index]
+    assert all(e.dxf.text.startswith("шаг ") for e in row_texts)
+    assert not any(e.dxf.text.startswith(("Р", "×")) for e in psp.query("TEXT"))
     pads = [e for e in psp.query("HATCH") if (object_id(e) or ("",))[0] == "fix"]
     assert len(pads) == sum(len(r.spots) for r in rough.rows)
+    assert {e.dxf.true_color for e in pads} == {MARK_INK}
     axes = [e for e in psp.query("LINE") if (object_id(e) or ("",))[0] == "frow"]
     assert axes and all(e.dxf.layer == M_FIX.name for e in axes)
+    # the axes under the cables: over a single cable they cut it into dashes
+    order = list(psp)
+    cables = [k for k, e in enumerate(order) if (object_id(e) or ("",))[0] == "lane"]
+    rows = [
+        k
+        for k, e in enumerate(order)
+        if (object_id(e) or ("",))[0] == "frow" and e.dxftype() == "LINE"
+    ]
+    assert max(rows) < min(cables)
     drops = [e for e in psp.query("HATCH") if (object_id(e) or ("",))[0] == "clamp"]
     assert len(drops) == len(rough.drops)
-    labels = _boxes(psp, ("frow", "fix"))
-    for (sa, a), (sb, b) in ((p, q) for k, p in enumerate(labels) for q in labels[k + 1 :]):
-        overlap = (
-            a[0] < b[2] - 0.05 and b[0] < a[2] - 0.05 and a[1] < b[3] - 0.05 and b[1] < a[3] - 0.05
-        )
-        assert not overlap, (sa, sb)
 
 
 def test_conduit_clips_are_rings() -> None:
@@ -164,7 +177,7 @@ def test_labels_never_clash_and_radii_go_only_where_free() -> None:
         scale: [e for e in _drawn(scale=scale)[5].query("TEXT") if e.dxf.text.startswith("R")]
         for scale in (40.0, 100.0)
     }
-    assert radii[40.0] and len(radii[100.0]) <= len(radii[40.0])
+    assert len(radii[100.0]) <= len(radii[40.0])
     _, _, _, _, _, psp = _drawn()
     order = list(psp)
     squares = [
@@ -188,7 +201,7 @@ def test_end_label_goes_out_on_a_leader_or_not_at_all() -> None:
     thin leader; with nowhere free not drawn at all (never over another label)."""
     doc = new_document()
     psp = doc.layouts.new("t")
-    pen = _Pen(psp, Vec(0, 0), 0.0, 0.0, 1.0)
+    pen = Pen(psp, Vec(0, 0), 0.0, 0.0, 1.0)
     c = Vec(50.0, 50.0)
     assert _place("↓5 · QF1", c, 0.7, [], pen, LineString([(0, 0), (1, 1)]))
     assert len(psp.query("TEXT")) == 1 and not psp.query("LINE")
@@ -206,8 +219,68 @@ def test_end_label_stays_on_the_room() -> None:
     """A line end by the wall: its label does not go out over the scales (out of the frame)."""
     doc = new_document()
     psp = doc.layouts.new("t")
-    pen = _Pen(psp, Vec(0, 0), 0.0, 0.0, 1.0)
+    pen = Pen(psp, Vec(0, 0), 0.0, 0.0, 1.0)
     c = Vec(50.0, 50.0)
     taken: list[tuple[float, float, float, float]] = []
     assert _place("↓67 · QF8", c, 0.7, taken, pen, LineString([(0, 0), (1, 1)]), (0, 0, 51, 100))
     assert taken[-1][2] <= 51
+
+
+def test_room_has_walls_with_thickness_and_the_door() -> None:
+    """Decision 2026-12-23: the walls are filled light as on the plan, the door is cut in them
+    with its leaf and swing; the wall codes are larger than the labels and do not overlap; the
+    heading is larger still."""
+    from floorplan_engine.drawing.ceiling_room import CODE_MM, LABEL_MM, WALL_FILL
+    from floorplan_engine.drawing.ceilings import TITLE_MM
+
+    view, _, _, _, _, psp = _drawn(scale=25.0)
+    fills = [
+        e
+        for e in psp.query("HATCH")
+        if object_id(e) == ("elevation", "r.ceiling") and e.dxf.true_color == WALL_FILL
+    ]
+    assert len(fills) == 1
+    swing = [
+        e
+        for e in psp.query("LWPOLYLINE")
+        if isinstance(e, LWPolyline)
+        and object_id(e) == ("elevation", "r.ceiling")
+        and len(e) > 10
+        and not e.closed
+    ]
+    assert swing  # the door arc: a polyline of many pieces
+    texts = {e.dxf.text: e for e in psp.query("TEXT")}
+    assert {w.code for w in view.walls} <= set(texts)
+    assert all(texts[w.code].dxf.height == CODE_MM for w in view.walls)
+    title = next(e for e in psp.query("TEXT") if "План прокладки кабелей" in e.dxf.text)
+    assert title.dxf.height == TITLE_MM > CODE_MM > LABEL_MM
+    labels = [e for e in psp.query("TEXT") if e.dxf.text.startswith(("QF", "↓"))]
+    assert labels and all(e.dxf.height >= LABEL_MM for e in labels)
+
+
+def test_usual_radius_goes_to_the_notes_not_the_drawing() -> None:
+    """A single cable's turn at the usual radius of the view is not signed; a bundle turn and a
+    single turn off the usual one are."""
+    from floorplan_engine.drawing.ceilings import _signed
+    from floorplan_engine.drawing.mounting import Bend
+
+    inner = shape_box(0, 0, 1000, 1000)
+    single = Bend(Vec(500, 500), Vec(1, 0), ("a",), (70.0,))
+    bundle = Bend(Vec(500, 500), Vec(1, 0), ("a", "b"), (70.0, 82.0))
+    outside = Bend(Vec(2000, 500), Vec(1, 0), ("a", "b"), (70.0, 82.0))
+    assert not _signed(single, inner, 70.0)
+    assert _signed(single, inner, 115.0)
+    assert _signed(bundle, inner, 70.0)
+    assert not _signed(outside, inner, 70.0)
+
+
+def test_end_label_names_the_group_only_without_a_mark() -> None:
+    """The point numbers by the end; the group too only if a line of the end has no mark."""
+    from floorplan_engine.drawing.ceilings import _end_label
+    from floorplan_engine.electrical.ceilings import CeilingEnd
+
+    drop = CeilingEnd("drop", Vec(0, 0), (5, 6, 7), ("QF1",), ("w",))
+    assert _end_label(drop, groups=False) == "↓5–7"
+    assert _end_label(drop) == "↓5–7 · QF1"
+    board = CeilingEnd("board", Vec(0, 0), (), ("ЩР",), ("w",))
+    assert _end_label(board, groups=False) == "ЩР"

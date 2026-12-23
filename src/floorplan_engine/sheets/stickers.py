@@ -31,7 +31,7 @@ from floorplan_engine.electrical.panel_parts import BoardPanel
 from floorplan_engine.electrical.panel_text import text
 from floorplan_engine.electrical.stickers import Sticker, build_stickers
 from floorplan_engine.model.texts import Language
-from floorplan_engine.sheets.printing import MM_PER_INCH, PT_PER_MM
+from floorplan_engine.sheets.preview import MM_PER_INCH, PT_PER_MM
 
 WIDTH, HEIGHT = 10.0, 25.0  # mm: upright, ratio 2.5
 PAD = 0.7  # mm: number and rule from the edge

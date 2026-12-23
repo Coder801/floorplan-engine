@@ -89,7 +89,8 @@ def test_wiring_sheet_is_graphite_with_grey_symbols_and_dashes_in_sheet_mm() -> 
 
 def test_no_rough_in_sheets_the_rows_are_on_the_ceiling_views() -> None:
     """Decision 2026-12-22: no sheet per room "Разметка"; the fixing rows are on the ceiling views
-    of the electrical elevations, the binding in a table beside the view."""
+    of the electrical elevations. Decision 2026-12-23: no rows table beside the view, the step is
+    signed on the lines."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
     doc = build_project_document(plan, contours, base_elec())
@@ -98,5 +99,6 @@ def test_no_rough_in_sheets_the_rows_are_on_the_ceiling_views() -> None:
     elevations = [n for n in names if "Развёртки" in n]
     assert elevations
     texts = [e.dxf.text for n in elevations for e in doc.layouts.get(n) if e.dxftype() == "TEXT"]
-    assert any(t.startswith("Ряды креплений — Комната") for t in texts)
-    assert "Ось ряда" in texts and "Р1" in texts
+    assert not any(t.startswith("Ряды креплений") for t in texts)
+    assert "Ось ряда" not in texts and "Р1" not in texts
+    assert any(t.startswith("шаг ") for t in texts)
