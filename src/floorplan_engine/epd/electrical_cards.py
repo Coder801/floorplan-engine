@@ -126,7 +126,7 @@ def electrical_cards(
         )
 
     if wiring is not None:
-        # Joints by core in the boxes (box_joints, decision 2026-11-28): the same as the estimate
+        # Joints by core in the boxes (box_joints): the same as the estimate
         box_wires = box_joints(wiring, elec, numbers)
         box_at = box_places(plan, contours, elec, wiring) if contours is not None else {}
         for run in wiring.runs:

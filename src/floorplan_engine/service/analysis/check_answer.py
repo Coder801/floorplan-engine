@@ -13,7 +13,7 @@ kind: the studio accepted a message of a note, the model changes electrical.yaml
 (analyzer_prompt.md, «Правка по заметке»). The same envelope, but an unsatisfied verdict has a
 `question` to the note's author instead of a follow-up question (NoteInput, note_prompt,
 parse_note_verdict, NOTE_SCHEMA). A general thread (a message to the studio without a place on the
-drawing, decision 2026-12-15) is the same task without an anchor (NoteInput.anchored false): the
+drawing) is the same task without an anchor (NoteInput.anchored false): the
 prompt says so and gives no element.
 """
 

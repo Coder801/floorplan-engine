@@ -51,7 +51,7 @@ def test_bundle_length() -> None:
 
 
 def test_turned_rounds_a_cable_at_its_radius_and_low_voltage_small() -> None:
-    """Wiring sheet turns (decision 2026-11-17): a bare 3x1.5 turns at 70 mm, as on the ceiling
+    """Wiring sheet turns: a bare 3x1.5 turns at 70 mm, as on the ceiling
     views; a cable without sizes (UTP) gets the small sheet fillet."""
     path = (Vec(0, 0), Vec(2000, 0), Vec(2000, 2000))
     far = tuple(p + Vec(0, 5000) for p in path)

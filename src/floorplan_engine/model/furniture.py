@@ -1,6 +1,6 @@
-"""furniture.yaml: the furniture of the flat from the design's furniture plan (decision
-2026-11-15). Only rectangles along the room axes: what matters to the other stages is where a
-piece stands and whether it stands on the floor all over (`solid`) or on legs (`legs`).
+"""furniture.yaml: the furniture of the flat from the design's furniture plan. Only rectangles along
+the room axes: what matters to the other stages is where a piece stands and whether it stands on the
+floor all over (`solid`) or on legs (`legs`).
 
     units: mm
     items:

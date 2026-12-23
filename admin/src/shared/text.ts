@@ -16,13 +16,13 @@ export const PROJECT_ROLES = ["client", "installer"];
 // Access code kinds (access_codes.issue_code): a view code, a client code (answers and the wizard)
 export const CODE_ROLES = ["viewer", "client_code"];
 
-// Services of a project, in catalogue order (decision 2026-11-23): the viewer hides the sections of
+// Services of a project, in catalogue order: the viewer hides the sections of
 // those switched off. A service that is not built yet is marked "soon" and changes nothing so far
 export const SERVICES: { key: string; label: string; soon?: boolean }[] = [
   { key: "electrical", label: "Электрика" },
   { key: "plumbing", label: "Сантехника" },
   { key: "demolition", label: "Монтаж/демонтаж", soon: true },
-  // A function, not a drawing section (decision 2026-12-21): the "Tasks" tab with the purchase
+  // A function, not a drawing section: the "Tasks" tab with the purchase
   { key: "work", label: "Задачи и закупка" },
 ];
 

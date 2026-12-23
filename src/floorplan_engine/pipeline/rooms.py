@@ -1,4 +1,4 @@
-"""Room files for the installer in out/ (decision 2026-12-22): out/rooms/<room id>.dxf, one per
+"""Room files for the installer in out/: out/rooms/<room id>.dxf, one per
 room with electrical, and all of them in out/rooms.zip (the viewer's download menu). The drawing
 is sheets/room_files.py; DWG is not made (ezdxf writes DXF only).
 

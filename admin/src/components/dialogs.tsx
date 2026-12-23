@@ -59,7 +59,7 @@ export function PersonPicker({ title, roles, unfit, onPick, onClose, onInvite, e
 }
 
 /** A freshly issued code or link: big, with a copy button. A link is shown once; a code stays
- *  in the project's list while it works (decision 2026-11-23). */
+ *  in the project's list while it works. */
 export function OneTime({ title, value, onClose }: { title: string; value: string; onClose: () => void }) {
   const link = value.includes("://");
   return (

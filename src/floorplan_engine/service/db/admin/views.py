@@ -42,7 +42,7 @@ def _time(t: datetime | None) -> str | None:
 
 
 def _code(c: AccessCode) -> dict[str, Any]:
-    """Access code row; the code itself, to copy, only while it works (decision 2026-11-23)."""
+    """Access code row; the code itself, to copy, only while it works."""
     state = _state(c.expires_at, c.revoked_at)
     return {
         "id": str(c.id),
@@ -103,7 +103,7 @@ def studio_brief(studio: Studio) -> dict[str, Any]:
         "phone": studio.phone,
         "folder": studio_folder(studio),
         "plan": plan_of(studio),  # db/plans.py
-        # the core studio: its price list is the base of every other one (decision 2026-12-05)
+        # the core studio: its price list is the base of every other one
         "core": studio.core,
         "created": _time(studio.created_at),
     }

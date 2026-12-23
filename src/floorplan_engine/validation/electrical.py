@@ -1,9 +1,9 @@
 """Electrical check (electrical.yaml): references to rooms and walls, anchoring points to walls
 and heights (a point above the ceiling is a warning), frames of mechanisms too close to each
 other (a warning), the panel, switch `controls`, a cross switch without its two pass switches,
-groups spanning several rooms in standard and proper modes, LED (decision 2026-12-21,
-led_supply.py; warnings): a strip longer than two feed lengths of its class, strips of different
-voltage on one output, and with the supply at the strip an output above the largest supply and a
+groups spanning several rooms in standard and proper modes, LED (led_supply.py; warnings): a strip
+longer than two feed lengths of its class, strips of different voltage on one output, and with the
+supply at the strip an output above the largest supply and a
 voltage drop over DROP_MAX (in the panel — weak spots of the panel, by the routed line). Floor
 heating zones are checked in floor_heating.py."""
 
@@ -74,7 +74,7 @@ def _check_controls(elec: Electrical, file: str) -> list[Issue]:
 
 
 def _check_cross(elec: Electrical, plan: Plan, file: str) -> list[Issue]:
-    """A cross switch stands between the two pass switches of its light (decision 2026-12-18):
+    """A cross switch stands between the two pass switches of its light:
     its set (switch_links.pass_sets — by controls or assumed by group and room) has exactly two
     pass switches, otherwise the travellers have nowhere to go."""
     index = {p.id: k for k, p in enumerate(elec.points)}

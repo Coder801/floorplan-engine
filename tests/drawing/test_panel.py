@@ -32,7 +32,7 @@ PLAN = {
 
 def _elec(cable: str | None) -> Electrical:
     """One dry socket group; economy, so the group has a bare breaker (АВ): in standard it is on
-    an RCBO (decision 2026-11-15)."""
+    an RCBO."""
     point = {"id": "s1", "room": "k", "type": "socket", "wall": "w1", "offset": 500, "height": 300}
     cables = [{"id": "c1", "from": "board", "to": ["s1"], "group": "QF1", "cable": cable}]
     return Electrical.model_validate(

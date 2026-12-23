@@ -113,7 +113,7 @@ ROUGH = (
 
 def test_draft_groups_lines_by_stage_with_parameters() -> None:
     """Cable after the plaster (the default): the plaster is done first, then chases, cable and
-    socket boxes in the plastered wall (decision 2026-12-21)."""
+    socket boxes in the plastered wall."""
     tasks = electrical_draft(_estimate(*ROUGH), "ru")
     keys = [t.key for t in tasks]
     assert keys == [
@@ -283,7 +283,7 @@ def test_stage_sums_are_to_the_cent() -> None:
 
 @pytest.mark.parametrize("plaster", ["before", "after"])
 def test_devices_wait_for_the_plaster_and_the_socket_boxes(plaster: Plaster) -> None:
-    """Sockets and switches go on a finished wall into fitted boxes (decision 2026-12-21): an
+    """Sockets and switches go on a finished wall into fitted boxes: an
     explicit dependency that holds without the stages in between (no rough light, no insulation
     test, no panel assembly)."""
     est = _estimate(

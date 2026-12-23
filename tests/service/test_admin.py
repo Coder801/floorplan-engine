@@ -242,7 +242,7 @@ def test_clients_of_three_kinds(auth: Auth, tmp_path: Path) -> None:
 def test_studio_detail_shows_prices_and_profile(auth: Auth, tmp_path: Path) -> None:
     """The studio card shows its price list as written and its profile, read-only; a studio
     without them gets null text and null profile. The core studio is marked; the others name it
-    as the base their prices fall back to (decision 2026-12-05)."""
+    as the base their prices fall back to."""
     owner, other = _login(auth, "owner"), _login(auth, "other")
     with auth.db() as db:
         o, x = acc.session_user(db, owner), acc.session_user(db, other)
@@ -269,7 +269,7 @@ def test_studio_detail_shows_prices_and_profile(auth: Auth, tmp_path: Path) -> N
 
 
 def test_assistant_limits_from_admin(auth: Auth, tmp_path: Path) -> None:
-    """The chat assistant (db/assistant_limits.py): on by default (decision 2026-12-22), the
+    """The chat assistant (db/assistant_limits.py): on by default, the
     admin switches it off for a project and sets the sum per month of a project and of a studio;
     null — the default; the spend is shown."""
     owner = _login(auth, "owner")

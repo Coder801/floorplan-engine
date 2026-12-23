@@ -1,4 +1,4 @@
-// "How did the client confirm?" (decision 2026-11-12): the studio approves the plan, agrees to
+// "How did the client confirm?": the studio approves the plan, agrees to
 // extra work, accepts or returns a task only for the client and says how the client confirmed it —
 // by phone, in Telegram or otherwise, with an optional note. Asked before sending; the client side
 // never sees it (shared/work.ts, needsBehalf). A modal over the whole screen, in a portal: the task

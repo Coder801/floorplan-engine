@@ -1,4 +1,4 @@
-"""How cable lines look on the sheets, "Graphite" (decision 2026-12-10): one ink (layers.WIRE_INK)
+"""How cable lines look on the sheets, "Graphite": one ink (layers.WIRE_INK)
 for every cable, box and cable label of the wiring sheet, the ceilings and the elevations instead
 of the group colours; the kind of a line is told by its weight and pattern, the group by its mark
 "QF3 3×1,5". Lighting 0,25 mm, sockets 0,30, heavy lines 0,40; low voltage 0,18 with a short
@@ -7,7 +7,7 @@ dash; a 12 V LED line from the panel dash-dot-dot; on the ceiling solid, in the 
 the panel, its stickers, the 3D view and the .epd data (colors.FAMILIES); the viewer lights a
 selected group in its own highlight colour.
 
-The ceiling views (drawing/ceilings.py, decision 2026-12-23) have looks of their own, spread wider
+The ceiling views (drawing/ceilings.py) have looks of their own, spread wider
 so a kind reads at a glance on A3 without the mark: lighting fine dots 0,25 (a thin solid line
 0,18 next to sockets 0,50 merged on a PNG), sockets a solid 0,50, heavy lines a thick long
 dash 0,70, low voltage a thin short dash, 12 V LED dash-dot-dot, in the screed dash-dot at the

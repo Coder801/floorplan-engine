@@ -4,7 +4,7 @@
 // a lane on a ceiling view, a pipe), all the lines under the pointer are offered, closest first:
 // in a stack on a pad, a shared conduit or a bundle of lanes the first one hid the others
 // (store.pick, widgets/PickList). Only the lines drawn on the same line as the closest one are
-// offered (decision 2026-12-21): a stack on a pad or a shared conduit is one line on the sheet,
+// offered: a stack on a pad or a shared conduit is one line on the sheet,
 // its cables lie exactly one on another, and the lanes beside it are other lines; a bundle of a
 // dozen lanes offered them all. A symbol keeps the pointer to itself: cables end at it.
 

@@ -1,5 +1,4 @@
-"""Printing the set: a full-size PDF album of the sheets and a pre-print sheet check (decision
-2026-10-28).
+"""Printing the set: a full-size PDF album of the sheets and a pre-print sheet check.
 
 A PDF page is exactly the sheet size (A2 is 594 × 420 mm), lines keep their width (mm), text
 is converted to curves: printing "actual size" gives the drawing at sheet scale. The paper

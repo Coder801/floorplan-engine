@@ -40,7 +40,7 @@ def test_approved_reserves() -> None:
     assert reserves.reserve("conduit_clip.20") == 0.05
     assert reserves.reserve("socket_box") == 0.05
     assert reserves.reserve("breaker.C16") == 0
-    # Floor heating sections are bought by the piece, without reserve (decision 2026-12-21)
+    # Floor heating sections are bought by the piece, without reserve
     assert reserves.reserve("heating_cable.12") == 0
 
 

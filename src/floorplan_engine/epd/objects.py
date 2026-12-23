@@ -135,7 +135,7 @@ def describe_objects(
             if e.water:
                 rows.append((text("water_on_wall", lang), str(len(e.water))))
             out[f"elevation:{e.key}"] = ObjectInfo(e.title, tuple(rows))
-            # The whole frame in the hint of each of its points (decision 2026-11-13): sockets,
+            # The whole frame in the hint of each of its points: sockets,
             # switches, internet and TV at one spot, left to right; own marks the point itself
             frames: dict[tuple[int, int], list[PointView]] = {}
             for pv in e.points:
@@ -161,7 +161,7 @@ def describe_objects(
         panel = build_panel(plan, elec)
         if panel is not None:
             out.update(device_cards(panel, lang))
-        # Ceilings on the elevations sheets (decision 2026-11-12): "Спальня — потолок" in the pager
+        # Ceilings on the elevations sheets: "Спальня — потолок" in the pager
         if wiring is not None:
             for view in ceiling_views(plan, contours, elec, wiring):
                 plane = mounting_text(f"plane_{view.plane}", lang)
@@ -247,7 +247,7 @@ def furniture_cards(plan: Plan, furniture: Furniture) -> dict[str, ObjectInfo]:
 
 
 def _dimension_cards(view: CeilingView, wiring: Wiring, lang: Language) -> dict[str, ObjectInfo]:
-    """Ceiling scale values (decision 2026-11-12): "1450 мм от стены 1.A" and how many spots it
+    """Ceiling scale values: "1450 мм от стены 1.A" and how many spots it
     measures; hovering one lights its leaders and spots."""
     out: dict[str, ObjectInfo] = {}
     lows, rights = dimension_spots(view, wiring)

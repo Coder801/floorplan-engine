@@ -172,7 +172,7 @@ def own_studio(session: Session, user: AppUser) -> Studio | None:
 
 def client_projects(session: Session, user: AppUser) -> int:
     """How many projects a client has: in the personal workspace and by invite. A client whose
-    access term ran out still has the project (decision 2026-11-28): the one-project limit is
+    access term ran out still has the project: the one-project limit is
     freed only when the studio removes them from it."""
     personal = session.scalar(
         select(func.count(Project.id))

@@ -38,7 +38,7 @@ the input is the note, its anchor and element, its thread and room.yaml with ele
 above. `satisfied` — a new model version by the analyzer and the note `applied` (notes.apply),
 without a rebuild: the studio redraws once for all of them; `unsatisfied` — the model's question
 to the author in an `analyzer` message, the note open again (notes.ask). A general thread (a
-message to the studio without an anchor, decision 2026-12-15) goes the same way (notes.is_free),
+message to the studio without an anchor) goes the same way (notes.is_free),
 with no anchor in the input.
 """
 

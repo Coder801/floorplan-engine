@@ -1,4 +1,4 @@
-"""Product feedback (service/db/feedback.py, service/api/feedback.py; decision 2026-11-12): a
+"""Product feedback (service/db/feedback.py, service/api/feedback.py): a
 user or an access-code session leaves a bug, an idea or other with up to three photos, at most
 ten an hour; the platform superuser lists, filters and marks them in the admin, and every mark
 lands in the audit log. Only with projects in the database."""

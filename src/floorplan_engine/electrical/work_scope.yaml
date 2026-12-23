@@ -50,7 +50,7 @@ work.chase_wide:
     ru: "штроба выбрана по разметке, кабели помещаются в неё ниже плоскости стены"
     uk: "штроба вибрана за розміткою, кабелі вміщуються в неї нижче площини стіни"
 
-# A cable pass (decision 2026-11-28): one pass — one sleeve; no large core-drilled hole — cables
+# A cable pass: one pass — one sleeve; no large core-drilled hole — cables
 # that do not fit in one Ø40 go into the next pass beside it
 work.cable_pass:
   includes:

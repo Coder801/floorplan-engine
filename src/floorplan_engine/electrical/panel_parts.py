@@ -167,8 +167,8 @@ class DcBox:
 
 @dataclass(frozen=True)
 class LedBox:
-    """LED supplies in a box of their own under the panel (led_supply "board", decision
-    2026-11-13): a supply per LED output, fed by the breaker of the output's group."""
+    """LED supplies in a box of their own under the panel (led_supply "board"): a supply per LED
+    output, fed by the breaker of the output's group."""
 
     devices: tuple[Device, ...]
     enclosure: Enclosure

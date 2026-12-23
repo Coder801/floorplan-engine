@@ -1,4 +1,4 @@
-"""General notes of the electrical and wiring sheets ("Общие указания", decision 2026-11-28):
+"""General notes of the electrical and wiring sheets ("Общие указания"):
 lines built from the model only, nothing invented.
 
 Units and the floor datum, the ceiling height (marked if it is the default), the mounting

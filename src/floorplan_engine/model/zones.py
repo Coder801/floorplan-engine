@@ -1,4 +1,4 @@
-"""Zones of an open-plan room (decision 2026-11-11): a kitchen-living room with a hall is one
+"""Zones of an open-plan room: a kitchen-living room with a hall is one
 room in room.yaml — no wall between them — yet group purposes and point captions should say
 "Кухня-вітальня" or "Передпокій", not the name of the whole space.
 
@@ -8,7 +8,7 @@ straight line where the zone meets the next one (the boundary that has no wall);
 outline — the zone of the nearest wall. A point on a wall of no zone, or in a room without
 zones, takes the room name.
 
-On the plan (decision 2026-11-11) each zone is its own floor: its outline, name and area, a row
+On the plan each zone is its own floor: its outline, name and area, a row
 of the room schedule and a hover highlight in the viewer (`room_floors`). Zones split the floor
 only if they take every wall of the room; otherwise the room stays one floor.
 """

@@ -1,6 +1,6 @@
-"""Furniture from furniture.yaml on the plan and on the "Floor heating" sheet (decision
-2026-11-15): a thin rectangle on its own layer F-FURN — solid furniture continuous, on legs
-dashed — with what it is in the middle (turned along the long side when it does not fit).
+"""Furniture from furniture.yaml on the plan and on the "Floor heating" sheet: a thin rectangle on
+its own layer F-FURN — solid furniture continuous, on legs dashed — with what it is in the middle
+(turned along the long side when it does not fit).
 
 Each piece is one object `furniture:<id>`: the viewer shows its card (epd/objects.py).
 """

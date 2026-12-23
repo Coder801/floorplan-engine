@@ -1,4 +1,4 @@
-"""Master switch (decision 2026-11-09): one key by the entrance cuts the flat when nobody is home.
+"""Master switch: one key by the entrance cuts the flat when nobody is home.
 
 - What it is: an ordinary one-key switch (a bistable one) at the entrance and a modular
   contactor in the panel (`DeviceKind.CONTACTOR`, normally open). The switch feeds the coil
@@ -20,7 +20,7 @@
   question, panel_master_place). It is a control device, not a light switch: no guessed link to
   lights (lighting.switch_links), and its control cable (CONTROL_MARK) runs from the panel as a
   line of its own whatever group the source gave it (wiring.py); it counts in the estimate.
-- Turned off (`panel.master: false`, the answer "no" in the wizard; decision 2026-11-25): the
+- Turned off (`panel.master: false`, the answer "no" in the wizard): the
   master switch point of the source is dropped from the model with its links (cable `to`,
   switch `controls`; a cable left without points is dropped too). Otherwise it would stay as an
   ordinary switch of its group: wired, on the plan and on the elevations, though nobody wants it.

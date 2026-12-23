@@ -5,7 +5,7 @@ Anthropic API by key; both attach the `pdf_facts` digest to every PDF.
 
 Analysis runs in one step or two: the plan, then electrical with another (cheaper) model; the
 second step gets the finished room.yaml and writes only electrical.yaml and its stage questions.
-A targeted analysis (`stages`, decision 2026-11-15) runs one step over the finished model and
+A targeted analysis (`stages`) runs one step over the finished model and
 returns only furniture.yaml and the `floor_heating` section: the section comes as the pseudo-file
 FLOOR_HEATING_PART and is put into electrical.yaml in place (sections.replace_section), the
 rest of that file and its comments stay; the other files are not written. That step sees no

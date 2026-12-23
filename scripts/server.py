@@ -15,9 +15,9 @@ warns that answers and choices stored on the server and missing from the folder 
 
 studio-prices: the owner's ($SHTROBA_OWNER) studio price list from the server goes to
 projects/prices.yaml, and the core studio's list under it to projects/prices.core.yaml (if the
-owner is not the core studio; decision 2026-12-05), after a diff with them: a working copy for
+owner is not the core studio), after a diff with them: a working copy for
 folder builds (not in git). The price list is never sent back: the database is the truth, prices
-are edited on the price list page (decision 2026-11-27); the project's price list too.
+are edited on the price list page; the project's price list too.
 
 backup: the database — pg_dump here, in Docker, over the public address of the Postgres service
 (the service container has no pg_dump); storage files (volume or R2 bucket) — over ssh in tar
@@ -61,7 +61,7 @@ MODEL_FILES = (
 )
 # The viewer writes these too: the server may hold answers and choices the folder lacks
 VIEWER_FILES = ("answers.yaml", "variant.yaml")
-# Prices live only in the database (decision 2026-11-27): send never sends them, studio-prices
+# Prices live only in the database: send never sends them, studio-prices
 # only fetches
 PRICES_FILE = "prices.yaml"
 CORE_PRICES_FILE = "prices.core.yaml"  # core studio prices — the bottom layer (2026-12-05)

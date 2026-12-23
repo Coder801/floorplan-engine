@@ -55,9 +55,9 @@ def waiting_for(
     messages: list[ThreadMessage],
     project: Project | None = None,
 ) -> Side | None:
-    """Who acts next in an open thread (not a state, a reading of its messages; decision
-    2026-11-28): none yet or the last from the studio — the addressee; the last from the
-    addressee or a system note (a failed check) — the studio, to decide. The chat assistant's
+    """Who acts next in an open thread (not a state, a reading of its messages): none yet or the
+    last from the studio — the addressee; the last from the addressee or a system note (a failed
+    check) — the studio, to decide. The chat assistant's
     «Понял так… Верно?» or question — the addressee (ac.asks). The quote opening a
     follow-up thread waits for the addressee. A message whose author's role is not known (an
     answer from a file) counts as the addressee's. A studio question always waits for the

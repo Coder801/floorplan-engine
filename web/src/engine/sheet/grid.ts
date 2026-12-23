@@ -1,4 +1,4 @@
-// Engineering grid under the drawing (decision 2026-11-13): faint squares over the whole block
+// Engineering grid under the drawing: faint squares over the whole block
 // show where the drawing is and where the page is; the flat itself stays on plain paper. The grid
 // is tied to the model (a square is a round number of mm) and moves and zooms with the drawing.
 // Screen only: PNG and print have none.

@@ -51,7 +51,7 @@ def test_issue_use_and_viewer_role(db: Session) -> None:
 
 
 def test_client_code_answers_and_chooses(db: Session) -> None:
-    """A client code (decision 2026-11-11): the client sets the flat up without an account —
+    """A client code: the client sets the flat up without an account —
     answers and the variant — but neither reviews nor invites; a code of an unknown kind is
     refused."""
     studio = _user(db, "studio", "pro")

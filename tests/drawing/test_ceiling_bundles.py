@@ -1,6 +1,6 @@
-"""Bundle marks and the table "Пучки" on a ceiling view (drawing/ceiling_bundles.py, decision
-2026-12-23) on the synthetic room of tests/drawing/test_ceilings.py. Its bundles are small (a
-shelf of a few lines), so the threshold is lowered here to make marks of them."""
+"""Bundle marks and the table "Пучки" on a ceiling view (drawing/ceiling_bundles.py) on the
+synthetic room of tests/drawing/test_ceilings.py. Its bundles are small (a shelf of a few lines), so
+the threshold is lowered here to make marks of them."""
 
 from __future__ import annotations
 

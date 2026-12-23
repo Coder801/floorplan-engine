@@ -16,7 +16,7 @@ estimate (wiring.py), here they are only unfolded by height. Model mm, Z axis up
   floor), the plan path in that plane, a drop to the point. Matching routes form a bundle,
   lanes PITCH_MM apart (on the sheet they are wider, that is a drawing device, not real
   space in the flat); the cables of one conduit or one stack share a lane, as on the sheet
-  (mounting_conduits.wiring_lanes, decision 2026-12-15), and run as one line.
+  (mounting_conduits.wiring_lanes), and run as one line.
   Ends are at the wall face, not at the sheet symbol tip.
 - Opening heights missing in room.yaml are assumptions: a door is DOOR_TOP_MM, a sill
   WINDOW_SILL_MM, the window top is the ceiling (in 3D a window without a height goes up to
@@ -251,7 +251,7 @@ def _box_z(b: JunctionBox, ceiling: float) -> float:
 def _jump_slant(
     r: Run, points: Mapping[str, ElectricalPoint], ends: Mapping[str, Anchor]
 ) -> list[list[float]] | None:
-    """A line on one vertical into a wall light at 45° (Run.jump_entry, decision 2026-12-14):
+    """A line on one vertical into a wall light at 45° (Run.jump_entry):
     from the other end's box edge along the wall at its frame entry to the turn past the light
     (detours.slant_foot), then into the light. None when an end is not on a wall."""
     assert r.jump_entry is not None
@@ -348,7 +348,7 @@ def _wires(
         slanted = _jump_slant(r, points, ends) if r.jump_entry is not None else None
         if slanted is not None:
             pts = slanted
-        elif r.jump_mm > 0:  # on one vertical (decision 2026-11-28): straight along the wall
+        elif r.jump_mm > 0:  # on one vertical: straight along the wall
             hs = [points[e].height if e in points else None for e in (r.source, r.target)]
             if hs[0] is not None and hs[1] is not None:
                 a, b = _face(ends[r.source]), _face(ends[r.target])

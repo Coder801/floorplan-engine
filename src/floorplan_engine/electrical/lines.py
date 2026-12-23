@@ -1,4 +1,4 @@
-"""Each line from the panel gets its own breaker (decision 2026-10-28).
+"""Each line from the panel gets its own breaker.
 
 With the premium panel scheme and the proper layout, a model group is split by the wiring
 lines leaving the panel (wiring.py: a room or zone box, a direct line to a point):

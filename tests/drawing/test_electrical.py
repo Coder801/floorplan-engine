@@ -458,7 +458,7 @@ def test_thermostat_has_its_own_symbol_on_the_power_sheet(tmp_path: Path) -> Non
 
 
 def test_fan_has_its_own_symbol_on_the_lighting_layer(tmp_path: Path) -> None:
-    """A fan output (decision 2026-11-28): a stub and a circle with two filled blades, on the
+    """A fan output: a stub and a circle with two filled blades, on the
     lights layer (so it is on the "Lighting" sheet too), in the legend after the outputs."""
     plan = make_plan([{"length": 3000}, {"length": 4000}, {"length": 3000}, {"length": 4000}])
     _, contours = validate_plan(plan)
@@ -492,7 +492,7 @@ def test_fan_has_its_own_symbol_on_the_lighting_layer(tmp_path: Path) -> None:
 
 def test_point_label_gives_numbers_and_height_per_height() -> None:
     """Wall points: numbers and "h=" from the finished floor, one line per height; ceiling: no
-    height (decision 2026-11-28)."""
+    height."""
     from floorplan_engine.drawing.electrical import point_label
     from floorplan_engine.model.schema import ElectricalPoint
 

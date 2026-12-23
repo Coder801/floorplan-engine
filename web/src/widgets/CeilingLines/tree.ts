@@ -1,4 +1,4 @@
-// The lines of a ceiling (floor) view as an installer reads them (decision 2026-11-17): by panel
+// The lines of a ceiling (floor) view as an installer reads them: by panel
 // group, each group as its chain — the feed from the panel, then box by box the lines that leave
 // it, the line to the next box last. Ends are matched by id (source / target of the build); an
 // older .epd without them falls back to the names.

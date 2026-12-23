@@ -211,8 +211,8 @@ def test_block_entities_on_layer_0_take_their_entity_layer(tmp_path: Path) -> No
 
 
 def test_wiring_page_gets_cards_of_points_with_joints(tmp_path: Path) -> None:
-    """The wiring page shows no point cards, except a flush box with joints (decision
-    2026-11-25): its card with the splice key, so the viewer can mark it and draw its joints."""
+    """The wiring page shows no point cards, except a flush box with joints: its card with the
+    splice key, so the viewer can mark it and draw its joints."""
     plan = make_plan(RECT, [{"wall": "w2", "type": "door", "offset": 1000, "width": 900}])
     _, contours = validate_plan(plan)
     points = [

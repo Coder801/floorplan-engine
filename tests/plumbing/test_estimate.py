@@ -49,7 +49,7 @@ def test_quantities_follow_network() -> None:
 
 
 def test_studio_list_prices_every_line_and_totals() -> None:
-    """Prices only from the studio list (no mock, decision 2026-11-27): a full list prices every
+    """Prices only from the studio list (no mock): a full list prices every
     plumbing item; nothing is marked as a service price."""
     est = build_estimate(_net(), PLUMBING, studio_prices())
     assert est.unpriced == 0 and est.total > 0

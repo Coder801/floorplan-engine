@@ -27,9 +27,9 @@ Here build_estimate puts the items together and prices them. The panel follows t
 
 Prices come only from the studio price list (with the project's on top); they are never
 invented: items with no price in the list stay in the estimate marked "no price" and are left out
-of the total. Finish materials are a bill of quantities (items.LISTED_SECTIONS, decision
-2026-11-27): wiring devices, lights and panel devices depend on the series the client picks, so
-their rows carry no price at all, are not "no price" and the section has no total. LED profiles
+of the total. Finish materials are a bill of quantities (items.LISTED_SECTIONS): wiring devices,
+lights and panel devices depend on the series the client picks, so their rows carry no price at all,
+are not "no price" and the section has no total. LED profiles
 are not described in the model and are not in the estimate.
 """
 

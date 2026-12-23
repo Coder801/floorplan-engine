@@ -1,4 +1,4 @@
-"""Legend and notes of a ceiling view (decision 2026-12-23): a block beside the view on the
+"""Legend and notes of a ceiling view: a block beside the view on the
 "Electrical elevations" sheets and on the ceiling tab of a room file (sheets/elevation_sheets.py:
 ceiling_blocks), so the view reads without the general notes of the set.
 

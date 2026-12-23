@@ -25,7 +25,7 @@ export const groupOf = (s: Status): Group => (s === "returned" ? "open" : s === 
 
 // A client question only clarifies: any answer goes as { text } and never into the model
 export const forClient = (q: { audience?: string }) => q.audience === "client";
-// The same for the installer (decision 2026-11-28): a question to anyone but the studio clarifies
+// The same for the installer: a question to anyone but the studio clarifies
 export const clarifies = (q: { audience?: string }) => q.audience === "client" || q.audience === "installer";
 
 // The studio's comment on a sent-back answer

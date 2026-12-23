@@ -101,7 +101,7 @@
 
 - `viewer_db.out_file`: для `free` и не суперпользователя — `.dxf`, `.xlsx`, `.csv` → `403`
   `plan_required`. `result_as_xlsx` — так же. Файлы комнат (`rooms.zip`, `rooms/*.dxf`) — тоже:
-  до шага 2 они отдаются, как `project.dxf` (решение 2026-12-22).
+  до шага 2 они отдаются, как `project.dxf` (решение D-324).
 - `result_page` / `result_pdf` получают флаг `watermark: bool` (из тарифа студии проекта) и язык;
   HTML отчёта добавляет фон-знак и строку подвала. Сам отчёт (`epd/report*.py`) знака не знает —
   его добавляет `service/api/report.py` вокруг готового HTML.

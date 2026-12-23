@@ -1,4 +1,4 @@
-"""Question "which key turns on what" (decision 2026-12-21), built by code.
+"""Question "which key turns on what", built by code.
 
 A switch without `controls` gets a guessed link (switch_links): the lights of its group in its
 room, or in its zone of an open-plan room. One key on one switch leaves nothing to guess; with

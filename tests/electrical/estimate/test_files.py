@@ -60,7 +60,7 @@ def test_xlsx_formulas_give_estimate_total(tmp_path: Path) -> None:
 
 
 def test_xlsx_totals_are_plain_and_finish_materials_are_a_list(tmp_path: Path) -> None:
-    """No yellow provisional fill any more (decision 2026-11-27): every total is a plain SUM
+    """No yellow provisional fill any more: every total is a plain SUM
     formula; finish materials have no price, no sum, no total — the note stands in its place."""
     from openpyxl import load_workbook
 

@@ -1,4 +1,4 @@
-"""Surfaces of a room on the elevations (elevations.py, decision 2026-11-17): the walls of one
+"""Surfaces of a room on the elevations (elevations.py): the walls of one
 plane joined into one elevation, their openings (the opening on the far side of a door is that
 door), what is behind them and the outlets of the neighbours on the far side in frames.
 """

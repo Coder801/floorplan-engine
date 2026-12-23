@@ -294,7 +294,7 @@ def _estimate_notes(
         ),
         estimate_text("note_crimp", lang),
     ]
-    # Flush boxes (decision 2026-11-25): a socket loop has no joints, switches of a light chain
+    # Flush boxes: a socket loop has no joints, switches of a light chain
     # do — one note on both, by the studio's way of joining
     sockets = {p.id for p in elec.points if p.type is PointType.SOCKET}
     looped = any(r.source in sockets and r.target in sockets for r in wiring.runs)

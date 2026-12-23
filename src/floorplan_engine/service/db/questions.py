@@ -1,6 +1,6 @@
-"""Questions and answers in the database (docs/database.md, «Вопросы и ответы»; decision
-2026-11-17): the tables question, question_revision and answer_revision are the truth, intake.yaml
-and answers.yaml are the exchange format at the border — a build, the analyzer, `project push` and
+"""Questions and answers in the database (docs/database.md, «Вопросы и ответы»): the tables
+question, question_revision and answer_revision are the truth, intake.yaml and answers.yaml are the
+exchange format at the border — a build, the analyzer, `project push` and
 `pull`.
 
 - Every new model version is read into the tables (ingest, from repositories.add_model_version): a

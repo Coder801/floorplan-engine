@@ -58,11 +58,11 @@ def wall_chases(
     drop beside an opening (Run.end_drop, start_drop) is at its own spot and turns along the
     wall to the point (Chase.bend); any other goes to the point's frame entry (entries,
     frames.py: the side of the block), without one above the point. A line between two points
-    on one vertical (Run.jump_mm, decision 2026-11-28) lies in the chase from the route plane
+    on one vertical (Run.jump_mm) lies in the chase from the route plane
     (ceiling height `ceiling`) to the farther of them: one more cable there, the chase as long as
     that, so where the drop to that point already makes it, it is not counted twice. When the
-    nearer of them has no drop of its own (a wall light fed from its switch under it, decision
-    2026-12-14), the chase is only between the two, on their axis (span)."""
+    nearer of them has no drop of its own (a wall light fed from its switch under it), the chase is
+    only between the two, on their axis (span)."""
     entries = entries or {}
     by_id = {p.id: p for p in points}
     drops: dict[ChaseKey, list[_Drop]] = defaultdict(list)
@@ -175,7 +175,7 @@ def _jump_slant(
     dropped: set[str],
     ceiling: float,
 ) -> tuple[Chase, _Drop | None] | None:
-    """A line on one vertical into a wall light at 45° (Run.jump_entry, decision 2026-12-14): the
+    """A line on one vertical into a wall light at 45° (Run.jump_entry): the
     chase along the wall at the entry of the other end up (down) to the turn and the 45° piece
     into the light. When the other end has its own drop there (the light line from the route
     plane), the line lies in that chase (one more cable, the returned drop) and only the 45°
@@ -268,7 +268,7 @@ def with_conduit(
     """Mark the chases the cables go down in conduit (estimate.quantities.conduit_mm): floor
     routes always, ceiling routes with conduit in the walls. Such a chase is narrow only for one
     conduit (CHASE_NARROW_CONDUIT). joined: chain point → how many of its cables out go in the
-    conduit of the cable in (shared_rises, decision 2026-11-11): so many conduits fewer
+    conduit of the cable in (shared_rises): so many conduits fewer
     (Chase.pairs). A cable channel is cut wide for cables that come later: unchanged."""
     out: list[Chase] = []
     for c in chases:
@@ -285,10 +285,10 @@ def shared_rises(
     runs: Sequence[Run], points: Sequence[ElectricalPoint], conduit: Conduit, loop: LoopConduit
 ) -> frozenset[str]:
     """Lines whose rise from a chain point shares one conduit with the cable coming in (loop
-    "shared", decision 2026-11-11): a wall point with a cable in and a cable out, both down the
+    "shared"): a wall point with a cable in and a cable out, both down the
     wall in conduit (floor routes always, ceiling routes with conduit in the walls). Up
     to CONDUIT_CABLES and the fill go in one conduit, a heavy line and low voltage alone
-    (mounting_conduits.one_conduit, decision 2026-12-15); the cables out that do not fit have
+    (mounting_conduits.one_conduit); the cables out that do not fit have
     conduits of their own. The same cables make Chase.pairs (with_conduit)."""
     if loop != "shared":
         return frozenset()
@@ -317,9 +317,9 @@ def with_material(chases: Sequence[Chase], plan: Plan) -> tuple[Chase, ...]:
 
 def _shared(key: ChaseKey, group: Sequence[_Drop]) -> Chase:
     """Shared chase for a group of drops: middle along the wall, length to the farthest point; a
-    turn past an opening to the farthest point it reaches. A wall light's 45° entry (decision
-    2026-12-14) leaves the chase at its own height while a drop to a point under it goes on down
-    (the light line of a bedside frame, detours.light_feeds): the vertical to the farthest drop,
+    turn past an opening to the farthest point it reaches. A wall light's 45° entry leaves the chase
+    at its own height while a drop to a point under it goes on down (the light line of a bedside
+    frame, detours.light_feeds): the vertical to the farthest drop,
     plus the 45° piece."""
     room, wall, route, circuit = key
     cables = sum(g[5] for g in group)
@@ -414,12 +414,12 @@ def wall_holes(
     walls: Sequence[Polygon] = (),
     geoms: Sequence[RoomGeometry] = (),
 ) -> tuple[Hole, ...]:
-    """One pass place per entry into a room (decision 2026-11-11), power and low-voltage apart:
+    """One pass place per entry into a room, power and low-voltage apart:
     above doors and openings for ceiling routes; through drillable walls
     (route_bands.drillable_walls) for ceiling and floor routes, lines crossing a wall closer than
     WALL_HOLE_SHARE share one. Each has the wall thickness at its spot (pass_wall, of the rooms
     geoms), marked assumed when room.yaml does not give that wall one; its cable passes, one
-    sleeve each, come from sleeves.with_sleeves (decision 2026-11-28)."""
+    sleeve each, come from sleeves.with_sleeves."""
     lines = [(r, LineString([v.as_tuple() for v in r.path])) for r in runs if len(r.path) > 1]
     out: list[Hole] = []
     for pid, strip in passes:

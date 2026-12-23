@@ -1,4 +1,4 @@
-"""Among routes of equal cost, the one beside the cables of its own line (decision 2026-11-28).
+"""Among routes of equal cost, the one beside the cables of its own line.
 
 The search (routing.Grid.search) finds the cheapest route; often several routes cost exactly the
 same (a Z with its middle piece anywhere between two turns). Of those the search keeps the one it

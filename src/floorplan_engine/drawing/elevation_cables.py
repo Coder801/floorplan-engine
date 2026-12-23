@@ -71,7 +71,7 @@ def quarter_arc(v: Vec) -> tuple[float, float]:
 
 
 def frame_x(e: WallElevation, scale: float, pitch: float) -> Callable[[float], float]:
-    """Sheet x from the wall start of a drop, chase or fixing (decision 2026-11-17): a symbol
+    """Sheet x from the wall start of a drop, chase or fixing: a symbol
     is drawn no smaller than MIN_SYMBOL, so a block may be wider on the sheet than on the wall
     (pitch: sheet mm per post); a spot inside a frame keeps its place in posts, the cable at the
     side of a block stays at the side of the drawn one."""

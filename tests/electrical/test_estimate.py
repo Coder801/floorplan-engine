@@ -111,12 +111,12 @@ def test_estimate_table_with_and_without_prices() -> None:
     table = estimate_table(priced, "uk", priced=True)
     assert table.title == "Кошторис електрики" and len(table.columns) == 6
     names = [r[1] for r in table.rows]
-    # Section headings are plain (decision 2026-11-23)
+    # Section headings are plain
     assert names[0] == "Чорнові матеріали"
     assert "Чистові матеріали" in names
     assert "Чорнові роботи" in names and "Чистові роботи" in names
     # A section total is a plain "Total": the section name is in the heading right above it;
-    # finish materials are a bill of quantities without one (decision 2026-11-27)
+    # finish materials are a bill of quantities without one
     assert names.count("Разом") == 3
     assert not any(str(n).startswith("Разом:") for n in names)
     assert table.total is not None and table.total[1] == "Усього"
@@ -143,7 +143,7 @@ def _subtotals(table: Any) -> list[Any]:
 
 
 def test_estimate_table_totals_are_plain_and_finish_materials_have_none() -> None:
-    """No provisional mark any more (mock prices are gone, decision 2026-11-27): the totals of
+    """No provisional mark any more (mock prices are gone): the totals of
     rough materials and of the work are plain amounts; finish materials have no total."""
     from floorplan_engine.drawing.schedules import estimate_table
 
@@ -280,7 +280,7 @@ def test_empty_estimate_is_zero() -> None:
 def test_panel_from_board_sheet_priced_by_kind() -> None:
     """The panel in the estimate is the "Panel" sheet set: a row per kind and rating, as in the
     purchase list; the devices are finish materials without a price, whatever the list says (the
-    client picks the brand, decision 2026-11-27); assembly by the set's modules; no breaker per
+    client picks the brand); assembly by the set's modules; no breaker per
     group."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
@@ -418,7 +418,7 @@ def test_gun_fixing_names_and_studio_prices() -> None:
     bare = build_estimate(wiring, elec.model_copy(update={"conduit": "none"}), studio_prices())
     pad = next(ln for ln in bare.lines if ln.key == "cable_pad")
     assert pad.name.startswith("Площадка под монтажный пистолет") and pad.hint is not None
-    assert "стяжк" not in pad.name  # the tie is a line of its own (decision 2026-12-22)
+    assert "стяжк" not in pad.name  # the tie is a line of its own
     tie = next(ln for ln in bare.lines if ln.key == "cable_tie")
     assert tie.name == "Стяжка кабельная" and tie.qty == pad.qty and tie.hint is not None
     assert unknown_keys(PriceList.model_validate({"items": {"cable_fixing": 2}})) == []
@@ -490,9 +490,8 @@ def test_chases_split_by_wall_material() -> None:
 
 
 def test_thermostat_is_one_row_by_point() -> None:
-    """A floor heating controller: its own item by point, a finish material without a price
-    (decision 2026-11-27); no flush box, frame or fitting work is counted for it (its work comes
-    later)."""
+    """A floor heating controller: its own item by point, a finish material without a price; no
+    flush box, frame or fitting work is counted for it (its work comes later)."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
     reg = [_pt("t1", "thermostat", 2000, 1500, "QF5"), _pt("t2", "thermostat", 2800, 1500, "QF5")]
@@ -526,7 +525,7 @@ def test_thermostat_is_one_row_by_point() -> None:
 
 
 def test_fan_is_one_row_by_point() -> None:
-    """A fan output (`fan`, decision 2026-11-28): a finish material by point, as an appliance
+    """A fan output (`fan`): a finish material by point, as an appliance
     output, in the "devices" stage; a fan on the light line gets no line of its own."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
@@ -548,7 +547,7 @@ def test_fan_is_one_row_by_point() -> None:
 
 @pytest.mark.usefixtures("heating_released")
 def test_floor_heating_rows_by_zone_without_prices() -> None:
-    """Floor heating (decision 2026-11-14): a section per zone by its length, a sensor and its
+    """Floor heating: a section per zone by its length, a sensor and its
     conduit, the laying work by heated area — priced only if the studio lists them."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
@@ -590,7 +589,7 @@ def _two_switches() -> list[dict[str, Any]]:
 
 
 def test_switch_joint_work_without_clamp_lines_with_note(tmp_path: Path) -> None:
-    """Joints in switch flush boxes (decision 2026-11-25): only the work, named for the switch,
+    """Joints in switch flush boxes: only the work, named for the switch,
     rough, no price unless the studio lists one; no Wago clamp lines — the note says the method
     and why; sockets of a loop have no joints."""
     wiring, elec = room_wiring(_two_switches(), light_wiring="chain")
@@ -613,7 +612,7 @@ def test_switch_joint_work_without_clamp_lines_with_note(tmp_path: Path) -> None
 
 
 def test_crimp_splice_counts_only_its_own_work() -> None:
-    """splice crimp, a studio setting in its price list (decision 2026-11-25): the work —
+    """splice crimp, a studio setting in its price list: the work —
     work.splice_crimp, named for the switch; the sleeves of flush boxes are not itemised, crimp
     stays for junction boxes only; no work.splice."""
     wiring, elec = room_wiring(_two_switches(), light_wiring="chain")

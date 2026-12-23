@@ -1,4 +1,4 @@
-// "Leave feedback" (decision 2026-11-12): a message about the service itself — a bug, an idea or
+// "Leave feedback": a message about the service itself — a bug, an idea or
 // other — to the platform owner (the admin app, "Отзывы"); not about a work task. A modal over
 // everything, in a portal: kind, text with a counter, up to three screenshots (picked or pasted),
 // a hint about what is attached by itself (feedback.ts, contextOf), then a short thanks. Esc

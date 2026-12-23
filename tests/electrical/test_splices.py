@@ -1,4 +1,4 @@
-"""Joints in flush boxes (electrical/splices.py, decision 2026-11-25): which conductor joins how
+"""Joints in flush boxes (electrical/splices.py): which conductor joins how
 many wires at a point of a socket loop or a light chain, clamps and sleeves, labels."""
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ def test_wago_clamps_by_wires(wires: int, clamps: list[str]) -> None:
     ],
 )
 def test_socket_loop_has_no_joints(extra: dict[str, Any], count: int) -> None:
-    """Sockets in a loop (decision 2026-11-25): the cables go into the double terminals, the
+    """Sockets in a loop: the cables go into the double terminals, the
     sockets of a block are joined by jumpers, PE too — no joint in any way of laying the cable,
     single sockets and blocks alike."""
     sockets = [_pt(f"s{k}", "socket", 600 + 1000 * k, 300, "QF2", count=count) for k in range(3)]
@@ -88,7 +88,7 @@ def test_light_chain_pass_switches_get_no_phase_joint() -> None:
 
 
 def test_light_chain_cross_switch_between_the_pass_switches() -> None:
-    """Light from three places in a chain (decision 2026-12-18): panel → pass A → cross → pass B
+    """Light from three places in a chain: panel → pass A → cross → pass B
     → the light, the travellers, N and PE from switch to switch on PASS_MARK; the cross switch
     and both pass switches join only N and PE, no phase."""
     points = [

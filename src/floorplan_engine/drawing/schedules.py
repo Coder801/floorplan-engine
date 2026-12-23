@@ -48,7 +48,7 @@ def points_table(
     plan: Plan, elec: Electrical, splices: Mapping[str, str] | None = None
 ) -> Table | None:
     """The "Points" table for the electrical sheet; None if there are no points. splices — the
-    joint in the flush box by point id (splices.splice_cells, decision 2026-11-25): with any, a
+    joint in the flush box by point id (splices.splice_cells): with any, a
     "Joint" column — what with and the deep flush box mark."""
     lang = plan.language
     rows = point_rows(plan, elec, splices)

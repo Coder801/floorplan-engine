@@ -2,9 +2,9 @@
 price list) and the spread per estimate item — min, quartiles, median, max — plus the period
 the prices were collected over.
 
-The sample is collected by hand or by an agent (studio sites and master platforms, decision
-2026-11-03): every price has a source with a link and a price-list date, and the price-list
-line it was taken from. No network here: only reading the file and a deterministic
+The sample is collected by hand or by an agent (studio sites and master platforms): every price has
+a source with a link and a price-list date, and the price-list line it was taken from. No network
+here: only reading the file and a deterministic
 calculation. Median, not mean: price lists differ several-fold, and one expensive list or a
 "from …" price does not shift the middle.
 """

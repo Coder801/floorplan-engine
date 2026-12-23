@@ -102,7 +102,7 @@ def test_thermostat_is_named_in_the_points_table() -> None:
 
 
 def test_joints_split_rows_and_add_a_column() -> None:
-    """Points of one kind and height with different flush box joints (decision 2026-11-25) are
+    """Points of one kind and height with different flush box joints are
     separate rows; the "Соединение" column appears only when some point has a joint."""
     plan = make_plan([{"length": 3000}, {"length": 4000}, {"length": 3000}, {"length": 4000}])
     cells = {"s0": "Wago 3×413, глуб. ≥60"}

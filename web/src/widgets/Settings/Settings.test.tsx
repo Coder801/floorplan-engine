@@ -46,7 +46,7 @@ describe("Settings", () => {
     expect(screen.getByText("По коду")).toBeInTheDocument();
   });
 
-  it("switches the theme; there is no interface mode (decision 2026-12-21)", async () => {
+  it("switches the theme; there is no interface mode", async () => {
     const user = userEvent.setup();
     const props = open();
     await user.click(screen.getByRole("button", { name: "Настройки" }));

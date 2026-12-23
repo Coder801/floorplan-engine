@@ -301,8 +301,8 @@ def groups_panel(
 def points_spec(
     plan: Plan, elec: Electrical, splices: Mapping[str, str] | None = None
 ) -> SheetSpec | None:
-    """The "Points" sheet (decision 2026-10-28): numbers on the electrical plan → kind, height,
-    count, and the joint in the flush box (splices, decision 2026-11-25). The table takes the
+    """The "Points" sheet: numbers on the electrical plan → kind, height,
+    count, and the joint in the flush box (splices). The table takes the
     plan's place, in columns if it is too tall."""
     table = points_table(plan, elec, splices)
     if table is None:

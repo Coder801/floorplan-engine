@@ -1,4 +1,4 @@
-// The talk of the first visit as plain text (decision 2026-12-22): what the client saw in the chat,
+// The talk of the first visit as plain text: what the client saw in the chat,
 // line by line, in the language of the page. It goes with "Собрать проект" (POST …/wizard, talk) and
 // the server keeps it as the start of the client's chat history (Project.setup_talk, shown first in
 // widgets/ClientFeed). The same words as the chat: the greeting, each question asked and its answer

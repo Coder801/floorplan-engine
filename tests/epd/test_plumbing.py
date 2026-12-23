@@ -56,7 +56,7 @@ def test_tables_and_estimate() -> None:
 
 def test_priced_estimate_has_plain_totals() -> None:
     """The plumbing estimate has one "material" section and the work, both priced by the studio
-    list: plain totals, no provisional mark (decision 2026-11-27)."""
+    list: plain totals, no provisional mark."""
     plan, _, net = _setup()
     side = plumbing_tables(plan, PLUMBING, net, studio_prices())["plumbing_estimate"][0]
     totals = [r for r in side.rows if r.cells[1] == "Итого"]

@@ -1,4 +1,4 @@
-// Floor highlight on the plan sheet (decision 2026-11-11): the floor of the room or zone under the
+// Floor highlight on the plan sheet: the floor of the room or zone under the
 // cursor (page.floors, epd objects.plan_floor_rings) fills with the highlight colour, fading in
 // and out; walls and the area outline stay as they are.
 

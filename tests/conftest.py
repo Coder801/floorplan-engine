@@ -22,7 +22,7 @@ def studio_prices(price: float = 10.0, **items: float) -> Prices:
     """A synthetic studio price list: every priced item (LINES and the plumbing items, all but
     the finish materials, which have no price) at one flat price, items set apart by key
     (`work__chase=200` for work.chase: "__" stands for "."). For tests that need a priced
-    estimate since the mock price service is gone (decision 2026-11-27)."""
+    estimate since the mock price service is gone."""
     from floorplan_engine.plumbing.estimate import LINES as PLUMBING_LINES
 
     keys = [k for k, line in LINES.items() if line[0] not in LISTED_SECTIONS] + list(PLUMBING_LINES)

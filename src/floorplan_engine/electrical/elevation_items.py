@@ -359,7 +359,7 @@ def _cables(
             into = CableView(r.id, r.group, x, round(foot, 1), h, round(light.offset, 1))
             out += [((room, wall), up), ((room, wall), into)]
             return out
-    if r.jump_mm > 0:  # on one vertical (decision 2026-11-28): from one box to the other
+    if r.jump_mm > 0:  # on one vertical: from one box to the other
         a, b = (_line_end(end, elec, points, boxes) for end in (r.source, r.target))
         if a is not None and b is not None:
             (room, wall, x, ya), (_, _, _, yb) = a, b
@@ -373,7 +373,7 @@ def _cables(
 def turn_radii(
     cables: Sequence[CableView], sizes: Mapping[str, tuple[bool, BendSize | None]]
 ) -> list[CableView]:
-    """Bend radii of the turns past an opening (decision 2026-11-13): the cables turning at one
+    """Bend radii of the turns past an opening: the cables turning at one
     corner the same way bend as a bundle (bundle_radii, the inner one is the reference). sizes:
     run → (route on the ceiling, its bend size, one for the
     cables of a shared conduit: CableView.line). The drop lanes go by run, left to right (as the

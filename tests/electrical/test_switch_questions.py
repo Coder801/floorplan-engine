@@ -1,4 +1,4 @@
-"""Question "which key turns on what" (switch_questions.py, decision 2026-12-21)."""
+"""Question "which key turns on what" (switch_questions.py)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Floor heating cable as a serpentine (decision 2026-11-14): straight runs along one room axis,
+"""Floor heating cable as a serpentine: straight runs along one room axis,
 pitch apart, each turn a half circle of radius pitch / 2: run → turn → next run.
 
 Geometry only, no ezdxf. The heated area is any region: a rectangle, an L or U shape, a zone

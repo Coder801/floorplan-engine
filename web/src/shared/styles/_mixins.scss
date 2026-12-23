@@ -142,7 +142,7 @@ $type: (
   background: $layers; background-repeat: no-repeat;
 }
 
-// A group of buttons is its own element, not ui/Button in a frame (decision 2026-11-14): one
+// A group of buttons is its own element, not ui/Button in a frame: one
 // pixel frame as a tray (group-tray) and flat entries inside it (group-item). An entry has no
 // frame, corner or clip of its own, so its badge may stick out; the chosen or pressed entry is
 // filled with the accent. ui/ButtonGroup and ui/SegmentedControl both look like this

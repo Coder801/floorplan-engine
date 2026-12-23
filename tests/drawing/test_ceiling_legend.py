@@ -1,4 +1,4 @@
-"""Legend and notes of a ceiling view (drawing/ceiling_legend.py, decision 2026-12-23) on the
+"""Legend and notes of a ceiling view (drawing/ceiling_legend.py) on the
 synthetic room of tests/drawing/test_ceilings.py: only what is on the view, the numbers of the
 notes from the code."""
 

@@ -1,4 +1,4 @@
-// The client tour of the viewer (variant A, "pointer", decision 2026-11-22): the screen is veiled,
+// The client tour of the viewer (variant A, "pointer"): the screen is veiled,
 // a cutout shows a real element, a card next to it says what it is for. Steps, their conditions
 // and where the card stands — steps.ts; once per browser — seen.ts (the caller marks it in
 // onClose). The tour switches nothing itself: it opens no sheet, no "⋯" menu, no drawer, only

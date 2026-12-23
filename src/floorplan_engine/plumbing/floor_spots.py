@@ -1,4 +1,4 @@
-"""Where floor heating cable does not go because of plumbing (decision 2026-11-14): obstacles on
+"""Where floor heating cable does not go because of plumbing: obstacles on
 the floor (installation frame, bath, shower tray, box, cabinet, column) by their outline, and the
 fixtures standing on the floor (bath, shower, floor WC, washing and dish washers) by their
 typical size at their wall (model/plumbing.FIXTURE_SIZES: an assumption, the note TYPICAL_SPOT

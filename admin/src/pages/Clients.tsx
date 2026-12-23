@@ -1,4 +1,4 @@
-// Clients (decision 2026-11-28), full width: the people on the client side, apart from the studios'
+// Clients, full width: the people on the client side, apart from the studios'
 // staff. A server-side search (like People) and a filter by how they come to a project: «Мой
 // ремонт» (lead it themselves), a client of a studio, no project yet. A row links the person to
 // their card in People, the project to Projects and the studio to Studios.

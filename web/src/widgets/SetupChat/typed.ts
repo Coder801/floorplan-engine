@@ -1,4 +1,4 @@
-// The assistant "types" before it speaks (decision 2026-12-18): three dots for a while, then the
+// The assistant "types" before it speaks: three dots for a while, then the
 // whole message. The while is random, a little longer for a longer message. With reduced motion
 // the message is there at once.
 

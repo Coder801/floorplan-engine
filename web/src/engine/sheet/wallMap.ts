@@ -35,7 +35,7 @@ const area = (r: XY[]) => r.reduce((s, [x, y], i) => { const [u, v] = r[(i + 1) 
 // wall is the scene wall key (wall:bath.w3), room its room (bath), face the inner wall face on
 // the plan (start at the left corner, view from inside): the figure stands in front of it; cut —
 // where walls are cut, mm (a share of the ceiling by default); whole — the room's ceiling page
-// (decision 2026-11-12): its floor and all its walls are lit, not one wall
+//: its floor and all its walls are lit, not one wall
 export function wallMap(scene: Scene, wall: string | null, room: string | null, face?: readonly [XY, XY],
                         cut = scene.ceiling * CUT_SHARE, whole = false): Face[] {
   const faces: { depth: number; face: Face }[] = [];

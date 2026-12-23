@@ -1,4 +1,4 @@
-// The client tour (decision 2026-11-22): only the client side (no right to review, the studio
+// The client tour: only the client side (no right to review, the studio
 // has it). It starts by itself once per browser, after the stage notice, once the project is
 // loaded and "Overview" is open (the first visit opens it); "?" in the header replays it.
 // "?tour" in the address starts it once for anyone, seen or not (widgets/Tour/seen.ts)

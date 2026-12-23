@@ -1,4 +1,4 @@
-"""Line marks on the wiring sheet (decision 2026-11-28): group and cable beside the line,
+"""Line marks on the wiring sheet: group and cable beside the line,
 "QF3 3×1,5", as on a working drawing, without clutter.
 
 Which lines get a mark: every line from the panel (one per cable that leaves it), and once per
@@ -56,7 +56,7 @@ class Placer(Protocol):
 
 def cable_text(mark: str) -> str:
     """Cable mark as on a drawing: "3x1.5" → "3×1,5"; a mark without sizes stays as it is. A line
-    of several cables (wiring_model.cable_parts, decision 2026-12-18): the same ones as
+    of several cables (wiring_model.cable_parts): the same ones as
     "2×(2×1,5)", different ones "3×1,5 + 2×1,5"."""
     parts = cable_parts(mark)
     if len(parts) > 1:

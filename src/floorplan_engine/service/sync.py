@@ -3,7 +3,7 @@
 
 - push: the folder's model files become a new model version (only if they changed), plus new
   sources (by hash), then a build. A new project needs a studio. The project's own price list is
-  not pushed: price lists live only in the database (decision 2026-11-27), edited on the price
+  not pushed: price lists live only in the database, edited on the price
   page.
 - pull: the latest version, the project price list (a working copy for a folder build), missing
   sources and the latest build's out/ go into the folder.
@@ -11,8 +11,8 @@
   push refuses if the database got a newer version meanwhile (an answer on the server — pull
   first), pull refuses to overwrite local edits that were never pushed (unless forced).
 - Studio files next to the projects (prices.yaml, prices.core.yaml, studio.yaml): only
-  pull_studio — working copies for a folder build; the database is their only truth (decision
-  2026-11-27), nothing reads them back into it.
+  pull_studio — working copies for a folder build; the database is their only truth, nothing reads
+  them back into it.
 
 Functions take an open Session and do not commit.
 """

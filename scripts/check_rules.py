@@ -1,9 +1,9 @@
 """Mounting rules of the finished wiring of projects, checked by code without images
 (electrical/wiring_checks.py): routes through walls only through openings and recorded holes,
-boxes off foreign lines, no box inside a wet room with a door into a dry room (decision
-2026-12-11), internet and TV apart from power, drops from the ceiling (floor) to the
-point clear of openings, no jog at a route's end the build could have slid back and no hook at
-a route's end it could have taken off (decision 2026-12-21). The other jogs (in the middle of a
+boxes off foreign lines, no box inside a wet room with a door into a dry room, internet and TV apart
+from power, drops from the ceiling (floor) to the point clear of openings, no jog at a route's end
+the build could have slid back and no hook at
+a route's end it could have taken off. The other jogs (in the middle of a
 route, or held at an end by a bundle, a wall or power) and hooks (at a wall point, a box lead, a
 lane line) are printed as warnings ("предупреждения") and do not change the exit code.
 

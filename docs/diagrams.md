@@ -200,7 +200,7 @@ stateDiagram-v2
 
 ## Состояния треда вопроса
 
-В базе вопрос — тред (решение 2026-11-28, [question-threads.md](question-threads.md)):
+В базе вопрос — тред (решение D-216, [question-threads.md](question-threads.md)):
 `question_thread` с сообщениями `thread_message`, состояния — `service/db/threads.STATES`. Живой
 (`open` или `checking`) тред у вопроса один. «Ждёт ответа» и «есть ответ» — не состояния, а
 вывод из последнего сообщения. Принимает и закрывает только студия (право `review`).
@@ -223,5 +223,5 @@ stateDiagram-v2
 Новый тред цепочки ссылается на прежний (`previous_thread_id`), прежний вопрос уходит из
 `intake.yaml`. Защиты от бесконечной цепочки кодом нет: студия видит её длину и закрывает вручную.
 Треды без вопроса — заметка на листе (`kind = note`, с якорем) и общий тред (`kind = general`,
-сообщение студии без якоря, решение 2026-12-15) — идут своей схемой: `open → checking → applied →
+сообщение студии без якоря, решение D-267) — идут своей схемой: `open → checking → applied →
 resolved`, `checking → open`, `open → closed` ([notes-mode.md](notes-mode.md)).

@@ -13,7 +13,7 @@ class Probe extends ElevationCanvas {
 }
 
 describe("ElevationCanvas turns", () => {
-  it("bends the turn past an opening, not the 45° entry into a sconce (decision 2026-12-14)", () => {
+  it("bends the turn past an opening, not the 45° entry into a sconce", () => {
     vi.stubGlobal("document", { body: {} });
     vi.stubGlobal("getComputedStyle", () => ({ fontFamily: "" }));
     const canvas = { getContext: () => null } as unknown as HTMLCanvasElement;

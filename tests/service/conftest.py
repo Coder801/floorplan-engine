@@ -1,6 +1,6 @@
-"""Database for service tests: Postgres, the same engine as on the server (decision 2026-11-01:
-no SQLite in the project). A separate database TEST_DATABASE_URL (by default
-floorplan_engine_test on the Postgres from docker-compose.yml); the name must end in "_test":
+"""Database for service tests: Postgres, the same engine as on the server (no SQLite in the
+project). A separate database TEST_DATABASE_URL (by default floorplan_engine_test on the Postgres
+from docker-compose.yml); the name must end in "_test":
 the database is recreated on every run. The schema is built by Alembic migrations (up, down
 to zero and up again, which tests them too), and tables are cleared after each test.
 

@@ -238,7 +238,7 @@ def test_walls_are_filled_by_style_under_their_pattern(tmp_path: Path) -> None:
 
 
 def test_plan_has_no_wall_codes() -> None:
-    """Wall codes ("1.A") are not drawn on the plan (decision 2026-11-28): only room names,
+    """Wall codes ("1.A") are not drawn on the plan: only room names,
     areas, sills and dimensions are texts there; the codes stay on elevations and ceilings."""
     from floorplan_engine.drawing.plan import draw_plan
     from floorplan_engine.model.wall_names import wall_codes

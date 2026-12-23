@@ -119,7 +119,7 @@ def test_database_url_uses_psycopg(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_migration_0023_rounds_money_to_the_cent(pg: Engine, tmp_path: Path) -> None:
-    """Money to the cent (decision 2026-11-28): 0023 turns work_line.price into numeric(12, 2),
+    """Money to the cent: 0023 turns work_line.price into numeric(12, 2),
     rounding half up, and rounds the parsed price list copy in place; downgrade gives a float."""
     with Session(pg) as db:
         world = World(db, tmp_path)
@@ -185,7 +185,7 @@ def test_money_is_rounded_on_write(db: Session, tmp_path: Path) -> None:
 
 
 def test_migration_0032_keeps_tasks_of_saved_services(pg: Engine, tmp_path: Path) -> None:
-    """Tasks became a function of the project (decision 2026-12-21): 0032 appends `work` to the
+    """Tasks became a function of the project: 0032 appends `work` to the
     services the admin had saved, so their tasks stay on; NULL (all) is left as it is;
     downgrade takes the key out."""
     with Session(pg) as db:

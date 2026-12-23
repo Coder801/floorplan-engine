@@ -10,7 +10,7 @@
 #   after  — stages it follows (a soft dependency); a stage missing from the estimate passes on
 #            its own after; a list — for both installation variants, or per variant
 #            { before: […], after: […] }: before — cable before plaster, after — after it
-#            (electrical.yaml / variant.yaml plaster, decision 2026-12-21);
+#            (electrical.yaml / variant.yaml plaster);
 #   result — acceptance criterion; empty — the result of the stage's work from work_scope.yaml;
 #            also a list or per variant { before: […], after: […] }.
 # Work order is the order of this list rearranged by the variant's after: a stage goes as soon as
@@ -18,7 +18,7 @@
 # The before variant is exactly the list order.
 
 stages:
-  # Free (decision 2026-11-22): no estimate line, a visit before work starts. Mismatches with the
+  # Free: no estimate line, a visit before work starts. Mismatches with the
   # drawing are not fixed on site — the studio enters them, the drawing changes from the sources.
   - key: survey
     title: { ru: "Осмотр объекта и сверка с чертежом", uk: "Огляд об'єкта і звірка з кресленням" }
@@ -40,7 +40,7 @@ stages:
         uk: "розбіжності з кресленням передано студії списком до початку робіт"
 
   # Cable before plaster needs almost no chases (only lines in conduit); after plaster the chases
-  # are cut in the finished wall (decision 2026-12-21)
+  # are cut in the finished wall
   - key: chases
     title: { ru: "Штробы", uk: "Штроби" }
     lines: [work.chase, work.chase_wide]
@@ -49,7 +49,7 @@ stages:
 
   - key: cable
     title: { ru: "Прокладка кабеля, коробки и кабельные проходки", uk: "Прокладання кабелю, коробки і кабельні проходи" }
-    # cable passes are here (decision 2026-11-28): foam in the sleeve goes after pulling cables;
+    # cable passes are here: foam in the sleeve goes after pulling cables;
     # junction boxes and their mounting are here (2026-12-21), the joints in them — stage splices
     lines: [work.cable, work.conduit, work.cable_pass, cable, conduit, conduit_joint,
             conduit_clip, cable_pad, cable_tie, dowel_clamp, sleeve, firestop_foam,
@@ -63,7 +63,7 @@ stages:
     photo: required  # the loop before the screed: what ends up inside the floor
     after: [cable]
 
-  # A free milestone (decision 2026-12-21): another crew plasters, it is not in the estimate.
+  # A free milestone: another crew plasters, it is not in the estimate.
   # before — the cable is already in the wall, the milestone closes rough-in; after — all starts here
   - key: plaster
     title: { ru: "Штукатурка (выполняет другая бригада)", uk: "Штукатурка (виконує інша бригада)" }
@@ -87,7 +87,7 @@ stages:
         - ru: "уровень чистового пола известен: от него отмеряются высоты точек"
           uk: "рівень чистової підлоги відомий: від нього відміряються висоти точок"
 
-  # Always after cable laying (decision 2026-12-21): no core drilling before plaster — the socket
+  # Always after cable laying: no core drilling before plaster — the socket
   # box sits flush with the finished wall
   - key: socket_boxes
     title: { ru: "Сверление и установка подрозетников", uk: "Свердління і встановлення підрозетників" }
@@ -136,7 +136,7 @@ stages:
             led_psu, led_psu_din]
     photo: optional
     # sockets, switches and lights — only on the finished wall and into mounted socket boxes
-    # (decision 2026-12-21): explicit, not via the panel assembly — holds without stages between
+    #: explicit, not via the panel assembly — holds without stages between
     after: [plaster, socket_boxes, assembly]
 
   - key: protection

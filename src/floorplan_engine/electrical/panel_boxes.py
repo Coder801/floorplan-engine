@@ -1,6 +1,6 @@
 """Boxes beside the panel (panel.py): the battery box of a hybrid inverter (DcBox: battery
-breaker by discharge current, solar strings) and the LED supplies box under the panel (LedBox,
-decision 2026-11-13) with its weak spots.
+breaker by discharge current, solar strings) and the LED supplies box under the panel (LedBox) with
+its weak spots.
 """
 
 from __future__ import annotations

@@ -79,7 +79,7 @@ def test_units_share_a_phase_and_a_model_phase_is_kept() -> None:
 
 
 def test_standard_shared_rcds_each_take_one_phase() -> None:
-    """Standard (decision 2026-11-16): the groups of one shared RCD are one unit — floor
+    """Standard: the groups of one shared RCD are one unit — floor
     heating, the private zone and the public zone apart; lighting on plain breakers, a lighting
     group with its own RCBO from the model and the wet groups on RCBOs are placed apart."""
     rcd = "30 мА"

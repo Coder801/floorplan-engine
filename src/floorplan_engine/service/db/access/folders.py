@@ -50,7 +50,7 @@ def claim_root(session: Session, studio: Studio) -> None:
 
 
 def core_studio(session: Session) -> Studio | None:
-    """The core studio (decision 2026-12-05): the operator's; its price list is the base layer of
+    """The core studio: the operator's; its price list is the base layer of
     every other studio's and the only one of "Мой ремонт". None — not set yet."""
     return session.scalar(select(Studio).where(Studio.core))
 

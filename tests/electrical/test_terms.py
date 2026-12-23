@@ -202,7 +202,7 @@ def test_excel_percent_of_materials_is_a_formula_and_totals_follow(tmp_path: Pat
     assert values["Доставка материалов"][5].value == 1500
     purchase = values["Закупка материалов бригадой"][5].value
     # The percent is taken from the priced materials: the rough ones; finish materials are a
-    # list without prices and have no total (decision 2026-11-27)
+    # list without prices and have no total
     rough = next(r[5].coordinate for r in ws.iter_rows() if r[1].value == "Итого")
     assert purchase == f"=ROUND({rough}*10/100,2)"
     assert str(values["Итого обговорено"][5].value).startswith("=SUM(F")

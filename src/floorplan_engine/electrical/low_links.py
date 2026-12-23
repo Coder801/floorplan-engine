@@ -1,22 +1,22 @@
 """Low-voltage lines: internet and TV without a group, and the 12 V lines of LED supplies in the
 panel. Each is a line of its own, outside the groups' boxes.
 
-Points without a group are not counted, except low-voltage (decision 2026-11-11): internet and
+Points without a group are not counted, except low-voltage: internet and
 TV without a group get a line of their own each (group "Связь" by language) from the
 low-voltage cabinet `media`, without it from the panel (assumption); the cabinet tail is like
-the panel's. A cable without a group whose targets are all such points (decision 2026-11-17,
-low_feeds) sets their source from the project: `board`, `media` or another low point (one UTP
-to the TV zone, separate lines from there on); each target gets a line of its own from it, of
+the panel's. A cable without a group whose targets are all such points (low_feeds) sets their source
+from the project: `board`, `media` or another low point (one UTP to the TV zone, separate lines from
+there on); each target gets a line of its own from it, of
 the cable's type. A line from a point goes through the whole flat via the openings.
 
-LED supplies in the panel (Electrical.led_supply "board", decision 2026-11-11): each LED
+LED supplies in the panel (Electrical.led_supply "board"): each LED
 output gets a low-voltage line of its own from the panel (Run.led, low-voltage chases), in the
 group of the output; its switch stays in the group as before. The supplies stand in a box
-under the panel (decision 2026-11-13), the line starts at the panel; its cross-section goes
+under the panel, the line starts at the panel; its cross-section goes
 by the voltage drop over its final length and on to the strips (led_supply.section_for,
-led_sections; LED_MARK until then). The line is routed with a heavier metre (decision
-2026-11-23, led_supply.length_weight, Link.weight): the search takes a pass or a turn sooner
-than a detour that needs a thicker cable.
+led_sections; LED_MARK until then). The line is routed with a heavier metre
+(led_supply.length_weight, Link.weight): the search takes a pass or a turn sooner than a detour that
+needs a thicker cable.
 With supplies at the strip ("room") the output is a light point of the group, through its box
 (wiring_links.py).
 """
@@ -42,7 +42,7 @@ def is_low(p: ElectricalPoint) -> bool:
 
 
 def low_feeds(elec: Electrical) -> dict[str, Cable]:
-    """Low-voltage topology from the project (decision 2026-11-17): low point id → the cable
+    """Low-voltage topology from the project: low point id → the cable
     without a group that feeds it. Such a cable has only low points in `to` and comes from
     `board`, `media` or a low point. A point fed twice or a ring is skipped here (the check
     reports it: validation.electrical); a point not in any cable is not in the result."""

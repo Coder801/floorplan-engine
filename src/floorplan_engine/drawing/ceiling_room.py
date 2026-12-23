@@ -1,4 +1,4 @@
-"""The room and the scales of a ceiling view (drawing/ceilings.py, decision 2026-12-23): the
+"""The room and the scales of a ceiling view (drawing/ceilings.py): the
 walls with their thickness in a light fill as on the plan, the doors with their leaf and swing and
 the windows cut in them (of the room and of its neighbours where they cut its walls), and the
 ordinate scales below and on the right with pale dashed leaders to what they measure, so the

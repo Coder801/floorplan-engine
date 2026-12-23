@@ -13,7 +13,7 @@ a `target`:
 Anything else — more than one number, other words, a question mark, a sign, «1,800» (thousands or
 a decimal?) — is not read: the AI checks it as before. A «нет» to the assumption is not applied
 either: it says the assumption is wrong but not what is right, so the AI writes the follow-up
-question (decision 2026-12-20). The answer found goes the form's way (pipeline.save_answer) in
+question. The answer found goes the form's way (pipeline.save_answer) in
 service/answer_check.py: the same core check, a new model version, the thread resolved, a rebuild.
 
 Pure functions, no database and no model: the words of Russian, Ukrainian and English answers.

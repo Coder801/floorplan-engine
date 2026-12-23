@@ -1,7 +1,7 @@
 // Studio product catalog, a section of the studio settings (#@studio/catalog; docs/purchasing.md):
 // for a material of the estimate — the product to buy (brand, name, article, link, shop, pack) and
 // the reserve. It goes into every project of the studio; a project may replace it. Like the price
-// list (decision 2026-12-05), a studio keeps only its own rows over the core studio's (base, shown
+// list, a studio keeps only its own rows over the core studio's (base, shown
 // as placeholders); "Reset" drops the own row back to the base. Edits are kept as a draft and saved
 // at once (POST /api/catalog, all or nothing: the server's refusal names the field). A material not
 // in the list yet is added by its estimate key (cable.3x2.5). Material names come from the server

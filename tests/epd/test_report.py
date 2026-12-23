@@ -36,7 +36,7 @@ ESTIMATE: dict[str, Any] = {
         _row("", "Черновые материалы — цены пока имитация", "", "", "", "", section=True),
         _row("1", "Кабель ВВГнг 3×1,5", "м", "10", "45", "450"),
         _row("", "Итого", "", "", "", "450"),
-        # Finish materials: a bill of quantities, no price, no total (decision 2026-11-27)
+        # Finish materials: a bill of quantities, no price, no total
         _row("", "Чистовые материалы", "", "", "", "", section=True),
         _row("1", "Розетка", "шт", "2", "", ""),
         _row("", "Черновые работы", "", "", "", "", section=True),
@@ -126,7 +126,7 @@ def test_no_closing_block_without_prices() -> None:
 
 
 def test_priced_build_goes_without_prices() -> None:
-    """A build made with prices, downloaded while they are off (decision 2026-12-17)."""
+    """A build made with prices, downloaded while they are off."""
     page = _page()
     page["estimate"] = without_prices({**ESTIMATE, "notes": ["Цены: прайс", "Запас кабеля"]})
     assert is_volumes(page) and not is_volumes(_page())

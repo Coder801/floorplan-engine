@@ -22,7 +22,7 @@ Development starts from `develop`, work happens in `feature/<name>`, `main` hold
 (`docs/development.md`, "Branches and releases"). Before anything else run
 `git branch --show-current`:
 
-- **`develop`**: commit here, on the current branch (decision 2026-11-26): `flow.py ship` and
+- **`develop`**: commit here, on the current branch (decision D-209): `flow.py ship` and
   `flow.py release` take `develop` as it is, so no feature branch is needed. Do not create
   branches yourself, even if the caller's brief or an older habit says so.
 - **`feature/…`**: commit here; do not run `integrate` (whoever owns the branch does), remind about
@@ -65,7 +65,7 @@ Development starts from `develop`, work happens in `feature/<name>`, `main` hold
 
 ## Message
 
-In English, in the Conventional Commits format (decision 2026-11-03, `docs/development.md`,
+In English, in the Conventional Commits format (decision D-062, `docs/development.md`,
 "Commits and versions"): the title is `<type>(<scope>): <what was done>`, up to 72 characters,
 imperative mood, no trailing period. The `commit-msg` hook (husky → `cz check`) rejects any other
 format. `uv run cz bump` computes the version from the titles: `feat` is minor, `fix` is patch,

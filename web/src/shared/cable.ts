@@ -1,5 +1,5 @@
 // Cable marks as people read them, as on the sheets (drawing/wiring_marks.cable_text): "3x1.5" →
-// "3×1,5"; a line of several cables (marks joined by "+", decision 2026-12-18) — the same ones
+// "3×1,5"; a line of several cables (marks joined by "+") — the same ones
 // "2×(2×1,5)", different ones "3×1,5 + 2×1,5". A mark without sizes stays as it is
 
 const JOIN = "+";

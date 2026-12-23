@@ -49,7 +49,7 @@ def test_pass_switch_is_a_lever_through_the_circle_with_opposite_ticks() -> None
 
 
 def test_cross_switch_is_two_crossing_levers_with_a_tick_at_each_end() -> None:
-    """Cross switch (decision 2026-12-18): the pass switch lever and its mirror, four ticks."""
+    """Cross switch: the pass switch lever and its mirror, four ticks."""
     lines = _lines(BLOCK_CROSS_SWITCH)
     levers = _levers(lines)
     assert len(levers) == 4 and len(lines) == 8

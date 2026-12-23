@@ -7,7 +7,7 @@ export type WorkPhotoRule = "required" | "optional" | "none";
 export type WorkRight = "work_do" | "work_accept" | "work_manage";
 export type WorkCan = Record<WorkRight, boolean>;
 export interface WorkPerson { id: string; name: string }
-// The studio acted for the client (decision 2026-11-12): how the client confirmed it
+// The studio acted for the client: how the client confirmed it
 export type WorkChannel = "phone" | "telegram" | "other";
 export interface WorkOnBehalf { channel: WorkChannel; note: string }
 

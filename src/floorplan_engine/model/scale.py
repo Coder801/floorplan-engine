@@ -3,7 +3,7 @@ height, symbol depth, route clearance from a wall) are multiplied by it, so calc
 model mm depend on the scale too: point anchors, routes, boxes. The scale is a build
 parameter (drawing_scale); the whole set is drawn at one scale.
 
-Every project is drawn at 1:25 (decision 2026-11-15): labels and lines keep the same size
+Every project is drawn at 1:25: labels and lines keep the same size
 against the plan in every project, on screen and on paper, and the tables never change the
 model. 1:50, then 1:100 only for a plan that does not fit the largest paper (a large house).
 """

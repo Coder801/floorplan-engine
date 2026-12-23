@@ -77,7 +77,7 @@ def test_no_plan_is_an_error(tmp_path: Path) -> None:
 
 def test_line_note_tells_wall_from_opening_and_ready_hole() -> None:
     """The summary says how the line crossed into the next room: through a drillable wall, above
-    an opening (a band on the ceiling, decision 2026-11-23) or into a hole a line before it made."""
+    an opening (a band on the ceiling) or into a hole a line before it made."""
     area = box(0, 0, 3000, 1000)
     grid = Grid.of(area)
     cells = tuple(grid.center(grid.nearest_free(Vec(x, 500))) for x in range(250, 2800, 100))

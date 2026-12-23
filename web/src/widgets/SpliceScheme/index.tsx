@@ -1,4 +1,4 @@
-// Scheme of a flush box where wires are joined (key splice of a point card, decision 2026-11-25):
+// Scheme of a flush box where wires are joined (key splice of a point card):
 // drawn like the junction box scheme (BoxScheme, fan.ts) — the incoming cable comes down from its
 // source on the left, the box is a circle with a dot per joint, the cables out fan to the right,
 // one row each; a cable whose phase runs on from the device terminals is dashed. Below — a node

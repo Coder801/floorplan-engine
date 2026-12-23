@@ -46,7 +46,7 @@ export function useWalls(a: Walls) {
   };
   // From a hint to a wall elevation. Elevation pages load on the way, so the wall's own sheet is
   // known only then: the effect below moves there
-  // "Back" (decision 2026-12-22) returns to the sheet the hint was on, right at its object, pinned
+  // "Back" returns to the sheet the hint was on, right at its object, pinned
   // again; any other way off the elevations (another tab) forgets it
   const [from, setFrom] = useState<{ sheet: number; stage: string | undefined; key: string | null } | null>(null);
   const toWall = pointWallSheet !== undefined ? (key: string) => {

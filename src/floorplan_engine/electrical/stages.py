@@ -12,7 +12,7 @@ items in the template (`lines: []`, the free site survey) is in every non-empty 
 own `result`. The acceptance
 criterion is the stage's `result`, or else the `result` of its work items in work_scope.yaml.
 
-The work order depends on when the cable goes in (`plaster`, decision 2026-12-21): a stage's
+The work order depends on when the cable goes in (`plaster`): a stage's
 `after` and `result` may differ by variant ({before: […], after: […]}). The order is the template
 order re-sorted by the variant's `after` (a stable topological sort: the earliest listed stage of
 those whose predecessors are done goes next); the template is written in the `before` order.

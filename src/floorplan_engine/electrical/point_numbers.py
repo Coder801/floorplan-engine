@@ -1,4 +1,4 @@
-"""Point numbers on the electrical sheet and the "Points" table (decision 2026-10-28).
+"""Point numbers on the electrical sheet and the "Points" table.
 
 On the plan a symbol carries only a number ("7", or "7–9" for neighbouring points on one
 wall); kind, height and note are in the table in the margin. Identical points (kind,

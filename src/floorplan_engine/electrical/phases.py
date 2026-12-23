@@ -1,4 +1,4 @@
-"""Groups by phase on a three-phase panel (decision 2026-11-08): the phases carry about the same
+"""Groups by phase on a three-phase panel: the phases carry about the same
 load, and best practice is kept where the load allows it.
 
 - A three-phase appliance (loads.is_three_phase: a cooktop, an electric boiler) is on all three
@@ -7,7 +7,7 @@ load, and best practice is kept where the load allows it.
 - What has to share a phase goes as one unit: the backup bus (the backup source has one phase)
   and the groups under one shared RCD of a bus (a single-phase RCD, loads.shared_rcd_key): wet
   zones and floor heating in economy; floor heating, the private zone and the public zone in
-  standard, each its own unit (decision 2026-11-16).
+  standard, each its own unit.
 - Units go largest first, each on the least loaded phase; a unit whose room is already on a
   phase goes there if that phase is no more than ROOM_SLACK_W above the least loaded one: one
   room on one phase, no 400 V between neighbouring devices. Lighting takes at least two phases,

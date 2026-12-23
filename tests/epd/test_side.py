@@ -244,7 +244,7 @@ def test_estimate_work_rows_carry_their_scope() -> None:
     scope = cable.as_dict()["scope"]
     assert isinstance(scope, dict) and set(scope) == {"includes", "result"}
     assert "раскладка кабеля по трассе" in scope["includes"]
-    # no "work outside the estimate" list (decision 2026-11-22)
+    # no "work outside the estimate" list
     assert "outside" not in table.as_dict()
     # materials, section rows and totals have no scope
     material = next(r for r in table.rows if len(r.cells) > 1 and r.cells[1] == "Подрозетник")
@@ -253,9 +253,9 @@ def test_estimate_work_rows_carry_their_scope() -> None:
 
 
 def test_estimate_totals_have_no_guess_and_finish_materials_no_total() -> None:
-    """Contract with the viewer: no "guess" flag any more (mock prices are gone, decision
-    2026-11-27); finish materials are rows with a quantity and empty price and sum, and their
-    section has no total row (the viewer and the report read totals by the shape of the row)."""
+    """Contract with the viewer: no "guess" flag any more (mock prices are gone); finish materials
+    are rows with a quantity and empty price and sum, and their section has no total row (the viewer
+    and the report read totals by the shape of the row)."""
     from floorplan_engine.electrical.price_list import PriceList
     from floorplan_engine.electrical.pricing import Prices
 

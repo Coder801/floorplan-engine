@@ -1,4 +1,4 @@
-"""Line marks and bundle leaders on a ceiling view (drawing/ceiling_marks.py, decision 2026-12-23)
+"""Line marks and bundle leaders on a ceiling view (drawing/ceiling_marks.py)
 on the synthetic room of tests/drawing/test_ceilings.py: a single cable's mark along its line, a
 bundle's stroke, leader and shelf with its cables in the order of the lanes."""
 

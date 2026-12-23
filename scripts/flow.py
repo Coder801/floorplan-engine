@@ -1,4 +1,4 @@
-"""Branches and releases (docs/development.md, "Branches and releases", decision 2026-11-03):
+"""Branches and releases (docs/development.md, "Branches and releases"):
 `develop` is for development, `feature/<name>` for work, `main` only for tagged releases.
 There are no release branches.
 

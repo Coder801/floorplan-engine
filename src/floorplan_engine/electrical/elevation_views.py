@@ -58,7 +58,7 @@ class BoxView:
 class ChaseView:
     """Chase: vertical at x, from y0 to y1 (y0 < y1), mm; wide means more than two cables. With
     x1 it goes from (x, y0) to (x1, y1): horizontal (y0 = y1), the turn past an opening, or at
-    45°, the entry into a wall light (decision 2026-12-14)."""
+    45°, the entry into a wall light."""
 
     x: float
     y0: float
@@ -72,9 +72,9 @@ class ChaseView:
 @dataclass(frozen=True)
 class FixingView:
     """Fixing on a cable drop along the wall (mounting.py): spot x, height y, mm; count is how
-    many clips or dowel clamps stand there in one line (one per cable of the drop, decision
-    2026-11-12; in conduit one per conduit). conduit: clips on conduit, else dowel clamps on bare
-    cable (decision 2026-12-20); runs: the lines of the drop, for its card (fixing_layout.py)."""
+    many clips or dowel clamps stand there in one line (one per cable of the drop; in conduit one
+    per conduit). conduit: clips on conduit, else dowel clamps on bare cable; runs: the lines of the
+    drop, for its card (fixing_layout.py)."""
 
     x: float
     y: float
@@ -85,13 +85,13 @@ class FixingView:
 
 @dataclass(frozen=True)
 class CableView:
-    """A cable along the wall (decision 2026-11-12): line `run` of `group` at x, from height y0
+    """A cable along the wall: line `run` of `group` at x, from height y0
     to y1, mm — from the route plane (ceiling or floor) down or up to its point, panel or box.
     With x1 it goes from (x, y0) to (x1, y1): horizontal (y0 = y1), the turn past an opening,
     and radius is its bend radius on the cable axis, mm (turn_radii; None for a cable without
     sizes: low voltage, LED); or at 45°, the entry into a wall light (no radius).
     lane: the first line of the conduit it shares there (conduit_lanes), empty when alone: the
-    cables of one conduit are drawn as one line (decision 2026-12-15)."""
+    cables of one conduit are drawn as one line."""
 
     run: str
     group: str
@@ -157,9 +157,9 @@ class WallElevation:
     back: tuple[PointView, ...] = ()  # outlets on the far side of the wall (x from this side)
     water: tuple[WaterView, ...] = ()  # plumbing water outlets and drains
     name: WallName | None = None  # code and description (model/wall_names.py)
-    fixings: tuple[FixingView, ...] = ()  # fixings on the cable drops (decision 2026-11-11)
-    cables: tuple[CableView, ...] = ()  # the cables along the wall (decision 2026-11-12)
-    # Walls of the surface in walk order (decision 2026-11-17): neighbours with no corner between
+    fixings: tuple[FixingView, ...] = ()  # fixings on the cable drops
+    cables: tuple[CableView, ...] = ()  # the cables along the wall
+    # Walls of the surface in walk order: neighbours with no corner between
     # them (turn 180) are one plane, one elevation; x runs from the start of the first one
     parts: tuple[str, ...] = ()
 
@@ -217,13 +217,13 @@ class WallElevation:
 
 
 def electrical_walls(walls: Sequence[WallElevation]) -> list[WallElevation]:
-    """Walls of the electrical elevations (decision 2026-11-18): only those with something
+    """Walls of the electrical elevations: only those with something
     electrical, without the plumbing (it has its own elevations)."""
     return [replace(e, water=()) for e in walls if e.electrical]
 
 
 def plumbing_walls(walls: Sequence[WallElevation]) -> list[WallElevation]:
-    """Walls of the plumbing elevations (decision 2026-11-18): only those with water outlets or
+    """Walls of the plumbing elevations: only those with water outlets or
     drains, without the electrical items (points, panel, boxes, chases, cables, fixings and the
     outlets of the far side)."""
     return [

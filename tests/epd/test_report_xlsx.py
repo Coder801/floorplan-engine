@@ -67,7 +67,7 @@ def test_only_chosen_sections_with_formulas() -> None:
 
 
 def test_finish_materials_are_a_list_without_prices_or_a_total() -> None:
-    """Finish materials (decision 2026-11-27): the quantity only, the note in place of the total,
+    """Finish materials: the quantity only, the note in place of the total,
     and "Total" sums the priced sections alone."""
     ws = _sheets(report_xlsx(MANIFEST, {"estimate": ESTIMATE}, ["material_finish", "work_rough"]))[
         0

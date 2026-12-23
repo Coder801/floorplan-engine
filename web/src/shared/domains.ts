@@ -1,9 +1,9 @@
 // Sections of the header: the first menu level. A domain (electrical, plumbing, later walls and
 // so on) gathers its sheet tabs (shared/tabs.ts) into one section, its sheets are the second
 // level under the header. A tab outside every domain (plan, furniture) is a section of its own.
-// Each domain has its own elevations (decision 2026-11-18): its own tab with only its walls; the
+// Each domain has its own elevations: its own tab with only its walls; the
 // wall engine is one, the tab picks the layers seen on the wall (WALL_LAYERS).
-// A domain is a service of the project (decision 2026-11-23): the admin ticks the services, the
+// A domain is a service of the project: the admin ticks the services, the
 // viewer drops the sheets, wall layers and overview blocks of those switched off (servicePages…).
 
 import type { WallLayers } from "./store";
@@ -24,7 +24,7 @@ export const BEFORE_VIEW: Readonly<Record<string, string>> = { floor_heating: "w
 // A second-row item: a view of the "Electrical" tab (view) or a sheet tab (stage)
 export interface SubItemPlace { view?: string; stage?: string }
 
-// Sheets of a domain held back until the next release (decision 2026-11-22): the menu keeps them
+// Sheets of a domain held back until the next release: the menu keeps them
 // greyed out and inert, with a hint, whether or not the build has the sheet (an old build may)
 export const COMING_SOON: Readonly<Record<string, readonly string[]>> = { electrical: ["floor_heating"] };
 

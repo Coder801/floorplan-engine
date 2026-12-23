@@ -1,4 +1,4 @@
-// The client's entry to the chat (decision 2026-12-17): «Чат» with how many threads wait for the
+// The client's entry to the chat: «Чат» with how many threads wait for the
 // client's answer. One entry instead of the "Questions" tab, and it must be seen at once: in the
 // header on a wide screen, floating over the drawing at the bottom right on a phone, where the
 // header actions hide in the "⋯" menu. It opens the questions panel (widgets/ClientFeed). The

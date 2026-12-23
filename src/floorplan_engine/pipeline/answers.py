@@ -85,7 +85,7 @@ def for_client(question: Question) -> bool:
 
 
 def for_installer(question: Question) -> bool:
-    """A question the installer sees and answers: asked of them (decision 2026-11-28)."""
+    """A question the installer sees and answers: asked of them."""
     return question.audience == "installer"
 
 

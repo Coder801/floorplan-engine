@@ -1,5 +1,5 @@
 // The preliminary sketch of the electrics on the first visit (pages/Sketch): the flat with the
-// points and the panel, with zoom; no legend (decision 2026-12-18). Only to look at: no cards, cables, 3D or downloads —
+// points and the panel, with zoom; no legend. Only to look at: no cards, cables, 3D or downloads —
 // a card of a point says how it is wired.
 
 import { useEffect, useMemo, useRef, useState } from "react";

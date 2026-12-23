@@ -5,8 +5,8 @@ nothing about tasks in the database.
 
 Tasks of both sections go in one list by stage number, electrical first on a tie: chases of
 both trades come before cable and pipes. Electrical and plumbing do not depend on each other.
-The electrical order follows when the cable goes in (plaster of the built variant, decision
-2026-12-21): before the plaster or after it.
+The electrical order follows when the cable goes in (plaster of the built variant): before the
+plaster or after it.
 """
 
 from __future__ import annotations

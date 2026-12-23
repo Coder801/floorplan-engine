@@ -60,7 +60,7 @@ def test_catalogue_rejects_unknown_keys(data: dict[str, Any], message: str) -> N
 
 
 def test_catalogue_has_no_excludes_any_more() -> None:
-    """The "not included" list is gone (decision 2026-11-22): the key is an error, not dead data."""
+    """The "not included" list is gone: the key is an error, not dead data."""
     with pytest.raises(ValidationError, match="excludes"):
         parse_scope({"work.cable": {**_scope(), "excludes": [PHRASE]}})
 

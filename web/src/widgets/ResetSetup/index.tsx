@@ -1,4 +1,4 @@
-// "Reset settings" from the overview (decision 2026-12-17): a dialog that says what goes (the wiring
+// "Reset settings" from the overview: a dialog that says what goes (the wiring
 // variant with its mounting settings, the panel answers, the routes and the estimate made by them)
 // and what stays (the plan, the points, answers about the flat). The server rebuilds the project as
 // drawn; the page shows RebuildModal over the dialog meanwhile, then the chat with the setup

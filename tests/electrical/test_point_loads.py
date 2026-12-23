@@ -1,5 +1,4 @@
-"""Point power: typical power by kind and note, and the design peak of the backup bus (decision
-2026-11-11)."""
+"""Point power: typical power by kind and note, and the design peak of the backup bus."""
 
 from __future__ import annotations
 

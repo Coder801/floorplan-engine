@@ -1,10 +1,10 @@
-"""Mounting rules of a project's finished wiring (scripts/check_rules.py, decision 2026-11-27):
+"""Mounting rules of a project's finished wiring (scripts/check_rules.py):
 the wiring of the estimate (estimate_wiring, scale 1:25 as on the sheets) for the chosen variant
 (variant.yaml) with the manual edits of wiring.yaml, checked by electrical/wiring_checks.py,
 without building the DXF or needing a price list. With neighbours, also every neighbour of the
 chosen variant (variants.neighbour_variants: one option changed, as the viewer summaries route
 them), with the edits of that variant. Jogs, hooks and lines over ceiling points the build keeps on
-purpose or has not learnt to remove yet (wiring_checks.shape_warnings, decision 2026-12-21) come as
+purpose or has not learnt to remove yet (wiring_checks.shape_warnings) come as
 warnings: listed, not violations."""
 
 from __future__ import annotations

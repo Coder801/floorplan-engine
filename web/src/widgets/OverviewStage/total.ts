@@ -1,7 +1,7 @@
 // Project total on the "Overview" tab: the electrical estimate of the chosen wiring variant
 // (variants) plus the plumbing estimate (overview.plumbing.estimate); plumbing does not depend
 // on the variant. No estimate at all means no total. The total is also split into work and
-// materials (material prices are a guess for now, decision 2026-11-12).
+// materials (material prices are a guess for now).
 import { cents } from "@/shared/money";
 import type { OverviewPlumbing, VariantSummary } from "@/shared/types";
 

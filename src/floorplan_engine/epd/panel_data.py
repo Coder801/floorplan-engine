@@ -313,7 +313,7 @@ def _peak_share(lines: Sequence[PanelGroup]) -> dict[str, int]:
 
 def reserve_data(panel: BoardPanel, model: Electrical) -> dict[str, object] | None:
     """What can go on the backup bus (key `overview.panel.reserve`): groups of the model with
-    their power and purpose, their share in the design peak (steady, peak: decision 2026-11-11)
+    their power and purpose, their share in the design peak (steady, peak)
     and the power of the source. None without a backup: there is no bus.
     A plug-in generator of unknown power gives limit_kw None."""
     if panel.backup is None:

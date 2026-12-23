@@ -29,7 +29,7 @@ def test_estimate_project_writes_tables(tmp_path: Path) -> None:
     (project / "room.yaml").write_text(yaml.safe_dump(room, allow_unicode=True), "utf-8")
     (project / "electrical.yaml").write_text(yaml.safe_dump(ELEC, allow_unicode=True), "utf-8")
 
-    # Without prices.yaml there are no prices at all (no mock, decision 2026-11-27): a bill of
+    # Without prices.yaml there are no prices at all (no mock): a bill of
     # quantities
     no_prices = estimate_project(project)
     est = no_prices.estimate

@@ -1,4 +1,4 @@
-"""Furniture check (furniture.yaml, decision 2026-11-15): the room is in room.yaml, the rectangle
+"""Furniture check (furniture.yaml): the room is in room.yaml, the rectangle
 lies on its floor (within INSIDE_TOLERANCE of the outline), ids are not repeated."""
 
 from __future__ import annotations

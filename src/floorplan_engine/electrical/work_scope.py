@@ -6,7 +6,7 @@ the estimate (estimate.items.LINES):
 - includes — operations inside the item's price;
 - result — the state the work is handed over in, something the client can check.
 
-There is no "not included" list (decision 2026-11-22): first it was printed under every item
+There is no "not included" list: first it was printed under every item
 and read as hostile, then it went once into a "Work outside the estimate" section, and that
 section was removed too. What is not in the item's composition is extra work, agreed before it
 is done (the "extra" line of the appendix).

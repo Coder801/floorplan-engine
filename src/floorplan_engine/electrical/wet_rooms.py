@@ -1,7 +1,7 @@
-"""Junction boxes of a wet room (`wet: true`: a bathroom, a shower room; decision 2026-12-11)
-stand outside it, by its door, in the dry room the door leads to (on its ceiling, decision
-2026-12-14; on the wall with the door for a floor route): IEC 60364-7-701 (ДСТУ HD
-60364-7-701) bans junction boxes in zones 0–2, the walls of a bathroom go under tiles and the
+"""Junction boxes of a wet room (`wet: true`: a bathroom, a shower room)
+stand outside it, by its door, in the dry room the door leads to (on its ceiling; on the wall with
+the door for a floor route): IEC 60364-7-701 (ДСТУ HD 60364-7-701) bans junction boxes in zones 0–2,
+the walls of a bathroom go under tiles and the
 ceiling under a stretch ceiling (no access to a box), and there is condensation.
 
 - wet_exits: the doors (and passages without a door) of a wet room into dry rooms, as the dry

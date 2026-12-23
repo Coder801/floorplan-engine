@@ -1,6 +1,6 @@
 // Flush boxes for the tests and the Storybook stories: the shape of the splice key of a point
 // card (docs/epd-format.md, "objects"), after the examples of the format. Only switches of lights
-// in a chain have joints (decision 2026-11-25): looped sockets use jumpers through their double
+// in a chain have joints: looped sockets use jumpers through their double
 // terminals, so there is no socket example
 
 import type { SpliceData, SpliceJoint } from "@/shared/types";

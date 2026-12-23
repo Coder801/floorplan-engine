@@ -1,4 +1,4 @@
-"""Room files for the installer (decision 2026-12-22): one DXF per room with electrical, its tabs
+"""Room files for the installer: one DXF per room with electrical, its tabs
 in order — the room's plan (points, boxes and cables only: the "Electrical" and "Wiring" layers),
 its ceiling (and the floor route plane, each its own tab) and each of its walls with electrical
 items. Every tab has the frame and the title block of the set; the title block names the room and

@@ -1,4 +1,4 @@
-// --- Product feedback (POST /api/feedback, decision 2026-11-12) ----------------------------------
+// --- Product feedback (POST /api/feedback) ----------------------------------
 // About the service itself, not about a work task. Sent as multipart; the context is a JSON string
 
 export type FeedbackKind = "bug" | "idea" | "other";

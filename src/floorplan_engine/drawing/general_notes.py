@@ -1,4 +1,4 @@
-"""General notes block on a sheet ("Общие указания", decision 2026-11-28): a heading and
+"""General notes block on a sheet ("Общие указания"): a heading and
 numbered lines with a hanging indent, in small type, by the legend (sheets/layout.fit_bottom).
 The lines come from the model (electrical/general_notes.py). Variants differ by the line width
 the text wraps to; the layout takes the widest that fits beside the legend.

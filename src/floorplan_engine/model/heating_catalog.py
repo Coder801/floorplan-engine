@@ -1,5 +1,5 @@
-"""Floor heating cable catalogue: series of two-core heating cable sections (decision 2026-11-14,
-second step of the "Floor heating" section).
+"""Floor heating cable catalogue: series of two-core heating cable sections (second step of the
+"Floor heating" section).
 
 A section is sold by its heating length; its power is the linear power × that length. The cold
 (supply) lead to the controller is attached at the factory and is not part of the heating

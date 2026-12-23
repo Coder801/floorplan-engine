@@ -1,6 +1,6 @@
-"""Team and access of a studio in the viewer, /api/studio/* (decision 2026-11-28,
-docs/service-api.md, "Команда и доступ"): the owner or a designer of a firm invites staff, changes
-their roles, invites into projects with an access term of 7, 30 or 90 days, extends and removes
+"""Team and access of a studio in the viewer, /api/studio/* (docs/service-api.md, "Команда и
+доступ"): the owner or a designer of a firm invites staff, changes their roles, invites into
+projects with an access term of 7, 30 or 90 days, extends and removes
 members, issues and revokes access codes. Rules and views live in db/studio_access.py.
 
 Access: Auth.check lets in only a manager of a firm (studio_access.manager; the rest get 403).

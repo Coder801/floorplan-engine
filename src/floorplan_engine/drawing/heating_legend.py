@@ -1,4 +1,4 @@
-"""Legend of the "Floor heating" sheet (decision 2026-11-17): the heating cable, the cold lead,
+"""Legend of the "Floor heating" sheet: the heating cable, the cold lead,
 the sensor conduit with the sensor, the heated area outline, a cut-out without cable and the
 controller; samples drawn as on the sheet, laid out as the plumbing and plan legends
 (`drawing/sample_legend.py`). Each sample is the object `legend:<key>` (keys of HEATING_LEGEND):

@@ -31,7 +31,7 @@ DXF_VERSION = "R2018"
 INSUNITS_MM = 4
 
 TEXT_STYLE = "OSIFONT"
-# osifont (ISO 3098 lettering, LGPL-3 with the font exception, decision 2026-11-28) ships inside
+# osifont (ISO 3098 lettering, LGPL-3 with the font exception) ships inside
 # the package: the preview and the .epd take it from there, while CAD needs the font installed,
 # otherwise the program substitutes another one. Text height is the cap height: ezdxf scales a
 # TTF so that its capitals are exactly that tall, so sizes in mm keep their look after the
@@ -132,7 +132,7 @@ CABLE_LINETYPE = "E_CABLE_DASH"
 LED_LINETYPE = "E_LED_DASH"
 FLOOR_LINETYPE = "W_FLOOR_DASHDOT"
 SURFACE_LINETYPE = "P_SURFACE_DASH"  # sewer along the wall above the floor (in a box)
-LOW_LINETYPE = "W_LOW_DASH"  # low-voltage cable on the wiring sheet (decision 2026-12-10)
+LOW_LINETYPE = "W_LOW_DASH"  # low-voltage cable on the wiring sheet
 LED_WIRE_LINETYPE = "W_LED_DASHDOTDOT"  # 12 V line from an LED supply in the panel (2026-12-10)
 HEAVY_LINETYPE = "W_HEAVY_LONGDASH"  # heavy line on a ceiling view (2026-12-23): thick long dash
 LIGHT_LINETYPE = "W_LIGHT_DOT"  # lighting line on a ceiling view (2026-12-23): fine dots
@@ -161,7 +161,7 @@ DIM_EXE_MM = 1.25  # extension line overshoot past the dimension line
 DIM_DLE_MM = 1.25  # dimension line overshoot past the extension lines
 DIM_GAP_MM = 0.8  # text above the dimension line
 MIN_TEXT_MM = 1.8  # GOST 2.304: smaller text does not print on the sheet (checked in printing.py)
-# Junction box name inside its square, in the box colour (decision 2026-11-18); 0.9 mm was too
+# Junction box name inside its square, in the box colour; 0.9 mm was too
 # small to read, now the GOST minimum: "К123" still fits in the BOX_SIZE_MM square (2026-11-28)
 BOX_TEXT_MM = MIN_TEXT_MM
 
@@ -191,7 +191,7 @@ A_SILL = LayerSpec("A-SILL", 4, "Высота подоконника в проё
 # Room outline for area fields: not printed and not visible on sheets; delete it and the
 # area fields show "####"
 A_AREA = LayerSpec("A-AREA", 8, "Контуры площади помещений (не печатается)", plot=False)
-# Point symbols in the "Families" palette (decision 2026-12-21): each system one muted tone,
+# Point symbols in the "Families" palette: each system one muted tone,
 # shared with its groups (electrical/colors.FAMILIES), one lightness, at least 3:1 on white;
 # red-orange is left to the viewer's selection. The ACI colour stays the nearest fallback for CAD
 # that ignores true color; the viewer's dark themes lighten the same tones (web palette.ts)
@@ -210,7 +210,7 @@ E_BOARD = LayerSpec("E-BOARD", 250, "Электрощит", rgb=BOARD_INK)
 E_TEXT = LayerSpec("E-TEXT", 7, "Группы, высоты, сечения")
 E_DATA = LayerSpec("E-DATA", 190, "Связь: интернет и TV", rgb=DATA_INK)
 E_LED = LayerSpec("E-LED", 221, "LED-подсветка и выводы под неё", LED_LINETYPE, rgb=LED_INK)
-# Wiring sheet in one ink, "Graphite" (decision 2026-12-10): cables, boxes and their labels; the
+# Wiring sheet in one ink, "Graphite": cables, boxes and their labels; the
 # kind of a line is told by its weight and pattern (drawing/wire_style.py), a group by its mark
 WIRE_INK = BOARD_INK
 W_BOX = LayerSpec("W-BOX", 7, "Распаечные коробки (проводка через коробки)", rgb=WIRE_INK)
@@ -264,7 +264,7 @@ E_LINK = LayerSpec(
 )
 L_TEXT = LayerSpec("L-TEXT", 7, "Освещение: номера светильников и выключателей")
 LW_LINK = 18  # switch link line weight, 1/100 mm
-# LED on the lighting sheet (decision 2026-12-21): feed points, strip class, supply at the strip
+# LED on the lighting sheet: feed points, strip class, supply at the strip
 L_LED = LayerSpec(
     "L-LED", 221, "Освещение: подача на LED-ленту, класс ленты, блок питания у ленты", rgb=LED_INK
 )
@@ -279,8 +279,8 @@ P_OBST = LayerSpec("P-OBST", 8, "Препятствия: инсталляция,
 P_SYMB = LayerSpec("P-SYMB", 8, "Сантехприборы контуром: ванна, душ, унитаз… (типовой размер)")
 P_TEXT = LayerSpec("P-TEXT", 7, "Подписи сантехники: диаметры, уклоны")
 PLUMBING_LAYERS = (P_COLD, P_HOT, P_SEWER, P_FIXT, P_RISER, P_OBST, P_SYMB, P_TEXT, A_SHEET)
-# Floor heating (decision 2026-11-14): its own sheet; the controller symbol is on E-SOCKET as well.
-# Colours (decision 2026-11-17): the heating cable red, the cold lead blue (as cold water on the
+# Floor heating: its own sheet; the controller symbol is on E-SOCKET as well.
+# Colours: the heating cable red, the cold lead blue (as cold water on the
 # plumbing sheet: the installer tells it from the cable at a glance), the sensor conduit magenta
 # (green would merge with the door swings of the backdrop)
 H_CABLE = LayerSpec("E-FLOORHEAT", 1, "Тёплый пол: нагревательный кабель змейкой")

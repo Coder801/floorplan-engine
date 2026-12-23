@@ -9,7 +9,7 @@ not commit; show what failed.
 Then start the `committer` subagent (Agent, subagent_type: committer) with this task: review the
 current uncommitted changes in the repository, split them into independent commits, stage the
 right files and commit using its template. It commits on the current branch (`develop` or
-`feature/<name>`; decision 2026-11-26, `flow.py ship` takes `develop` as it is) and never commits
+`feature/<name>`; decision D-209, `flow.py ship` takes `develop` as it is) and never commits
 to `main`.
 $ARGUMENTS
 

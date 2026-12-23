@@ -1,5 +1,5 @@
 // "Team and access", a section of the studio settings (#@studio/access), for the owner and
-// designers of a firm (Account.access, decision 2026-11-28): one page of three blocks, top to
+// designers of a firm (Account.access): one page of three blocks, top to
 // bottom — the studio team (role designer ↔ installer, remove with a question, invite to the
 // studio), the projects (a row each that opens: people with their term, access codes, invites to
 // the project — widgets/AccessProject) and the recent invites with their state (revoke an active

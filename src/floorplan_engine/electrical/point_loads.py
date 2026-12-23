@@ -2,7 +2,7 @@
 assumption (Load, point_load). The group load, its breaker and protection built on it are
 loads.py.
 
-Backup bus (decision 2026-11-11): the source is checked against the design peak, not the sum of
+Backup bus: the source is checked against the design peak, not the sum of
 installed power: lighting and steady appliances (fridge, router, boiler, towel rail…) in full, a
 socket post of typical power at POST_SHARE (a laptop and chargers, not ten loaded sockets), and of
 the occasional appliances (microwave, kettle, oven, washing machine…) only the largest one: on a
@@ -67,7 +67,7 @@ NOTE_W: tuple[tuple[re.Pattern[str], float], ...] = tuple(
         (r"вентил", 50.0),  # a ceiling or exhaust fan, not an unknown 1 kW output
     )
 )
-# Backup bus peak (decision 2026-11-11): share of a typical socket post, and the appliances that
+# Backup bus peak: share of a typical socket post, and the appliances that
 # run now and then, one at a time on a backup source (only the largest counts)
 POST_SHARE = 0.3
 OCCASIONAL = re.compile(

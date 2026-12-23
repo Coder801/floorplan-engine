@@ -1,6 +1,6 @@
 """Where the estimate gets prices: the studio price list (with the project's on top, key by key).
 
-Prices are never invented (decision 2026-11-27): an estimate is priced only by what the studio
+Prices are never invented: an estimate is priced only by what the studio
 set in its price list; the mock price service with typical Kyiv prices is gone. An item the list
 has no price for stays in the estimate with its quantity, "no price", out of the total; finish
 materials are a bill of quantities without prices (estimate/items.LISTED_SECTIONS). An external
