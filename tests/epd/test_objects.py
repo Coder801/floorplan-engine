@@ -139,7 +139,7 @@ def test_epd_pages_carry_only_their_objects(tmp_path: Path) -> None:
 
 
 def test_frame_card_shows_every_point_of_the_frame() -> None:
-    """Decision 2026-11-13: the hint of a point draws the whole frame it stands in (sockets,
+    """The hint of a point draws the whole frame it stands in (sockets,
     a switch, internet at one spot), with the point itself marked."""
     plan, contours, elec, _ = _model()
     s1 = next(p for p in elec.points if p.id == "s1")

@@ -62,12 +62,12 @@ STAGE_OBJECTS: dict[str, frozenset[str]] = {
     "lighting": frozenset({"point", "led_strip"}),
     "wiring": frozenset({"wire", "box", "board"}),
     "panel": frozenset({"device", "board"}),
-    # walls, ceilings, ceiling scale values, the lines on a ceiling (decision 2026-11-17), the
+    # walls, ceilings, ceiling scale values, the lines on a ceiling, the
     # boxes on a ceiling (2026-11-18), the fixing rows, spots and wall drops on a ceiling
     # (2026-12-22, instead of the rough-in sheets)
     "elevations": frozenset({"elevation", "dim", "lane", "vbox", "frow", "fix", "clamp"}),
     "plumbing": frozenset({"fixture", "pipe", "riser", "collector", "obstacle"}),
-    "plumbing_elevations": frozenset({"elevation"}),  # walls with water (decision 2026-11-18)
+    "plumbing_elevations": frozenset({"elevation"}),  # walls with water
     # Zones, their controllers and the furniture they go round
     "floor_heating": frozenset({"heating", "point", "furniture"}),
 }
@@ -412,7 +412,7 @@ def side_tables(
 
 
 def mounting_side_tables(elec: Electrical, wiring: Wiring, language: Language) -> list[SideTable]:
-    """ "Mounting" in the side panel (decision 2026-11-12: on the sheet the text was too small):
+    """ "Mounting" in the side panel (on the sheet the text was too small):
     the installer notes as a list (a table without columns), the fixings by the drawing with the
     reserve note and the smallest bend radii."""
     conduit = elec.conduit_level

@@ -18,7 +18,7 @@ from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet
 
 LENGTH_MM = 1.8  # length label height on the sheet
-# Label notation (decision 2026-10-24): piece length "L1,4 ×3", vertical drop "↓h1,9",
+# Label notation: piece length "L1,4 ×3", vertical drop "↓h1,9",
 # like the point height "h=300" on the electrical sheet; bare digits were unreadable
 LENGTH = "L"
 VERT = "h"
@@ -171,9 +171,9 @@ def length_label(
 ) -> str:
     """Bundle piece label: "L1,4" is the length in m; "×3" is the cable count if more than one;
     "(3+2)" the cables of each lane across the bundle when a stack of two or more lies on one pad
-    (decision 2026-12-14, bundles.STACK_MAX): a stack is drawn as one line. In conduit the
-    cables of each conduit in square brackets, "[3+2]", a single shared conduit too, "[3]"
-    (decision 2026-12-15): the installer tells a conduit from a stack."""
+    (bundles.STACK_MAX): a stack is drawn as one line. In conduit the
+    cables of each conduit in square brackets, "[3+2]", a single shared conduit too, "[3]": the
+    installer tells a conduit from a stack."""
     out = f"{LENGTH}{metres(mm)}" + (f" ×{cables}" if cables > 1 else "")
     if max(stacks, default=0) > 1 and (in_conduit or len(stacks) > 1):
         listed = "+".join(str(n) for n in stacks)

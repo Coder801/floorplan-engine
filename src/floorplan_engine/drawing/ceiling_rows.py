@@ -1,8 +1,8 @@
-"""Fixing rows on a ceiling view (drawing/ceilings.py; decisions 2026-12-20 and 2026-12-22: the
+"""Fixing rows on a ceiling view (drawing/ceilings.py: the
 rough-in sheets "Разметка" are merged into the ceiling views of the elevations).
 
 What and where is electrical/fixing_layout.py — the same spots the estimate counts and
-out/fixings.csv lists. On the view, pale under the cables (decision 2026-12-23: the cables are
+out/fixings.csv lists. On the view, pale under the cables (the cables are
 the subject of the view, the fixings a background to them):
 
 - a row: its axis a thin dashed line along the bundle stretch, each spot a mark — a filled square

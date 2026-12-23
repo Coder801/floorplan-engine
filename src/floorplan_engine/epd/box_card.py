@@ -1,6 +1,5 @@
-"""Junction box card in the viewer: where its cables come from and go to (decision 2026-11-17),
-which core joins which (decision 2026-11-28), and the joints in a flush box of a chain
-(decision 2026-11-25).
+"""Junction box card in the viewer: where its cables come from and go to,
+which core joins which, and the joints in a flush box of a chain.
 
 The wiring sheet shows a box as its square and "К1" only; the card (objects.describe_objects,
 key "box" of the box:<id> card in the .epd, docs/epd-format.md) carries the cable in and the
@@ -34,9 +33,9 @@ def box_card(
     wires: BoxWires | None = None,
     place: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    """Where the cables of a box come from and go to, for the box card in the viewer (decision
-    2026-11-17: instead of a block of lines beside the box on the wiring sheet). "in" is the
-    cable feeding the box, "out" the cables leaving it: boxes by their number, then points by
+    """Where the cables of a box come from and go to, for the box card in the viewer (instead of a
+    block of lines beside the box on the wiring sheet). "in" is the cable feeding the box, "out" the
+    cables leaving it: boxes by their number, then points by
     their number on the sheets (point_numbers.number_points), then the rest. Names are as in the
     other cards (short); lengths in m to 0.1, as in the cable log. "wires" — the cores and the
     joints (wires_card); None without a calculation. "place" — where the box stands (box_places),
@@ -72,9 +71,9 @@ def box_card(
 def box_places(
     plan: Plan, contours: dict[str, Contour], elec: Electrical, wiring: Wiring
 ) -> dict[str, dict[str, object]]:
-    """Where each box stands, by box id, for the box card in the viewer (key "place" of "box",
-    decision 2026-12-22): the room, the surface ("ceiling", "floor" — a floor route, "wall" —
-    a box on a wall, with its wall code), the centre from the walls as on the rough-in sheet
+    """Where each box stands, by box id, for the box card in the viewer (key "place" of "box"): the
+    room, the surface ("ceiling", "floor" — a floor route, "wall" — a box on a wall, with its wall
+    code), the centre from the walls as on the rough-in sheet
     (ceilings.ceiling_views: x from the leftmost wall x_from, y from the lowest y_from, None —
     from the room's edge), the inner outline of the room from the same origin and the box side,
     mm of the model, rounded. A box with no view of its room is left out."""
@@ -106,12 +105,12 @@ def box_places(
 def wires_card(
     w: BoxWires, numbers: Mapping[str, int], short: Callable[[str], str]
 ) -> dict[str, object]:
-    """The joints of a box by core (decision 2026-11-28, docs/epd-format.md): "cores" — the
+    """The joints of a box by core (docs/epd-format.md): "cores" — the
     cores of each cable by its key, in colour order; "joints" — L, N, PE, SW by switch, T1, T2,
     T1', T2' (a set with cross switches), each of two ends or more; "spare" — the cores isolated
     in the box; "warnings" by code. The switch or point a joint or a warning names gets its
     number on the sheets and its short name (as out[].number and out[].to): it may be a point no
-    cable of this box goes to. A line of several cables (decision 2026-12-18): its cores and
+    cable of this box goes to. A line of several cables: its cores and
     their ends carry "part" — the cable of the line, from 1."""
     several = {rid for rid, cs in w.cores if any(c.cable for c in cs)}
 
@@ -183,7 +182,7 @@ def splice_card(
     points: Mapping[str, ElectricalPoint],
     short: Callable[[str], str],
 ) -> dict[str, object]:
-    """Joints in the flush box of a point (decision 2026-11-25), for its card in the viewer: the
+    """Joints in the flush box of a point, for its card in the viewer: the
     method (the studio setting), the cable in and the cables out as in the box card, the devices
     tapped, and each joined conductor — how many wires, which cables out it joins (the cable in
     always), the taps, and what with: Wago clamps by model or one crimp sleeve. A cable out that

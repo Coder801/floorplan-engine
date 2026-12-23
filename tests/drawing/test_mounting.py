@@ -107,7 +107,7 @@ def test_rounded_cuts_a_radius_the_pieces_cannot_hold() -> None:
 
 
 def test_a_stack_turns_with_one_radius() -> None:
-    """Decisions 2026-12-14 and 2026-12-20: up to four flat cables lie on one pad one on another,
+    """Up to four flat cables lie on one pad one on another,
     so a stack turns as one cable — one radius; five are two stacks side by side (3 + 2), the
     outer one width farther out. The label of one stack is its radius, of two stacks the inner
     and the outer one."""
@@ -133,7 +133,7 @@ def test_a_stack_turns_with_one_radius() -> None:
 
 
 def test_a_shared_conduit_turns_as_one_line() -> None:
-    """Decision 2026-12-15: three cables in a Ø32 are one lane with the radius of the conduit; a
+    """Three cables in a Ø32 are one lane with the radius of the conduit; a
     heavy line goes beside it in its own, by the conduit diameters."""
     corner = [Vec(0, 0), Vec(2000, 0), Vec(2000, 2000)]
     three = tuple(_line(f"s{k}", corner) for k in range(3))

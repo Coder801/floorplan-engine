@@ -139,7 +139,7 @@ def _boxes(psp: Paperspace, kinds: tuple[str, ...]) -> list[tuple[str, tuple[flo
 
 
 def test_fixing_rows_are_pale_marks_without_labels() -> None:
-    """Decision 2026-12-23: on the view a row is its dashed axis and a filled square per pad
+    """On the view a row is its dashed axis and a filled square per pad
     spot, pale; no row number "Р3", no "×2"; the only text of a row is its step on the line,
     "шаг 500", part of the row (no rows table beside the view)."""
     _, rough, _, _, _, psp = _drawn(scale=25.0)
@@ -174,7 +174,7 @@ def test_conduit_clips_are_rings() -> None:
 
 
 def test_labels_never_clash_and_radii_go_only_where_free() -> None:
-    """Decision 2026-12-22: no text of the view lies on another text, a box, a line end or a
+    """No text of the view lies on another text, a box, a line end or a
     fixing mark (drawing/clashes.py), at the set's scale and crowded at 1:100; a turn radius is
     signed only where it is free, so crowded there are fewer of them; the box labels go over every
     white square, not under the next box, and the scales under them."""
@@ -235,7 +235,7 @@ def test_end_label_stays_on_the_room() -> None:
 
 
 def test_room_has_walls_with_thickness_and_the_door() -> None:
-    """Decision 2026-12-23: the walls are filled light as on the plan, the door is cut in them
+    """The walls are filled light as on the plan, the door is cut in them
     with its leaf and swing; the wall codes are larger than the labels and do not overlap; the
     heading is larger still."""
     from floorplan_engine.drawing.ceiling_room import CODE_MM, LABEL_MM, WALL_FILL

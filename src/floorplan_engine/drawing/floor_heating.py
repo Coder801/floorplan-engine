@@ -1,9 +1,9 @@
-"""The "Floor heating" sheet (decision 2026-11-14): zones, the heating cable as a serpentine
+"""The "Floor heating" sheet: zones, the heating cable as a serpentine
 (runs and half-circle turns), the cold lead and the floor sensor conduit to the controller, one
 pitch dimension per zone and the zones table. The calculation is electrical/floor_heating.py.
 
 A cut-out without cable (a fixture of plumbing.yaml, an `exclude`) is a thin outline with what it
-is in the middle (decision 2026-11-17: no hatching — hatched it read as a wall); furniture is
+is in the middle (no hatching — hatched it read as a wall); furniture is
 not drawn here again, its own layer shows the piece with its label.
 
 All of a zone is one object `heating:<id>` (the controller is `point:<id>`, as on the electrical
@@ -65,7 +65,7 @@ from floorplan_engine.model.schema import Electrical, Plan
 from floorplan_engine.model.texts import Language, tr
 
 SENSOR_MM = 1.2  # sensor circle radius on the sheet
-# The heated area (decision 2026-11-17): a warm orange, mostly transparent, under the serpentine
+# The heated area: a warm orange, mostly transparent, under the serpentine
 # — pale peach on paper, dim amber on the viewer's dark theme; the cut-outs are holes in it
 ZONE_TINT = 0xFF9933
 ZONE_ALPHA = 0.85  # transparency of the tint, 0 opaque … 1 invisible
@@ -139,7 +139,7 @@ def _tint(msp: Modelspace, geom: BaseGeometry) -> None:
 
 def zone_block(zone: HeatingZone, lang: Language) -> list[tuple[str, float]]:
     """Lines of the zone label block on the sheet: (text, height mm). The room or zone name
-    (decision 2026-11-18: not "ТП1", that stays in the table), wrapped to LABEL_WIDTH_MM, then
+    (not "ТП1", that stays in the table), wrapped to LABEL_WIDTH_MM, then
     area and power, then what the installer lays: section length and pitch."""
     lines = [(t, TEXT_ROOM_MM) for t in _wrap(zone.name, TEXT_ROOM_MM, LABEL_WIDTH_MM)]
     lines.append((f"{_num(zone.area_m2)} м² · {zone.power:.0f} Вт", TEXT_SMALL_MM))
@@ -161,7 +161,7 @@ def _wrap(text: str, height: float, width: float) -> list[str]:
 
 
 def card_centre(area: BaseGeometry, width: float, height: float) -> Vec | None:
-    """Centre of the zone card (decision 2026-11-18): the centre of the largest piece of the
+    """Centre of the zone card: the centre of the largest piece of the
     heated area if the card (width × height, model mm) fits inside there, else the spot
     nearest to it where it fits (a CARD_STEP_MM grid on the sheet), else the point deepest
     inside the piece; None for an empty area."""
@@ -220,7 +220,7 @@ def _draw_zone(
 ) -> None:
     area = rounded(zone.area, sheet(FRAME_RADIUS_MM))
     _tint(msp, area)
-    # No red border round the area (decision 2026-11-18): the tint and the cable show it
+    # No red border round the area: the tint and the cable show it
     for spot in zone.blocked:
         if spot.kind == "furniture":
             continue  # the furniture layer draws the piece with its label

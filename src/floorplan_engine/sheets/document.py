@@ -168,12 +168,28 @@ def choose_paper_and_scale(
     plumbing: tuple[Plumbing, Network] | None = None,
     furniture: Furniture | None = None,
 ) -> tuple[Paper, float]:
-    """Paper and scale for the set. The scale is 1:25 (decision 2026-11-15, model.scale); the
+    """Paper and scale for the set. The scale is 1:25 (model.scale); the
     paper is the smallest on which every sheet fits its tables, legend and the plan (a size from
     room.yaml is used alone). Tables only make the paper larger, never change the scale: so labels
     and lines keep their size against the plan in every project. Tables that fit no paper go to a
     continuation sheet of the largest one; the next scale (1:50, 1:100) only if the plan does not
     fit the largest paper."""
+    paper, scale, _, _ = _drawn_set(plan, contours, elec, prices, edits, plumbing, furniture)
+    return paper, scale
+
+
+def _drawn_set(
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical | None,
+    prices: Prices | None,
+    edits: WiringEdits | None,
+    plumbing: tuple[Plumbing, Network] | None,
+    furniture: Furniture | None,
+) -> tuple[Paper, float, Drawing, list[SheetSpec]]:
+    """choose_paper_and_scale together with the stages drawn at the chosen scale: the document
+    uses that drawing instead of drawing every stage a second time (the paper check only reads
+    it). None of the scales fits — the stages are drawn at the last one."""
     papers = format_candidates(plan.sheet.format)
     largest = max(papers, key=lambda p: (p[1] * p[2], p[1]))
     for scale in SCALES:
@@ -181,10 +197,10 @@ def choose_paper_and_scale(
             doc, specs = draw_stages(plan, contours, elec, prices, edits, plumbing, furniture)
             paper = fitting_paper(doc, specs, papers)
             if paper is not None:
-                return paper, scale
+                return paper, scale, doc, specs
             if _plan_fits(doc, fit_specs(specs, largest), largest):
-                return largest, scale
-    return largest, SCALES[-1]
+                return largest, scale, doc, specs
+    return largest, SCALES[-1], doc, specs
 
 
 def fitting_paper(doc: Drawing, specs: list[SheetSpec], papers: list[Paper]) -> Paper | None:
@@ -238,9 +254,8 @@ def _project_document(
     furniture: Furniture | None,
 ) -> Drawing:
     water = (plumbing, build_network(plan, contours, plumbing)) if plumbing is not None else None
-    paper, scale = choose_paper_and_scale(plan, contours, elec, prices, edits, water, furniture)
+    paper, scale, doc, specs = _drawn_set(plan, contours, elec, prices, edits, water, furniture)
     with drawing_scale(scale):
-        doc, specs = draw_stages(plan, contours, elec, prices, edits, water, furniture)
         specs = fit_specs(specs, paper)
         main_no = 1  # sheet whose tables continue
         for no, spec in enumerate(specs, 1):

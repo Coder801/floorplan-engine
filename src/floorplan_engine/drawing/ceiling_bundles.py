@@ -1,4 +1,4 @@
-"""Bundle marks on a ceiling view (decision 2026-12-23: a dense bundle by a mark and a table, not a
+"""Bundle marks on a ceiling view (a dense bundle by a mark and a table, not a
 long shelf). A bundle stretch whose shelf (ceiling_marks.shelf_lines, the same marks one after
 another folded into "— 3 шт.") would have more than MAX_SHELF lines gets no leader: a short mark
 "Ж1" in a frame beside the bundle, and its cables are a row of the table "Пучки — <room>,

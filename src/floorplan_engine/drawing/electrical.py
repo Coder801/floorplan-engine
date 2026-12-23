@@ -418,7 +418,7 @@ def draw_electrical(
     placer = label_placer(geoms_list, symbols, [*strips, *keep_off], routes)
     numbers = number_points(plan, elec)
     for cluster in label_clusters(elec.points):
-        # Numbers and the mounting height "h=300" (decision 2026-11-28; the kind is in the
+        # Numbers and the mounting height "h=300" (the kind is in the
         # "Points" table); the label is centred on the group, past the symbol farthest from the wall
         lines = point_label([elec.points[k] for k in cluster], numbers)
         first, last = anchors[cluster[0]], anchors[cluster[-1]]

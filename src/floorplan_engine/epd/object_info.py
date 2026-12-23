@@ -22,7 +22,7 @@ TEXT: dict[str, dict[str, str]] = {
     "ceiling": {"ru": "по потолку", "uk": "по стелі"},
     "floor": {"ru": "по полу, в стяжке", "uk": "по підлозі, у стяжці"},
     "length": {"ru": "Длина", "uk": "Довжина"},
-    # How a line is fixed (decision 2026-12-22): by surface, as the rows and the estimate count
+    # How a line is fixed: by surface, as the rows and the estimate count
     "fixing": {"ru": "Крепление", "uk": "Кріплення"},
     "fix_plan_ceiling": {"ru": "потолок", "uk": "стеля"},
     "fix_plan_floor": {"ru": "пол", "uk": "підлога"},
@@ -193,12 +193,11 @@ class ObjectInfo:
     # Short card: where a line runs, without group, cable and lengths (wiring lines and
     # boxes); the viewer takes its title as the row name in the pick list
     brief: ObjectInfo | None = None
-    # Junction box: where its cables come from and go to (box_card, decision 2026-11-17)
+    # Junction box: where its cables come from and go to (box_card)
     box: dict[str, object] | None = None
-    # Flush box of a chain point: its joints (box_card.splice_card, decision 2026-11-25)
+    # Flush box of a chain point: its joints (box_card.splice_card)
     splice: dict[str, object] | None = None
-    # A fixing row, spot or wall drop on a ceiling view: its binding as data (fixing_cards,
-    # decisions 2026-12-20 and 2026-12-22)
+    # A fixing row, spot or wall drop on a ceiling view: its binding as data (fixing_cards)
     fixing: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, object]:

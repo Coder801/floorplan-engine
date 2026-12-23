@@ -1,4 +1,4 @@
-"""Cable line looks of the "Graphite" sheets (drawing/wire_style.py, decision 2026-12-10)."""
+"""Cable line looks of the "Graphite" sheets (drawing/wire_style.py)."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def test_family_look_is_the_legend_sample() -> None:
 
 
 def test_ceiling_looks_tell_the_kind_apart_and_keep_the_wiring_sheet() -> None:
-    """Decision 2026-12-23: on a ceiling view the kinds are far apart, lighting fine dots (a
+    """On a ceiling view the kinds are far apart, lighting fine dots (a
     weight alone did not tell it from sockets on a PNG), sockets a thick solid line, heavy lines
     a thick long dash, low voltage a dash, LED dash-dot-dot, in the screed dash-dot; the wiring
     sheet keeps its looks."""

@@ -42,7 +42,7 @@ def plan_areas(plan: Plan, contours: dict[str, Contour]) -> dict[str, list[list[
 
 
 def plan_floor_rings(plan: Plan, contours: dict[str, Contour]) -> dict[str, list[list[Point]]]:
-    """Floors for the hover highlight on the plan sheet (decision 2026-11-11): floor key (a room,
+    """Floors for the hover highlight on the plan sheet: floor key (a room,
     or a zone of an open-plan room, zones.plan_floors) → its outline, mm of the model. The viewer
     fills the floor under the cursor; walls are not highlighted."""
     return {f.key: [[(v.x, v.y) for v in f.vertices]] for f in plan_floors(plan, contours)}
@@ -162,7 +162,7 @@ def light_chains(elec: Electrical, plan: Plan | None) -> dict[str, list[str]]:
         ]
         for k in keys:
             out[k] = keys
-    # A strip (decision 2026-12-21, docs/led.md): its switch bundle, the output that feeds it and
+    # A strip (docs/led.md): its switch bundle, the output that feeds it and
     # the strip; the group is in the card (the lighting sheet has no group object)
     for sid, output in strip_owner(elec).items():
         key = f"led_strip:{sid}"

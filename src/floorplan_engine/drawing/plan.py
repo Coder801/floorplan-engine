@@ -2,7 +2,7 @@
 
 Walls (one silhouette for all rooms, the fill by material) are drawn by walls.py, door leaves,
 windows and sill labels by openings.py; this module assembles the plan and places its labels.
-Wall codes ("2.C", model/wall_names.py) are not drawn on the plan (decision 2026-11-28: a
+Wall codes ("2.C", model/wall_names.py) are not drawn on the plan (a
 technical drawing has none there); they stay on the elevations, ceilings and in the viewer.
 Labels (room names, sills, dimension numbers) do not sit on each other or on the linework; one
 with no free spot nearby goes on a 45° leader (`draw_plan`, `callouts`).

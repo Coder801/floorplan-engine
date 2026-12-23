@@ -1,4 +1,4 @@
-"""LED on the lighting sheet (decision 2026-12-21, docs/led.md stage 3), layer L-LED: where a strip
+"""LED on the lighting sheet (docs/led.md stage 3), layer L-LED: where a strip
 is fed (a filled triangle at each feed point: the near end, both ends, or the ends and joints of
 its pieces), the class of the strip along it ("COB 24В 10Вт/м", "*" — the class is an
 assumption) and, with the supply at the strip (led_supply "room"), the supply "БП" next to its LED

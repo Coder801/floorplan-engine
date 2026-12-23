@@ -1,6 +1,6 @@
-"""Ceiling of a room on the "Elevations" sheets (decision 2026-11-12): one more plane next to the
+"""Ceiling of a room on the "Elevations" sheets: one more plane next to the
 room's walls, seen from above as on the plan, at the set's scale (electrical/ceilings.py:
-ceiling_views; a floor route plane is drawn the same way). Decision 2026-12-23: the view reads as
+ceiling_views; a floor route plane is drawn the same way). The view reads as
 a working drawing, the installer needs no viewer to follow it.
 
 The heading as on an engineering sheet: "Спальня — потолок. План прокладки кабелей  М 1:25" in
@@ -31,7 +31,7 @@ panel; beside them the point numbers of the electrical sheet (the group too if t
 mark on the view). The legend and the notes of the view are a block of their own beside it
 (drawing/ceiling_legend.py).
 
-No label lies on another label, a box, a line end or a fixing mark (decision 2026-12-22, counted by
+No label lies on another label, a box, a line end or a fixing mark (counted by
 drawing/clashes.py in the tests and scripts/check_layout.py): a label goes only where it is free,
 else it is not drawn. A line end label goes beside its symbol, a step farther, then farther on a
 thin leader. Below: offsets from the left wall, on the right: from the bottom wall (ordinate
@@ -179,7 +179,7 @@ def ceiling_panel(
     )
 
     def draw(psp: Paperspace, top_left: Vec) -> None:
-        origin = Vec(top_left.x + CODE_PAD, top_left.y - HEAD - CODE_PAD - h)
+        origin = Vec(top_left.x + CODE_PAD, top_left.y - head - CODE_PAD - h)
         # The scales first: their light dashes and spots go under the cables, the boxes and the
         # labels (2026-12-22: over a box they crossed its "К3")
         draw_dims(psp, view, wiring, scale, origin, (xs, ys))

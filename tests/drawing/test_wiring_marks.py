@@ -96,7 +96,7 @@ def test_every_group_is_marked_beside_its_line_off_routes_and_labels() -> None:
 
 
 def test_a_line_of_two_cables_is_marked_with_both() -> None:
-    """Decision 2026-12-18: a line of two cables — "2×(2×1,5)", different ones joined by "+"."""
+    """A line of two cables — "2×(2×1,5)", different ones joined by "+"."""
     assert cable_text("2x1.5+2x1.5") == "2×(2×1,5)"
     assert cable_text("3x1.5+2x1.5") == "3×1,5 + 2×1,5"
     assert mark_text(_run("a", "QF3", "2x1.5+2x1.5", "box_1")) == "QF3 2×(2×1,5)"

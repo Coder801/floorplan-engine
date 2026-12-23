@@ -3,7 +3,7 @@
 The calculation is in wiring.py; here is only what goes into the DXF: boxes, cable lines and the
 "group → cable type → length" table (where a label goes and its text are wiring_labels.py, the
 notes under the table and the CSV schedules wiring_tables.py). Lines, boxes and labels are in one
-ink, the kind of a line is told by its weight and pattern (decision 2026-12-10, wire_style.py),
+ink, the kind of a line is told by its weight and pattern (wire_style.py),
 the group by its mark.
 
 Cables whose routes lie on one line run as a bundle: each has its own lane offset by LANE_MM
@@ -14,17 +14,17 @@ pieces where the set of cables does not change (bundles); each piece gets one la
 bundle, in a frame with a white background over the cables (beside the bundle if no spot on it
 is free), in the wiring ink: piece length in m,
 and the number of cables if more than one: "L2,0 ×3". A stack of flat cables on one pad
-(decision 2026-12-14, bundles.lane_numbers) lies in one lane, so it is drawn as one line; where
+(bundles.lane_numbers) lies in one lane, so it is drawn as one line; where
 the piece has a stack and more than one lane, the label gives the cables of each lane, "L2,0 ×5
-(3+2)". The cables of a shared conduit (decision 2026-12-15) are one line too, with their
+(3+2)". The cables of a shared conduit are one line too, with their
 numbers in square brackets: "L2,0 ×5 [3+2]". The label is tagged wire_len with the
 lines of its bundle: the viewer shows it only while one of them is selected.
 At a wall point there is a drop "↓h1,9", at the panel a rise "↑h1,0"; floor routes (own
 layer, dash-dot) are the other way round: a rise from the floor to the point "↑h0,3", a drop
 at the panel "↓h1,7". Bundles are computed separately for ceiling and floor. A turn is drawn
-round with the radius the cable takes, as on the ceiling views (decision 2026-11-17,
-mounting.lane_turns: the inner cable of a bundle at its radius, the others concentric); a turn
-of a cable without sizes (low voltage) gets a small FILLET_MM.
+round with the radius the cable takes, as on the ceiling views (mounting.lane_turns: the inner cable
+of a bundle at its radius, the others concentric); a turn of a cable without sizes (low voltage)
+gets a small FILLET_MM.
 Each line from the panel (and a leg whose cable differs from it) is marked with its group and
 cable "QF3 3×1,5" beside it (wiring_marks.py), every group at least once.
 A label is never placed over other routes, boxes, points or other labels: the bundle itself,
@@ -223,7 +223,7 @@ def _draw_bundle_lengths(
         # would grow out of its frame and read as another font
         layer = layers[bundle.runs[0]]
         # its own object, not the line's: the viewer shows the label only with a selected line
-        # of the bundle (decision 2026-11-22); the DXF, the print and the album keep them all
+        # of the bundle; the DXF, the print and the album keep them all
         with tagged(msp, LENGTH_KIND, ",".join(r.id for r in runs)):
             _draw_frame(msp, frame, layer, WIRE_INK)
             add_text(msp, text, at, LENGTH_MM, layer, angle, color=WIRE_INK)
@@ -273,8 +273,7 @@ def _white_back(msp: Modelspace, corners: Sequence[tuple[float, ...]], layer: st
 def _draw_boxes(msp: Modelspace, wiring: Wiring) -> None:
     """Boxes: a white square at the wall (on the ceiling, on the axes at the box point) over
     the lines, with its "К1" label inside (2026-11-18), outline and label in the wiring ink
-    (2026-12-10); what goes in and out of a box is in its card in the viewer (decision
-    2026-11-17, epd.box_card)."""
+    (2026-12-10); what goes in and out of a box is in its card in the viewer (epd.box_card)."""
     size = sheet(BOX_SIZE_MM)
     for b in wiring.boxes:
         corners = list(box_square(b.anchor, size).exterior.coords)[:-1]

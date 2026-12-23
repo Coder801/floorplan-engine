@@ -1,4 +1,4 @@
-"""Lighting plan (decision 2026-10-28, P2): lights, switches and which switch turns on what.
+"""Lighting plan (P2): lights, switches and which switch turns on what.
 
 The "switch → light" link is electrical/switch_links.py: from the switch's `controls`, otherwise
 an assumption by group and room marked "*".
@@ -6,7 +6,7 @@ an assumption by group and room marked "*".
 The sheet shows walls and openings, light and switch symbols (layers E-SWITCH, E-LIGHT, E-LED),
 LED feed points, strip classes and supplies at the strip (L-LED, led_marks.py),
 links (E-LINK, dashed lines at right angles: switch → nearest light → next one…; a link
-differs from a cable by its dashes and layer; decision 2026-11-03: no arcs; decision 2026-11-11:
+differs from a cable by its dashes and layer: no arcs:
 right angles instead of slanted segments, each leg along the plan axes, the elbow inside the
 rooms, from a wall switch the first leg goes away from its wall), point numbers as on the
 electrical sheet, only for lights, fan outputs and switches (L-TEXT), and the "Switches" table.

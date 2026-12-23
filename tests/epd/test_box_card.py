@@ -175,7 +175,7 @@ def _chain() -> list[dict[str, object]]:
 
 
 def test_splice_card_cables_and_joints_of_a_feeding_switch() -> None:
-    """A switch of a light chain that feeds another one (decision 2026-11-25): the method, the
+    """A switch of a light chain that feeds another one: the method, the
     deep box, the cable in and out as in the box card, one device; L joins in, the device and
     the feed on (413), N and PE in and out (412); with crimps — one sleeve per conductor."""
     wiring, elec = room_wiring(_chain(), light_wiring="chain")
@@ -229,7 +229,7 @@ def test_point_card_carries_splice_and_its_row() -> None:
 
 
 def test_box_card_every_box_is_square_cornered() -> None:
-    """Every box is square-cornered (decision 2026-11-28): the small one is 80×80, 150×110 keeps
+    """Every box is square-cornered: the small one is 80×80, 150×110 keeps
     its proportions."""
     wiring = Wiring(2700.0, False, (), ())
     small = replace(_box(1), size="80")
@@ -241,7 +241,7 @@ def test_box_card_every_box_is_square_cornered() -> None:
 
 
 def test_box_card_wires_by_core_in_its_epd_json() -> None:
-    """The box card carries "wires" (box_joints, decision 2026-11-28): cores by cable key, joints
+    """The box card carries "wires" (box_joints): cores by cable key, joints
     L, N, PE, SW with the switch key and the assumption, spare cores and warnings; a box without
     the calculation — null; the first test's box with no wires argument — null."""
     plan = make_plan(RECT, [{"wall": "w2", "type": "door", "offset": 1000, "width": 900}])
@@ -308,7 +308,7 @@ def test_box_card_wires_spare_and_warnings() -> None:
 
 
 def test_box_wires_of_a_cross_switch_set_number_the_cables_of_a_line() -> None:
-    """Decision 2026-12-18: lines of two 2x1.5 to pass and cross switches — their cores and ends
+    """Lines of two 2x1.5 to pass and cross switches — their cores and ends
     carry "part" (the cable of the line, from 1); the travellers T1' / T2' go to B through the
     cross switch; a line of one cable has no "part"."""
     points = [

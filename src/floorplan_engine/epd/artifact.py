@@ -68,8 +68,10 @@ from floorplan_engine.sheets.preview import (
 )
 
 FORMAT_NAME = "floorplan-engine/epd"
-FORMAT_VERSION = 1
-# Sheet topics of the wall elevations: electrical and plumbing (decision 2026-11-18)
+# 2: variants in the manifest hold only the chosen set (complete: false), the comparison is
+# GET …/variants (docs/epd-format.md)
+FORMAT_VERSION = 2
+# Sheet topics of the wall elevations: electrical and plumbing
 WALL_STAGES = ("elevations", "plumbing_elevations")
 SHEET_ONLY_TAGS = frozenset({"notes"})  # tagged in the DXF, not objects in the .epd
 MANIFEST = "manifest.json"
@@ -383,7 +385,8 @@ def export_artifact(
     the side panel (ceilings.ceiling_data), the same way; legends is the legend for the sheet
     topic (side.side_legends) for the viewer badge: captions from here, icons are the
     legend:<key> primitives from the sheet itself; variants are the wiring variants
-    (pipeline.variant_block): the chosen one and a summary of all go into the manifest; overview
+    (pipeline.variant_block): the chosen one and its summary go into the manifest, the neighbours
+    come by request (pipeline.variant_comparison); overview
     is the project overview
     (overview.overview_data) for the first viewer tab, also in the manifest; plan_chains is what
     to highlight on click on the plan sheet (objects.plan_chains); light_chains is the switch

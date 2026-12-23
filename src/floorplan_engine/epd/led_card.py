@@ -1,4 +1,4 @@
-"""Card of an LED strip (`led_strip:<id>`, decision 2026-12-21, docs/led.md «Карточка ленты»):
+"""Card of an LED strip (`led_strip:<id>`, docs/led.md «Карточка ленты»):
 the strip class, length, power and current, what feeds it (output, group, switch), the supply
 (rating, voltage, where, load), the cable from the supply to the strip, the feed and the voltage
 drop over the chain, the profile. Numbers come from electrical/led_supply.py; an assumed class

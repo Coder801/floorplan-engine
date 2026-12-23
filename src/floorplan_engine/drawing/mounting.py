@@ -3,10 +3,10 @@ and the tables "Fixings by the drawing" and "Smallest bend radius". At a turn of
 lines the radii of the inner and the outer line are signed, "R70–95" (bundle_radii: the inner
 line is the reference, each next one a cable width farther out); a single line, its radius,
 "R70". On the ceiling view and on the wiring sheet a turn is drawn round with that radius
-(lane_turns, rounded; decision 2026-11-17): the routes are square, the cable is not bent at 90°.
-A stack of flat cables on one pad (decision 2026-12-14) and the cables of a shared conduit
-(decision 2026-12-15) are one lane (bundles.plane_lanes), so they turn as one: one radius, the
-width of the stack or of the conduit (_lanes, electrical/mounting.lane_size).
+(lane_turns, rounded): the routes are square, the cable is not bent at 90°.
+A stack of flat cables on one pad and the cables of a shared conduit are one lane
+(bundles.plane_lanes), so they turn as one: one radius, the width of the stack or of the conduit
+(_lanes, electrical/mounting.lane_size).
 """
 
 from __future__ import annotations
@@ -136,7 +136,7 @@ def bundle_bends(
 
 @dataclass(frozen=True)
 class Turns:
-    """How the lanes take their turns on a ceiling view (decision 2026-11-17: a turn is drawn
+    """How the lanes take their turns on a ceiling view (a turn is drawn
     round, with the radius it takes): bends are the signed turns — a bundle of two or more
     sized lines (radii inner to outer) or one sized line (its smallest radius; a jog shorter
     than it is not signed); fillets the

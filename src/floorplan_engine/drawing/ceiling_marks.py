@@ -1,4 +1,4 @@
-"""Line marks on a ceiling view (drawing/ceilings.py; decision 2026-12-23: the view reads like a
+"""Line marks on a ceiling view (drawing/ceilings.py: the view reads like a
 working drawing, the installer finds every cable without the viewer).
 
 - A cable where it runs alone: its mark "QF3 3×1,5" (wiring_marks.mark_text, as on the wiring

@@ -76,12 +76,12 @@ def test_labels_keep_off_soft_areas_but_not_at_any_cost() -> None:
 
 
 def test_length_label_gives_the_stacks() -> None:
-    """Decision 2026-12-14: a stack is drawn as one line, the label tells the lanes apart."""
+    """A stack is drawn as one line, the label tells the lanes apart."""
     assert length_label(2000.0, 1) == "L2,0"
     assert length_label(2000.0, 3, [3]) == "L2,0 ×3"  # one stack: one line, ×3
     assert length_label(2000.0, 5, [3, 2]) == "L2,0 ×5 (3+2)"
     assert length_label(2000.0, 2, [1, 1]) == "L2,0 ×2"  # no stack: lanes as before
-    # Shared conduits (decision 2026-12-15): square brackets, a single one is told too
+    # Shared conduits: square brackets, a single one is told too
     assert length_label(2000.0, 5, [3, 2], in_conduit=True) == "L2,0 ×5 [3+2]"
     assert length_label(2000.0, 3, [3], in_conduit=True) == "L2,0 ×3 [3]"
     assert length_label(2000.0, 2, [1, 1], in_conduit=True) == "L2,0 ×2"

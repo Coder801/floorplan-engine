@@ -64,7 +64,7 @@ def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
             )
         )
     sleeves = sleeve_counts(wiring.holes)
-    if sleeves:  # cable passes, one sleeve each (decision 2026-11-28)
+    if sleeves:  # cable passes, one sleeve each
         n = sum(sleeves.values())
         listed = ", ".join(f"Ø{d} ×{k}" for d, k in sleeves.items())
         word = plural(n, CABLE_PASS_WORDS[language])
@@ -77,7 +77,7 @@ def wiring_notes(wiring: Wiring, language: Language) -> list[str]:
 
 
 def write_fixings(rough: RoughIn, path: Path) -> Path:
-    """Every fixing, as on the ceiling views (decision 2026-12-20, fixing_layout.csv_rows): one line
+    """Every fixing, as on the ceiling views (fixing_layout.csv_rows): one line
     per spot and item, plan spots by room and row, then the wall drops by height."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as fh:

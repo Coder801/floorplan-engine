@@ -186,7 +186,7 @@ def test_cut_outs_are_outlines_with_labels_not_hatches() -> None:
 
 
 def test_zone_card_is_centred_in_the_heated_area() -> None:
-    """Decision 2026-11-18: the card stands in the middle of the heated area; where it does not
+    """The card stands in the middle of the heated area; where it does not
     fit there (an L), at the nearest spot where it does."""
     from shapely.geometry import Polygon
     from shapely.geometry import box as shapely_box
@@ -203,7 +203,7 @@ def test_zone_card_is_centred_in_the_heated_area() -> None:
 
 
 def test_no_sheet_until_the_release() -> None:
-    """Floor heating is held back (floor_heating.RELEASED, decision 2026-11-22): no sheet."""
+    """Floor heating is held back (floor_heating.RELEASED): no sheet."""
     plan = make_plan(WALLS)
     _, contours = validate_plan(plan)
     _, specs = draw_stages(plan, contours, _elec())

@@ -60,7 +60,7 @@ def _dashes(d: str) -> list[float]:
 
 
 def test_wiring_sheet_is_graphite_with_grey_symbols_and_dashes_in_sheet_mm() -> None:
-    """Decision 2026-12-10, "Graphite": the cables and boxes of the wiring sheet in one ink, the
+    """The "Graphite" sheet: the cables and boxes of the wiring sheet in one ink, the
     point symbols grey on that sheet only (a viewport override); a dashed line type is in sheet
     mm, so the low-voltage line is short dashes, not one 25 times longer dash."""
     plan = make_plan(RECT, [DOOR])
@@ -88,8 +88,8 @@ def test_wiring_sheet_is_graphite_with_grey_symbols_and_dashes_in_sheet_mm() -> 
 
 
 def test_no_rough_in_sheets_the_rows_are_on_the_ceiling_views() -> None:
-    """Decision 2026-12-22: no sheet per room "Разметка"; the fixing rows are on the ceiling views
-    of the electrical elevations. Decision 2026-12-23: no rows table beside the view, the step is
+    """No sheet per room "Разметка"; the fixing rows are on the ceiling views
+    of the electrical elevations. No rows table beside the view, the step is
     signed on the lines."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)

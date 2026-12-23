@@ -1,6 +1,6 @@
-"""The elevations sheets at the end of the set (decision 2026-11-18): "Electrical elevations" (each
+"""The elevations sheets at the end of the set: "Electrical elevations" (each
 room's ceiling with its lines and fixing rows before its walls, the table of the rows' binding
-right after the view — decision 2026-12-22, instead of the rough-in sheets — and the installer
+right after the view, instead of the rough-in sheets — and the installer
 notes) and "Plumbing elevations", each with only its own walls and items, page by page.
 
 A wall of the electrical elevations is three blocks (wall_blocks): the view
@@ -86,7 +86,7 @@ def elevations_specs(
     wiring: Wiring | None,
     water: WaterMap | None = None,
 ) -> list[SheetSpec]:
-    """The elevations sheets by section (decision 2026-11-18): "Electrical elevations" and
+    """The elevations sheets by section: "Electrical elevations" and
     "Plumbing elevations", each with only its own walls and items. No walls, no sheets."""
     walls = wall_elevations(plan, contours, elec, wiring, water=water)
     out = [electrical_elevations_spec(plan, contours, elec, wiring, electrical_walls(walls))]
@@ -102,7 +102,7 @@ def electrical_elevations_spec(
     walls: Sequence[WallElevation],
 ) -> SheetSpec | None:
     """The "Electrical elevations" sheets: wall after wall at the set's scale, page by page, each
-    room's ceiling before its walls (decision 2026-11-12: lines, fixings, boxes from above);
+    room's ceiling before its walls (lines, fixings, boxes from above);
     first an explanation of how to read them, and with wiring the installer notes, the fixings by
     the drawing and the bend radii. No walls with electrical items and no ceilings, no sheets.
     The cable lines look as on the wiring sheet (wire_style.run_looks, wiring.cable_layer)."""

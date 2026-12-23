@@ -105,7 +105,7 @@ def test_right_angle_path_keeps_elbow_inside() -> None:
 
 
 def test_switch_may_turn_on_a_fan() -> None:
-    """Decision 2026-11-28: a fan output (`fan`) may be in controls, the "Switches" table names
+    """A fan output (`fan`) may be in controls, the "Switches" table names
     its number; a socket may not. The assumed link (no controls) takes lights only."""
     from floorplan_engine.drawing.lighting import lighting_model
     from floorplan_engine.electrical.point_numbers import number_points

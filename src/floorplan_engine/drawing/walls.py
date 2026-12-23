@@ -3,7 +3,7 @@ material.
 
 The walls of all rooms are merged into one silhouette: a partition shared by two rooms is drawn
 once, and where a partition meets an exterior wall there are no inner lines. The silhouette
-boundary is drawn as segments by coordinates, openings are gaps. Fill (decision 2026-12-03, as in
+boundary is drawn as segments by coordinates, openings are gaps. Fill (as in
 the reference ЭОМ sets): white under thin orange lines; load-bearing walls are cross-hatched
 (ANSI37) with a 1.5× step, so the net stays as light as the diagonals; partitions (and walls not
 marked load-bearing) have single diagonals (ANSI31); where a load-bearing wall meets a partition,

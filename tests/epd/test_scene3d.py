@@ -239,7 +239,7 @@ def test_wire_to_a_socket_under_a_window_turns_beside_it() -> None:
 
 
 def test_wire_to_a_sconce_goes_in_at_45_degrees_beside_its_axis() -> None:
-    """Decision 2026-12-14: down SLANT_MM beside the sconce, stopping SLANT_MM above it, then
+    """Down SLANT_MM beside the sconce, stopping SLANT_MM above it, then
     straight into the box at 45°."""
     plan = make_plan(RECT, [DOOR])
     _, contours = validate_plan(plan)
@@ -271,7 +271,7 @@ def test_line_on_one_vertical_runs_up_the_wall_not_on_the_ceiling() -> None:
 
 
 def test_cables_of_a_shared_conduit_run_as_one_line() -> None:
-    """Decision 2026-12-15: 3D takes the lanes of the wiring sheet (wiring_lanes)."""
+    """3D takes the lanes of the wiring sheet (wiring_lanes)."""
     plan = make_plan(RECT, [DOOR, WINDOW])
     _, contours = validate_plan(plan)
     elec = base_elec(None)

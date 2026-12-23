@@ -1,5 +1,4 @@
-"""Cards and side tables of the fixing rows on the ceiling views (decisions 2026-12-20 and
-2026-12-22, epd/fixing_cards.py)."""
+"""Cards and side tables of the fixing rows on the ceiling views (epd/fixing_cards.py)."""
 
 from __future__ import annotations
 

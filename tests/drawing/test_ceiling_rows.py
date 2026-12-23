@@ -1,4 +1,4 @@
-"""Fixing rows on a ceiling view (drawing/ceiling_rows.py, decisions 2026-12-22 and 2026-12-23):
+"""Fixing rows on a ceiling view (drawing/ceiling_rows.py):
 the pale marks without labels and the step on the line instead of a rows table. The rows on a
 drawn view — tests/drawing/test_ceilings.py."""
 
@@ -33,7 +33,7 @@ def _at(p: Vec) -> Vec:
 
 
 def test_axes_and_marks_are_pale_and_unlabelled() -> None:
-    """Decision 2026-12-23: the axis (under the cables) and the marks (over them) are pale, the
+    """The axis (under the cables) and the marks (over them) are pale, the
     marks go to taken so the labels keep off them, and no text is drawn: no "Р3", no "×2"."""
     row = replace(_row("h", 3), guide=((Vec(0.0, 1450.0), Vec(3000.0, 1450.0)),))
     doc = new_document()
@@ -68,7 +68,7 @@ def test_piece_step_is_the_largest_gap_between_its_spots() -> None:
 
 
 def test_step_is_signed_on_the_line_off_the_cable() -> None:
-    """Decision 2026-12-23: "шаг 500" along the row's piece, beside the cable, not over it; part of
+    """The step "шаг 500" along the row's piece, beside the cable, not over it; part of
     the row's object, grey, as large as the marks; a short piece or no free room — none."""
     row = replace(_row("h", 6), guide=((Vec(0.0, 1450.0), Vec(3000.0, 1450.0)),))
     cable = LineString([(0.0, 29.0), (60.0, 29.0)])
