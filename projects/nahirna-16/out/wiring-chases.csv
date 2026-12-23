@@ -14,12 +14,12 @@ point,bath2,w3,1304,2.05,2,narrow,ceiling,power,bath2_switch_1
 point,bath2,w3,1914,2.65,1,narrow,ceiling,power,bath2_socket_3
 point,bath2,w4,341,2.65,1,narrow,ceiling,power,bath2_socket_4
 point,bedroom,w1,1466,2.05,1,narrow,ceiling,power,bedroom_switch_1
-point,bedroom,w2,307,2.20,2,narrow,ceiling,power,bedroom_ac bedroom_socket_1
+point,bedroom,w2,324,2.20,1,narrow,ceiling,power,bedroom_socket_1
 point,bedroom,w2,536,2.35,3,wide,ceiling,power,bedroom_sconce_1 bedroom_switch_2
 point,bedroom,w2,2524,2.20,1,narrow,ceiling,power,bedroom_socket_2
 point,bedroom,w2,2736,2.35,2,narrow,ceiling,power,bedroom_sconce_2 bedroom_switch_3
 point,bedroom,w3,2924,2.45,1,narrow,ceiling,power,bedroom_socket_3
-point,bedroom,w4,150,2.70,1,narrow,ceiling,power,kitchen_ac
+point,bedroom,w4,150,0.45,1,narrow,ceiling,power,kitchen_ac
 point,bedroom,w4,2630,0.35,1,narrow,ceiling,power,bedroom_led_1
 point,dining,w2,381,2.65,1,narrow,ceiling,power,dining_socket_1
 point,dining,w3,876,2.45,1,narrow,ceiling,power,dining_socket_2
@@ -63,4 +63,4 @@ board,bath2,w4,240,1.25,4,wide,ceiling,power,
 board,bath2,w4,240,1.25,4,wide,ceiling,power,
 board,bath2,w4,240,1.25,4,wide,ceiling,power,
 board,bath2,w4,240,1.25,4,wide,ceiling,power,
-board,bath2,w4,240,1.25,4,wide,ceiling,power,
+board,bath2,w4,240,1.25,3,wide,ceiling,power,

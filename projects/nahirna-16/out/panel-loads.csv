@@ -84,8 +84,7 @@ QF15,C16 30 мА,3x2.5,bath2_socket_3,Санвузол 2 (пральня),Роз
 QF15,C16 30 мА,3x2.5,bath2_socket_4,Санвузол 2 (пральня),Розетка,2,200,typical
 QF15,C16 30 мА,3x2.5,hall_socket_1,Коридор,Розетка,1,100,typical
 QF15,C16 30 мА,3x2.5,entry_socket_1,Коридор,Розетка,2,200,typical
-QF16,C16,3x2.5,kitchen_ac,Спальня,Кондиціонер кухні,1,1500,typical
-QF17,C16,3x2.5,bedroom_ac,Спальня,Кондиціонер,1,1500,typical
+QF16,C16 30 мА,3x2.5,kitchen_ac,Спальня,Кондиціонер кухні,1,1500,typical
 QF18,C16 30 мА,3x2.5,bath_floor_reg,Санвузол,Регулятор ТП,1,612,source
 QF18,C16 30 мА,3x2.5,entry_floor_reg,Коридор,Регулятор ТП,1,1500,typical
 QF19,C20,3x4,kitchen_hob,Кухня,"Варильна поверхня, 2 секції",1,3700,source
