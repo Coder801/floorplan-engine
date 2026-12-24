@@ -5,8 +5,6 @@ QF1,C10,3x1.5,kitchen_pendant_2,Кухня,Світильник підвісни
 QF1,C10,3x1.5,living_led_1,Вітальня,LED за ТВ,1,50,typical
 QF1,C10,3x1.5,living_sconce_1,Вітальня,Бра,1,40,typical
 QF1,C10,3x1.5,living_sconce_2,Вітальня,Бра,1,40,typical
-QF1,C10,3x1.5,living_dl_1,Коридор,Світильник точковий,1,10,typical
-QF1,C10,3x1.5,living_dl_2,Коридор,Світильник точковий,1,10,typical
 QF1,C10,3x1.5,living_dl_3,Вітальня,Світильник точковий,1,10,typical
 QF1,C10,3x1.5,living_dl_4,Вітальня,Світильник точковий,1,10,typical
 QF1,C10,3x1.5,living_dl_5,Вітальня,Світильник точковий,1,10,typical
@@ -22,13 +20,16 @@ QF1,C10,3x1.5,living_dl_14,Вітальня,Світильник точкови�
 QF1,C10,3x1.5,living_dl_15,Вітальня,Світильник точковий,1,10,typical
 QF1,C10,3x1.5,living_dl_16,Вітальня,Світильник точковий,1,10,typical
 QF1,C10,3x1.5,living_dl_17,Вітальня,Світильник точковий,1,10,typical
-QF1,C10,3x1.5,living_dl_18,Коридор,Світильник точковий,1,10,typical
-QF1,C10,3x1.5,living_dl_19,Коридор,Світильник точковий,1,10,typical
 QF2,C10,3x1.5,hall_sconce_1,Коридор,Бра,1,40,typical
 QF2,C10,3x1.5,hall_sconce_2,Коридор,Бра,1,40,typical
+QF2,C10,3x1.5,entry_led_wardrobe,Коридор,LED шафи,1,50,typical
 QF2,C10,3x1.5,entry_led_1,Коридор,LED дзеркала,1,50,typical
 QF2,C10,3x1.5,entry_sconce_1,Коридор,Бра,1,40,typical
 QF2,C10,3x1.5,entry_sconce_2,Коридор,Бра,1,40,typical
+QF2,C10,3x1.5,living_dl_1,Коридор,Світильник точковий,1,10,typical
+QF2,C10,3x1.5,living_dl_2,Коридор,Світильник точковий,1,10,typical
+QF2,C10,3x1.5,living_dl_18,Коридор,Світильник точковий,1,10,typical
+QF2,C10,3x1.5,living_dl_19,Коридор,Світильник точковий,1,10,typical
 QF3,C10,3x1.5,bedroom_sconce_1,Спальня,Бра,1,40,typical
 QF3,C10,3x1.5,bedroom_sconce_2,Спальня,Бра,1,40,typical
 QF3,C10,3x1.5,bedroom_led_1,Спальня,LED шафи,1,50,typical
@@ -50,7 +51,6 @@ QF5,C10,3x1.5,dining_dl_2,Їдальня,Світильник точковий,1
 QF5,C10,3x1.5,dining_dl_3,Їдальня,Світильник точковий,1,10,typical
 QF5,C10,3x1.5,dining_dl_4,Їдальня,Світильник точковий,1,10,typical
 QF6,C10,3x1.5,bath_led_1,Санвузол,Вивід для підсвітки,1,50,typical
-QF6,C10,3x1.5,bath_led_2,Санвузол,Вивід для підсвітки,1,50,typical
 QF6,C10,3x1.5,bath_hood,Санвузол,Витяжка,1,200,typical
 QF6,C10,3x1.5,bath_light_1,Санвузол,Люстра стельова,1,100,typical
 QF6,C10,3x1.5,bath_light_2,Санвузол,Люстра стельова,1,100,typical

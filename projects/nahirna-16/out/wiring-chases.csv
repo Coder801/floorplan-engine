@@ -1,7 +1,7 @@
 kind,room,wall,offset_mm,length_m,cables,width,route,circuit,points
 point,bath,w1,130,0.95,1,narrow,ceiling,power,bath_led_1
-point,bath,w2,376,1.80,1,narrow,ceiling,power,bath_socket_2
-point,bath,w5,92,1.16,2,narrow,ceiling,power,bath_socket_boiler bath_led_2
+point,bath,w2,340,1.80,2,narrow,ceiling,power,bath_socket_2 bath_switch_led
+point,bath,w5,64,1.05,1,narrow,ceiling,power,bath_socket_boiler
 point,bath,w6,1450,0.15,1,narrow,ceiling,power,bath_hood
 point,bath,w7,2150,2.05,1,narrow,ceiling,power,bath_towel
 point,bath,w9,274,2.05,3,wide,ceiling,power,bath_floor_reg bath_switch_1
@@ -26,11 +26,12 @@ point,dining,w4,790,1.27,1,narrow,ceiling,power,dining_sconce_1
 point,dining,w4,2240,1.27,2,narrow,ceiling,power,dining_sconce_2
 point,dining,w4,2859,2.05,3,wide,ceiling,power,dining_switch_1 dining_switch_2
 point,living,w1,760,0.97,2,narrow,ceiling,power,hall_sconce_1
-point,living,w1,2407,2.19,3,wide,ceiling,power,hall_sconce_2 hall_switch_1
-point,living,w1,2706,2.05,1,narrow,ceiling,power,hall_switch_2
+point,living,w1,2390,2.16,3,wide,ceiling,power,hall_sconce_2 hall_pass_2
+point,living,w1,2409,2.05,2,narrow,ceiling,power,hall_switch_1
+point,living,w11,182,2.05,2,narrow,ceiling,power,entry_switch_wardrobe entry_led_wardrobe
 point,living,w11,980,0.04,1,narrow,ceiling,power,entry_led_1
 point,living,w11,2119,1.85,1,narrow,ceiling,power,entry_socket_1
-point,living,w12,430,1.25,2,narrow,ceiling,power,entry_sconce_2 entry_sconce_1
+point,living,w12,430,1.25,3,wide,ceiling,power,entry_sconce_2 entry_sconce_1
 point,living,w12,601,1.85,4,wide,ceiling,power,entry_pass_1 entry_switch_1
 point,living,w2,396,2.65,1,narrow,ceiling,power,hall_socket_1
 point,living,w3,224,2.35,4,wide,ceiling,power,kitchen_socket_8 kitchen_socket_1 kitchen_switch_1
@@ -46,7 +47,7 @@ point,living,w6,1902,2.55,3,wide,ceiling,power,living_socket_4 living_led_1 livi
 point,living,w6_2,463,2.35,1,narrow,ceiling,power,living_socket_5
 point,living,w7,1268,2.10,1,narrow,ceiling,power,living_socket_6
 point,living,w7,1552,2.30,4,wide,ceiling,power,living_sconce_1 living_switch_1
-point,living,w7,1890,2.15,4,wide,ceiling,power,living_pass_1 living_switch_2
+point,living,w7,1890,2.15,2,narrow,ceiling,power,living_switch_2
 point,living,w7,2050,1.27,1,narrow,ceiling,power,living_sconce_2
 point,study,w1,1099,2.65,1,narrow,ceiling,power,study_socket_1
 point,study,w2,1460,1.65,1,narrow,ceiling,power,study_led_1

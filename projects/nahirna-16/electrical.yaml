@@ -11,8 +11,9 @@ points:
   # 2026-12-24: двійну розетку № 2 (w1, 420, h 560, у тумбі) прибрано (замовниця в чаті, 2026-12-24)
   - { id: bath_socket_boiler, room: bath, wall: w5, offset: 100, type: socket, height: 1900, note: "бойлер", group: QF23 }  # над інсталяцією, у бойлера (plumbing.yaml: bath_boiler_1, w5 100) (замовниця в чаті, 2026-12-24)
   - { id: bath_socket_2, room: bath, wall: w2, offset: 340, type: socket, height: 1150, note: "вологостійка", group: QF14 }  # 280 от облицовки
-  - { id: bath_switch_1, room: bath, wall: w9, offset: 310, type: switch, keys: 2, height: 900, group: QF6, controls: [bath_led_1, bath_led_2] }  # 2026-12-24: лише підсвітка, основне світло — вимикач у коридорі №33 (вказівка студії)  # при вході, під регулятором ТП (було w2, 340, h 1150) (замовниця в чаті, 2026-12-24)
-  - { id: bath_led_2, room: bath, wall: w5, offset: 120, type: led_output, height: 1790, group: QF6 }
+  - { id: bath_switch_led, room: bath, wall: w2, offset: 340, type: switch, height: 1150, note: "підсвітка", controls: [bath_led_1], group: QF6 }  # 2026-12-24: вимикач LED-підсвітки в одній рамці з розеткою № 2 (вказівка студії)
+  - { id: bath_switch_1, room: bath, wall: w9, offset: 310, type: switch, keys: 2, height: 900, group: QF6, controls: [bath_light_2, bath_light_1] }  # 2026-12-24: основне світло — клавіша 1 зона умивальника (bath_light_2), клавіша 2 зона душу (bath_light_1); вимикач у коридорі № 33 прибрано (вказівка студії)  # при вході, під регулятором ТП (було w2, 340, h 1150) (замовниця в чаті, 2026-12-24)
+  # 2026-12-24: вивід підсвітки № 4 (w5, 120, h 1790) разом зі стрічкою і блоком живлення прибрано (вказівка студії)
   - { id: bath_hood, room: bath, wall: w6, offset: 1450, type: fan, height: 2800, note: "витяжка", group: QF6 }  # 330 от правой, 380 от верхней стены
   - { id: bath_towel, room: bath, wall: w7, offset: 2150, type: outlet, height: 900, note: "рушникосушка", group: QF14 }  # с розетками санузла, не своей линией (правило 2026-11-15)
   - { id: bath_floor_reg, room: bath, wall: w9, offset: 310, type: thermostat, height: 1500, note: "регулятор ТП", group: QF18 }
@@ -46,9 +47,11 @@ points:
 
   # --- Коридор (living, стены w1 и w2)
   - { id: hall_sconce_1, room: living, wall: w1, offset: 820, type: sconce, height: 2000, group: QF2 }
-  - { id: hall_switch_1, room: living, wall: w1, offset: 2480, type: switch, keys: 2, height: 900, group: QF2 }  # заметка №2: зсунуто разом із дверима санвузла 2 (1910 → 2480), 220 за прорізом
+  # 2026-12-24: коридор — два 2-клавішні прохідні (тут і біля входу, entry_switch_1 / entry_pass_1): клавіша «основне світло» — точкові коридору, клавіша «бра» — 4 бра коридору й передпокою (вказівка студії)
+  - { id: hall_switch_1, room: living, wall: w1, offset: 2480, type: pass_switch, height: 900, controls: [living_dl_1, living_dl_2, living_dl_18, living_dl_19], group: QF2 }  # 2026-12-24: було 2-клавішний (вказівка студії)  # заметка №2: зсунуто разом із дверима санвузла 2 (1910 → 2480), 220 за прорізом
+  - { id: hall_pass_2, room: living, wall: w1, offset: 2480, type: pass_switch, height: 900, controls: [hall_sconce_1, hall_sconce_2, entry_sconce_1, entry_sconce_2], group: QF2 }  # 2026-12-24: друга клавіша 2-клавішного прохідного (вказівка студії)
   - { id: hall_sconce_2, room: living, wall: w1, offset: 2310, type: sconce, height: 2000, group: QF2 }
-  - { id: hall_switch_2, room: living, wall: w1, offset: 2670, type: switch, height: 900, group: QF6, controls: [bath_light_1, bath_light_2] }  # 2026-12-24: основне світло санвузла, біля його дверей (вказівка студії; було QF2 без controls)
+  # 2026-12-24: вимикач № 33 (w1, 2670, основне світло санвузла) прибрано — світло санвузла на № 7 (вказівка студії)
   - { id: hall_socket_1, room: living, wall: w2, offset: 360, type: socket, height: 300, group: QF15 }  # 2026-12-21: коридор — з розетками санвузла 2 (QF10 → QF15)
 
   # --- Кухня (living, стены w3–w5)
@@ -79,26 +82,28 @@ points:
   - { id: living_socket_5, room: living, wall: w6_2, offset: 534, type: socket, height: 600, count: 2, note: "камін", group: QF10 }  # між пілонами, середина прольоту 1068 (було w6, 2600) (замовниця в чаті, 2026-12-24)
   - { id: living_led_1, room: living, wall: w6, offset: 1940, type: led_output, height: 1500, note: "LED за ТВ", group: QF1 }  # поличок не буде (стіну зсунуто) — у зону ТВ, за телевізором над розетками № 50; h 1500 — допущення, попередньо (було пілон 1, 478, h 2650) (замовниця в чаті, 2026-12-24)
   - { id: living_socket_6, room: living, wall: w7, offset: 1410, type: socket, height: 850, count: 3, group: QF10 }
-  - { id: living_switch_1, room: living, wall: w7, offset: 1410, type: switch, keys: 2, height: 850, controls: [living_dl_1, living_dl_2, living_dl_3, living_dl_4, living_dl_5, living_dl_10, living_dl_11, living_dl_12, living_dl_13, living_dl_14, living_dl_15, living_dl_16, living_dl_17, living_dl_18, living_dl_19, living_led_1], group: QF1 }  # 2026-12-24: клавіша 1 — основне світло, клавіша 2 — LED поличок (вказівка студії)
-  - { id: living_pass_1, room: living, wall: w7, offset: 1990, type: pass_switch, height: 900, group: QF2 }  # 2026-12-20: зі стіни шафи (4.J, знесена) на перегородку 4.G, на тій самій висоті від низу плану (1900 + 310)  # прохідний коридору — з групою світла коридору (допущення)
+  - { id: living_switch_1, room: living, wall: w7, offset: 1410, type: switch, keys: 2, height: 850, controls: [living_dl_3, living_dl_4, living_dl_5, living_dl_10, living_dl_11, living_dl_12, living_dl_13, living_dl_14, living_dl_15, living_dl_16, living_dl_17, living_led_1], group: QF1 }  # 2026-12-24: клавіша 1 — основне світло, клавіша 2 — LED поличок (вказівка студії); точкові коридору (dl_1, 2, 18, 19) — на прохідних коридору (2026-12-24)
+  # 2026-12-24: прохідний № 56 (w7, 1990) прибрано — коридор на двох 2-клавішних прохідних (вказівка студії)
   - { id: living_switch_2, room: living, wall: w7, offset: 1990, type: switch, keys: 2, height: 900, controls: [living_sconce_1, living_sconce_2], group: QF1 }  # вимикач двох бра вітальні (замовниця в чаті, 2026-12-24)
   - { id: living_sconce_1, room: living, wall: w7, offset: 1410, type: sconce, height: 1900, group: QF1 }  # обидва бра на стіні 4.G з відстанню між ними (були в одній точці, 1990); 1410 — над блоком розеток, допущення (замовниця в чаті, 2026-12-24)
   - { id: living_sconce_2, room: living, wall: w7, offset: 1990, type: sconce, height: 1700, group: QF1 }
 
   # --- Передпокій (living, стены w13–w14)
-  - { id: entry_led_1, room: living, wall: w11, offset: 980, type: led_output, height: 2910, note: "LED дзеркала", group: QF2 }
+  - { id: entry_switch_wardrobe, room: living, wall: w11, offset: 200, type: switch, height: 900, note: "підсвітка шафи", controls: [entry_led_wardrobe, entry_led_1], group: QF2 }  # 2026-12-24: на перегородці 6.K з боку коридору (вказівка студії); місце і висота — допущення: 200 від кута плеча «Г», h 900
+  - { id: entry_led_wardrobe, room: living, wall: w11, offset: 200, type: led_output, height: 2400, note: "LED шафи", group: QF2 }  # 2026-12-24: підсвітка шафи коридору з блоком живлення (вказівка студії); місце і висота — допущення: над вимикачем, h 2400
+  - { id: entry_led_1, room: living, wall: w11, offset: 980, type: led_output, height: 2910, note: "LED дзеркала", group: QF2 }  # 2026-12-24: вмикається вимикачем шафи (вказівка студії)
   - { id: entry_socket_1, room: living, wall: w11, offset: 2190, type: socket, height: 1100, count: 2, group: QF15 }
   - { id: entry_sconce_1, room: living, wall: w12, offset: 430, type: sconce, height: 1700, group: QF2 }  # на місці при зсуві перегородки: 280 + 150
   - { id: entry_sconce_2, room: living, wall: w12, offset: 430, type: sconce, height: 2000, group: QF2 }  # на місці при зсуві перегородки: 280 + 150
-  - { id: entry_switch_1, room: living, wall: w12, offset: 530, type: switch, keys: 2, height: 1100, group: QF2 }  # на місці при зсуві перегородки: 380 + 150
-  - { id: entry_pass_1, room: living, wall: w12, offset: 530, type: pass_switch, height: 1100, group: QF2 }  # на місці при зсуві перегородки: 380 + 150
+  - { id: entry_switch_1, room: living, wall: w12, offset: 530, type: pass_switch, height: 1100, controls: [living_dl_1, living_dl_2, living_dl_18, living_dl_19], group: QF2 }  # 2026-12-24: 2-клавішний прохідний у парі з № 32, клавіша «основне світло» (вказівка студії)  # на місці при зсуві перегородки: 380 + 150
+  - { id: entry_pass_1, room: living, wall: w12, offset: 530, type: pass_switch, height: 1100, controls: [hall_sconce_1, hall_sconce_2, entry_sconce_1, entry_sconce_2], group: QF2 }  # 2026-12-24: друга клавіша, «бра» (вказівка студії)  # на місці при зсуві перегородки: 380 + 150
   - { id: entry_master, room: living, wall: w12, offset: 570, type: switch, height: 1300, note: "майстер-вимикач", group: QF2 }  # на місці при зсуві перегородки: 420 + 150
   - { id: entry_intercom, room: living, wall: w12, offset: 570, type: outlet, height: 1600, note: "домофон" }  # на місці при зсуві перегородки: 420 + 150
   # 2026-12-24: теплу підлогу в передпокої прибрано разом із регулятором (w12, 620) і його лінією (замовниця в чаті, 2026-12-24)
 
   # --- Точкові: коридор, кухня, вітальня, передпокій
-  - { id: living_dl_1, room: living, ceiling: [680, 3130], type: downlight, group: QF1 }
-  - { id: living_dl_2, room: living, ceiling: [1930, 3130], type: downlight, group: QF1 }
+  - { id: living_dl_1, room: living, ceiling: [680, 3130], type: downlight, group: QF2 }  # 2026-12-24: точковий коридору — на прохідних коридору (QF1 → QF2)
+  - { id: living_dl_2, room: living, ceiling: [1930, 3130], type: downlight, group: QF2 }  # 2026-12-24: точковий коридору — на прохідних коридору (QF1 → QF2)
   - { id: living_dl_3, room: living, ceiling: [3480, 3130], type: downlight, group: QF1 }
   - { id: living_dl_4, room: living, ceiling: [4880, 3130], type: downlight, group: QF1 }
   - { id: living_dl_5, room: living, ceiling: [6280, 3130], type: downlight, group: QF1 }
@@ -114,8 +119,8 @@ points:
   - { id: living_dl_15, room: living, ceiling: [3480, 730], type: downlight, group: QF1 }
   - { id: living_dl_16, room: living, ceiling: [4880, 730], type: downlight, group: QF1 }
   - { id: living_dl_17, room: living, ceiling: [6280, 730], type: downlight, group: QF1 }
-  - { id: living_dl_18, room: living, ceiling: [680, 1830], type: downlight, group: QF1 }
-  - { id: living_dl_19, room: living, ceiling: [680, 580], type: downlight, group: QF1 }
+  - { id: living_dl_18, room: living, ceiling: [680, 1830], type: downlight, group: QF2 }  # 2026-12-24: точковий коридору — на прохідних коридору (QF1 → QF2)
+  - { id: living_dl_19, room: living, ceiling: [680, 580], type: downlight, group: QF2 }  # 2026-12-24: точковий коридору — на прохідних коридору (QF1 → QF2)
 
   # --- Їдальня
   - { id: dining_socket_1, room: dining, wall: w2, offset: 310, type: socket, height: 300, count: 2, group: QF13 }
@@ -155,9 +160,9 @@ board: { room: bath2, wall: w4, offset: 240, height: 1700, width: 470, name: "Щ
 # дизайнера групп нет, вопрос q6 в intake.yaml. Кабели здесь задают только марку группы.
 cables:
   # QF1 — світло: кухня-вітальня
-  - { id: cable_1, from: board, to: [kitchen_switch_1, kitchen_switch_2, kitchen_led_1, kitchen_pendant_1, kitchen_pendant_2, living_led_1, living_switch_1, living_switch_2, living_sconce_1, living_sconce_2, living_dl_1, living_dl_2, living_dl_3, living_dl_4, living_dl_5, living_dl_6, living_dl_7, living_dl_8, living_dl_9, living_dl_10, living_dl_11, living_dl_12, living_dl_13, living_dl_14, living_dl_15, living_dl_16, living_dl_17, living_dl_18, living_dl_19], group: QF1, cable: "3x1.5", route: ceiling }
-  # QF2 — світло: коридор, передпокій (+ майстер-вимикач)
-  - { id: cable_2, from: board, to: [hall_sconce_1, hall_switch_1, hall_sconce_2, living_pass_1, entry_led_1, entry_sconce_1, entry_sconce_2, entry_switch_1, entry_pass_1, entry_master], group: QF2, cable: "3x1.5", route: ceiling }
+  - { id: cable_1, from: board, to: [kitchen_switch_1, kitchen_switch_2, kitchen_led_1, kitchen_pendant_1, kitchen_pendant_2, living_led_1, living_switch_1, living_switch_2, living_sconce_1, living_sconce_2, living_dl_3, living_dl_4, living_dl_5, living_dl_6, living_dl_7, living_dl_8, living_dl_9, living_dl_10, living_dl_11, living_dl_12, living_dl_13, living_dl_14, living_dl_15, living_dl_16, living_dl_17], group: QF1, cable: "3x1.5", route: ceiling }
+  # QF2 — світло: коридор, передпокій (+ майстер-вимикач; 2026-12-24: точкові коридору з QF1, підсвітка шафи)
+  - { id: cable_2, from: board, to: [hall_sconce_1, hall_switch_1, hall_pass_2, hall_sconce_2, entry_switch_wardrobe, entry_led_wardrobe, entry_led_1, entry_sconce_1, entry_sconce_2, entry_switch_1, entry_pass_1, entry_master, living_dl_1, living_dl_2, living_dl_18, living_dl_19], group: QF2, cable: "3x1.5", route: ceiling }
   # QF3 — світло: спальня
   - { id: cable_3, from: board, to: [bedroom_switch_1, bedroom_switch_2, bedroom_sconce_1, bedroom_switch_3, bedroom_sconce_2, bedroom_led_1, bedroom_dl_1, bedroom_dl_2, bedroom_dl_3, bedroom_dl_4], group: QF3, cable: "3x1.5", route: ceiling }
   # QF4 — світло: кабінет
@@ -165,7 +170,7 @@ cables:
   # QF5 — світло: їдальня
   - { id: cable_5, from: board, to: [dining_sconce_1, dining_sconce_2, dining_switch_1, dining_switch_2, dining_pendant, dining_dl_1, dining_dl_2, dining_dl_3, dining_dl_4], group: QF5, cable: "3x1.5", route: ceiling }
   # QF6 — світло і витяжка: санвузол
-  - { id: cable_6, from: board, to: [bath_led_1, bath_switch_1, hall_switch_2, bath_led_2, bath_hood, bath_light_1, bath_light_2], group: QF6, cable: "3x1.5", route: ceiling }
+  - { id: cable_6, from: board, to: [bath_led_1, bath_switch_led, bath_switch_1, bath_hood, bath_light_1, bath_light_2], group: QF6, cable: "3x1.5", route: ceiling }
   # QF7 — світло і витяжка: санвузол 2 (пральня)
   - { id: cable_7, from: board, to: [bath2_led_1, bath2_hood, bath2_switch_1, bath2_switch_hood, bath2_light_1], group: QF7, cable: "3x1.5", route: ceiling }
   # QF8 — розетки: кухня, над стільницею (QF8 розділено на дві групи 2026-12-21: стільниця — QF8, низ і побутова техніка — QF9)
@@ -200,7 +205,6 @@ cables:
   # разом із рушникосушкою і феном у QF14 перевантажило б C16
   - { id: cable_23, from: board, to: [bath_socket_boiler], group: QF23, cable: "3x2.5", route: ceiling }
 led_strips:
-  - { id: bath_led_strip_1, room: bath, wall: w5, start: 0, end: 920 }
   - { id: bath2_led_strip_1, room: bath2, wall: w1, start: 550, end: 2050 }
   - { id: study_led_strip_1, room: study, wall: w2, start: 1430, end: 3050 }
   - { id: living_led_strip_1, room: living, wall: w3, start: 600, end: 1980 }
