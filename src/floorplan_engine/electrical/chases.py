@@ -459,6 +459,20 @@ def wall_holes(
     return tuple(out)
 
 
+PASS_PREFIX = "P"  # cable pass mark on the drawings: Latin, "P1" (penetration), like "JB1"
+
+
+def numbered_holes(holes: Sequence[Hole]) -> tuple[Hole, ...]:
+    """The passes with their marks "P1", "P2"… in reading order of the plan: top down, then left
+    to right (to the mm); a pass with no spot goes last, in its order. The holes keep their
+    order."""
+    spots = {k: h.at for k, h in enumerate(holes) if h.at is not None}
+    order = sorted(spots, key=lambda k: (-round(spots[k].y), round(spots[k].x)))
+    order += [k for k, h in enumerate(holes) if h.at is None]
+    number = {k: n for n, k in enumerate(order, 1)}
+    return tuple(replace(h, label=f"{PASS_PREFIX}{number[k]}") for k, h in enumerate(holes))
+
+
 def _middle(points: Sequence[Point]) -> Vec | None:
     """The middle of the spots where the lines of one pass cross the wall."""
     if not points:

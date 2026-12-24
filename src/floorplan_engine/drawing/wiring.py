@@ -26,7 +26,9 @@ round with the radius the cable takes, as on the ceiling views (mounting.lane_tu
 of a bundle at its radius, the others concentric); a turn of a cable without sizes (low voltage)
 gets a small FILLET_MM.
 A cable pass through a wall (wiring.holes) is a rectangle through the wall across the lanes of
-its lines, its own object (pass_marks); labels keep off it, its card is epd/pass_card.py.
+its lines, its own object (pass_marks), with its mark "P1" beside it (pass_labels: off a face
+of the rectangle in a room or past an end along the wall, where free); labels keep off it, its
+card is epd/pass_card.py.
 Each line from the panel (and a leg whose cable differs from it) is marked with its group and
 cable "QF3 3×1,5" beside it (wiring_marks.py), every group at least once.
 A label is never placed over other routes, boxes, points or other labels: the bundle itself,
@@ -53,6 +55,7 @@ from floorplan_engine.drawing.layers import (
     W_TEXT,
     WIRE_INK,
     add_text,
+    text_width,
 )
 from floorplan_engine.drawing.mounting import lane_turns, rounded
 from floorplan_engine.drawing.wire_style import LW_BOX, SOLID, run_look
@@ -102,11 +105,12 @@ def draw_wiring(
     passes = pass_marks(wiring, paths)
     for _, frame in passes:
         labels.block(frame)
+    marks = pass_labels(passes, labels)
     _draw_runs(msp, wiring, paths, layers, labels, families, walls)
     _draw_board_rises(msp, wiring, paths, labels)
     missing = draw_marks(msp, wiring, paths, plane_bundles, layers, labels)
     _draw_bundle_lengths(msp, wiring, plane_bundles, layers, labels)
-    _draw_passes(msp, passes)
+    _draw_passes(msp, passes, marks)
     _draw_boxes(msp, wiring)
     return missing
 
@@ -149,8 +153,47 @@ def pass_marks(wiring: Wiring, paths: Sequence[Sequence[Vec]]) -> list[tuple[Hol
     return out
 
 
-def _draw_passes(msp: Modelspace, passes: Sequence[tuple[Hole, Polygon]]) -> None:
-    """Cable passes: a rectangle through the wall over the lines that cross it, in the wiring ink;
+def pass_labels(
+    passes: Sequence[tuple[Hole, Polygon]], labels: Labels
+) -> dict[str, tuple[Vec, float]]:
+    """Spot of each pass mark "P1" by Hole.key: the centre and angle of the text, horizontal;
+    off a face of the rectangle first (in a room, not on the wall hatch), then past an end along
+    the wall; no free spot — none
+    (the card still carries the mark). Placed before the other labels: the mark is the pass's
+    name on the sheet."""
+    out: dict[str, tuple[Vec, float]] = {}
+    gap = sheet(PASS_LABEL_GAP_MM)
+    for h, frame in passes:
+        if not h.label or h.along is None:
+            continue
+        mid = Vec(frame.centroid.x, frame.centroid.y)
+        u, n = h.along, h.along.left()
+        corners = [Vec(x, y) - mid for x, y in frame.exterior.coords]
+        half_u = max(abs(c.dot(u)) for c in corners)
+        half_n = max(abs(c.dot(n)) for c in corners)
+        w, t = sheet(text_width(h.label, LENGTH_MM)) / 2, sheet(LENGTH_MM) / 2
+        spots = []
+        for d, half in ((n, half_n), (n * -1, half_n), (u, half_u), (u * -1, half_u)):
+            # the text box reaches w along X and t along Y from its centre: off by its extent in d
+            reach = abs(d.x) * w + abs(d.y) * t
+            spots.append((mid + d * (half + gap + reach), Vec(1.0, 0.0)))
+        placed = labels.place(h.label, spots)
+        if placed is not None:
+            _, at, angle = placed
+            out[h.key] = (at, angle)
+    return out
+
+
+PASS_LABEL_GAP_MM = 0.6  # the pass mark keeps this far off its rectangle, on the sheet
+
+
+def _draw_passes(
+    msp: Modelspace,
+    passes: Sequence[tuple[Hole, Polygon]],
+    marks: dict[str, tuple[Vec, float]],
+) -> None:
+    """Cable passes: a rectangle through the wall over the lines that cross it and its mark, in
+    the wiring ink;
     what goes through, from where to where, is in its card in the viewer (epd.pass_card). Power
     passes are on the box layer, low-voltage ones on the low-voltage cable layer: each view
     shows the passes of its lines."""
@@ -168,6 +211,9 @@ def _draw_passes(msp: Modelspace, passes: Sequence[tuple[Hole, Polygon]]) -> Non
         }
         with tagged(msp, PASS_KIND, h.key):
             msp.add_lwpolyline(list(frame.exterior.coords)[:-1], close=True, dxfattribs=attribs)
+            if h.key in marks:
+                at, angle = marks[h.key]
+                add_text(msp, h.label, at, LENGTH_MM, layer, angle, color=WIRE_INK)
 
 
 def route_areas(wiring: Wiring, classes: dict[str, LineClass], light: bool) -> list[BaseGeometry]:

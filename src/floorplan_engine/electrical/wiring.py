@@ -79,6 +79,7 @@ from floorplan_engine.electrical.boxes import anchor_end
 from floorplan_engine.electrical.chases import (
     before_plaster,
     channel_chases,
+    numbered_holes,
     passages,
     shared_rises,
     wall_chases,
@@ -372,6 +373,7 @@ def _wiring(
     chases = with_material(chases, plan)
     rooms = list(ctx.geoms.values())
     holes = with_sleeves(wall_holes(runs, passages(rooms, ctx.ceiling), ctx.walls, rooms), runs)
+    holes = numbered_holes(holes)
     return Wiring(
         ctx.ceiling,
         height_assumed,

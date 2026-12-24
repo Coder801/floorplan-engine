@@ -56,7 +56,7 @@ def test_wall_pass_card_has_wall_spot_sleeves_and_cables() -> None:
     (hole,) = wiring.holes
     card = cards[f"pass:{hole.key}"]
     rows = dict(card.rows)
-    assert card.title == "Кабельная проходка"
+    assert card.title == "Кабельная проходка P1"
     assert rows["Тип"] == "силовые кабели 230 В"
     assert set(rows["Стена"].split(" | ")) == {"1.C a", "2.A b"}
     assert rows["Положение"].endswith("мм до её конца")
@@ -173,5 +173,5 @@ def test_wiring_page_carries_the_pass_its_card_and_chain(tmp_path: Path) -> None
     (page,) = [p for p in pages if p.get("stage") == "wiring"]
     key = f"pass:{wiring.holes[0].key}"
     assert any(it.get("o") == key for it in page["items"])
-    assert page["objects"][key]["title"] == "Кабельная проходка"
+    assert page["objects"][key]["title"] == "Кабельная проходка P1"
     assert page["chains"][key] == [key, f"wire:{wiring.runs[0].id}"]

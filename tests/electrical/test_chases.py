@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from floorplan_engine.electrical.chases import pass_sides, wall_band
+from floorplan_engine.electrical.chases import numbered_holes, pass_sides, wall_band
 from floorplan_engine.electrical.wiring_model import Hole
 from floorplan_engine.model.geometry import Vec, room_geometries
 from floorplan_engine.model.schema import Electrical
@@ -92,3 +92,30 @@ def test_wall_band_runs_outward_through_the_thickness() -> None:
 def test_hole_key_tells_power_and_low_apart() -> None:
     assert Hole("d1", 1).key == "d1:power"
     assert Hole("d1", 1, circuit="low").key == "d1:low"
+
+
+def test_passes_are_numbered_top_down_then_left_to_right() -> None:
+    holes = (
+        Hole("d1", 1, at=Vec(3000, 1000)),
+        Hole("d2", 1, at=Vec(500, 4000)),
+        Hole("d3", 1),
+        Hole("d4", 1, at=Vec(100, 1000)),
+    )
+    out = numbered_holes(holes)
+    assert [h.passage for h in out] == ["d1", "d2", "d3", "d4"]  # order kept
+    assert [h.label for h in out] == ["P3", "P1", "P4", "P2"]
+
+
+def test_wiring_passes_have_marks() -> None:
+    plan = two_rooms_with_door()
+    elec = Electrical.model_validate(
+        {
+            "points": [
+                {"id": "s", "room": "b", "type": "socket", "wall": "w3", "offset": 1500,
+                 "height": 300, "group": "QF1"}
+            ],
+            "board": {"room": "a", "wall": "w1", "offset": 1500, "height": 1700},
+        }
+    )  # fmt: skip
+    wiring = wiring_of(plan, elec)
+    assert [h.label for h in wiring.holes] == [f"P{k}" for k in range(1, len(wiring.holes) + 1)]

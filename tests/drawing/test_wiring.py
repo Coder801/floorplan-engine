@@ -165,6 +165,43 @@ def test_pass_is_its_own_object_on_the_layer_of_its_view(
     assert mark.dxf.layer == layer and mark.dxf.linetype == "Continuous"
 
 
+def test_pass_mark_is_beside_its_rectangle_in_the_same_object() -> None:
+    """The mark "P1" is a text of the pass object, horizontal, off the rectangle but near it."""
+    from dataclasses import replace
+
+    from shapely.geometry import Point
+
+    from floorplan_engine.drawing.ids import object_id
+    from floorplan_engine.drawing.layers import new_document
+    from floorplan_engine.drawing.wiring import draw_wiring, pass_marks
+    from floorplan_engine.model.schema import Electrical
+
+    wiring = _pass_wiring()
+    wiring = replace(wiring, holes=(replace(wiring.holes[0], label="P1"),))
+    msp = new_document().modelspace()
+    draw_wiring(msp, wiring, Electrical.model_validate({"points": []}), {})
+    key = wiring.holes[0].key
+    (text,) = [e for e in msp.query("TEXT MTEXT") if object_id(e) == ("pass", key)]
+    assert text.dxf.text == "P1"
+    assert text.dxf.rotation == pytest.approx(0)
+    ((_, frame),) = pass_marks(wiring, lay_out(wiring)[0])
+    at = Point(text.dxf.align_point.x, text.dxf.align_point.y)
+    assert not frame.contains(at)
+    assert frame.distance(at) < sheet(10)
+
+
+def test_pass_without_a_label_has_no_mark() -> None:
+    from floorplan_engine.drawing.ids import object_id
+    from floorplan_engine.drawing.layers import new_document
+    from floorplan_engine.drawing.wiring import draw_wiring
+    from floorplan_engine.model.schema import Electrical
+
+    wiring = _pass_wiring()
+    msp = new_document().modelspace()
+    draw_wiring(msp, wiring, Electrical.model_validate({"points": []}), {})
+    assert not [e for e in msp.query("TEXT MTEXT") if (object_id(e) or ("",))[0] == "pass"]
+
+
 def test_pass_without_a_spot_is_not_drawn() -> None:
     from dataclasses import replace
 

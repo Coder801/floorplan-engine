@@ -1,9 +1,10 @@
 """Cable pass cards in the viewer: where a pass goes through a wall and what goes through it.
 
-The wiring sheet draws a pass as a rectangle through the wall (drawing/wiring.py, object
-pass:<Hole.key>); its card says which wall (the rooms on both sides and their wall codes), where
-on it (from the wall start, under the ceiling or by the floor, above which door), the sleeves
-and the cables through it: group, cable type, from where to where. Power and low voltage at one
+The wiring sheet draws a pass as a rectangle through the wall with its mark "P1"
+(drawing/wiring.py, object pass:<Hole.key>); its card, titled with the mark, says which wall (the
+rooms on both sides and their wall codes), where on it (from the wall start, under the ceiling or
+by the floor, above which door), the sleeves and the cables through it: group, cable type, from
+where to where. Power and low voltage at one
 passage are two passes, as in the calculation (chases.wall_holes).
 The key sleeves carries the same sleeves as data for the drawing of the pass in the viewer
 (sleeve_data): each sleeve by its outer and inner Ø with the cables in it, a cable by its shape
@@ -54,7 +55,7 @@ def pass_cards(
             rows.append((text("sleeves", lang), _sleeves(h, lang)))
         rows.append((text("pass_cables", lang), str(len(h.runs))))
         rows += _cables(h, runs, short, lang)
-        title = text("pass", lang)
+        title = f"{text('pass', lang)} {h.label}".rstrip()
         brief = ObjectInfo(title, tuple(where))
         data = sleeve_data(h, runs) if h.sleeves else None
         out[f"pass:{h.key}"] = ObjectInfo(title, tuple(rows), brief=brief, sleeves=data)

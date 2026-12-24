@@ -235,6 +235,7 @@ class Hole:
     route: Route = "ceiling"  # under the ceiling or by the floor
     at: Vec | None = None  # the middle of where its lines cross the wall, mm of the model
     along: Vec | None = None  # the wall direction there, unit
+    label: str = ""  # "P1" on the wiring sheet and in its card (chases.numbered_holes)
 
     @property
     def key(self) -> str:
