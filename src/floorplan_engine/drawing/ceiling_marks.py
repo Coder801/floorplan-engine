@@ -135,7 +135,7 @@ def draw_line_marks(
     alone = set(marked)
     covered: list[Stretch] = []
     for stretch in stretches(view, bundles, at, here):
-        if stretch.runs in big:  # a bundle mark "Ж1" instead (ceiling_bundles.py)
+        if stretch.runs in big:  # a bundle mark "B1" instead (ceiling_bundles.py)
             covered.append(stretch)
             marked |= {wiring.runs[k].id for k in stretch.runs}
             continue

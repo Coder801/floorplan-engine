@@ -10,7 +10,7 @@ the count is zero by construction and stays so.
 The wall elevations (drawing/elevations.py) are counted by wall_clashes: a
 text of a wall over another of its texts (a value, a number, a mark, a step), over a ring (a
 flush box, an output) or over a small closed outline (a frame, a face, a box square) — its own
-label wholly inside an outline (a box "К3", the panel name) excepted.
+label wholly inside an outline (a box "JB3", the panel name) excepted.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ FRAME_MAX = 15.0  # a frame or a box on a wall is lower than this; an opening is
 
 @dataclass(frozen=True)
 class Clash:
-    """A text and what it lies on: another text or a mark ("К3", "fix:r.ceiling.Р1.2")."""
+    """A text and what it lies on: another text or a mark ("JB3", "fix:r.ceiling.Р1.2")."""
 
     text: str
     other: str

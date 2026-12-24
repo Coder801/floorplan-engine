@@ -78,12 +78,12 @@ def test_only_shelves_longer_than_the_threshold_become_marks(
 def test_marks_are_numbered_in_reading_order_one_per_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Marks "Ж1", "Ж2"… with no gaps, a set of cables once, the same on every call."""
+    """Marks "B1", "B2"… with no gaps, a set of cables once, the same on every call."""
     monkeypatch.setattr(ceiling_bundles, "MAX_SHELF", 0)
     laid = _laid()
     marks = bundle_marks(*laid, 25.0, "ru")
     assert len(marks) >= 2
-    assert [m.label for m in marks] == [f"Ж{n}" for n in range(1, len(marks) + 1)]
+    assert [m.label for m in marks] == [f"B{n}" for n in range(1, len(marks) + 1)]
     assert len({m.runs for m in marks}) == len(marks)
     assert bundle_marks(*laid, 25.0, "ru") == marks
     assert [(m.label, m.runs) for m in bundle_marks(*laid, 25.0, "uk")] == [
@@ -110,16 +110,16 @@ def test_table_has_the_cables_in_rows_and_the_mark_on_the_first() -> None:
     view = _laid()[0]
     many = tuple((f"QF{n} 3×2,5", n) for n in range(10, 22))
     marks = [
-        BundleMark("Ж1", frozenset({0, 1, 2}), (("QF3 3×1,5 — 2 шт.", 0), ("QF11 3×2,5", 2)), 3),
-        BundleMark("Ж2", frozenset(range(10, 22)), many, 12),
+        BundleMark("B1", frozenset({0, 1, 2}), (("QF3 3×1,5 — 2 шт.", 0), ("QF11 3×2,5", 2)), 3),
+        BundleMark("B2", frozenset(range(10, 22)), many, 12),
     ]
     table = bundles_table(view, marks, "uk")
     assert table is not None
     assert table.title.startswith("Пучки — ") and table.title.endswith("стеля")
     assert [c.title for c in table.columns] == ["Марка", table.columns[1].title, "Всього кабелів"]
-    assert table.rows[0] == ("Ж1", "QF3 3×1,5 — 2 шт.; QF11 3×2,5", "3")
+    assert table.rows[0] == ("B1", "QF3 3×1,5 — 2 шт.; QF11 3×2,5", "3")
     rest = table.rows[1:]
-    assert rest[0][0] == "Ж2" and rest[0][2] == "12" and len(rest) > 1
+    assert rest[0][0] == "B2" and rest[0][2] == "12" and len(rest) > 1
     assert all(r[0] == r[2] == "" for r in rest[1:])
     assert all(str(r[1]).endswith(";") for r in rest[:-1]) and not str(rest[-1][1]).endswith(";")
     cells = [str(r[1]).removesuffix(";") for r in rest]
@@ -136,7 +136,7 @@ def test_marks_replace_the_leaders_and_are_part_of_a_cable(
     no shelf of those cables, nothing overlaps (the clash count reads the marks)."""
     monkeypatch.setattr(ceiling_bundles, "MAX_SHELF", 0)
     _, _, _, _, _, psp = _drawn(scale=25.0)
-    marks = [e for e in psp.query("TEXT") if isinstance(e, Text) and e.dxf.text.startswith("Ж")]
+    marks = [e for e in psp.query("TEXT") if isinstance(e, Text) and e.dxf.text.startswith("B")]
     assert marks
     for e in marks:
         oid = object_id(e)
@@ -158,7 +158,7 @@ def test_legend_and_note_point_to_the_table() -> None:
     plain = [c for c, _ in legend_rows(view, wiring, bundles, rows, drops, families, "ru")]
     marked = [c for c, _ in legend_rows(view, wiring, bundles, rows, drops, families, "ru", True)]
     assert not any("«Пучки»" in c for c in plain)
-    assert any(c.startswith("Ж1 — пучок") and "«Пучки»" in c for c in marked)
+    assert any(c.startswith("B1 — пучок") and "«Пучки»" in c for c in marked)
     turns = lane_turns(wiring, paths, elec.conduit_level)
     notes = ceiling_notes(view, bundles, turns, elec.conduit_level, "ru", True)
     assert any("«Пучки»" in n for n in notes)

@@ -87,7 +87,13 @@ from floorplan_engine.electrical.box_units import (
     lamp_sets,
     room_units,
 )
-from floorplan_engine.electrical.boxes import BOX_BRANCHES, anchor_end, box_size, split_points
+from floorplan_engine.electrical.boxes import (
+    BOX_BRANCHES,
+    BOX_PREFIX,
+    anchor_end,
+    box_size,
+    split_points,
+)
 from floorplan_engine.electrical.light_chains import light_chains
 from floorplan_engine.electrical.loads import LOW_TYPES, POWER_TYPES, assumed_mark
 from floorplan_engine.electrical.switch_links import switch_links
@@ -489,7 +495,7 @@ class _Group:
                 continue
             n = len(boxes) + 1
             size = box_size(len(part) + 1)
-            box = JunctionBox(f"box_{n}", f"К{n}", there, self.group, spot, self.route,
+            box = JunctionBox(f"box_{n}", f"{BOX_PREFIX}{n}", there, self.group, spot, self.route,
                               room.wet and out is None, size, room.id if out else "")  # fmt: skip
             boxes.append(box)
             made.append((box, part))

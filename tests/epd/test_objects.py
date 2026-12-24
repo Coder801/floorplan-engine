@@ -50,8 +50,8 @@ def _model() -> tuple[Plan, Any, Electrical, Wiring]:
 def test_wire_titles_say_where_from_and_to() -> None:
     plan, _, elec, wiring = _model()
     titles = set(wire_titles(plan, elec, wiring).values())
-    assert "QF2: ЩР → К1" in titles  # panel → box
-    assert "QF2: К1 → Розетка с заземлением, Комната" in titles  # box → point
+    assert "QF2: ЩР → JB1" in titles  # panel → box
+    assert "QF2: JB1 → Розетка с заземлением, Комната" in titles  # box → point
     assert "QF3: ЩР → Розетка с заземлением, Комната" in titles  # straight from the panel
     assert not any("wire_" in t for t in titles)
 
@@ -105,7 +105,7 @@ def test_point_box_board_cards() -> None:
     cards = describe_objects(plan, contours, elec, wiring)
     s1 = dict(cards["point:s1"].rows)
     assert s1["Постов"] == "2" and s1["Примечание"] == "у дивана"
-    assert s1["Питание"] == "коробка К1, Комната" and s1["Автомат (группа)"] == "QF2"
+    assert s1["Питание"] == "коробка JB1, Комната" and s1["Автомат (группа)"] == "QF2"
     box = dict(cards["box:box_1"].rows)
     assert box["Линий"] == "3: 1 от щита, 2 к точкам"
     board = dict(cards["board:board"].rows)

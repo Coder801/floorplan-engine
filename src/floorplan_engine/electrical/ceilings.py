@@ -80,7 +80,7 @@ class CeilingWall:
 @dataclass(frozen=True)
 class CeilingBox:
     id: str
-    label: str  # "К3"
+    label: str  # "JB3"
     at: Vec  # centre, mm of the model
     size: float  # side, mm
 

@@ -1,7 +1,7 @@
 """Junction box card in the viewer: where its cables come from and go to,
 which core joins which, and the joints in a flush box of a chain.
 
-The wiring sheet shows a box as its square and "К1" only; the card (objects.describe_objects,
+The wiring sheet shows a box as its square and "JB1" only; the card (objects.describe_objects,
 key "box" of the box:<id> card in the .epd, docs/epd-format.md) carries the cable in and the
 cables out with their groups, cable types and lengths, and the viewer draws them; "wires" — the
 cores of each cable by colour and the joints between them (box_joints.box_joints, the same
@@ -259,7 +259,7 @@ def _cable_out(
 
 
 def _box_no(label: str) -> int:
-    """Number of a box label: "К12" → 12."""
+    """Number of a box label: "JB12" → 12."""
     digits = "".join(ch for ch in label if ch.isdigit())
     return int(digits) if digits else 0
 

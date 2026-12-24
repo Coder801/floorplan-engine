@@ -1,13 +1,13 @@
 """Bundle marks on a ceiling view (a dense bundle by a mark and a table, not a
 long shelf). A bundle stretch whose shelf (ceiling_marks.shelf_lines, the same marks one after
 another folded into "— 3 шт.") would have more than MAX_SHELF lines gets no leader: a short mark
-"Ж1" in a frame beside the bundle, and its cables are a row of the table "Пучки — <room>,
+"B1" in a frame beside the bundle, and its cables are a row of the table "Пучки — <room>,
 <plane>" beside the view (bundles_table): the mark, the cables in the order of the lanes, how
 many. Smaller bundles keep their leader (ceiling_marks.py).
 
 Numbering per view, the same for the drawing and the table: the sets of cables in reading order
 of where their stretches lie (left to right, then top to bottom, by the middle of the longest
-piece), "Ж1", "Ж2"…; stretches with the same cables share the mark, so a long bundle broken by a
+piece), "B1", "B2"…; stretches with the same cables share the mark, so a long bundle broken by a
 turn or a passage carries it more than once; a changed set is a new mark. A room drawn in parts
 (electrical/ceiling_parts.py) is numbered as a whole: each part shows and lists its marks under
 the room's numbers (shown_marks), a bundle crossing the cut line has one mark on both.

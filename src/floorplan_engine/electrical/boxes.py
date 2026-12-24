@@ -35,7 +35,9 @@ BOX_SPACING = 200.0
 # mm (Manhattan): boxes of a room this close stand in a row, not diagonally
 LINE_UP_REACH = 1200.0
 LINE_UP_SHIFT = 500.0  # mm (Manhattan): a box is put in a row by a shift this small at most
-BOX_SIZE_MM = 5.5  # box square side, sheet mm: "К123" at BOX_TEXT_MM fits inside (2026-11-28)
+# Junction box mark on the drawings: Latin, "JB1" (junction box), like the point marks
+BOX_PREFIX = "JB"
+BOX_SIZE_MM = 5.5  # box square side, sheet mm: "JB99" at BOX_TEXT_MM fits inside (2026-11-28)
 # Box sizes and how many lines (entries) to bring into each, at the low end of common
 # practice; 190×140 only as a last resort
 # The key is for the price list (junction_box.100x100), the name for the estimate and hints

@@ -48,7 +48,7 @@ class PointView:
 @dataclass(frozen=True)
 class BoxView:
     id: str
-    label: str  # "К3"
+    label: str  # "JB3"
     x: float
     y: float
     size: float  # side, mm

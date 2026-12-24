@@ -162,7 +162,7 @@ DIM_DLE_MM = 1.25  # dimension line overshoot past the extension lines
 DIM_GAP_MM = 0.8  # text above the dimension line
 MIN_TEXT_MM = 1.8  # GOST 2.304: smaller text does not print on the sheet (checked in printing.py)
 # Junction box name inside its square, in the box colour; 0.9 mm was too
-# small to read, now the GOST minimum: "К123" still fits in the BOX_SIZE_MM square (2026-11-28)
+# small to read, now the GOST minimum: "JB99" still fits in the BOX_SIZE_MM square (2026-11-28)
 BOX_TEXT_MM = MIN_TEXT_MM
 
 

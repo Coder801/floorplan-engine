@@ -205,7 +205,7 @@ def test_box_without_a_free_spot_stays_with_a_warning(monkeypatch: pytest.Monkey
     assert _touching(w) == ["box_1"]
     assert len(w.box_notes) == 1
     box, text = w.box_notes[0]
-    assert box == "box_1" and "К1" in text and "нет места" in text
+    assert box == "box_1" and "JB1" in text and "нет места" in text
 
 
 def _bath_elec() -> Electrical:

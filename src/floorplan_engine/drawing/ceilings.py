@@ -16,7 +16,7 @@ its weight and pattern (wire_style.ceiling_look: lighting fine dots, sockets a t
 heavy lines a thick long dash, low voltage a dash, 12 V LED dash-dot-dot). Marks
 (drawing/ceiling_marks.py): a cable running alone "QF3 3×1,5" along its line; a bundle a
 stroke across it and a leader to a shelf listing its cables in the order of the lanes; a dense
-bundle (a shelf of more than four lines) a framed mark "Ж1" beside it and a row in the table
+bundle (a shelf of more than four lines) a framed mark "B1" beside it and a row in the table
 "Пучки" beside the view (drawing/ceiling_bundles.py). A turn is drawn round with the radius the
 cable takes (drawing/mounting.lane_turns); the usual radius of a single cable is not signed (it
 is in the notes beside the view, common_radius), a bundle turn is, "R70–95", and a single cable
@@ -25,7 +25,7 @@ with a radius of its own, where there is room.
 Fixings (drawing/ceiling_rows.py): the rows of
 electrical/fixing_layout.py pale under the cables, without numbers; on a straight piece of a line
 its step "шаг 500" where there is room (ceiling_rows.draw_steps), no rows table on the sheet.
-Boxes "К3". Line ends: a ring with a dot is a drop down a wall (its
+Boxes "JB3". Line ends: a ring with a dot is a drop down a wall (its
 cable is on that wall's elevation), a ring with a cross a point on the ceiling, a square the
 panel; beside them the point numbers of the electrical sheet (the group too if the line has no
 mark on the view). The legend and the notes of the view are a block of their own beside it
@@ -181,7 +181,7 @@ def ceiling_panel(
     def draw(psp: Paperspace, top_left: Vec) -> None:
         origin = Vec(top_left.x + CODE_PAD, top_left.y - head - CODE_PAD - h)
         # The scales first: their light dashes and spots go under the cables, the boxes and the
-        # labels (2026-12-22: over a box they crossed its "К3")
+        # labels (2026-12-22: over a box they crossed its "JB3")
         draw_dims(psp, view, wiring, scale, origin, (xs, ys))
         with tagged(psp, "elevation", f"{view.room}.{view.plane}"):
             lanes = _draw(
@@ -372,7 +372,7 @@ def _draw(
     frame = (lo.x, lo.y, hi.x, hi.y)
     board = Board(taken, lines, frame)
     pen.layer = E_ELEV.name
-    # Dense bundles first: a short mark "Ж1" by the bundle (ceiling_bundles.py), then the marks of
+    # Dense bundles first: a short mark "B1" by the bundle (ceiling_bundles.py), then the marks of
     # single cables and the leaders of the other bundles (ceiling_marks.py)
     lanes += draw_bundle_marks(psp, at, view, wiring, paths, bundles, big, E_ELEV.name, board)
     marks, marked = draw_line_marks(
