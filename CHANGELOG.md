@@ -1,3 +1,15 @@
+## v0.47.0 (2026-12-24)
+
+### Feat
+
+- **epd**: show cable passes as own objects with a card
+- **drawing**: mark junction boxes JB and bundles B in Latin
+- **electrical**: route cables through a wall only straight across
+- **electrical**: split light between switches without controls
+- **viewer**: wait for the background build
+- **service**: background build queue for viewer edits
+- **pipeline**: delivery files on demand
+
 ## v0.46.0 (2026-12-24)
 
 ### Feat
