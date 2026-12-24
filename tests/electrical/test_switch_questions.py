@@ -29,7 +29,7 @@ def test_two_guessed_keys_in_a_room_ask_which_turns_on_what() -> None:
     assert q.stage is Stage.LIGHTING and q.severity is QSeverity.MINOR
     assert q.object == "point:s1"
     assert q.text.startswith("Комната: какая клавиша что включает?")
-    assert "№1 Выключатель — №3, 4; №2 Выключатель — №3, 4" in q.text
+    assert "№1 Выключатель — №3; №2 Выключатель — №4" in q.text
 
 
 def test_a_two_key_switch_alone_is_asked_too() -> None:

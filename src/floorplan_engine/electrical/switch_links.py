@@ -26,7 +26,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from floorplan_engine.electrical.master import is_master, master_on
-from floorplan_engine.model.geometry import trace_contour
+from floorplan_engine.electrical.switch_split import Unit, split_lights
+from floorplan_engine.model.geometry import Vec, trace_contour
 from floorplan_engine.model.schema import (
     LIGHT_TYPES,
     SWITCH_TYPES,
@@ -37,6 +38,9 @@ from floorplan_engine.model.schema import (
     PointType,
 )
 from floorplan_engine.model.zones import point_spot, zone_of
+
+# Lights a switch in one post with them turns on: a bedside switch and its lamp
+POST_LIGHTS = frozenset({PointType.SCONCE, PointType.LED_OUTPUT})
 
 
 @dataclass(frozen=True)
@@ -112,21 +116,91 @@ def _zone_shares(elec: Electrical, plan: Plan) -> dict[str, str]:
     return out
 
 
+def _spots(elec: Electrical, plan: Plan | None) -> dict[str, Vec]:
+    """Point id → where it is on the plan (point_spot); empty without the plan."""
+    if plan is None:
+        return {}
+    out: dict[str, Vec] = {}
+    for room in plan.rooms:
+        here = [p for p in elec.points if p.room == room.id]
+        if not here:
+            continue
+        contour = trace_contour(room, plan.default_wall_thickness)
+        for p in here:
+            if p.wall is None and p.ceiling is None:
+                continue
+            if p.wall is not None and p.wall not in {seg.id for seg in contour.segments}:
+                continue
+            out[p.id] = point_spot(room, contour, p)
+    return out
+
+
+def _by_post(s: ElectricalPoint, candidates: Sequence[ElectricalPoint]) -> list[str]:
+    """Wall lamps and LED outputs in the post of the switch (same wall and offset): a switch by
+    the bed with its lamp above. Only a plain switch on a wall."""
+    if s.type is not PointType.SWITCH or s.wall is None:
+        return []
+    return [
+        c.id
+        for c in candidates
+        if c.type in POST_LIGHTS and c.room == s.room and c.wall == s.wall and c.offset == s.offset
+    ]
+
+
+def _split(
+    group: list[tuple[ElectricalPoint, list[ElectricalPoint]]],
+    taken: set[str],
+    spot: dict[str, Vec],
+) -> list[SwitchLink]:
+    """The switches of one share without a hint split the lights left after the hinted ones
+    (switch_split); the pass and cross switches of the share are one set and get one piece. A
+    pass switch joining a set named in controls (its candidates hold that set's lights) takes
+    every light it may, as before. Nothing left — all candidates, as before."""
+    out: list[SwitchLink] = []
+    rest = {s.id: [c for c in cs if c.id not in taken] or cs for s, cs in group}
+    members: list[list[ElectricalPoint]] = []
+    travellers: list[ElectricalPoint] = []
+    for s, _ in group:
+        if s.type in TRAVELLER_TYPES:
+            travellers.append(s)
+            if len(travellers) == 1:
+                members.append(travellers)
+        else:
+            members.append([s])
+    units = [
+        Unit(
+            keys=sum(s.keys * s.count for s in m) if m is not travellers else 1,
+            spots=tuple(spot[s.id] for s in m if s.id in spot),
+            eligible=frozenset(c.id for s in m for c in rest[s.id]),
+        )
+        for m in members
+    ]
+    lights = list({c.id: c for s, _ in group for c in rest[s.id]}.values())
+    shares = split_lights(units, lights, spot) if len(units) > 1 else [tuple(c.id for c in lights)]
+    for m, share in zip(members, shares, strict=True):
+        for s in m:
+            mine = tuple(c for c in share if c in {x.id for x in rest[s.id]})
+            out.append(SwitchLink(s.id, mine or tuple(c.id for c in rest[s.id]), True))
+    return out
+
+
 def switch_links(elec: Electrical, plan: Plan | None) -> list[SwitchLink]:
     """What each switch turns on. From controls, as is. Otherwise an assumption: the lights of its
     group in its room; if the switch label hints at a kind or a shared word ("бра", "стеля",
-    "підсвітка кухні"), only those lights; switches without a hint take whatever the hinted ones
-    did not take (and if everything is taken, all lights of the group). Lights named in the
-    controls of a plain switch are left out, unless nothing else is left.
+    "підсвітка кухні"), only those lights, and a plain switch in one post with wall lamps of its
+    group (same wall and offset) turns on those lamps. Switches without a hint split whatever the
+    hinted ones did not take, each light to one of them (_split; if everything is taken, all
+    lights of the group). Lights named in the controls of a plain switch are left out, unless
+    nothing else is left.
     A switch whose group has no light in its room (by the door outside)
     takes, by the same rules, the lights of its group in the rooms with no switch of that group:
     the wiring taps it into the box of those lights (wiring_links.group_links). In a room with
     zones a plain switch takes only its share of the room (_zone_shares);
-    plan None (a wiring built by hand in a test) — rooms without zones.
+    plan None (a wiring built by hand in a test) — rooms without zones, split in file order.
     No controls and no group: nothing; the master switch (master.py) drives the panel, not a light.
     A link is never invented."""
     out: list[SwitchLink] = []
-    pending: list[tuple[ElectricalPoint, str, list[ElectricalPoint]]] = []
+    pending: dict[tuple[str, str], list[tuple[ElectricalPoint, list[ElectricalPoint]]]] = {}
     claimed: dict[tuple[str, str], set[str]] = {}
     switched_rooms = {(p.group, p.room) for p in elec.points if p.type in SWITCH_TYPES}
     # Lights a plain switch turns on by the source: not guessed onto another
@@ -135,6 +209,7 @@ def switch_links(elec: Electrical, plan: Plan | None) -> list[SwitchLink]:
     # set; a pass switch without controls still may
     in_sets = {c for s in elec.points if s.type in TRAVELLER_TYPES for c in s.controls}
     shares = _zone_shares(elec, plan) if plan is not None else {}
+    spot = _spots(elec, plan)
     for s in elec.points:
         if s.type not in SWITCH_TYPES:
             continue
@@ -165,16 +240,22 @@ def switch_links(elec: Electrical, plan: Plan | None) -> list[SwitchLink]:
             mine = [c for c in candidates if shares.get(c.id) == share]
             if mine:
                 candidates, scope = mine, share
-        hinted = _by_note(s, candidates)
+        hinted = _by_note(s, candidates) or _by_post(s, candidates)
         if hinted:
             out.append(SwitchLink(s.id, tuple(hinted), True))
             claimed.setdefault((s.group, scope), set()).update(hinted)
         elif candidates:
-            pending.append((s, scope, candidates))
-    for s, scope, candidates in pending:
-        taken = claimed.get((s.group or "", scope), set())
-        rest = [c.id for c in candidates if c.id not in taken] or [c.id for c in candidates]
-        out.append(SwitchLink(s.id, tuple(rest), True))
+            pending.setdefault((s.group, scope), []).append((s, candidates))
+    for key, group in pending.items():
+        # A pass switch joining a set named in controls takes all it may, apart from the split
+        joining = [
+            (s, cs) for s, cs in group if s.type in TRAVELLER_TYPES and in_sets & {c.id for c in cs}
+        ]
+        for s, cs in joining:
+            out.append(SwitchLink(s.id, tuple(c.id for c in cs), True))
+        rest = [(s, cs) for s, cs in group if (s, cs) not in joining]
+        if rest:
+            out.extend(_split(rest, claimed.get(key, set()), spot))
     order = {p.id: k for k, p in enumerate(elec.points)}
     return sorted(out, key=lambda lk: order[lk.switch])
 

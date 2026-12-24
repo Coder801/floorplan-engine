@@ -188,13 +188,75 @@ def test_open_plan_switch_takes_its_zone_and_the_nearest_unswitched_lights() -> 
     assert links == {"k1": (("a1", "c1"), True), "k2": (("b1", "c2"), True)}
 
 
-def test_without_the_plan_every_switch_takes_the_whole_room() -> None:
-    every = ("a1", "b1", "c1", "c2")
-    assert _links(_zoned_points()) == {"k1": (every, True), "k2": (every, True)}
+def test_without_the_plan_the_switches_split_the_room_in_file_order() -> None:
+    assert _links(_zoned_points()) == {"k1": (("a1", "b1"), True), "k2": (("c1", "c2"), True)}
 
 
-def test_switches_in_one_zone_still_share_the_room() -> None:
+def test_switches_in_one_zone_split_its_lights() -> None:
+    """Two switches of one zone no longer turn on the same lamps: each lamp goes to one of
+    them, the nearest piece first (k1 by a1 on w2, k2 now beside it)."""
     elec = _zoned_points()
     elec.points[1] = elec.points[1].model_copy(update={"wall": "w2", "offset": 2000})
     links = {lk.switch: lk.targets for lk in switch_links(elec, _zoned_plan())}
-    assert links["k1"] == links["k2"] == ("a1", "b1", "c1", "c2")
+    assert set(links["k1"]).isdisjoint(links["k2"])
+    assert sorted(links["k1"] + links["k2"]) == ["a1", "b1", "c1", "c2"]
+
+
+def test_switches_of_one_post_split_by_kind() -> None:
+    # A two-key and a one-key switch side by side: lamps by kind, the two-key one takes two kinds
+    elec = _elec(
+        [
+            {"id": "s2", "type": "switch", "offset": 500, "keys": 2, **SW},
+            {"id": "s1", "type": "switch", "offset": 500, **SW},
+            {"id": "d1", "ceiling": [1000, 1000], **CEIL},
+            {"id": "d2", "ceiling": [2000, 1000], **CEIL},
+            {"id": "pe", "ceiling": [1500, 1500], **{**CEIL, "type": "pendant"}},
+            {"id": "led", "type": "led_output", "room": "r", "wall": "w3", "offset": 500,
+             "height": 2200, "group": "QF1"},
+        ]
+    )  # fmt: skip
+    links = _links(elec)
+    assert links == {"s2": (("d1", "d2", "led"), True), "s1": (("pe",), True)}
+
+
+def test_a_switch_in_one_post_with_a_wall_lamp_turns_it_on() -> None:
+    # Bedside switches under their lamps; the door switch takes the ceiling
+    elec = _elec(
+        [
+            {"id": "door", "type": "switch", "offset": 300, **SW},
+            {"id": "bed1", "type": "switch", "wall": "w2", "offset": 400,
+             **{k: v for k, v in SW.items() if k != "wall"}},
+            {"id": "bed2", "type": "switch", "wall": "w2", "offset": 2400,
+             **{k: v for k, v in SW.items() if k != "wall"}},
+            {"id": "sc1", "type": "sconce", "room": "r", "wall": "w2", "offset": 400,
+             "height": 1100, "group": "QF1"},
+            {"id": "sc2", "type": "sconce", "room": "r", "wall": "w2", "offset": 2400,
+             "height": 1100, "group": "QF1"},
+            {"id": "d1", "ceiling": [1000, 1000], **CEIL},
+        ]
+    )  # fmt: skip
+    links = _links(elec)
+    assert links == {
+        "door": (("d1",), True),
+        "bed1": (("sc1",), True),
+        "bed2": (("sc2",), True),
+    }
+
+
+def test_a_guessed_pass_pair_and_plain_switches_do_not_share_lamps() -> None:
+    """A pass pair without controls is one share of the split: its lamps are on no plain
+    switch (a lamp cannot hang on a pass pair and a plain switch at once)."""
+    elec = _elec(
+        [
+            {"id": "k", "type": "switch", "offset": 500, "keys": 2, **SW},
+            {"id": "p1", "type": "pass_switch", "offset": 600, **SW},
+            {"id": "p2", "type": "pass_switch", "offset": 3000, **SW},
+            {"id": "d1", "ceiling": [1000, 1000], **CEIL},
+            {"id": "sc", "type": "sconce", "room": "r", "wall": "w2", "offset": 900,
+             "height": 1500, "group": "QF1"},
+        ]
+    )  # fmt: skip
+    links = _links(elec)
+    assert links["p1"] == links["p2"]
+    assert set(links["k"][0]).isdisjoint(links["p1"][0])
+    assert sorted(links["k"][0] + links["p1"][0]) == ["d1", "sc"]
