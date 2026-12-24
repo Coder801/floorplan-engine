@@ -15,10 +15,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+import numpy as np
 import shapely
 from ezdxf.entities.lwpolyline import LWPolyline
 from ezdxf.enums import MTextEntityAlignment
 from ezdxf.layouts.layout import Modelspace
+from numpy.typing import NDArray
 from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 
@@ -128,12 +130,16 @@ def draw_area_contour(msp: Modelspace, floor: Floor) -> RoomArea:
     return RoomArea(poly, floor.area_mm2, floor.name)
 
 
-def _room_label_box(floor: Floor, at: Vec) -> Polygon:
-    """Spot of the floor name and area (draw_room_label) at point at."""
+def _room_label_half(floor: Floor) -> tuple[float, float]:
+    """Half width and half height of the floor name and area spot (draw_room_label), model mm."""
     w = max(text_width(floor.name, TEXT_ROOM_MM), text_width("00,00 м²", TEXT_DIM_MM))
     # Two lines ROOM_LINE_GAP above and below the point, with the label margin
-    hw = sheet(w / 2 + PAD_MM)
-    hh = sheet(TEXT_ROOM_MM * ROOM_LINE_GAP + TEXT_ROOM_MM / 2 + PAD_MM)
+    return sheet(w / 2 + PAD_MM), sheet(TEXT_ROOM_MM * ROOM_LINE_GAP + TEXT_ROOM_MM / 2 + PAD_MM)
+
+
+def _room_label_box(floor: Floor, at: Vec) -> Polygon:
+    """Spot of the floor name and area (draw_room_label) at point at."""
+    hw, hh = _room_label_half(floor)
     return Polygon(
         [
             (at.x - hw, at.y - hh),
@@ -145,23 +151,44 @@ def _room_label_box(floor: Floor, at: Vec) -> Polygon:
 
 
 def _room_label_spots(floor: Floor) -> tuple[list[Vec], list[tuple[Vec, Polygon]]]:
-    """Points for the floor name and area, nearest to the label point first, over the floor;
-    and those where the label stays inside the floor, with its box (none if it is wider)."""
+    """The ROOM_LABEL_NEAR points nearest to the label point over the floor (for a label wider
+    than its floor), and every point where the label stays inside the floor, with its box,
+    nearest first (none if it is wider). The grid has a cell every ROOM_LABEL_STEP_MM of the
+    sheet: tens of thousands of points in a large room, so the boxes and the inside test go in
+    one shapely call."""
     at = label_point(floor.vertices)
     room = Polygon([v.as_tuple() for v in floor.vertices])
+    shapely.prepare(room)
     step = sheet(ROOM_LABEL_STEP_MM)
     x0, y0, x1, y1 = room.bounds
-    grid = sorted(
-        (
-            (i, j)
-            for i in range(math.floor((x0 - at.x) / step), math.ceil((x1 - at.x) / step) + 1)
-            for j in range(math.floor((y0 - at.y) / step), math.ceil((y1 - at.y) / step) + 1)
-        ),
-        key=lambda ij: (ij[0] ** 2 + ij[1] ** 2, ij),
+    ii, jj = np.meshgrid(
+        np.arange(math.floor((x0 - at.x) / step), math.ceil((x1 - at.x) / step) + 1),
+        np.arange(math.floor((y0 - at.y) / step), math.ceil((y1 - at.y) / step) + 1),
+        indexing="ij",
     )
-    spots = [at + Vec(i * step, j * step) for i, j in grid]
-    inside = [(c, box) for c in spots for box in (_room_label_box(floor, c),) if room.contains(box)]
-    return spots, inside
+    i, j = ii.ravel(), jj.ravel()
+    order = np.lexsort((j, i, i**2 + j**2))  # nearest first, then by (i, j)
+    i, j = i[order], j[order]
+    xs, ys = at.x + i * step, at.y + j * step  # as at + Vec(i * step, j * step)
+    hw, hh = _room_label_half(floor)
+    left, right, bottom, top = xs - hw, xs + hw, ys - hh, ys + hh
+    corners = np.stack(
+        [
+            np.stack([left, bottom], axis=1),
+            np.stack([right, bottom], axis=1),
+            np.stack([right, top], axis=1),
+            np.stack([left, top], axis=1),
+        ],
+        axis=1,
+    )
+    boxes: NDArray[np.object_] = np.asarray(shapely.polygons(corners))
+    fits = np.flatnonzero(shapely.contains(room, boxes))
+    near = [
+        Vec(float(x), float(y))
+        for x, y in zip(xs[:ROOM_LABEL_NEAR], ys[:ROOM_LABEL_NEAR], strict=True)
+    ]
+    inside = [(Vec(float(xs[k]), float(ys[k])), boxes[k]) for k in fits]
+    return near, inside
 
 
 def _place_room_label(board: Board, floor: Floor) -> Vec:
@@ -181,7 +208,7 @@ def _place_room_label(board: Board, floor: Floor) -> Vec:
         None,
     )
     if best is None:
-        options = inside or [(c, _room_label_box(floor, c)) for c in spots[:ROOM_LABEL_NEAR]]
+        options = inside or [(c, _room_label_box(floor, c)) for c in spots]
         best = min(
             options,
             key=lambda o: 100 * board.count(o[1], _TEXTS) + board.count(o[1], _NO_ZONES),
