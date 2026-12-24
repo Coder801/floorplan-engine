@@ -1,3 +1,9 @@
+## v0.49.0 (2026-12-25)
+
+### Feat
+
+- **drawing**: number cable passes P1, P2… on the wiring sheet and in their cards
+
 ## v0.48.0 (2026-12-24)
 
 ### Feat
