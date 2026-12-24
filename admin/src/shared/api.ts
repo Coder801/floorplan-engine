@@ -1,7 +1,7 @@
 // Requests to the admin API /api/admin/* (service/api/admin.py). A broken access rule comes back
 // as 409 with a Russian reason: it is thrown as ApiError and shown next to the action.
 import type {
-  ClientRow, EventRow, FeedbackItem, FeedbackPage, FeedbackStatus, IntakeRow, IntakeStatus, Me, Plan, ProjectDetail, ProjectRow, StudioDetail, StudioRow, Summary,
+  ChatThread, ClientRow, EventRow, FeedbackItem, FeedbackPage, FeedbackStatus, IntakeRow, IntakeStatus, Me, Plan, ProjectDetail, ProjectRow, StudioDetail, StudioRow, Summary,
   UserDetail, UserRow,
 } from "./types";
 
@@ -56,6 +56,7 @@ export const clients = (search = "") => call<ClientRow[]>("GET", `${A}/clients?q
 
 export const projects = () => call<ProjectRow[]>("GET", `${A}/projects`);
 export const project = (id: string) => call<ProjectDetail>("GET", `${A}/projects/${q(id)}`);
+export const projectChat = (id: string) => call<ChatThread[]>("GET", `${A}/projects/${q(id)}/chat`);
 export const addProjectMember = (id: string, user: string, role: string) =>
   call<ProjectDetail>("POST", `${A}/projects/${q(id)}/members`, { user, role });
 export const removeProjectMember = (id: string, user: string) =>

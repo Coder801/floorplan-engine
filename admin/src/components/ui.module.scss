@@ -193,3 +193,13 @@ td.actions > * + * { margin-left: 4px; }
 .pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 2px 0 8px; }
 .pairs dt { color: var(--muted); }
 .pairs dd { margin: 0; overflow-wrap: anywhere; }
+
+// The project's chat (components/chat.tsx): a thread is a column of messages; the assistant's
+// are tinted, those the studio does not see — dashed
+.chatThread { display: grid; gap: 6px; margin: 8px 0 16px; }
+.msg { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--raise); }
+.msgBot { background: var(--soft); }
+.msgHidden { border-style: dashed; }
+.msgHead { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); b { color: var(--text); font-weight: 500; } }
+.msgMark { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.msgText { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }

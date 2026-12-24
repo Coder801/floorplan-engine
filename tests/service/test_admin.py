@@ -14,7 +14,9 @@ from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import COOKIE, Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
 from floorplan_engine.service.db import access as acc
+from floorplan_engine.service.db import notes as nt
 from floorplan_engine.service.db import repositories as repo
+from floorplan_engine.service.db import threads as th
 from floorplan_engine.service.db.models import StudioProfile
 from floorplan_engine.service.db.session import make_sessions
 
@@ -307,3 +309,35 @@ def test_assistant_limits_from_admin(auth: Auth, tmp_path: Path) -> None:
     actions = [e["action"] for e in boss.get("/api/admin/events").json()]
     assert actions.count("admin_project_assistant") == 1
     assert actions.count("admin_studio_assistant") == 2
+
+
+def test_project_chat_shows_hidden_talk(auth: Auth, tmp_path: Path) -> None:
+    """The admin sees the client's whole talk with the assistant (db/admin/chat.py): what the
+    studio does not see is marked hidden; the sent question and the offer are told apart."""
+    owner, flat = _login(auth, "owner"), _login(auth, "flat")
+    with auth.db() as db:
+        o, f = acc.session_user(db, owner), acc.session_user(db, flat)
+        assert o is not None and f is not None
+        acc.set_account_type(db, o, "pro")
+        project = acc.create_project_for(db, o, "Кв 1", "kv1")
+        client = th.Writer(user_id=f.id, label="flat", role="client")
+        thread, _ = nt.write_general(db, project, client, "Когда начнёте?", None)
+        asked = th.messages(db, thread)[0]
+        asked.studio_visible = False
+        offer = th.add_message(
+            db, thread, th.ANALYZER, "Это решает студия.",
+            {"forward": {"text": "Когда начало работ?", "status": "sent"}},
+            studio_visible=False,
+        )  # fmt: skip
+        th.add_message(db, thread, client, "Когда начало работ?", {"forwarded_from": str(offer.id)})
+        pid = str(project.id)
+    boss = _client(auth, tmp_path, _login(auth, "boss"))
+    chat = boss.get(f"/api/admin/projects/{pid}/chat").json()
+    assert len(chat) == 1 and chat[0]["audience"] == "client"
+    got = [(m["author"], m["kind"], m["hidden"]) for m in chat[0]["messages"]]
+    assert got == [
+        ("user", "message", True), ("analyzer", "offer", True), ("user", "forwarded", False)
+    ]  # fmt: skip
+    assert chat[0]["messages"][1]["status"] == "sent"
+    assert chat[0]["messages"][1]["offer"] == "Когда начало работ?"
+    assert _client(auth, tmp_path, owner).get(f"/api/admin/projects/{pid}/chat").status_code == 403

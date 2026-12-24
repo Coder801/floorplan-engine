@@ -188,3 +188,20 @@ export interface IntakeRow {
   late: boolean;
   pull: string;  // "uv run floorplan-engine project pull <slug>" to copy
 }
+
+// The project's chat in full (GET /api/admin/projects/{id}/chat, service/db/admin/chat.py):
+// hidden — the client's talk with the assistant, the studio does not see it
+export type ChatKind = "message" | "offer" | "forwarded" | "request";
+export interface ChatMessage {
+  id: string;
+  author: "user" | "analyzer" | "system";
+  label: string;
+  role: string;
+  text: string;
+  created: string;
+  hidden: boolean;
+  kind: ChatKind;
+  status?: string | null;  // offer: sent | dismissed | null; request: proposed | confirmed …
+  offer?: string;          // offer: the question the assistant offered to send
+}
+export interface ChatThread { id: string; audience: string | null; state: string; created: string; messages: ChatMessage[] }

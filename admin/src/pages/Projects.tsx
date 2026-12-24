@@ -1,4 +1,4 @@
-// Projects: list; detail with services (ticks; the viewer hides the sections of those off), members (client, outside installer) with their access terms, access codes (the code stays in the list to copy while it works),
+// Projects: list; detail with services (ticks; the viewer hides the sections of those off), the chat in full (shown on request), members (client, outside installer) with their access terms, access codes (the code stays in the list to copy while it works),
 // invite links and support access. Every section has its own add button. A "Мой ремонт" project
 // shows its place in the queue (status, reason, since when; the actions — in "Очередь"); any
 // project may have its uploaded sources deleted (a question first: re-parsing becomes impossible,
@@ -11,6 +11,7 @@ import { CODE_ROLES, INTAKE, PROJECT_ROLES, ROLE, SERVICES, word } from "@/share
 import type { ProjectDetail } from "@/shared/types";
 import { IssueForm, OneTime, PersonPicker } from "@/components/dialogs";
 import { AssistantLimit } from "@/components/assistant";
+import { ProjectChat } from "@/components/chat";
 import { Button, Confirm, CopyButton } from "@/components/buttons";
 import { Cols, ErrorLine, Section, Status, Term, W, css, cx, useAction, useLoad } from "@/components/ui";
 
@@ -113,6 +114,8 @@ export function ProjectView({ id, onChanged }: { id: string; onChanged: () => vo
           )}
         </Section>
       )}
+
+      <ProjectChat id={id} />
 
       <Section title={`Участники (${p.members.length})`}
         action={<Button icon="plus" variant="primary" aria-haspopup="dialog" onClick={() => setOpen("member")}>Добавить</Button>}>

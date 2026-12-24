@@ -132,6 +132,11 @@ def _view_routes(r: APIRouter, call: _Call) -> None:
     def project(request: Request, project_id: str) -> dict[str, Any]:
         return call(request, lambda db, _: adm.project_detail(db, adm.get(db, Project, project_id)))
 
+    @r.get("/projects/{project_id}/chat")
+    def project_chat(request: Request, project_id: str) -> list[dict[str, Any]]:
+        """The client's chat in full: what the studio does not see is marked hidden."""
+        return call(request, lambda db, _: adm.project_chat(db, adm.get(db, Project, project_id)))
+
     @r.get("/events")
     def events(
         request: Request, project: str | None = None, user: str | None = None, limit: int = 200

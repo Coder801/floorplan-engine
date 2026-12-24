@@ -1,6 +1,6 @@
 """Platform admin (docs/database.md, "Admin"): what the superuser sees and
 changes — studios (with their price list and profile, read-only), users, clients, projects,
-members, invites, access codes, support, the audit log.
+members, invites, access codes, support, the audit log, the project's chat (`chat`).
 
 Changes go through the same rules as everywhere (access.py, access_codes.py): one workspace per
 person, a client has one project, a studio keeps an owner. Every change is in the audit log with
@@ -25,6 +25,7 @@ from floorplan_engine.service.db.admin.changes import (
     set_studio_assistant,
     set_studio_role,
 )
+from floorplan_engine.service.db.admin.chat import project_chat
 from floorplan_engine.service.db.admin.views import (
     EVENTS_LIMIT,
     clients,
@@ -51,6 +52,7 @@ __all__ = [
     "events",
     "get",
     "project_brief",
+    "project_chat",
     "project_detail",
     "projects",
     "remove_project_member",
