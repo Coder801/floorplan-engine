@@ -16,9 +16,9 @@ material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу кріз
 material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,4
 material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1
 material_rough;socket_box;Підрозетник;шт;81
-material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;706
-material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;117
-material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;258
+material_rough;conduit_clip.20;Кліпса для гофри Ø20 з дюбель-цвяхом під монтажний пістолет;шт;838
+material_rough;conduit_clip.25;Кліпса для гофри Ø25 з дюбель-цвяхом під монтажний пістолет;шт;146
+material_rough;conduit_clip.32;Кліпса для гофри Ø32 з дюбель-цвяхом під монтажний пістолет;шт;308
 material_rough;board_enclosure;Корпус щита 6×12, 72 мод.;шт;1
 material_rough;dc_enclosure;Корпус щита АКБ Hager Golf VS112PD, 12 мод.;шт;1
 material_rough;led_enclosure;Корпус щита блоків живлення LED Hager Golf VS212PD, 24 мод.;шт;1

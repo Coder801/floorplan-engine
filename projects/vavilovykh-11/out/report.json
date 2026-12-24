@@ -49,19 +49,6 @@
       ]
     },
     {
-      "stage": "plumbing",
-      "status": "questions",
-      "builds": true,
-      "reason": "",
-      "weight": 8,
-      "questions": [
-        "q10",
-        "q11",
-        "q12",
-        "q13"
-      ]
-    },
-    {
       "stage": "panel",
       "status": "questions",
       "builds": true,
@@ -212,57 +199,6 @@
       "options": [],
       "option_labels": {},
       "assumption": 900.0,
-      "severity": "minor",
-      "state": "open"
-    },
-    {
-      "id": "q10",
-      "stage": "plumbing",
-      "audience": "studio",
-      "text": "Стояків на листах немає. Стояк каналізації і води поставлено в кут біля вентканалу поруч з унітазом (допущення). Де стояки? Квадрат із хрестом у правому верхньому куті санвузла на плані електрики — шахта зі стояками? Місця приладів зняті за масштабом PDF — підтвердіть.",
-      "also": [],
-      "answer": "text",
-      "options": [],
-      "option_labels": {},
-      "severity": "major",
-      "state": "open"
-    },
-    {
-      "id": "q11",
-      "stage": "plumbing",
-      "audience": "studio",
-      "text": "На якій висоті від чистої підлоги вісь врізки в стояк каналізації?",
-      "target": "risers.riser_1.sewer_inlet",
-      "also": [],
-      "answer": "value",
-      "unit": "mm",
-      "options": [],
-      "option_labels": {},
-      "assumption": 100.0,
-      "severity": "minor",
-      "state": "open"
-    },
-    {
-      "id": "q12",
-      "stage": "plumbing",
-      "audience": "studio",
-      "text": "Ванна: випуск (≈100 мм від підлоги) не дотягує до стояка — 2,9 м по трубах, потрібен подіум близько 65 мм. Ставимо ванну на подіум чи стояк інде (див. q10)?",
-      "also": [],
-      "answer": "text",
-      "options": [],
-      "option_labels": {},
-      "severity": "major",
-      "state": "open"
-    },
-    {
-      "id": "q13",
-      "stage": "plumbing",
-      "audience": "studio",
-      "text": "Гаряча вода — від бойлера (він є на плані), централізованої ГВП немає? Висоти водорозеток, бойлера і випусків — типові («*» у таблиці «Сантехприлади»): моделі приладів?",
-      "also": [],
-      "answer": "text",
-      "options": [],
-      "option_labels": {},
       "severity": "minor",
       "state": "open"
     },
@@ -575,6 +511,12 @@
       "message": "тёплый пол «auto_living_floor_reg_2» (зона по регулятору): в floor_heating зоны нет — построена кодом: Санвузол* (допущение: помещение по подписи или месту регулятора); уточните по дизайну или задайте heating_rooms"
     },
     {
+      "file": "plumbing.yaml",
+      "path": "",
+      "severity": "warning",
+      "message": "сантехника пока выключена — файл не строится и не проверяется"
+    },
+    {
       "file": "electrical.yaml",
       "path": "groups.QF8",
       "severity": "warning",
@@ -615,66 +557,6 @@
       "path": "panel",
       "severity": "warning",
       "message": "АКБ 48 В — допущение: ток разряда 104,2 А, автомат и кабель АКБ — по нему; уточните (panel.battery_voltage)"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.bathroom_wc_1",
-      "severity": "warning",
-      "message": "Унитаз (Санвузол): канализация 0,6 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 170 мм от пола"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.bathroom_washer_1",
-      "severity": "warning",
-      "message": "Стиральная машина (Санвузол): канализация 0,8 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 120 мм от пола"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.bathroom_sink_1",
-      "severity": "warning",
-      "message": "Умывальник (Санвузол): канализация 0,6 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 161 мм от пола"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.bathroom_sink_1",
-      "severity": "warning",
-      "message": "Умывальник (Санвузол): у канализации 8 отводов 45° — нужна ревизия для прочистки"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.bathroom_bath_1",
-      "severity": "warning",
-      "message": "Ванна (Санвузол): не хватает перепада канализации — 2,8 м до стояка, при уклоне 0,025 нужно 70 мм, выпуск 100 мм над врезкой 100 мм: подиум 40 мм или ближе к стояку"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.bathroom_bath_1",
-      "severity": "warning",
-      "message": "Ванна (Санвузол): у канализации 7 отводов 45° — нужна ревизия для прочистки"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.kitchen_dishwasher_1",
-      "severity": "warning",
-      "message": "Посудомоечная машина (Зал-вітальня + коридор): канализация 0,1 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 174 мм от пола"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.kitchen_dishwasher_1",
-      "severity": "warning",
-      "message": "Посудомоечная машина (Зал-вітальня + коридор): у канализации 8 отводов 45° — нужна ревизия для прочистки"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.kitchen_sink_1",
-      "severity": "warning",
-      "message": "Мойка (Зал-вітальня + коридор): канализация 0,2 м — по стене над полом (в стяжку не помещается): короб у стены, верх трубы до 179 мм от пола"
-    },
-    {
-      "file": "plumbing.yaml",
-      "path": "fixtures.kitchen_sink_1",
-      "severity": "warning",
-      "message": "Мойка (Зал-вітальня + коридор): у канализации 10 отводов 45° — нужна ревизия для прочистки"
     }
   ]
 }

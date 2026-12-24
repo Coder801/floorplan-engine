@@ -29,16 +29,6 @@
       ]
     },
     {
-      "stage": "plumbing",
-      "status": "absent",
-      "builds": false,
-      "reason": "прилади на А-21/А-27 (ванна, унітаз з інсталяцією, умивальник, пральна і сушильна, посудомийна, бойлер, фільтри); лист А-27 (стор. 14) не розбирався — не в переліку сторінок",
-      "weight": 3,
-      "questions": [
-        "q9"
-      ]
-    },
-    {
       "stage": "panel",
       "status": "questions",
       "builds": true,
@@ -131,18 +121,6 @@
       "option_labels": {},
       "assumption": 2700.0,
       "severity": "minor",
-      "state": "open"
-    },
-    {
-      "id": "q9",
-      "stage": "plumbing",
-      "audience": "studio",
-      "text": "Сантехніка (лист А-27, стор. 14) у перелік сторінок не входила — plumbing.yaml не писався. Розбирати?",
-      "also": [],
-      "answer": "text",
-      "options": [],
-      "option_labels": {},
-      "severity": "major",
       "state": "open"
     },
     {

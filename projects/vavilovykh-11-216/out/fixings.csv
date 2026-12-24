@@ -1,32 +1,37 @@
 room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 Спальня,ceiling,Р1,Р1.1,,1499,1386,1.A,1.F,conduit_clip.20,2,wire_17 wire_18
-Спальня,ceiling,Р1,Р1.2,,1499,1974,1.A,1.F,conduit_clip.20,2,wire_17 wire_18
-Спальня,ceiling,Р1,Р1.3,,1499,2562,1.A,1.F,conduit_clip.20,2,wire_17 wire_18
-Спальня,ceiling,Р1,Р1.4,,1499,3150,1.A,1.F,conduit_clip.20,2,wire_17 wire_18
+Спальня,ceiling,Р1,Р1.2,,1499,1827,1.A,1.F,conduit_clip.20,2,wire_17 wire_18
+Спальня,ceiling,Р1,Р1.3,,1499,2268,1.A,1.F,conduit_clip.20,2,wire_17 wire_18
+Спальня,ceiling,Р1,Р1.4,,1499,2709,1.A,1.F,conduit_clip.20,2,wire_17 wire_18
+Спальня,ceiling,Р1,Р1.5,,1499,3150,1.A,1.F,conduit_clip.20,2,wire_17 wire_18
 Спальня,ceiling,Р2,Р2.1,,1624,3075,1.A,1.F,conduit_clip.20,1,wire_102
-Спальня,ceiling,Р3,Р3.1,,1750,391,1.A,1.F,conduit_clip.20,1,wire_102
-Спальня,ceiling,Р3,Р3.2,,1750,918,1.A,1.F,conduit_clip.20,1,wire_102
-Спальня,ceiling,Р3,Р3.3,,1750,1445,1.A,1.F,conduit_clip.20,1,wire_102
-Спальня,ceiling,Р3,Р3.4,,1750,1971,1.A,1.F,conduit_clip.20,1,wire_102
-Спальня,ceiling,Р3,Р3.5,,1750,2498,1.A,1.F,conduit_clip.20,1,wire_102
-Спальня,ceiling,Р3,Р3.6,,1750,3025,1.A,1.F,conduit_clip.20,1,wire_102
+Спальня,ceiling,Р3,Р3.1,,1750,128,1.A,1.F,conduit_clip.20,1,wire_102
+Спальня,ceiling,Р3,Р3.2,,1750,610,1.A,1.F,conduit_clip.20,1,wire_102
+Спальня,ceiling,Р3,Р3.3,,1750,1093,1.A,1.F,conduit_clip.20,1,wire_102
+Спальня,ceiling,Р3,Р3.4,,1750,1576,1.A,1.F,conduit_clip.20,1,wire_102
+Спальня,ceiling,Р3,Р3.5,,1750,2059,1.A,1.F,conduit_clip.20,1,wire_102
+Спальня,ceiling,Р3,Р3.6,,1750,2542,1.A,1.F,conduit_clip.20,1,wire_102
+Спальня,ceiling,Р3,Р3.7,,1750,3025,1.A,1.F,conduit_clip.20,1,wire_102
 Спальня,ceiling,Р4,Р4.1,,4028,2785,1.A,1.F,conduit_clip.20,3,wire_12 wire_16 wire_17
 Спальня,ceiling,Р5,Р5.1,,3950,1000,1.A,1.F,conduit_clip.20,1,wire_13
-Спальня,ceiling,Р5,Р5.2,,3950,1578,1.A,1.F,conduit_clip.20,1,wire_16
-Спальня,ceiling,Р5,Р5.3,,3950,2157,1.A,1.F,conduit_clip.20,1,wire_16
-Спальня,ceiling,Р5,Р5.4,,3950,2735,1.A,1.F,conduit_clip.20,1,wire_16
+Спальня,ceiling,Р5,Р5.2,,3950,1434,1.A,1.F,conduit_clip.20,1,wire_16
+Спальня,ceiling,Р5,Р5.3,,3950,1868,1.A,1.F,conduit_clip.20,1,wire_16
+Спальня,ceiling,Р5,Р5.4,,3950,2301,1.A,1.F,conduit_clip.20,1,wire_16
+Спальня,ceiling,Р5,Р5.5,,3950,2735,1.A,1.F,conduit_clip.20,1,wire_16
 Спальня,ceiling,Р6,Р6.1,,3965,1000,1.A,1.F,conduit_clip.20,1,wire_12
-Спальня,ceiling,Р6,Р6.2,,3965,1578,1.A,1.F,conduit_clip.20,4,wire_12 wire_17 wire_81 wire_106
-Спальня,ceiling,Р6,Р6.3,,3965,2157,1.A,1.F,conduit_clip.20,4,wire_12 wire_17 wire_81 wire_106
-Спальня,ceiling,Р6,Р6.4,,3965,2735,1.A,1.F,conduit_clip.20,2,wire_12 wire_17
+Спальня,ceiling,Р6,Р6.2,,3965,1434,1.A,1.F,conduit_clip.20,4,wire_12 wire_17 wire_81 wire_106
+Спальня,ceiling,Р6,Р6.3,,3965,1868,1.A,1.F,conduit_clip.20,4,wire_12 wire_17 wire_81 wire_106
+Спальня,ceiling,Р6,Р6.4,,3965,2301,1.A,1.F,conduit_clip.20,4,wire_12 wire_17 wire_81 wire_106
+Спальня,ceiling,Р6,Р6.5,,3965,2735,1.A,1.F,conduit_clip.20,2,wire_12 wire_17
 Спальня,ceiling,Р7,Р7.1,,4029,2460,1.A,1.F,conduit_clip.20,1,wire_81
 Спальня,ceiling,Р8,Р8.1,,4029,2435,1.A,1.F,conduit_clip.20,1,wire_106
 Спальня,ceiling,Р9,Р9.1,,599,2380,1.A,1.F,conduit_clip.20,1,wire_7
-Спальня,ceiling,Р9,Р9.2,,1123,2380,1.A,1.F,conduit_clip.20,1,wire_7
-Спальня,ceiling,Р9,Р9.3,,1647,2380,1.A,1.F,conduit_clip.20,1,wire_7
-Спальня,ceiling,Р9,Р9.4,,2172,2380,1.A,1.F,conduit_clip.20,1,wire_6
-Спальня,ceiling,Р9,Р9.5,,2696,2380,1.A,1.F,conduit_clip.20,1,wire_6
-Спальня,ceiling,Р9,Р9.6,,3220,2380,1.A,1.F,conduit_clip.20,1,wire_6
+Спальня,ceiling,Р9,Р9.2,,1036,2380,1.A,1.F,conduit_clip.20,1,wire_7
+Спальня,ceiling,Р9,Р9.3,,1473,2380,1.A,1.F,conduit_clip.20,1,wire_7
+Спальня,ceiling,Р9,Р9.4,,1910,2380,1.A,1.F,conduit_clip.20,1,wire_7
+Спальня,ceiling,Р9,Р9.5,,2346,2380,1.A,1.F,conduit_clip.20,1,wire_6
+Спальня,ceiling,Р9,Р9.6,,2783,2380,1.A,1.F,conduit_clip.20,1,wire_6
+Спальня,ceiling,Р9,Р9.7,,3220,2380,1.A,1.F,conduit_clip.20,1,wire_6
 Спальня,ceiling,Р10,Р10.1,,549,830,1.A,1.F,conduit_clip.20,1,wire_8
 Спальня,ceiling,Р10,Р10.2,,549,1330,1.A,1.F,conduit_clip.20,1,wire_8
 Спальня,ceiling,Р10,Р10.3,,549,1830,1.A,1.F,conduit_clip.20,1,wire_8
@@ -36,447 +41,538 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 Спальня,ceiling,Р11,Р11.3,,3270,1830,1.A,1.F,conduit_clip.20,1,wire_5
 Спальня,ceiling,Р11,Р11.4,,3270,2330,1.A,1.F,conduit_clip.20,1,wire_5
 Спальня,ceiling,Р12,Р12.1,,700,1336,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
-Спальня,ceiling,Р12,Р12.2,,1259,1336,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
-Спальня,ceiling,Р12,Р12.3,,1818,1336,1.A,1.F,conduit_clip.20,2,wire_13 wire_17
-Спальня,ceiling,Р12,Р12.4,,2378,1336,1.A,1.F,conduit_clip.20,2,wire_13 wire_17
-Спальня,ceiling,Р12,Р12.5,,2937,1336,1.A,1.F,conduit_clip.20,2,wire_13 wire_17
-Спальня,ceiling,Р12,Р12.6,,3496,1336,1.A,1.F,conduit_clip.32,1,wire_13 wire_15 wire_17 wire_81 wire_106
-Спальня,ceiling,Р12,Р12.6,,3496,1336,1.A,1.F,conduit_clip.20,3,wire_13 wire_15 wire_17 wire_81 wire_106
-Спальня,ceiling,Р12,Р12.7,,4055,1336,1.A,1.F,conduit_clip.20,2,wire_15 wire_16
+Спальня,ceiling,Р12,Р12.2,,1179,1336,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
+Спальня,ceiling,Р12,Р12.3,,1659,1336,1.A,1.F,conduit_clip.20,2,wire_13 wire_17
+Спальня,ceiling,Р12,Р12.4,,2138,1336,1.A,1.F,conduit_clip.20,2,wire_13 wire_17
+Спальня,ceiling,Р12,Р12.5,,2617,1336,1.A,1.F,conduit_clip.20,2,wire_13 wire_17
+Спальня,ceiling,Р12,Р12.6,,3096,1336,1.A,1.F,conduit_clip.20,2,wire_13 wire_17
+Спальня,ceiling,Р12,Р12.7,,3576,1336,1.A,1.F,conduit_clip.32,1,wire_13 wire_15 wire_17 wire_81 wire_106
+Спальня,ceiling,Р12,Р12.7,,3576,1336,1.A,1.F,conduit_clip.20,3,wire_13 wire_15 wire_17 wire_81 wire_106
+Спальня,ceiling,Р12,Р12.8,,4055,1336,1.A,1.F,conduit_clip.20,2,wire_15 wire_16
 Спальня,ceiling,Р13,Р13.1,,650,700,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
-Спальня,ceiling,Р13,Р13.2,,650,1286,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
+Спальня,ceiling,Р13,Р13.2,,650,993,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
+Спальня,ceiling,Р13,Р13.3,,650,1286,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
 Спальня,ceiling,Р14,Р14.1,,3371,30,1.A,1.F,conduit_clip.20,1,wire_14
-Спальня,ceiling,Р14,Р14.2,,3371,658,1.A,1.F,conduit_clip.20,1,wire_15
-Спальня,ceiling,Р14,Р14.3,,3371,1286,1.A,1.F,conduit_clip.20,1,wire_15
+Спальня,ceiling,Р14,Р14.2,,3371,449,1.A,1.F,conduit_clip.20,1,wire_15
+Спальня,ceiling,Р14,Р14.3,,3371,867,1.A,1.F,conduit_clip.20,1,wire_15
+Спальня,ceiling,Р14,Р14.4,,3371,1286,1.A,1.F,conduit_clip.20,1,wire_15
 Спальня,ceiling,Р15,Р15.1,,3450,-70,1.A,1.F,conduit_clip.20,1,wire_106
-Спальня,ceiling,Р15,Р15.2,,3450,608,1.A,1.F,conduit_clip.20,2,wire_81 wire_106
-Спальня,ceiling,Р15,Р15.3,,3450,1286,1.A,1.F,conduit_clip.20,2,wire_81 wire_106
+Спальня,ceiling,Р15,Р15.2,,3450,382,1.A,1.F,conduit_clip.20,2,wire_81 wire_106
+Спальня,ceiling,Р15,Р15.3,,3450,834,1.A,1.F,conduit_clip.20,2,wire_81 wire_106
+Спальня,ceiling,Р15,Р15.4,,3450,1286,1.A,1.F,conduit_clip.20,2,wire_81 wire_106
 Спальня,ceiling,Р16,Р16.1,,4517,300,1.A,1.F,conduit_clip.25,1,wire_1
-Спальня,ceiling,Р16,Р16.2,,4517,1007,1.A,1.F,conduit_clip.32,2,wire_1 wire_4 wire_10 wire_12 wire_13
+Спальня,ceiling,Р16,Р16.2,,4517,653,1.A,1.F,conduit_clip.32,1,wire_1 wire_10
+Спальня,ceiling,Р16,Р16.3,,4517,1007,1.A,1.F,conduit_clip.32,2,wire_1 wire_4 wire_10 wire_12 wire_13
 Спальня,ceiling,Р17,Р17.1,,4234,950,1.A,1.F,conduit_clip.25,1,wire_12 wire_13
 Спальня,ceiling,Р18,Р18.1,,3320,780,1.A,1.F,conduit_clip.20,1,wire_4
-Спальня,ceiling,Р18,Р18.2,,3894,780,1.A,1.F,conduit_clip.20,1,wire_4
-Спальня,ceiling,Р18,Р18.3,,4467,780,1.A,1.F,conduit_clip.20,1,wire_4
+Спальня,ceiling,Р18,Р18.2,,3702,780,1.A,1.F,conduit_clip.20,1,wire_4
+Спальня,ceiling,Р18,Р18.3,,4085,780,1.A,1.F,conduit_clip.20,1,wire_4
+Спальня,ceiling,Р18,Р18.4,,4467,780,1.A,1.F,conduit_clip.20,1,wire_4
 Спальня,ceiling,Р19,Р19.1,,615,650,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
 Спальня,ceiling,Р20,Р20.1,,4567,560,1.A,1.F,conduit_clip.20,1,wire_10
+Спальня,ceiling,Р20,Р20.2,,4884,560,1.A,1.F,conduit_clip.20,1,wire_10
 Спальня,ceiling,Р21,Р21.1,,580,355,1.A,1.F,conduit_clip.32,1,wire_13 wire_18
 Спальня,ceiling,Р22,Р22.1,,630,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
-Спальня,ceiling,Р22,Р22.2,,1178,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
-Спальня,ceiling,Р22,Р22.3,,1726,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
-Спальня,ceiling,Р22,Р22.4,,2274,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
-Спальня,ceiling,Р22,Р22.5,,2823,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
-Спальня,ceiling,Р22,Р22.6,,3371,250,1.A,1.F,conduit_clip.25,1,wire_2
-Спальня,ceiling,Р22,Р22.7,,3919,250,1.A,1.F,conduit_clip.25,1,wire_1
-Спальня,ceiling,Р22,Р22.8,,4467,250,1.A,1.F,conduit_clip.25,1,wire_1
+Спальня,ceiling,Р22,Р22.2,,1110,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
+Спальня,ceiling,Р22,Р22.3,,1589,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
+Спальня,ceiling,Р22,Р22.4,,2069,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
+Спальня,ceiling,Р22,Р22.5,,2548,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
+Спальня,ceiling,Р22,Р22.6,,3028,250,1.A,1.F,conduit_clip.32,1,wire_2 wire_3
+Спальня,ceiling,Р22,Р22.7,,3508,250,1.A,1.F,conduit_clip.25,1,wire_1
+Спальня,ceiling,Р22,Р22.8,,3987,250,1.A,1.F,conduit_clip.25,1,wire_1
+Спальня,ceiling,Р22,Р22.9,,4467,250,1.A,1.F,conduit_clip.25,1,wire_1
 Спальня,ceiling,Р23,Р23.1,,3264,155,1.A,1.F,conduit_clip.20,1,wire_3
 Спальня,ceiling,Р24,Р24.1,,554,69,1.A,1.F,conduit_clip.20,1,wire_9
 Спальня,ceiling,Р25,Р25.1,,3621,-20,1.A,1.F,conduit_clip.32,1,wire_14 wire_81
 Спальня,ceiling,Р26,Р26.1,,3871,-70,1.A,1.F,conduit_clip.32,1,wire_14 wire_81
 Кімната (кабінет),ceiling,Р1,Р1.1,,2084,3100,2.A,2.D,conduit_clip.20,1,wire_106
-Кімната (кабінет),ceiling,Р2,Р2.1,,174,450,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р2,Р2.2,,174,977,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р2,Р2.3,,174,1504,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р2,Р2.4,,174,2030,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р2,Р2.5,,174,2557,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р2,Р2.6,,174,3084,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р3,Р3.1,,1198,2875,2.A,2.D,conduit_clip.20,1,wire_103
-Кімната (кабінет),ceiling,Р3,Р3.2,,1811,2875,2.A,2.D,conduit_clip.20,1,wire_103
-Кімната (кабінет),ceiling,Р3,Р3.3,,2424,2875,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р2,Р2.1,,1198,2875,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р2,Р2.2,,1607,2875,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р2,Р2.3,,2015,2875,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р2,Р2.4,,2424,2875,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р3,Р3.1,,174,450,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р3,Р3.2,,174,933,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р3,Р3.3,,174,1416,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р3,Р3.4,,174,1899,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р3,Р3.5,,174,2382,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р3,Р3.6,,174,2865,2.A,2.D,conduit_clip.20,1,wire_102
 Кімната (кабінет),ceiling,Р4,Р4.1,,2474,350,2.A,2.D,conduit_clip.20,1,wire_103
-Кімната (кабінет),ceiling,Р4,Р4.2,,2474,969,2.A,2.D,conduit_clip.20,1,wire_103
-Кімната (кабінет),ceiling,Р4,Р4.3,,2474,1588,2.A,2.D,conduit_clip.20,1,wire_103
-Кімната (кабінет),ceiling,Р4,Р4.4,,2474,2206,2.A,2.D,conduit_clip.20,1,wire_103
-Кімната (кабінет),ceiling,Р4,Р4.5,,2474,2825,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р4,Р4.2,,2474,845,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р4,Р4.3,,2474,1340,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р4,Р4.4,,2474,1835,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р4,Р4.5,,2474,2330,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р4,Р4.6,,2474,2825,2.A,2.D,conduit_clip.20,1,wire_103
 Кімната (кабінет),ceiling,Р5,Р5.1,,1148,2740,2.A,2.D,conduit_clip.20,1,wire_29
 Кімната (кабінет),ceiling,Р6,Р6.1,,2295,110,2.A,2.D,conduit_clip.20,1,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
 Кімната (кабінет),ceiling,Р6,Р6.1,,2295,110,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
 Кімната (кабінет),ceiling,Р6,Р6.1,,2295,110,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.2,,2295,617,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.2,,2295,617,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.3,,2295,1123,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.3,,2295,1123,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.4,,2295,1630,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.4,,2295,1630,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.5,,2295,2137,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.5,,2295,2137,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
-Кімната (кабінет),ceiling,Р6,Р6.6,,2295,2643,2.A,2.D,conduit_clip.20,1,wire_14 wire_81 wire_106
-Кімната (кабінет),ceiling,Р6,Р6.6,,2295,2643,2.A,2.D,conduit_clip.32,1,wire_14 wire_81 wire_106
+Кімната (кабінет),ceiling,Р6,Р6.2,,2295,544,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.2,,2295,544,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.3,,2295,979,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.3,,2295,979,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.4,,2295,1413,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.4,,2295,1413,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.5,,2295,1847,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.5,,2295,1847,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.6,,2295,2281,2.A,2.D,conduit_clip.32,2,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.6,,2295,2281,2.A,2.D,conduit_clip.25,1,wire_19 wire_20 wire_27 wire_28 wire_29
+Кімната (кабінет),ceiling,Р6,Р6.7,,2295,2716,2.A,2.D,conduit_clip.20,1,wire_14 wire_81 wire_106
+Кімната (кабінет),ceiling,Р6,Р6.7,,2295,2716,2.A,2.D,conduit_clip.32,1,wire_14 wire_81 wire_106
 Кімната (кабінет),ceiling,Р7,Р7.1,,3374,2590,2.A,2.D,conduit_clip.25,1,wire_19
-Кімната (кабінет),ceiling,Р8,Р8.1,,234,2480,2.A,2.D,conduit_clip.20,1,wire_97
-Кімната (кабінет),ceiling,Р8,Р8.2,,799,2480,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_97 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.2,,799,2480,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_97 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.2,,799,2480,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_97 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.3,,1364,2480,2.A,2.D,conduit_clip.32,2,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.3,,1364,2480,2.A,2.D,conduit_clip.20,1,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.4,,1929,2480,2.A,2.D,conduit_clip.32,2,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.4,,1929,2480,2.A,2.D,conduit_clip.20,1,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.5,,2494,2480,2.A,2.D,conduit_clip.32,3,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.5,,2494,2480,2.A,2.D,conduit_clip.20,2,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.5,,2494,2480,2.A,2.D,conduit_clip.25,1,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.6,,3059,2480,2.A,2.D,conduit_clip.32,3,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.6,,3059,2480,2.A,2.D,conduit_clip.20,2,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
-Кімната (кабінет),ceiling,Р8,Р8.6,,3059,2480,2.A,2.D,conduit_clip.25,1,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.1,,163,2480,2.A,2.D,conduit_clip.20,1,wire_97
+Кімната (кабінет),ceiling,Р8,Р8.2,,658,2480,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.2,,658,2480,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.2,,658,2480,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.3,,1152,2480,2.A,2.D,conduit_clip.32,2,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.3,,1152,2480,2.A,2.D,conduit_clip.20,1,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.4,,1646,2480,2.A,2.D,conduit_clip.32,2,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.4,,1646,2480,2.A,2.D,conduit_clip.20,1,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.5,,2141,2480,2.A,2.D,conduit_clip.32,2,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.5,,2141,2480,2.A,2.D,conduit_clip.20,1,wire_20 wire_29 wire_34 wire_36 wire_97 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.6,,2635,2480,2.A,2.D,conduit_clip.32,3,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.6,,2635,2480,2.A,2.D,conduit_clip.20,2,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.6,,2635,2480,2.A,2.D,conduit_clip.25,1,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.7,,3130,2480,2.A,2.D,conduit_clip.32,3,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.7,,3130,2480,2.A,2.D,conduit_clip.20,2,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
+Кімната (кабінет),ceiling,Р8,Р8.7,,3130,2480,2.A,2.D,conduit_clip.25,1,wire_14 wire_19 wire_27 wire_28 wire_34 wire_36 wire_81 wire_97 wire_106 wire_107
 Кімната (кабінет),ceiling,Р9,Р9.1,,474,299,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
 Кімната (кабінет),ceiling,Р9,Р9.1,,474,299,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
 Кімната (кабінет),ceiling,Р9,Р9.1,,474,299,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.2,,474,832,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.2,,474,832,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.2,,474,832,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.3,,474,1364,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.3,,474,1364,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.3,,474,1364,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.4,,474,1897,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.4,,474,1897,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.4,,474,1897,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.5,,474,2430,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.5,,474,2430,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р9,Р9.5,,474,2430,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.2,,474,725,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.2,,474,725,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.2,,474,725,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.3,,474,1151,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.3,,474,1151,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.3,,474,1151,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.4,,474,1578,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.4,,474,1578,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.4,,474,1578,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.5,,474,2004,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.5,,474,2004,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.5,,474,2004,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.6,,474,2430,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.6,,474,2430,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р9,Р9.6,,474,2430,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
 Кімната (кабінет),ceiling,Р10,Р10.1,,699,2330,2.A,2.D,conduit_clip.20,1,wire_24
-Кімната (кабінет),ceiling,Р10,Р10.2,,1299,2330,2.A,2.D,conduit_clip.20,1,wire_24
-Кімната (кабінет),ceiling,Р10,Р10.3,,1899,2330,2.A,2.D,conduit_clip.20,1,wire_24
+Кімната (кабінет),ceiling,Р10,Р10.2,,1099,2330,2.A,2.D,conduit_clip.20,1,wire_24
+Кімната (кабінет),ceiling,Р10,Р10.3,,1499,2330,2.A,2.D,conduit_clip.20,1,wire_24
+Кімната (кабінет),ceiling,Р10,Р10.4,,1899,2330,2.A,2.D,conduit_clip.20,1,wire_24
 Кімната (кабінет),ceiling,Р11,Р11.1,,1949,779,2.A,2.D,conduit_clip.20,1,wire_23
-Кімната (кабінет),ceiling,Р11,Р11.2,,1949,1279,2.A,2.D,conduit_clip.20,1,wire_23
-Кімната (кабінет),ceiling,Р11,Р11.3,,1949,1780,2.A,2.D,conduit_clip.20,1,wire_23
-Кімната (кабінет),ceiling,Р11,Р11.4,,1949,2280,2.A,2.D,conduit_clip.20,1,wire_23
+Кімната (кабінет),ceiling,Р11,Р11.2,,1949,1154,2.A,2.D,conduit_clip.20,1,wire_23
+Кімната (кабінет),ceiling,Р11,Р11.3,,1949,1530,2.A,2.D,conduit_clip.20,1,wire_23
+Кімната (кабінет),ceiling,Р11,Р11.4,,1949,1905,2.A,2.D,conduit_clip.20,1,wire_23
+Кімната (кабінет),ceiling,Р11,Р11.5,,1949,2280,2.A,2.D,conduit_clip.20,1,wire_23
 Кімната (кабінет),ceiling,Р12,Р12.1,,699,729,2.A,2.D,conduit_clip.20,1,wire_22
-Кімната (кабінет),ceiling,Р12,Р12.2,,1299,729,2.A,2.D,conduit_clip.20,1,wire_22
-Кімната (кабінет),ceiling,Р12,Р12.3,,1899,729,2.A,2.D,conduit_clip.20,1,wire_22
-Кімната (кабінет),ceiling,Р13,Р13.1,,357,500,2.A,2.D,conduit_clip.20,1,wire_104
-Кімната (кабінет),ceiling,Р13,Р13.2,,902,500,2.A,2.D,conduit_clip.20,1,wire_104
-Кімната (кабінет),ceiling,Р13,Р13.3,,1446,500,2.A,2.D,conduit_clip.20,1,wire_104
-Кімната (кабінет),ceiling,Р13,Р13.4,,1991,500,2.A,2.D,conduit_clip.20,1,wire_104
-Кімната (кабінет),ceiling,Р13,Р13.5,,2535,500,2.A,2.D,conduit_clip.20,1,wire_104
-Кімната (кабінет),ceiling,Р13,Р13.6,,3080,500,2.A,2.D,conduit_clip.20,1,wire_104
+Кімната (кабінет),ceiling,Р12,Р12.2,,1099,729,2.A,2.D,conduit_clip.20,1,wire_22
+Кімната (кабінет),ceiling,Р12,Р12.3,,1499,729,2.A,2.D,conduit_clip.20,1,wire_22
+Кімната (кабінет),ceiling,Р12,Р12.4,,1899,729,2.A,2.D,conduit_clip.20,1,wire_22
+Кімната (кабінет),ceiling,Р13,Р13.1,,194,500,2.A,2.D,conduit_clip.20,1,wire_104
+Кімната (кабінет),ceiling,Р13,Р13.2,,684,500,2.A,2.D,conduit_clip.20,1,wire_104
+Кімната (кабінет),ceiling,Р13,Р13.3,,1174,500,2.A,2.D,conduit_clip.20,1,wire_104
+Кімната (кабінет),ceiling,Р13,Р13.4,,1664,500,2.A,2.D,conduit_clip.20,1,wire_104
+Кімната (кабінет),ceiling,Р13,Р13.5,,2154,500,2.A,2.D,conduit_clip.20,1,wire_104
+Кімната (кабінет),ceiling,Р13,Р13.6,,2644,500,2.A,2.D,conduit_clip.20,1,wire_104
+Кімната (кабінет),ceiling,Р13,Р13.7,,3134,500,2.A,2.D,conduit_clip.20,1,wire_104
 Кімната (кабінет),ceiling,Р14,Р14.1,,649,464,2.A,2.D,conduit_clip.20,1,wire_21
 Кімната (кабінет),ceiling,Р15,Р15.1,,224,400,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р15,Р15.2,,791,400,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р15,Р15.3,,1357,400,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р15,Р15.4,,1924,400,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р15,Р15.5,,2491,400,2.A,2.D,conduit_clip.20,1,wire_102
-Кімната (кабінет),ceiling,Р15,Р15.6,,3057,400,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р15,Р15.2,,710,400,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р15,Р15.3,,1195,400,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р15,Р15.4,,1681,400,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р15,Р15.5,,2167,400,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р15,Р15.6,,2653,400,2.A,2.D,conduit_clip.20,1,wire_102
+Кімната (кабінет),ceiling,Р15,Р15.7,,3138,400,2.A,2.D,conduit_clip.20,1,wire_102
 Кімната (кабінет),ceiling,Р16,Р16.1,,2524,300,2.A,2.D,conduit_clip.20,1,wire_103
-Кімната (кабінет),ceiling,Р16,Р16.2,,3074,300,2.A,2.D,conduit_clip.20,1,wire_103
+Кімната (кабінет),ceiling,Р16,Р16.2,,2964,300,2.A,2.D,conduit_clip.20,1,wire_103
 Кімната (кабінет),ceiling,Р17,Р17.1,,608,250,2.A,2.D,conduit_clip.20,1,wire_25
-Кімната (кабінет),ceiling,Р17,Р17.2,,1154,250,2.A,2.D,conduit_clip.20,1,wire_25
-Кімната (кабінет),ceiling,Р17,Р17.3,,1699,250,2.A,2.D,conduit_clip.20,1,wire_25
-Кімната (кабінет),ceiling,Р17,Р17.4,,2245,250,2.A,2.D,conduit_clip.20,1,wire_25
-Кімната (кабінет),ceiling,Р18,Р18.1,,424,249,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р18,Р18.1,,424,249,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р18,Р18.1,,424,249,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
-Кімната (кабінет),ceiling,Р19,Р19.1,,62,200,2.A,2.D,conduit_clip.20,1,wire_21
-Кімната (кабінет),ceiling,Р19,Р19.2,,599,200,2.A,2.D,conduit_clip.20,1,wire_21
+Кімната (кабінет),ceiling,Р17,Р17.2,,1017,250,2.A,2.D,conduit_clip.20,1,wire_25
+Кімната (кабінет),ceiling,Р17,Р17.3,,1426,250,2.A,2.D,conduit_clip.20,1,wire_25
+Кімната (кабінет),ceiling,Р17,Р17.4,,1836,250,2.A,2.D,conduit_clip.20,1,wire_25
+Кімната (кабінет),ceiling,Р17,Р17.5,,2245,250,2.A,2.D,conduit_clip.20,1,wire_25
+Кімната (кабінет),ceiling,Р18,Р18.1,,-48,249,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р18,Р18.1,,-48,249,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р18,Р18.1,,-48,249,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р18,Р18.2,,424,249,2.A,2.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р18,Р18.2,,424,249,2.A,2.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р18,Р18.2,,424,249,2.A,2.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
+Кімната (кабінет),ceiling,Р19,Р19.1,,-118,200,2.A,2.D,conduit_clip.20,1,wire_21
+Кімната (кабінет),ceiling,Р19,Р19.2,,241,200,2.A,2.D,conduit_clip.20,1,wire_21
+Кімната (кабінет),ceiling,Р19,Р19.3,,599,200,2.A,2.D,conduit_clip.20,1,wire_21
 Кімната (кабінет),ceiling,Р20,Р20.1,,558,155,2.A,2.D,conduit_clip.20,1,wire_25
 Лоджія,ceiling,Р1,Р1.1,,499,2750,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
-Лоджія,ceiling,Р1,Р1.2,,1145,2750,3.A,3.D,conduit_clip.32,1,wire_31 wire_35 wire_38
+Лоджія,ceiling,Р1,Р1.2,,822,2750,3.A,3.D,conduit_clip.32,1,wire_31 wire_35 wire_38
+Лоджія,ceiling,Р1,Р1.3,,1145,2750,3.A,3.D,conduit_clip.32,1,wire_31 wire_35 wire_38
 Лоджія,ceiling,Р2,Р2.1,,449,122,3.A,3.D,conduit_clip.20,1,wire_107
-Лоджія,ceiling,Р2,Р2.2,,449,638,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
-Лоджія,ceiling,Р2,Р2.3,,449,1154,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
-Лоджія,ceiling,Р2,Р2.4,,449,1669,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
-Лоджія,ceiling,Р2,Р2.5,,449,2184,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
-Лоджія,ceiling,Р2,Р2.6,,449,2700,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
+Лоджія,ceiling,Р2,Р2.2,,449,552,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
+Лоджія,ceiling,Р2,Р2.3,,449,982,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
+Лоджія,ceiling,Р2,Р2.4,,449,1411,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
+Лоджія,ceiling,Р2,Р2.5,,449,1841,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
+Лоджія,ceiling,Р2,Р2.6,,449,2270,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
+Лоджія,ceiling,Р2,Р2.7,,449,2700,3.A,3.D,conduit_clip.32,1,wire_35 wire_38
 Лоджія,ceiling,Р3,Р3.1,,647,789,3.A,3.D,conduit_clip.20,1,wire_33
-Лоджія,ceiling,Р3,Р3.2,,647,1426,3.A,3.D,conduit_clip.20,1,wire_33
-Лоджія,ceiling,Р3,Р3.3,,647,2063,3.A,3.D,conduit_clip.20,1,wire_32
-Лоджія,ceiling,Р3,Р3.4,,647,2700,3.A,3.D,conduit_clip.20,1,wire_31
+Лоджія,ceiling,Р3,Р3.2,,647,1267,3.A,3.D,conduit_clip.20,1,wire_33
+Лоджія,ceiling,Р3,Р3.3,,647,1744,3.A,3.D,conduit_clip.20,1,wire_32
+Лоджія,ceiling,Р3,Р3.4,,647,2222,3.A,3.D,conduit_clip.20,1,wire_32
+Лоджія,ceiling,Р3,Р3.5,,647,2700,3.A,3.D,conduit_clip.20,1,wire_31
 Лоджія,ceiling,Р4,Р4.1,,1195,2680,3.A,3.D,conduit_clip.20,1,wire_97
 Лоджія,ceiling,Р5,Р5.1,,1245,2480,3.A,3.D,conduit_clip.20,1,wire_97
 Лоджія,ceiling,Р6,Р6.1,,300,500,3.A,3.D,conduit_clip.20,1,wire_104
-Лоджія,ceiling,Р6,Р6.2,,844,500,3.A,3.D,conduit_clip.20,1,wire_104
-Лоджія,ceiling,Р6,Р6.3,,1389,500,3.A,3.D,conduit_clip.20,1,wire_104
+Лоджія,ceiling,Р6,Р6.2,,790,500,3.A,3.D,conduit_clip.20,1,wire_104
+Лоджія,ceiling,Р6,Р6.3,,1280,500,3.A,3.D,conduit_clip.20,1,wire_104
 Лоджія,ceiling,Р7,Р7.1,,250,374,3.A,3.D,conduit_clip.20,1,wire_104
 Лоджія,ceiling,Р8,Р8.1,,254,329,3.A,3.D,conduit_clip.20,1,wire_38
 Лоджія,ceiling,Р9,Р9.1,,110,249,3.A,3.D,conduit_clip.32,3,wire_20 wire_21 wire_34 wire_35 wire_36 wire_37
-Лоджія,ceiling,Р9,Р9.2,,740,249,3.A,3.D,conduit_clip.32,2,wire_20 wire_21 wire_34 wire_36 wire_107
-Лоджія,ceiling,Р9,Р9.2,,740,249,3.A,3.D,conduit_clip.20,1,wire_20 wire_21 wire_34 wire_36 wire_107
-Лоджія,ceiling,Р9,Р9.3,,1370,249,3.A,3.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
-Лоджія,ceiling,Р9,Р9.3,,1370,249,3.A,3.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
-Лоджія,ceiling,Р9,Р9.3,,1370,249,3.A,3.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
+Лоджія,ceiling,Р9,Р9.2,,582,249,3.A,3.D,conduit_clip.32,2,wire_20 wire_21 wire_34 wire_36 wire_107
+Лоджія,ceiling,Р9,Р9.2,,582,249,3.A,3.D,conduit_clip.20,1,wire_20 wire_21 wire_34 wire_36 wire_107
+Лоджія,ceiling,Р9,Р9.3,,1055,249,3.A,3.D,conduit_clip.25,1,wire_20 wire_34 wire_36 wire_107
+Лоджія,ceiling,Р9,Р9.3,,1055,249,3.A,3.D,conduit_clip.20,1,wire_20 wire_34 wire_36 wire_107
+Лоджія,ceiling,Р9,Р9.3,,1055,249,3.A,3.D,conduit_clip.32,1,wire_20 wire_34 wire_36 wire_107
 Лоджія,ceiling,Р10,Р10.1,,1100,200,3.A,3.D,conduit_clip.20,1,wire_21
 Гардеробна,ceiling,Р1,Р1.1,,951,1124,4.A,4.H,conduit_clip.20,1,wire_44
-Гардеробна,ceiling,Р1,Р1.2,,951,1844,4.A,4.H,conduit_clip.20,1,wire_44
-Гардеробна,ceiling,Р2,Р2.1,,1570,339,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
-Гардеробна,ceiling,Р2,Р2.2,,1570,841,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
-Гардеробна,ceiling,Р2,Р2.3,,1570,1342,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
-Гардеробна,ceiling,Р2,Р2.4,,1570,1844,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
+Гардеробна,ceiling,Р1,Р1.2,,951,1484,4.A,4.H,conduit_clip.20,1,wire_44
+Гардеробна,ceiling,Р1,Р1.3,,951,1844,4.A,4.H,conduit_clip.20,1,wire_44
+Гардеробна,ceiling,Р2,Р2.1,,1570,-8,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
+Гардеробна,ceiling,Р2,Р2.2,,1570,455,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
+Гардеробна,ceiling,Р2,Р2.3,,1570,918,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
+Гардеробна,ceiling,Р2,Р2.4,,1570,1381,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
+Гардеробна,ceiling,Р2,Р2.5,,1570,1844,4.A,4.H,conduit_clip.20,2,wire_45 wire_46
 Гардеробна,ceiling,Р3,Р3.1,,1070,1034,4.A,4.H,conduit_clip.25,2,wire_40 wire_41
-Гардеробна,ceiling,Р3,Р3.2,,1670,1034,4.A,4.H,conduit_clip.25,1,wire_41
+Гардеробна,ceiling,Р3,Р3.2,,1370,1034,4.A,4.H,conduit_clip.25,1,wire_41
+Гардеробна,ceiling,Р3,Р3.3,,1670,1034,4.A,4.H,conduit_clip.25,1,wire_41
 Гардеробна,ceiling,Р4,Р4.1,,904,224,4.A,4.H,conduit_clip.20,1,wire_44
-Гардеробна,ceiling,Р4,Р4.2,,904,1024,4.A,4.H,conduit_clip.20,1,wire_44
+Гардеробна,ceiling,Р4,Р4.2,,904,624,4.A,4.H,conduit_clip.20,1,wire_44
+Гардеробна,ceiling,Р4,Р4.3,,904,1024,4.A,4.H,conduit_clip.20,1,wire_44
 Гардеробна,ceiling,Р5,Р5.1,,1351,385,4.A,4.H,conduit_clip.25,2,wire_39 wire_40
-Гардеробна,ceiling,Р5,Р5.2,,1351,984,4.A,4.H,conduit_clip.25,1,wire_40
+Гардеробна,ceiling,Р5,Р5.2,,1351,684,4.A,4.H,conduit_clip.25,1,wire_40
+Гардеробна,ceiling,Р5,Р5.3,,1351,984,4.A,4.H,conduit_clip.25,1,wire_40
 Гардеробна,ceiling,Р6,Р6.1,,2181,679,4.A,4.H,conduit_clip.20,1,wire_43
-Гардеробна,ceiling,Р7,Р7.1,,2104,629,4.A,4.H,conduit_clip.20,1,wire_43
+Гардеробна,ceiling,Р7,Р7.1,,2104,154,4.A,4.H,conduit_clip.20,1,wire_43
+Гардеробна,ceiling,Р7,Р7.2,,2104,629,4.A,4.H,conduit_clip.20,1,wire_43
 Гардеробна,ceiling,Р8,Р8.1,,1628,474,4.A,4.H,conduit_clip.25,1,wire_39
-Гардеробна,ceiling,Р9,Р9.1,,1904,424,4.A,4.H,conduit_clip.25,1,wire_39
+Гардеробна,ceiling,Р9,Р9.1,,1904,74,4.A,4.H,conduit_clip.25,1,wire_39
+Гардеробна,ceiling,Р9,Р9.2,,1904,424,4.A,4.H,conduit_clip.25,1,wire_39
 Гардеробна,ceiling,Р10,Р10.1,,1004,174,4.A,4.H,conduit_clip.20,1,wire_44
 Гардеробна,ceiling,Р11,Р11.1,,1104,124,4.A,4.H,conduit_clip.20,1,wire_44
 Кухня-вітальня + передпокій,ceiling,Р1,Р1.1,,4194,5880,5.A,5.D,conduit_clip.20,1,wire_83
 Кухня-вітальня + передпокій,ceiling,Р2,Р2.1,,4200,5631,5.A,5.D,conduit_clip.20,2,wire_74 wire_75
 Кухня-вітальня + передпокій,ceiling,Р3,Р3.1,,4130,5590,5.A,5.D,conduit_clip.20,2,wire_74 wire_83
 Кухня-вітальня + передпокій,ceiling,Р4,Р4.1,,4150,4030,5.A,5.D,conduit_clip.20,1,wire_77
-Кухня-вітальня + передпокій,ceiling,Р4,Р4.2,,4150,4547,5.A,5.D,conduit_clip.20,1,wire_77
-Кухня-вітальня + передпокій,ceiling,Р4,Р4.3,,4150,5064,5.A,5.D,conduit_clip.20,1,wire_77
-Кухня-вітальня + передпокій,ceiling,Р4,Р4.4,,4150,5581,5.A,5.D,conduit_clip.20,1,wire_75
+Кухня-вітальня + передпокій,ceiling,Р4,Р4.2,,4150,4418,5.A,5.D,conduit_clip.20,1,wire_77
+Кухня-вітальня + передпокій,ceiling,Р4,Р4.3,,4150,4806,5.A,5.D,conduit_clip.20,1,wire_77
+Кухня-вітальня + передпокій,ceiling,Р4,Р4.4,,4150,5193,5.A,5.D,conduit_clip.20,1,wire_75
+Кухня-вітальня + передпокій,ceiling,Р4,Р4.5,,4150,5581,5.A,5.D,conduit_clip.20,1,wire_75
 Кухня-вітальня + передпокій,ceiling,Р5,Р5.1,,3581,3120,5.A,5.D,conduit_clip.20,1,wire_57
-Кухня-вітальня + передпокій,ceiling,Р5,Р5.2,,3581,3695,5.A,5.D,conduit_clip.20,1,wire_57
-Кухня-вітальня + передпокій,ceiling,Р5,Р5.3,,3581,4270,5.A,5.D,conduit_clip.20,1,wire_58
-Кухня-вітальня + передпокій,ceiling,Р5,Р5.4,,3581,4845,5.A,5.D,conduit_clip.20,1,wire_59
-Кухня-вітальня + передпокій,ceiling,Р5,Р5.5,,3581,5420,5.A,5.D,conduit_clip.20,1,wire_59
+Кухня-вітальня + передпокій,ceiling,Р5,Р5.2,,3581,3580,5.A,5.D,conduit_clip.20,1,wire_57
+Кухня-вітальня + передпокій,ceiling,Р5,Р5.3,,3581,4040,5.A,5.D,conduit_clip.20,1,wire_58
+Кухня-вітальня + передпокій,ceiling,Р5,Р5.4,,3581,4500,5.A,5.D,conduit_clip.20,1,wire_58
+Кухня-вітальня + передпокій,ceiling,Р5,Р5.5,,3581,4960,5.A,5.D,conduit_clip.20,1,wire_59
+Кухня-вітальня + передпокій,ceiling,Р5,Р5.6,,3581,5420,5.A,5.D,conduit_clip.20,1,wire_59
 Кухня-вітальня + передпокій,ceiling,Р6,Р6.1,,2200,5350,5.A,5.D,conduit_clip.20,1,wire_74
-Кухня-вітальня + передпокій,ceiling,Р6,Р6.2,,2827,5350,5.A,5.D,conduit_clip.20,1,wire_74
-Кухня-вітальня + передпокій,ceiling,Р6,Р6.3,,3453,5350,5.A,5.D,conduit_clip.20,1,wire_74
-Кухня-вітальня + передпокій,ceiling,Р6,Р6.4,,4080,5350,5.A,5.D,conduit_clip.20,1,wire_74
+Кухня-вітальня + передпокій,ceiling,Р6,Р6.2,,2670,5350,5.A,5.D,conduit_clip.20,1,wire_74
+Кухня-вітальня + передпокій,ceiling,Р6,Р6.3,,3140,5350,5.A,5.D,conduit_clip.20,1,wire_74
+Кухня-вітальня + передпокій,ceiling,Р6,Р6.4,,3610,5350,5.A,5.D,conduit_clip.20,1,wire_74
+Кухня-вітальня + передпокій,ceiling,Р6,Р6.5,,4080,5350,5.A,5.D,conduit_clip.20,1,wire_74
 Кухня-вітальня + передпокій,ceiling,Р7,Р7.1,,2981,5300,5.A,5.D,conduit_clip.20,1,wire_83
-Кухня-вітальня + передпокій,ceiling,Р7,Р7.2,,3530,5300,5.A,5.D,conduit_clip.20,1,wire_83
-Кухня-вітальня + передпокій,ceiling,Р7,Р7.3,,4080,5300,5.A,5.D,conduit_clip.20,1,wire_83
+Кухня-вітальня + передпокій,ceiling,Р7,Р7.2,,3347,5300,5.A,5.D,conduit_clip.20,1,wire_83
+Кухня-вітальня + передпокій,ceiling,Р7,Р7.3,,3714,5300,5.A,5.D,conduit_clip.20,1,wire_83
+Кухня-вітальня + передпокій,ceiling,Р7,Р7.4,,4080,5300,5.A,5.D,conduit_clip.20,1,wire_83
 Кухня-вітальня + передпокій,ceiling,Р8,Р8.1,,2931,2444,5.A,5.D,conduit_clip.20,2,wire_70 wire_71 wire_79
 Кухня-вітальня + передпокій,ceiling,Р8,Р8.1,,2931,2444,5.A,5.D,conduit_clip.25,1,wire_70 wire_71 wire_79
-Кухня-вітальня + передпокій,ceiling,Р8,Р8.2,,2931,3005,5.A,5.D,conduit_clip.25,1,wire_72 wire_79
-Кухня-вітальня + передпокій,ceiling,Р8,Р8.2,,2931,3005,5.A,5.D,conduit_clip.20,1,wire_72 wire_79
-Кухня-вітальня + передпокій,ceiling,Р8,Р8.3,,2931,3566,5.A,5.D,conduit_clip.20,1,wire_72
-Кухня-вітальня + передпокій,ceiling,Р8,Р8.4,,2931,4127,5.A,5.D,conduit_clip.32,1,wire_62 wire_63 wire_73 wire_78 wire_83
-Кухня-вітальня + передпокій,ceiling,Р8,Р8.4,,2931,4127,5.A,5.D,conduit_clip.20,3,wire_62 wire_63 wire_73 wire_78 wire_83
-Кухня-вітальня + передпокій,ceiling,Р8,Р8.5,,2931,4689,5.A,5.D,conduit_clip.32,1,wire_62 wire_63 wire_73 wire_78 wire_83
-Кухня-вітальня + передпокій,ceiling,Р8,Р8.5,,2931,4689,5.A,5.D,conduit_clip.20,3,wire_62 wire_63 wire_73 wire_78 wire_83
-Кухня-вітальня + передпокій,ceiling,Р8,Р8.6,,2931,5250,5.A,5.D,conduit_clip.20,1,wire_83
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.2,,2931,2911,5.A,5.D,conduit_clip.25,1,wire_72 wire_79
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.2,,2931,2911,5.A,5.D,conduit_clip.20,1,wire_72 wire_79
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.3,,2931,3379,5.A,5.D,conduit_clip.20,1,wire_72
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.4,,2931,3847,5.A,5.D,conduit_clip.20,1,wire_72
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.5,,2931,4314,5.A,5.D,conduit_clip.32,1,wire_62 wire_63 wire_73 wire_78 wire_83
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.5,,2931,4314,5.A,5.D,conduit_clip.20,3,wire_62 wire_63 wire_73 wire_78 wire_83
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.6,,2931,4782,5.A,5.D,conduit_clip.32,1,wire_62 wire_63 wire_73 wire_78 wire_83
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.6,,2931,4782,5.A,5.D,conduit_clip.20,3,wire_62 wire_63 wire_73 wire_78 wire_83
+Кухня-вітальня + передпокій,ceiling,Р8,Р8.7,,2931,5250,5.A,5.D,conduit_clip.20,1,wire_83
 Кухня-вітальня + передпокій,ceiling,Р9,Р9.1,,2060,5232,5.A,5.D,conduit_clip.32,2,wire_52 wire_62 wire_63 wire_73 wire_74
 Кухня-вітальня + передпокій,ceiling,Р10,Р10.1,,2430,5230,5.A,5.D,conduit_clip.20,1,wire_53
 Кухня-вітальня + передпокій,ceiling,Р11,Р11.1,,2150,5200,5.A,5.D,conduit_clip.20,2,wire_62 wire_63
 Кухня-вітальня + передпокій,ceiling,Р12,Р12.1,,2981,5181,5.A,5.D,conduit_clip.20,1,wire_78
-Кухня-вітальня + передпокій,ceiling,Р12,Р12.2,,3600,5181,5.A,5.D,conduit_clip.20,1,wire_78
-Кухня-вітальня + передпокій,ceiling,Р12,Р12.3,,4220,5181,5.A,5.D,conduit_clip.20,3,wire_75 wire_77 wire_78
+Кухня-вітальня + передпокій,ceiling,Р12,Р12.2,,3394,5181,5.A,5.D,conduit_clip.20,1,wire_78
+Кухня-вітальня + передпокій,ceiling,Р12,Р12.3,,3807,5181,5.A,5.D,conduit_clip.20,1,wire_78
+Кухня-вітальня + передпокій,ceiling,Р12,Р12.4,,4220,5181,5.A,5.D,conduit_clip.20,3,wire_75 wire_77 wire_78
 Кухня-вітальня + передпокій,ceiling,Р13,Р13.1,,2119,5166,5.A,5.D,conduit_clip.20,1,wire_73
 Кухня-вітальня + передпокій,ceiling,Р14,Р14.1,,2200,5150,5.A,5.D,conduit_clip.20,1,wire_62
-Кухня-вітальня + передпокій,ceiling,Р14,Р14.2,,2881,5150,5.A,5.D,conduit_clip.20,1,wire_62
+Кухня-вітальня + передпокій,ceiling,Р14,Р14.2,,2540,5150,5.A,5.D,conduit_clip.20,1,wire_62
+Кухня-вітальня + передпокій,ceiling,Р14,Р14.3,,2881,5150,5.A,5.D,conduit_clip.20,1,wire_62
 Кухня-вітальня + передпокій,ceiling,Р15,Р15.1,,2169,5100,5.A,5.D,conduit_clip.20,1,wire_73
-Кухня-вітальня + передпокій,ceiling,Р15,Р15.2,,2881,5100,5.A,5.D,conduit_clip.20,1,wire_73
+Кухня-вітальня + передпокій,ceiling,Р15,Р15.2,,2525,5100,5.A,5.D,conduit_clip.20,1,wire_73
+Кухня-вітальня + передпокій,ceiling,Р15,Р15.3,,2881,5100,5.A,5.D,conduit_clip.20,1,wire_73
 Кухня-вітальня + передпокій,ceiling,Р16,Р16.1,,2200,5050,5.A,5.D,conduit_clip.20,1,wire_63
-Кухня-вітальня + передпокій,ceiling,Р16,Р16.2,,2881,5050,5.A,5.D,conduit_clip.20,1,wire_63
+Кухня-вітальня + передпокій,ceiling,Р16,Р16.2,,2540,5050,5.A,5.D,conduit_clip.20,1,wire_63
+Кухня-вітальня + передпокій,ceiling,Р16,Р16.3,,2881,5050,5.A,5.D,conduit_clip.20,1,wire_63
 Кухня-вітальня + передпокій,ceiling,Р17,Р17.1,,1972,4505,5.A,5.D,conduit_clip.20,1,wire_98
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.1,,885,350,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.2,,885,852,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.3,,885,1353,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.4,,885,1855,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.5,,885,2357,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.6,,885,2858,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.7,,885,3360,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.8,,885,3862,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р18,Р18.9,,885,4363,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
-Кухня-вітальня + передпокій,ceiling,Р19,Р19.1,,1219,4250,5.A,5.D,conduit_clip.25,1,wire_39
-Кухня-вітальня + передпокій,ceiling,Р20,Р20.1,,1185,3705,5.A,5.D,conduit_clip.20,1,wire_42
-Кухня-вітальня + передпокій,ceiling,Р20,Р20.2,,1185,4245,5.A,5.D,conduit_clip.32,2,wire_39 wire_42 wire_43 wire_68
-Кухня-вітальня + передпокій,ceiling,Р21,Р21.1,,2019,4242,5.A,5.D,conduit_clip.20,1,wire_98
-Кухня-вітальня + передпокій,ceiling,Р22,Р22.1,,4194,4220,5.A,5.D,conduit_clip.20,1,wire_108
-Кухня-вітальня + передпокій,ceiling,Р23,Р23.1,,1570,4216,5.A,5.D,conduit_clip.20,2,wire_67 wire_68
-Кухня-вітальня + передпокій,ceiling,Р24,Р24.1,,1419,4205,5.A,5.D,conduit_clip.20,1,wire_43
+Кухня-вітальня + передпокій,ceiling,Р18,Р18.1,,1219,4250,5.A,5.D,conduit_clip.25,1,wire_39
+Кухня-вітальня + передпокій,ceiling,Р19,Р19.1,,1185,3705,5.A,5.D,conduit_clip.20,1,wire_42
+Кухня-вітальня + передпокій,ceiling,Р19,Р19.2,,1185,3975,5.A,5.D,conduit_clip.20,1,wire_42
+Кухня-вітальня + передпокій,ceiling,Р19,Р19.3,,1185,4245,5.A,5.D,conduit_clip.32,2,wire_39 wire_42 wire_43 wire_68
+Кухня-вітальня + передпокій,ceiling,Р20,Р20.1,,2019,4242,5.A,5.D,conduit_clip.20,1,wire_98
+Кухня-вітальня + передпокій,ceiling,Р21,Р21.1,,4194,4220,5.A,5.D,conduit_clip.20,1,wire_108
+Кухня-вітальня + передпокій,ceiling,Р22,Р22.1,,1570,4216,5.A,5.D,conduit_clip.20,2,wire_67 wire_68
+Кухня-вітальня + передпокій,ceiling,Р23,Р23.1,,1419,4205,5.A,5.D,conduit_clip.20,1,wire_43
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.1,,419,350,5.A,5.D,conduit_clip.20,1,wire_44
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.2,,419,828,5.A,5.D,conduit_clip.20,1,wire_44
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.3,,419,1306,5.A,5.D,conduit_clip.20,1,wire_44
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.4,,419,1783,5.A,5.D,conduit_clip.20,1,wire_44
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.5,,419,2261,5.A,5.D,conduit_clip.20,1,wire_44
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.6,,419,2739,5.A,5.D,conduit_clip.20,1,wire_44
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.7,,419,3217,5.A,5.D,conduit_clip.20,1,wire_44
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.8,,419,3694,5.A,5.D,conduit_clip.20,1,wire_44
+Кухня-вітальня + передпокій,ceiling,Р24,Р24.9,,419,4172,5.A,5.D,conduit_clip.20,1,wire_44
 Кухня-вітальня + передпокій,ceiling,Р25,Р25.1,,4130,3570,5.A,5.D,conduit_clip.20,2,wire_72 wire_80
-Кухня-вітальня + передпокій,ceiling,Р25,Р25.2,,4130,4170,5.A,5.D,conduit_clip.20,1,wire_108
+Кухня-вітальня + передпокій,ceiling,Р25,Р25.2,,4130,3870,5.A,5.D,conduit_clip.20,2,wire_72 wire_80
+Кухня-вітальня + передпокій,ceiling,Р25,Р25.3,,4130,4170,5.A,5.D,conduit_clip.20,1,wire_108
 Кухня-вітальня + передпокій,ceiling,Р26,Р26.1,,1310,4155,5.A,5.D,conduit_clip.20,2,wire_43 wire_67
 Кухня-вітальня + передпокій,ceiling,Р27,Р27.1,,1378,4150,5.A,5.D,conduit_clip.20,1,wire_68
-Кухня-вітальня + передпокій,ceiling,Р28,Р28.1,,419,350,5.A,5.D,conduit_clip.20,1,wire_44
-Кухня-вітальня + передпокій,ceiling,Р28,Р28.2,,419,888,5.A,5.D,conduit_clip.20,1,wire_44
-Кухня-вітальня + передпокій,ceiling,Р28,Р28.3,,419,1425,5.A,5.D,conduit_clip.20,1,wire_44
-Кухня-вітальня + передпокій,ceiling,Р28,Р28.4,,419,1962,5.A,5.D,conduit_clip.20,1,wire_44
-Кухня-вітальня + передпокій,ceiling,Р28,Р28.5,,419,2500,5.A,5.D,conduit_clip.20,1,wire_44
-Кухня-вітальня + передпокій,ceiling,Р28,Р28.6,,419,3038,5.A,5.D,conduit_clip.20,1,wire_44
-Кухня-вітальня + передпокій,ceiling,Р28,Р28.7,,419,3575,5.A,5.D,conduit_clip.20,1,wire_44
-Кухня-вітальня + передпокій,ceiling,Р28,Р28.8,,419,4112,5.A,5.D,conduit_clip.20,1,wire_44
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.1,,1050,398,5.A,5.D,conduit_clip.20,1,wire_67
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.2,,1050,928,5.A,5.D,conduit_clip.20,1,wire_67
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.3,,1050,1457,5.A,5.D,conduit_clip.20,1,wire_67
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.4,,1050,1987,5.A,5.D,conduit_clip.20,2,wire_50 wire_67
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.5,,1050,2516,5.A,5.D,conduit_clip.20,1,wire_50 wire_62 wire_67
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.5,,1050,2516,5.A,5.D,conduit_clip.25,1,wire_50 wire_62 wire_67
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.6,,1050,3046,5.A,5.D,conduit_clip.20,2,wire_62 wire_67
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.7,,1050,3575,5.A,5.D,conduit_clip.20,2,wire_62 wire_67
-Кухня-вітальня + передпокій,ceiling,Р29,Р29.8,,1050,4105,5.A,5.D,conduit_clip.20,1,wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.1,,1050,398,5.A,5.D,conduit_clip.20,1,wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.2,,1050,861,5.A,5.D,conduit_clip.20,1,wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.3,,1050,1325,5.A,5.D,conduit_clip.20,1,wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.4,,1050,1788,5.A,5.D,conduit_clip.20,2,wire_50 wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.5,,1050,2252,5.A,5.D,conduit_clip.20,1,wire_50 wire_62 wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.5,,1050,2252,5.A,5.D,conduit_clip.25,1,wire_50 wire_62 wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.6,,1050,2715,5.A,5.D,conduit_clip.20,2,wire_62 wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.7,,1050,3178,5.A,5.D,conduit_clip.20,2,wire_62 wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.8,,1050,3642,5.A,5.D,conduit_clip.20,2,wire_62 wire_67
+Кухня-вітальня + передпокій,ceiling,Р28,Р28.9,,1050,4105,5.A,5.D,conduit_clip.20,1,wire_67
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.1,,885,350,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.2,,885,813,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.3,,885,1276,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.4,,885,1739,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.5,,885,2202,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.6,,885,2665,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.7,,885,3128,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.8,,885,3592,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
+Кухня-вітальня + передпокій,ceiling,Р29,Р29.9,,885,4055,5.A,5.D,conduit_clip.20,2,wire_45 wire_46
 Кухня-вітальня + передпокій,ceiling,Р30,Р30.1,,1100,3980,5.A,5.D,conduit_clip.20,1,wire_62
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.2,,1620,3980,5.A,5.D,conduit_clip.20,5,wire_62 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.2,,1620,3980,5.A,5.D,conduit_clip.32,1,wire_62 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.3,,2140,3980,5.A,5.D,conduit_clip.20,6,wire_62 wire_73 wire_78 wire_80 wire_83 wire_108
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.4,,2660,3980,5.A,5.D,conduit_clip.20,6,wire_62 wire_73 wire_78 wire_80 wire_83 wire_108
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.5,,3180,3980,5.A,5.D,conduit_clip.20,2,wire_63 wire_72 wire_80 wire_108
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.5,,3180,3980,5.A,5.D,conduit_clip.32,1,wire_63 wire_72 wire_80 wire_108
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.6,,3700,3980,5.A,5.D,conduit_clip.20,2,wire_63 wire_72 wire_80 wire_108
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.6,,3700,3980,5.A,5.D,conduit_clip.32,1,wire_63 wire_72 wire_80 wire_108
-Кухня-вітальня + передпокій,ceiling,Р30,Р30.7,,4220,3980,5.A,5.D,conduit_clip.20,2,wire_63 wire_77
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.2,,1546,3980,5.A,5.D,conduit_clip.20,5,wire_62 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.2,,1546,3980,5.A,5.D,conduit_clip.32,1,wire_62 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.3,,1991,3980,5.A,5.D,conduit_clip.20,5,wire_62 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.3,,1991,3980,5.A,5.D,conduit_clip.32,1,wire_62 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.4,,2437,3980,5.A,5.D,conduit_clip.20,6,wire_62 wire_73 wire_78 wire_80 wire_83 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.5,,2883,3980,5.A,5.D,conduit_clip.20,6,wire_62 wire_73 wire_78 wire_80 wire_83 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.6,,3329,3980,5.A,5.D,conduit_clip.20,2,wire_63 wire_72 wire_80 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.6,,3329,3980,5.A,5.D,conduit_clip.32,1,wire_63 wire_72 wire_80 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.7,,3774,3980,5.A,5.D,conduit_clip.20,2,wire_63 wire_72 wire_80 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.7,,3774,3980,5.A,5.D,conduit_clip.32,1,wire_63 wire_72 wire_80 wire_108
+Кухня-вітальня + передпокій,ceiling,Р30,Р30.8,,4220,3980,5.A,5.D,conduit_clip.20,2,wire_63 wire_77
 Кухня-вітальня + передпокій,ceiling,Р31,Р31.1,,1319,350,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
 Кухня-вітальня + передпокій,ceiling,Р31,Р31.1,,1319,350,5.A,5.D,conduit_clip.20,5,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
 Кухня-вітальня + передпокій,ceiling,Р31,Р31.1,,1319,350,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.2,,1319,861,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.2,,1319,861,5.A,5.D,conduit_clip.20,5,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.2,,1319,861,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.3,,1319,1373,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.3,,1319,1373,5.A,5.D,conduit_clip.20,5,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.3,,1319,1373,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.4,,1319,1884,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.4,,1319,1884,5.A,5.D,conduit_clip.20,4,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.4,,1319,1884,5.A,5.D,conduit_clip.25,2,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.5,,1319,2396,5.A,5.D,conduit_clip.32,2,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.5,,1319,2396,5.A,5.D,conduit_clip.20,5,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.5,,1319,2396,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.6,,1319,2907,5.A,5.D,conduit_clip.32,2,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.6,,1319,2907,5.A,5.D,conduit_clip.20,4,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.6,,1319,2907,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.7,,1319,3419,5.A,5.D,conduit_clip.32,1,wire_42 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.7,,1319,3419,5.A,5.D,conduit_clip.20,4,wire_42 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.8,,1319,3930,5.A,5.D,conduit_clip.32,1,wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
-Кухня-вітальня + передпокій,ceiling,Р31,Р31.8,,1319,3930,5.A,5.D,conduit_clip.20,4,wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.2,,1319,798,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.2,,1319,798,5.A,5.D,conduit_clip.20,5,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.2,,1319,798,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.3,,1319,1245,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.3,,1319,1245,5.A,5.D,conduit_clip.20,5,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.3,,1319,1245,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.4,,1319,1692,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.4,,1319,1692,5.A,5.D,conduit_clip.20,4,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.4,,1319,1692,5.A,5.D,conduit_clip.25,2,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.5,,1319,2140,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.5,,1319,2140,5.A,5.D,conduit_clip.20,4,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.5,,1319,2140,5.A,5.D,conduit_clip.25,2,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_89 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.6,,1319,2588,5.A,5.D,conduit_clip.32,2,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.6,,1319,2588,5.A,5.D,conduit_clip.20,4,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.6,,1319,2588,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.7,,1319,3035,5.A,5.D,conduit_clip.32,2,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.7,,1319,3035,5.A,5.D,conduit_clip.20,4,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.7,,1319,3035,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_73 wire_78 wire_79 wire_80 wire_83 wire_98 wire_99 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.8,,1319,3482,5.A,5.D,conduit_clip.32,1,wire_42 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.8,,1319,3482,5.A,5.D,conduit_clip.20,4,wire_42 wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.9,,1319,3930,5.A,5.D,conduit_clip.32,1,wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
+Кухня-вітальня + передпокій,ceiling,Р31,Р31.9,,1319,3930,5.A,5.D,conduit_clip.20,4,wire_73 wire_78 wire_80 wire_83 wire_98 wire_108
 Кухня-вітальня + передпокій,ceiling,Р32,Р32.1,,169,3780,5.A,5.D,conduit_clip.20,1,wire_10
 Кухня-вітальня + передпокій,ceiling,Р33,Р33.1,,219,248,5.A,5.D,conduit_clip.25,1,wire_60 wire_101
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.2,,219,828,5.A,5.D,conduit_clip.32,3,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_91 wire_96 wire_97 wire_106 wire_107 wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.2,,219,828,5.A,5.D,conduit_clip.20,6,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_91 wire_96 wire_97 wire_106 wire_107 wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.3,,219,1409,5.A,5.D,conduit_clip.32,3,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_91 wire_96 wire_97 wire_106 wire_107 wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.3,,219,1409,5.A,5.D,conduit_clip.20,6,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_91 wire_96 wire_97 wire_106 wire_107 wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.4,,219,1989,5.A,5.D,conduit_clip.32,3,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_97 wire_106 wire_107
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.4,,219,1989,5.A,5.D,conduit_clip.20,2,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_97 wire_106 wire_107
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.5,,219,2569,5.A,5.D,conduit_clip.20,1,wire_10
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.6,,219,3150,5.A,5.D,conduit_clip.20,1,wire_10
-Кухня-вітальня + передпокій,ceiling,Р33,Р33.7,,219,3730,5.A,5.D,conduit_clip.20,1,wire_10
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.2,,219,745,5.A,5.D,conduit_clip.32,3,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_91 wire_96 wire_97 wire_106 wire_107 wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.2,,219,745,5.A,5.D,conduit_clip.20,6,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_91 wire_96 wire_97 wire_106 wire_107 wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.3,,219,1243,5.A,5.D,conduit_clip.32,3,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_91 wire_96 wire_97 wire_106 wire_107 wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.3,,219,1243,5.A,5.D,conduit_clip.20,6,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_91 wire_96 wire_97 wire_106 wire_107 wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.4,,219,1740,5.A,5.D,conduit_clip.32,3,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_97 wire_106 wire_107 wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.4,,219,1740,5.A,5.D,conduit_clip.20,4,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_97 wire_106 wire_107 wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.5,,219,2238,5.A,5.D,conduit_clip.32,3,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_97 wire_106 wire_107
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.5,,219,2238,5.A,5.D,conduit_clip.20,2,wire_10 wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_97 wire_106 wire_107
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.6,,219,2735,5.A,5.D,conduit_clip.20,1,wire_10 wire_19
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.6,,219,2735,5.A,5.D,conduit_clip.25,1,wire_10 wire_19
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.7,,219,3233,5.A,5.D,conduit_clip.20,1,wire_10
+Кухня-вітальня + передпокій,ceiling,Р33,Р33.8,,219,3730,5.A,5.D,conduit_clip.20,1,wire_10
 Кухня-вітальня + передпокій,ceiling,Р34,Р34.1,,1252,3655,5.A,5.D,conduit_clip.20,1,wire_42
 Кухня-вітальня + передпокій,ceiling,Р35,Р35.1,,4200,3520,5.A,5.D,conduit_clip.20,2,wire_72 wire_80
 Кухня-вітальня + передпокій,ceiling,Р36,Р36.1,,1180,2250,5.A,5.D,conduit_clip.20,1,wire_48
-Кухня-вітальня + передпокій,ceiling,Р36,Р36.2,,1180,2850,5.A,5.D,conduit_clip.25,1,wire_49 wire_50
-Кухня-вітальня + передпокій,ceiling,Р36,Р36.3,,1180,3450,5.A,5.D,conduit_clip.25,1,wire_49 wire_50
+Кухня-вітальня + передпокій,ceiling,Р36,Р36.2,,1180,2650,5.A,5.D,conduit_clip.20,1,wire_49
+Кухня-вітальня + передпокій,ceiling,Р36,Р36.3,,1180,3050,5.A,5.D,conduit_clip.25,1,wire_49 wire_50
+Кухня-вітальня + передпокій,ceiling,Р36,Р36.4,,1180,3450,5.A,5.D,conduit_clip.25,1,wire_49 wire_50
 Кухня-вітальня + передпокій,ceiling,Р37,Р37.1,,1769,3200,5.A,5.D,conduit_clip.25,1,wire_79
-Кухня-вітальня + передпокій,ceiling,Р37,Р37.2,,2325,3200,5.A,5.D,conduit_clip.25,1,wire_79
-Кухня-вітальня + передпокій,ceiling,Р37,Р37.3,,2881,3200,5.A,5.D,conduit_clip.25,1,wire_79
+Кухня-вітальня + передпокій,ceiling,Р37,Р37.2,,2140,3200,5.A,5.D,conduit_clip.25,1,wire_79
+Кухня-вітальня + передпокій,ceiling,Р37,Р37.3,,2510,3200,5.A,5.D,conduit_clip.25,1,wire_79
+Кухня-вітальня + передпокій,ceiling,Р37,Р37.4,,2881,3200,5.A,5.D,conduit_clip.25,1,wire_79
 Кухня-вітальня + передпокій,ceiling,Р38,Р38.1,,1719,3165,5.A,5.D,conduit_clip.25,1,wire_79
 Кухня-вітальня + передпокій,ceiling,Р39,Р39.1,,128,3130,5.A,5.D,conduit_clip.25,1,wire_19 wire_26 wire_99
 Кухня-вітальня + передпокій,ceiling,Р39,Р39.1,,128,3130,5.A,5.D,conduit_clip.32,1,wire_19 wire_26 wire_99
-Кухня-вітальня + передпокій,ceiling,Р39,Р39.2,,642,3130,5.A,5.D,conduit_clip.32,1,wire_26 wire_99
-Кухня-вітальня + передпокій,ceiling,Р39,Р39.3,,1155,3130,5.A,5.D,conduit_clip.32,1,wire_26 wire_99
-Кухня-вітальня + передпокій,ceiling,Р39,Р39.4,,1669,3130,5.A,5.D,conduit_clip.25,1,wire_79
+Кухня-вітальня + передпокій,ceiling,Р39,Р39.2,,513,3130,5.A,5.D,conduit_clip.32,1,wire_26 wire_99
+Кухня-вітальня + передпокій,ceiling,Р39,Р39.3,,899,3130,5.A,5.D,conduit_clip.32,1,wire_26 wire_99
+Кухня-вітальня + передпокій,ceiling,Р39,Р39.4,,1284,3130,5.A,5.D,conduit_clip.32,1,wire_26 wire_99
+Кухня-вітальня + передпокій,ceiling,Р39,Р39.5,,1669,3130,5.A,5.D,conduit_clip.25,1,wire_79
 Кухня-вітальня + передпокій,ceiling,Р40,Р40.1,,2031,3070,5.A,5.D,conduit_clip.20,1,wire_55
 Кухня-вітальня + передпокій,ceiling,Р40,Р40.2,,2531,3070,5.A,5.D,conduit_clip.20,1,wire_55
 Кухня-вітальня + передпокій,ceiling,Р40,Р40.3,,3031,3070,5.A,5.D,conduit_clip.20,1,wire_56
 Кухня-вітальня + передпокій,ceiling,Р40,Р40.4,,3531,3070,5.A,5.D,conduit_clip.20,1,wire_56
 Кухня-вітальня + передпокій,ceiling,Р41,Р41.1,,1766,3050,5.A,5.D,conduit_clip.20,1,wire_54
 Кухня-вітальня + передпокій,ceiling,Р42,Р42.1,,1550,248,5.A,5.D,conduit_clip.32,2,wire_47 wire_61 wire_66 wire_67
-Кухня-вітальня + передпокій,ceiling,Р42,Р42.2,,1550,798,5.A,5.D,conduit_clip.32,1,wire_47 wire_61
-Кухня-вітальня + передпокій,ceiling,Р42,Р42.3,,1550,1349,5.A,5.D,conduit_clip.32,1,wire_47 wire_61
-Кухня-вітальня + передпокій,ceiling,Р42,Р42.4,,1550,1899,5.A,5.D,conduit_clip.32,1,wire_47 wire_61
-Кухня-вітальня + передпокій,ceiling,Р42,Р42.5,,1550,2450,5.A,5.D,conduit_clip.20,1,wire_54
-Кухня-вітальня + передпокій,ceiling,Р42,Р42.6,,1550,3000,5.A,5.D,conduit_clip.20,1,wire_54
+Кухня-вітальня + передпокій,ceiling,Р42,Р42.2,,1550,707,5.A,5.D,conduit_clip.32,1,wire_47 wire_61
+Кухня-вітальня + передпокій,ceiling,Р42,Р42.3,,1550,1165,5.A,5.D,conduit_clip.32,1,wire_47 wire_61
+Кухня-вітальня + передпокій,ceiling,Р42,Р42.4,,1550,1624,5.A,5.D,conduit_clip.32,1,wire_47 wire_61
+Кухня-вітальня + передпокій,ceiling,Р42,Р42.5,,1550,2083,5.A,5.D,conduit_clip.32,1,wire_47 wire_61
+Кухня-вітальня + передпокій,ceiling,Р42,Р42.6,,1550,2541,5.A,5.D,conduit_clip.20,1,wire_54
+Кухня-вітальня + передпокій,ceiling,Р42,Р42.7,,1550,3000,5.A,5.D,conduit_clip.20,1,wire_54
 Кухня-вітальня + передпокій,ceiling,Р43,Р43.1,,69,2700,5.A,5.D,conduit_clip.25,1,wire_19
 Кухня-вітальня + передпокій,ceiling,Р44,Р44.1,,1115,2650,5.A,5.D,conduit_clip.20,1,wire_50
 Кухня-вітальня + передпокій,ceiling,Р45,Р45.1,,2080,2550,5.A,5.D,conduit_clip.20,1,wire_70
-Кухня-вітальня + передпокій,ceiling,Р45,Р45.2,,2647,2550,5.A,5.D,conduit_clip.20,1,wire_70
-Кухня-вітальня + передпокій,ceiling,Р45,Р45.3,,3214,2550,5.A,5.D,conduit_clip.20,1,wire_71
-Кухня-вітальня + передпокій,ceiling,Р45,Р45.4,,3781,2550,5.A,5.D,conduit_clip.20,1,wire_71
+Кухня-вітальня + передпокій,ceiling,Р45,Р45.2,,2505,2550,5.A,5.D,conduit_clip.20,1,wire_70
+Кухня-вітальня + передпокій,ceiling,Р45,Р45.3,,2930,2550,5.A,5.D,conduit_clip.20,1,wire_70
+Кухня-вітальня + передпокій,ceiling,Р45,Р45.4,,3356,2550,5.A,5.D,conduit_clip.20,1,wire_71
+Кухня-вітальня + передпокій,ceiling,Р45,Р45.5,,3781,2550,5.A,5.D,conduit_clip.20,1,wire_71
 Кухня-вітальня + передпокій,ceiling,Р46,Р46.1,,2981,2521,5.A,5.D,conduit_clip.20,1,wire_72
-Кухня-вітальня + передпокій,ceiling,Р46,Р46.2,,3781,2521,5.A,5.D,conduit_clip.20,1,wire_72
+Кухня-вітальня + передпокій,ceiling,Р46,Р46.2,,3381,2521,5.A,5.D,conduit_clip.20,1,wire_72
+Кухня-вітальня + передпокій,ceiling,Р46,Р46.3,,3781,2521,5.A,5.D,conduit_clip.20,1,wire_72
 Кухня-вітальня + передпокій,ceiling,Р47,Р47.1,,1369,2500,5.A,5.D,conduit_clip.20,1,wire_69
-Кухня-вітальня + передпокій,ceiling,Р47,Р47.2,,1980,2500,5.A,5.D,conduit_clip.20,1,wire_69
+Кухня-вітальня + передпокій,ceiling,Р47,Р47.2,,1674,2500,5.A,5.D,conduit_clip.20,1,wire_69
+Кухня-вітальня + передпокій,ceiling,Р47,Р47.3,,1980,2500,5.A,5.D,conduit_clip.20,1,wire_69
 Кухня-вітальня + передпокій,ceiling,Р48,Р48.1,,169,2480,5.A,5.D,conduit_clip.32,3,wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_97 wire_106 wire_107
 Кухня-вітальня + передпокій,ceiling,Р48,Р48.1,,169,2480,5.A,5.D,conduit_clip.20,2,wire_14 wire_27 wire_28 wire_34 wire_36 wire_81 wire_82 wire_97 wire_106 wire_107
 Кухня-вітальня + передпокій,ceiling,Р49,Р49.1,,2030,2466,5.A,5.D,conduit_clip.20,2,wire_69 wire_70
 Кухня-вітальня + передпокій,ceiling,Р50,Р50.1,,3831,2466,5.A,5.D,conduit_clip.32,1,wire_71 wire_72
 Кухня-вітальня + передпокій,ceiling,Р51,Р51.1,,1100,2200,5.A,5.D,conduit_clip.20,1,wire_62
-Кухня-вітальня + передпокій,ceiling,Р51,Р51.2,,1632,2200,5.A,5.D,conduit_clip.32,2,wire_47 wire_48 wire_54 wire_61 wire_62 wire_84 wire_88 wire_89 wire_100
-Кухня-вітальня + передпокій,ceiling,Р51,Р51.2,,1632,2200,5.A,5.D,conduit_clip.25,2,wire_47 wire_48 wire_54 wire_61 wire_62 wire_84 wire_88 wire_89 wire_100
-Кухня-вітальня + передпокій,ceiling,Р51,Р51.2,,1632,2200,5.A,5.D,conduit_clip.20,1,wire_47 wire_48 wire_54 wire_61 wire_62 wire_84 wire_88 wire_89 wire_100
+Кухня-вітальня + передпокій,ceiling,Р51,Р51.2,,1366,2200,5.A,5.D,conduit_clip.25,1,wire_48 wire_62 wire_88 wire_89 wire_100
+Кухня-вітальня + передпокій,ceiling,Р51,Р51.2,,1366,2200,5.A,5.D,conduit_clip.32,1,wire_48 wire_62 wire_88 wire_89 wire_100
+Кухня-вітальня + передпокій,ceiling,Р51,Р51.3,,1632,2200,5.A,5.D,conduit_clip.32,2,wire_47 wire_48 wire_54 wire_61 wire_62 wire_84 wire_88 wire_89 wire_100
+Кухня-вітальня + передпокій,ceiling,Р51,Р51.3,,1632,2200,5.A,5.D,conduit_clip.25,2,wire_47 wire_48 wire_54 wire_61 wire_62 wire_84 wire_88 wire_89 wire_100
+Кухня-вітальня + передпокій,ceiling,Р51,Р51.3,,1632,2200,5.A,5.D,conduit_clip.20,1,wire_47 wire_48 wire_54 wire_61 wire_62 wire_84 wire_88 wire_89 wire_100
 Кухня-вітальня + передпокій,ceiling,Р52,Р52.1,,1519,2000,5.A,5.D,conduit_clip.25,1,wire_84
 Кухня-вітальня + передпокій,ceiling,Р53,Р53.1,,269,1800,5.A,5.D,conduit_clip.20,2,wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р53,Р53.2,,779,1800,5.A,5.D,conduit_clip.20,2,wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р53,Р53.3,,1290,1800,5.A,5.D,conduit_clip.20,2,wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р53,Р53.4,,1800,1800,5.A,5.D,conduit_clip.25,1,wire_84 wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р53,Р53.4,,1800,1800,5.A,5.D,conduit_clip.20,2,wire_84 wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р53,Р53.2,,694,1800,5.A,5.D,conduit_clip.20,2,wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р53,Р53.3,,1120,1800,5.A,5.D,conduit_clip.20,2,wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р53,Р53.4,,1545,1800,5.A,5.D,conduit_clip.25,1,wire_84 wire_109 wire_110
+Кухня-вітальня + передпокій,ceiling,Р53,Р53.4,,1545,1800,5.A,5.D,conduit_clip.20,2,wire_84 wire_109 wire_110
 Кухня-вітальня + передпокій,ceiling,Р54,Р54.1,,269,1680,5.A,5.D,conduit_clip.20,1,wire_91
-Кухня-вітальня + передпокій,ceiling,Р54,Р54.2,,772,1680,5.A,5.D,conduit_clip.20,1,wire_91
-Кухня-вітальня + передпокій,ceiling,Р54,Р54.3,,1274,1680,5.A,5.D,conduit_clip.20,1,wire_91
-Кухня-вітальня + передпокій,ceiling,Р54,Р54.4,,1777,1680,5.A,5.D,conduit_clip.20,2,wire_89 wire_91
+Кухня-вітальня + передпокій,ceiling,Р54,Р54.2,,671,1680,5.A,5.D,conduit_clip.20,1,wire_91
+Кухня-вітальня + передпокій,ceiling,Р54,Р54.3,,1073,1680,5.A,5.D,conduit_clip.20,1,wire_91
+Кухня-вітальня + передпокій,ceiling,Р54,Р54.4,,1476,1680,5.A,5.D,conduit_clip.20,2,wire_89 wire_91
 Кухня-вітальня + передпокій,ceiling,Р55,Р55.1,,269,1600,5.A,5.D,conduit_clip.20,1,wire_96
-Кухня-вітальня + передпокій,ceiling,Р55,Р55.2,,779,1600,5.A,5.D,conduit_clip.20,1,wire_96
-Кухня-вітальня + передпокій,ceiling,Р55,Р55.3,,1290,1600,5.A,5.D,conduit_clip.20,1,wire_96
-Кухня-вітальня + передпокій,ceiling,Р55,Р55.4,,1800,1600,5.A,5.D,conduit_clip.20,1,wire_96
+Кухня-вітальня + передпокій,ceiling,Р55,Р55.2,,694,1600,5.A,5.D,conduit_clip.20,1,wire_96
+Кухня-вітальня + передпокій,ceiling,Р55,Р55.3,,1120,1600,5.A,5.D,conduit_clip.20,1,wire_96
+Кухня-вітальня + передпокій,ceiling,Р55,Р55.4,,1545,1600,5.A,5.D,conduit_clip.20,1,wire_96
 Кухня-вітальня + передпокій,ceiling,Р56,Р56.1,,1115,1500,5.A,5.D,conduit_clip.20,1,wire_50
 Кухня-вітальня + передпокій,ceiling,Р57,Р57.1,,1180,550,5.A,5.D,conduit_clip.20,1,wire_51
-Кухня-вітальня + передпокій,ceiling,Р57,Р57.2,,1180,1450,5.A,5.D,conduit_clip.20,1,wire_51
+Кухня-вітальня + передпокій,ceiling,Р57,Р57.2,,1180,1000,5.A,5.D,conduit_clip.20,1,wire_51
+Кухня-вітальня + передпокій,ceiling,Р57,Р57.3,,1180,1450,5.A,5.D,conduit_clip.20,1,wire_51
 Кухня-вітальня + передпокій,ceiling,Р58,Р58.1,,169,500,5.A,5.D,conduit_clip.20,1,wire_104
 Кухня-вітальня + передпокій,ceiling,Р59,Р59.1,,169,400,5.A,5.D,conduit_clip.20,1,wire_102
 Кухня-вітальня + передпокій,ceiling,Р60,Р60.1,,110,348,5.A,5.D,conduit_clip.20,2,wire_64 wire_66
-Кухня-вітальня + передпокій,ceiling,Р60,Р60.2,,805,348,5.A,5.D,conduit_clip.20,1,wire_66
-Кухня-вітальня + передпокій,ceiling,Р60,Р60.3,,1500,348,5.A,5.D,conduit_clip.32,1,wire_66 wire_67
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.1,,169,300,5.A,5.D,conduit_clip.32,7,wire_10 wire_14 wire_26 wire_27 wire_28 wire_34 wire_36 wire_42 wire_44 wire_45 wire_46 wire_60 wire_64 wire_69 wire_73 wire_78 wire_79 wire_80 wire_81 wire_82 wire_83 wire_88 wire_91 wire_96 wire_97 wire_98 wire_99 wire_100 wire_101 wire_102 wire_104 wire_105 wire_106 wire_107 wire_108 wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.1,,169,300,5.A,5.D,conduit_clip.25,1,wire_10 wire_14 wire_26 wire_27 wire_28 wire_34 wire_36 wire_42 wire_44 wire_45 wire_46 wire_60 wire_64 wire_69 wire_73 wire_78 wire_79 wire_80 wire_81 wire_82 wire_83 wire_88 wire_91 wire_96 wire_97 wire_98 wire_99 wire_100 wire_101 wire_102 wire_104 wire_105 wire_106 wire_107 wire_108 wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.1,,169,300,5.A,5.D,conduit_clip.20,17,wire_10 wire_14 wire_26 wire_27 wire_28 wire_34 wire_36 wire_42 wire_44 wire_45 wire_46 wire_60 wire_64 wire_69 wire_73 wire_78 wire_79 wire_80 wire_81 wire_82 wire_83 wire_88 wire_91 wire_96 wire_97 wire_98 wire_99 wire_100 wire_101 wire_102 wire_104 wire_105 wire_106 wire_107 wire_108 wire_109 wire_110
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.2,,719,300,5.A,5.D,conduit_clip.20,7,wire_26 wire_42 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.2,,719,300,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.2,,719,300,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.3,,1269,300,5.A,5.D,conduit_clip.20,5,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.3,,1269,300,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
-Кухня-вітальня + передпокій,ceiling,Р61,Р61.3,,1269,300,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р60,Р60.2,,573,348,5.A,5.D,conduit_clip.20,1,wire_66
+Кухня-вітальня + передпокій,ceiling,Р60,Р60.3,,1037,348,5.A,5.D,conduit_clip.20,1,wire_66
+Кухня-вітальня + передпокій,ceiling,Р60,Р60.4,,1500,348,5.A,5.D,conduit_clip.32,1,wire_66 wire_67
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.1,,-51,300,5.A,5.D,conduit_clip.20,1,wire_103
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.2,,389,300,5.A,5.D,conduit_clip.20,8,wire_26 wire_42 wire_44 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.2,,389,300,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_44 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.2,,389,300,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_44 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.3,,829,300,5.A,5.D,conduit_clip.20,7,wire_26 wire_42 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.3,,829,300,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.3,,829,300,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_45 wire_46 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.4,,1269,300,5.A,5.D,conduit_clip.20,5,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.4,,1269,300,5.A,5.D,conduit_clip.32,3,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
+Кухня-вітальня + передпокій,ceiling,Р61,Р61.4,,1269,300,5.A,5.D,conduit_clip.25,1,wire_26 wire_42 wire_69 wire_73 wire_78 wire_79 wire_80 wire_83 wire_88 wire_98 wire_99 wire_100 wire_108
 Кухня-вітальня + передпокій,ceiling,Р62,Р62.1,,269,198,5.A,5.D,conduit_clip.25,1,wire_60 wire_101
-Кухня-вітальня + передпокій,ceiling,Р62,Р62.2,,960,198,5.A,5.D,conduit_clip.25,1,wire_60 wire_101
-Кухня-вітальня + передпокій,ceiling,Р62,Р62.3,,1650,198,5.A,5.D,conduit_clip.25,1,wire_47 wire_60 wire_61 wire_66 wire_67 wire_101
-Кухня-вітальня + передпокій,ceiling,Р62,Р62.3,,1650,198,5.A,5.D,conduit_clip.32,2,wire_47 wire_60 wire_61 wire_66 wire_67 wire_101
+Кухня-вітальня + передпокій,ceiling,Р62,Р62.2,,729,198,5.A,5.D,conduit_clip.25,1,wire_60 wire_101
+Кухня-вітальня + передпокій,ceiling,Р62,Р62.3,,1190,198,5.A,5.D,conduit_clip.25,1,wire_60 wire_101
+Кухня-вітальня + передпокій,ceiling,Р62,Р62.4,,1650,198,5.A,5.D,conduit_clip.25,1,wire_47 wire_60 wire_61 wire_66 wire_67 wire_101
+Кухня-вітальня + передпокій,ceiling,Р62,Р62.4,,1650,198,5.A,5.D,conduit_clip.32,2,wire_47 wire_60 wire_61 wire_66 wire_67 wire_101
 Санвузол,ceiling,Р1,Р1.1,,409,1425,7.C,7.F,conduit_clip.20,1,wire_90
-Санвузол,ceiling,Р1,Р1.2,,409,1999,7.C,7.F,conduit_clip.20,1,wire_89 wire_90 wire_91 wire_94
-Санвузол,ceiling,Р1,Р1.2,,409,1999,7.C,7.F,conduit_clip.32,1,wire_89 wire_90 wire_91 wire_94
+Санвузол,ceiling,Р1,Р1.2,,409,1712,7.C,7.F,conduit_clip.20,1,wire_89 wire_90 wire_91
+Санвузол,ceiling,Р1,Р1.2,,409,1712,7.C,7.F,conduit_clip.32,1,wire_89 wire_90 wire_91
+Санвузол,ceiling,Р1,Р1.3,,409,1999,7.C,7.F,conduit_clip.20,1,wire_89 wire_90 wire_91 wire_94
+Санвузол,ceiling,Р1,Р1.3,,409,1999,7.C,7.F,conduit_clip.32,1,wire_89 wire_90 wire_91 wire_94
 Санвузол,ceiling,Р2,Р2.1,,950,250,7.C,7.F,conduit_clip.20,2,wire_94 wire_96
-Санвузол,ceiling,Р2,Р2.2,,950,829,7.C,7.F,conduit_clip.20,2,wire_94 wire_96
-Санвузол,ceiling,Р2,Р2.3,,950,1408,7.C,7.F,conduit_clip.20,2,wire_94 wire_96
-Санвузол,ceiling,Р2,Р2.4,,950,1986,7.C,7.F,conduit_clip.20,1,wire_109
+Санвузол,ceiling,Р2,Р2.2,,950,684,7.C,7.F,conduit_clip.20,2,wire_94 wire_96
+Санвузол,ceiling,Р2,Р2.3,,950,1118,7.C,7.F,conduit_clip.20,2,wire_94 wire_96
+Санвузол,ceiling,Р2,Р2.4,,950,1552,7.C,7.F,conduit_clip.20,1,wire_94
+Санвузол,ceiling,Р2,Р2.5,,950,1986,7.C,7.F,conduit_clip.20,1,wire_109
 Санвузол,ceiling,Р3,Р3.1,,1461,1973,7.C,7.F,conduit_clip.20,1,wire_110
 Санвузол,ceiling,Р4,Р4.1,,459,1909,7.C,7.F,conduit_clip.20,1,wire_94
-Санвузол,ceiling,Р4,Р4.2,,1411,1909,7.C,7.F,conduit_clip.20,1,wire_110
-Санвузол,ceiling,Р5,Р5.1,,390,1750,7.C,7.F,conduit_clip.25,1,wire_84 wire_109 wire_110
-Санвузол,ceiling,Р5,Р5.1,,390,1750,7.C,7.F,conduit_clip.20,2,wire_84 wire_109 wire_110
-Санвузол,ceiling,Р5,Р5.2,,900,1750,7.C,7.F,conduit_clip.20,2,wire_109 wire_110
+Санвузол,ceiling,Р4,Р4.2,,935,1909,7.C,7.F,conduit_clip.20,1,wire_94
+Санвузол,ceiling,Р4,Р4.3,,1411,1909,7.C,7.F,conduit_clip.20,1,wire_110
+Санвузол,ceiling,Р5,Р5.1,,49,1750,7.C,7.F,conduit_clip.25,1,wire_84 wire_109 wire_110
+Санвузол,ceiling,Р5,Р5.1,,49,1750,7.C,7.F,conduit_clip.20,2,wire_84 wire_109 wire_110
+Санвузол,ceiling,Р5,Р5.2,,475,1750,7.C,7.F,conduit_clip.25,1,wire_84 wire_109 wire_110
+Санвузол,ceiling,Р5,Р5.2,,475,1750,7.C,7.F,conduit_clip.20,2,wire_84 wire_109 wire_110
+Санвузол,ceiling,Р5,Р5.3,,900,1750,7.C,7.F,conduit_clip.20,2,wire_109 wire_110
 Санвузол,ceiling,Р6,Р6.1,,850,1700,7.C,7.F,conduit_clip.25,1,wire_84
 Санвузол,ceiling,Р7,Р7.1,,900,1650,7.C,7.F,conduit_clip.25,1,wire_85
-Санвузол,ceiling,Р7,Р7.2,,1700,1650,7.C,7.F,conduit_clip.25,1,wire_85
-Санвузол,ceiling,Р8,Р8.1,,359,1630,7.C,7.F,conduit_clip.20,2,wire_89 wire_91
+Санвузол,ceiling,Р7,Р7.2,,1300,1650,7.C,7.F,conduit_clip.25,1,wire_85
+Санвузол,ceiling,Р7,Р7.3,,1700,1650,7.C,7.F,conduit_clip.25,1,wire_85
+Санвузол,ceiling,Р8,Р8.1,,-43,1630,7.C,7.F,conduit_clip.20,2,wire_89 wire_91
+Санвузол,ceiling,Р8,Р8.2,,359,1630,7.C,7.F,conduit_clip.20,2,wire_89 wire_91
 Санвузол,ceiling,Р9,Р9.1,,1750,799,7.C,7.F,conduit_clip.25,1,wire_86
-Санвузол,ceiling,Р9,Р9.2,,1750,1600,7.C,7.F,conduit_clip.25,1,wire_86
-Санвузол,ceiling,Р10,Р10.1,,390,1550,7.C,7.F,conduit_clip.20,1,wire_96
-Санвузол,ceiling,Р10,Р10.2,,900,1550,7.C,7.F,conduit_clip.20,1,wire_96
+Санвузол,ceiling,Р9,Р9.2,,1750,1200,7.C,7.F,conduit_clip.25,1,wire_86
+Санвузол,ceiling,Р9,Р9.3,,1750,1600,7.C,7.F,conduit_clip.25,1,wire_86
+Санвузол,ceiling,Р10,Р10.1,,49,1550,7.C,7.F,conduit_clip.20,1,wire_96
+Санвузол,ceiling,Р10,Р10.2,,475,1550,7.C,7.F,conduit_clip.20,1,wire_96
+Санвузол,ceiling,Р10,Р10.3,,900,1550,7.C,7.F,conduit_clip.20,1,wire_96
 Санвузол,ceiling,Р11,Р11.1,,312,1375,7.C,7.F,conduit_clip.20,1,wire_90
 Санвузол,ceiling,Р12,Р12.1,,215,1311,7.C,7.F,conduit_clip.20,1,wire_90
 Санвузол,ceiling,Р13,Р13.1,,900,749,7.C,7.F,conduit_clip.25,1,wire_87
-Санвузол,ceiling,Р13,Р13.2,,1700,749,7.C,7.F,conduit_clip.25,1,wire_87
+Санвузол,ceiling,Р13,Р13.2,,1300,749,7.C,7.F,conduit_clip.25,1,wire_87
+Санвузол,ceiling,Р13,Р13.3,,1700,749,7.C,7.F,conduit_clip.25,1,wire_87
 Санвузол,ceiling,Р14,Р14.1,,757,200,7.C,7.F,conduit_clip.20,2,wire_94 wire_96
 Санвузол,ceiling,Р15,Р15.1,,564,130,7.C,7.F,conduit_clip.20,2,wire_94 wire_96
 Спальня,wall,,,1.B,1357,2650,1.B,,conduit_clip.20,1,wire_17 wire_18
-Спальня,wall,,,1.B,1357,2075,1.B,,conduit_clip.20,1,wire_17 wire_18
-Спальня,wall,,,1.B,1357,1500,1.B,,conduit_clip.20,1,wire_17 wire_18
-Спальня,wall,,,1.B,1357,925,1.B,,conduit_clip.20,1,wire_17 wire_18
+Спальня,wall,,,1.B,1357,2190,1.B,,conduit_clip.20,1,wire_17 wire_18
+Спальня,wall,,,1.B,1357,1730,1.B,,conduit_clip.20,1,wire_17 wire_18
+Спальня,wall,,,1.B,1357,1270,1.B,,conduit_clip.20,1,wire_17 wire_18
+Спальня,wall,,,1.B,1357,810,1.B,,conduit_clip.20,1,wire_17 wire_18
 Спальня,wall,,,1.B,1357,350,1.B,,conduit_clip.20,1,wire_17 wire_18
 Спальня,wall,,,1.B,1641,2650,1.B,,conduit_clip.20,1,wire_102
-Спальня,wall,,,1.B,1641,2075,1.B,,conduit_clip.20,1,wire_102
-Спальня,wall,,,1.B,1641,1500,1.B,,conduit_clip.20,1,wire_102
-Спальня,wall,,,1.B,1641,925,1.B,,conduit_clip.20,1,wire_102
+Спальня,wall,,,1.B,1641,2190,1.B,,conduit_clip.20,1,wire_102
+Спальня,wall,,,1.B,1641,1730,1.B,,conduit_clip.20,1,wire_102
+Спальня,wall,,,1.B,1641,1270,1.B,,conduit_clip.20,1,wire_102
+Спальня,wall,,,1.B,1641,810,1.B,,conduit_clip.20,1,wire_102
 Спальня,wall,,,1.B,1641,350,1.B,,conduit_clip.20,1,wire_102
 Спальня,wall,,,1.C,510,2650,1.C,,conduit_clip.20,2,wire_12 wire_16 wire_17
 Спальня,wall,,,1.C,510,2100,1.C,,conduit_clip.20,2,wire_12 wire_16 wire_17
 Спальня,wall,,,1.C,510,1550,1.C,,conduit_clip.20,2,wire_12 wire_16 wire_17
 Спальня,wall,,,1.C,510,1000,1.C,,conduit_clip.20,2,wire_12 wire_16 wire_17
 Спальня,wall,,,1.C,812,2650,1.C,,conduit_clip.20,2,wire_81 wire_106
-Спальня,wall,,,1.C,812,2050,1.C,,conduit_clip.20,2,wire_81 wire_106
+Спальня,wall,,,1.C,812,2250,1.C,,conduit_clip.20,2,wire_81 wire_106
+Спальня,wall,,,1.C,812,1850,1.C,,conduit_clip.20,2,wire_81 wire_106
 Спальня,wall,,,1.C,812,1450,1.C,,conduit_clip.20,2,wire_81 wire_106
 Спальня,wall,,,1.C,1960,2650,1.C,,conduit_clip.20,1,wire_15 wire_16
-Спальня,wall,,,1.C,1960,2075,1.C,,conduit_clip.20,1,wire_15 wire_16
-Спальня,wall,,,1.C,1960,1500,1.C,,conduit_clip.20,1,wire_15 wire_16
-Спальня,wall,,,1.C,1960,925,1.C,,conduit_clip.20,1,wire_15 wire_16
+Спальня,wall,,,1.C,1960,2190,1.C,,conduit_clip.20,1,wire_15 wire_16
+Спальня,wall,,,1.C,1960,1730,1.C,,conduit_clip.20,1,wire_15 wire_16
+Спальня,wall,,,1.C,1960,1270,1.C,,conduit_clip.20,1,wire_15 wire_16
+Спальня,wall,,,1.C,1960,810,1.C,,conduit_clip.20,1,wire_15 wire_16
 Спальня,wall,,,1.C,1960,350,1.C,,conduit_clip.20,1,wire_15 wire_16
 Спальня,wall,,,1.D,281,2650,1.D,,conduit_clip,2,wire_1 wire_10 wire_12 wire_13 wire_4
-Спальня,wall,,,1.D,281,2083,1.D,,conduit_clip,2,wire_1 wire_10 wire_12 wire_13 wire_4
-Спальня,wall,,,1.D,281,1517,1.D,,conduit_clip,2,wire_1 wire_10 wire_12 wire_13 wire_4
+Спальня,wall,,,1.D,281,2225,1.D,,conduit_clip,2,wire_1 wire_10 wire_12 wire_13 wire_4
+Спальня,wall,,,1.D,281,1800,1.D,,conduit_clip,2,wire_1 wire_10 wire_12 wire_13 wire_4
+Спальня,wall,,,1.D,281,1375,1.D,,conduit_clip,2,wire_1 wire_10 wire_12 wire_13 wire_4
 Спальня,wall,,,1.D,281,950,1.D,,conduit_clip,2,wire_1 wire_10 wire_12 wire_13 wire_4
 Спальня,wall,,,1.F,1392,2650,1.F,,conduit_clip.20,1,wire_14 wire_15
-Спальня,wall,,,1.F,1392,1983,1.F,,conduit_clip.20,1,wire_14 wire_15
-Спальня,wall,,,1.F,1392,1317,1.F,,conduit_clip.20,1,wire_14 wire_15
+Спальня,wall,,,1.F,1392,2150,1.F,,conduit_clip.20,1,wire_14 wire_15
+Спальня,wall,,,1.F,1392,1650,1.F,,conduit_clip.20,1,wire_14 wire_15
+Спальня,wall,,,1.F,1392,1150,1.F,,conduit_clip.20,1,wire_14 wire_15
 Спальня,wall,,,1.F,1392,650,1.F,,conduit_clip.20,1,wire_14 wire_15
 Спальня,wall,,,1.F,1606,2650,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
-Спальня,wall,,,1.F,1606,2003,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
-Спальня,wall,,,1.F,1606,1983,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
+Спальня,wall,,,1.F,1606,2219,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
+Спальня,wall,,,1.F,1606,2150,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
+Спальня,wall,,,1.F,1606,1788,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
+Спальня,wall,,,1.F,1606,1650,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
 Спальня,wall,,,1.F,1606,1356,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
-Спальня,wall,,,1.F,1606,1317,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
+Спальня,wall,,,1.F,1606,1150,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
 Спальня,wall,,,1.F,1606,650,1.F,,conduit_clip,2,wire_1 wire_2 wire_3
 Спальня,wall,,,1.F,4148,2650,1.F,,conduit_clip,2,wire_2 wire_3 wire_18 wire_13
-Спальня,wall,,,1.F,4148,1983,1.F,,conduit_clip,2,wire_2 wire_3 wire_18 wire_13
-Спальня,wall,,,1.F,4148,1317,1.F,,conduit_clip,2,wire_2 wire_3 wire_18 wire_13
+Спальня,wall,,,1.F,4148,2150,1.F,,conduit_clip,2,wire_2 wire_3 wire_18 wire_13
+Спальня,wall,,,1.F,4148,1650,1.F,,conduit_clip,2,wire_2 wire_3 wire_18 wire_13
+Спальня,wall,,,1.F,4148,1150,1.F,,conduit_clip,2,wire_2 wire_3 wire_18 wire_13
 Спальня,wall,,,1.F,4148,650,1.F,,conduit_clip,2,wire_2 wire_3 wire_18 wire_13
 Кімната (кабінет),wall,,,2.B,1059,2650,2.B,,conduit_clip.20,2,wire_29
 Кімната (кабінет),wall,,,2.B,1059,2100,2.B,,conduit_clip.20,2,wire_29
@@ -484,55 +580,68 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 Кімната (кабінет),wall,,,2.B,1059,1000,2.B,,conduit_clip.20,2,wire_29
 Кімната (кабінет),wall,,,2.B,1059,450,2.B,,conduit_clip.20,2,wire_29
 Кімната (кабінет),wall,,,2.B,1254,2650,2.B,,conduit_clip.20,1,wire_103
-Кімната (кабінет),wall,,,2.B,1254,1900,2.B,,conduit_clip.20,1,wire_103
+Кімната (кабінет),wall,,,2.B,1254,2150,2.B,,conduit_clip.20,1,wire_103
+Кімната (кабінет),wall,,,2.B,1254,1650,2.B,,conduit_clip.20,1,wire_103
 Кімната (кабінет),wall,,,2.B,1254,1150,2.B,,conduit_clip.20,1,wire_103
 Кімната (кабінет),wall,,,2.C,580,2500,2.C,,conduit_clip.20,1,wire_82
 Кімната (кабінет),wall,,,2.D,999,2650,2.D,,conduit_clip,2,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
-Кімната (кабінет),wall,,,2.D,999,1983,2.D,,conduit_clip,2,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
-Кімната (кабінет),wall,,,2.D,999,1317,2.D,,conduit_clip,2,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
+Кімната (кабінет),wall,,,2.D,999,2150,2.D,,conduit_clip,2,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
+Кімната (кабінет),wall,,,2.D,999,1650,2.D,,conduit_clip,2,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
+Кімната (кабінет),wall,,,2.D,999,1150,2.D,,conduit_clip,2,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
 Кімната (кабінет),wall,,,2.D,999,650,2.D,,conduit_clip,2,wire_19 wire_20 wire_25 wire_27 wire_28 wire_29
 Кімната (кабінет),wall,,,2.D,2736,2650,2.D,,conduit_clip.20,1,wire_25
-Кімната (кабінет),wall,,,2.D,2736,1980,2.D,,conduit_clip.20,1,wire_25
+Кімната (кабінет),wall,,,2.D,2736,2203,2.D,,conduit_clip.20,1,wire_25
+Кімната (кабінет),wall,,,2.D,2736,1757,2.D,,conduit_clip.20,1,wire_25
 Кімната (кабінет),wall,,,2.D,2736,1310,2.D,,conduit_clip.20,1,wire_25
 Лоджія,wall,,,3.A,249,2650,3.A,,conduit_clip,2,wire_20 wire_21 wire_34 wire_35 wire_36 wire_37
-Лоджія,wall,,,3.A,249,2077,3.A,,conduit_clip,2,wire_20 wire_21 wire_34 wire_35 wire_36 wire_37
-Лоджія,wall,,,3.A,249,1503,3.A,,conduit_clip,2,wire_20 wire_21 wire_34 wire_35 wire_36 wire_37
+Лоджія,wall,,,3.A,249,2220,3.A,,conduit_clip,2,wire_20 wire_21 wire_34 wire_35 wire_36 wire_37
+Лоджія,wall,,,3.A,249,1790,3.A,,conduit_clip,2,wire_20 wire_21 wire_34 wire_35 wire_36 wire_37
+Лоджія,wall,,,3.A,249,1360,3.A,,conduit_clip,2,wire_20 wire_21 wire_34 wire_35 wire_36 wire_37
 Лоджія,wall,,,3.A,249,930,3.A,,conduit_clip,2,wire_20 wire_21 wire_34 wire_35 wire_36 wire_37
 Лоджія,wall,,,3.A,329,2650,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
-Лоджія,wall,,,3.A,329,2075,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
-Лоджія,wall,,,3.A,329,1500,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
-Лоджія,wall,,,3.A,329,925,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
+Лоджія,wall,,,3.A,329,2190,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
+Лоджія,wall,,,3.A,329,1730,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
+Лоджія,wall,,,3.A,329,1270,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
+Лоджія,wall,,,3.A,329,810,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
 Лоджія,wall,,,3.A,329,350,3.A,,conduit_clip.20,1,wire_104 wire_37 wire_38
 Лоджія,wall,,,3.B,1195,2650,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
-Лоджія,wall,,,3.B,1195,2075,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
-Лоджія,wall,,,3.B,1195,1500,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
-Лоджія,wall,,,3.B,1195,925,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
+Лоджія,wall,,,3.B,1195,2190,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
+Лоджія,wall,,,3.B,1195,1730,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
+Лоджія,wall,,,3.B,1195,1270,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
+Лоджія,wall,,,3.B,1195,810,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
 Лоджія,wall,,,3.B,1195,350,3.B,,conduit_clip.20,3,wire_31 wire_35 wire_38 wire_97
 Гардеробна,wall,,,4.D,690,2650,4.D,,conduit_clip.20,1,wire_44
-Гардеробна,wall,,,4.D,690,2075,4.D,,conduit_clip.20,1,wire_44
-Гардеробна,wall,,,4.D,690,1500,4.D,,conduit_clip.20,1,wire_44
-Гардеробна,wall,,,4.D,690,925,4.D,,conduit_clip.20,1,wire_44
+Гардеробна,wall,,,4.D,690,2190,4.D,,conduit_clip.20,1,wire_44
+Гардеробна,wall,,,4.D,690,1730,4.D,,conduit_clip.20,1,wire_44
+Гардеробна,wall,,,4.D,690,1270,4.D,,conduit_clip.20,1,wire_44
+Гардеробна,wall,,,4.D,690,810,4.D,,conduit_clip.20,1,wire_44
 Гардеробна,wall,,,4.D,690,350,4.D,,conduit_clip.20,1,wire_44
 Гардеробна,wall,,,4.D,1309,2650,4.D,,conduit_clip.20,2,wire_45 wire_46
+Гардеробна,wall,,,4.D,1309,2300,4.D,,conduit_clip.20,2,wire_45 wire_46
 Гардеробна,wall,,,4.D,1309,1950,4.D,,conduit_clip.20,2,wire_45 wire_46
 Кухня-вітальня + передпокій,wall,,,5.A,224,2650,5.A,,conduit_clip.20,3,wire_64 wire_66
-Кухня-вітальня + передпокій,wall,,,5.A,224,1950,5.A,,conduit_clip.20,3,wire_64 wire_66
-Кухня-вітальня + передпокій,wall,,,5.A,224,1250,5.A,,conduit_clip.20,3,wire_64 wire_66
+Кухня-вітальня + передпокій,wall,,,5.A,224,2125,5.A,,conduit_clip.20,3,wire_64 wire_66
+Кухня-вітальня + передпокій,wall,,,5.A,224,1600,5.A,,conduit_clip.20,3,wire_64 wire_66
+Кухня-вітальня + передпокій,wall,,,5.A,224,1075,5.A,,conduit_clip.20,3,wire_64 wire_66
 Кухня-вітальня + передпокій,wall,,,5.A,224,550,5.A,,conduit_clip.20,3,wire_64 wire_66
 Кухня-вітальня + передпокій,wall,,,5.A,300,2650,5.A,,conduit_clip,26,wire_10 wire_14 wire_26 wire_27 wire_28 wire_34 wire_36 wire_42 wire_44 wire_45 wire_46 wire_60 wire_64 wire_69 wire_73 wire_78 wire_79 wire_80 wire_81 wire_82 wire_83 wire_88 wire_91 wire_96 wire_97 wire_98 wire_99 wire_100 wire_101 wire_102 wire_103 wire_104 wire_105 wire_106 wire_107 wire_108 wire_109 wire_110
+Кухня-вітальня + передпокій,wall,,,5.A,300,2200,5.A,,conduit_clip,26,wire_10 wire_14 wire_26 wire_27 wire_28 wire_34 wire_36 wire_42 wire_44 wire_45 wire_46 wire_60 wire_64 wire_69 wire_73 wire_78 wire_79 wire_80 wire_81 wire_82 wire_83 wire_88 wire_91 wire_96 wire_97 wire_98 wire_99 wire_100 wire_101 wire_102 wire_103 wire_104 wire_105 wire_106 wire_107 wire_108 wire_109 wire_110
 Кухня-вітальня + передпокій,wall,,,5.A,300,1750,5.A,,conduit_clip,26,wire_10 wire_14 wire_26 wire_27 wire_28 wire_34 wire_36 wire_42 wire_44 wire_45 wire_46 wire_60 wire_64 wire_69 wire_73 wire_78 wire_79 wire_80 wire_81 wire_82 wire_83 wire_88 wire_91 wire_96 wire_97 wire_98 wire_99 wire_100 wire_101 wire_102 wire_103 wire_104 wire_105 wire_106 wire_107 wire_108 wire_109 wire_110
 Кухня-вітальня + передпокій,wall,,,5.A,526,2450,5.A,,conduit_clip.20,1,wire_105
 Кухня-вітальня + передпокій,wall,,,5.A,3094,2650,5.A,,conduit_clip,2,wire_19 wire_26 wire_99
-Кухня-вітальня + передпокій,wall,,,5.A,3094,2083,5.A,,conduit_clip,2,wire_19 wire_26 wire_99
-Кухня-вітальня + передпокій,wall,,,5.A,3094,1517,5.A,,conduit_clip,2,wire_19 wire_26 wire_99
+Кухня-вітальня + передпокій,wall,,,5.A,3094,2225,5.A,,conduit_clip,2,wire_19 wire_26 wire_99
+Кухня-вітальня + передпокій,wall,,,5.A,3094,1800,5.A,,conduit_clip,2,wire_19 wire_26 wire_99
+Кухня-вітальня + передпокій,wall,,,5.A,3094,1375,5.A,,conduit_clip,2,wire_19 wire_26 wire_99
 Кухня-вітальня + передпокій,wall,,,5.A,3094,950,5.A,,conduit_clip,2,wire_19 wire_26 wire_99
 Кухня-вітальня + передпокій,wall,,,5.B,1220,2650,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
-Кухня-вітальня + передпокій,wall,,,5.B,1220,2083,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
-Кухня-вітальня + передпокій,wall,,,5.B,1220,2075,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
-Кухня-вітальня + передпокій,wall,,,5.B,1220,1517,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
-Кухня-вітальня + передпокій,wall,,,5.B,1220,1500,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
+Кухня-вітальня + передпокій,wall,,,5.B,1220,2225,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
+Кухня-вітальня + передпокій,wall,,,5.B,1220,2190,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
+Кухня-вітальня + передпокій,wall,,,5.B,1220,1800,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
+Кухня-вітальня + передпокій,wall,,,5.B,1220,1730,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
+Кухня-вітальня + передпокій,wall,,,5.B,1220,1375,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
+Кухня-вітальня + передпокій,wall,,,5.B,1220,1270,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
 Кухня-вітальня + передпокій,wall,,,5.B,1220,950,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
-Кухня-вітальня + передпокій,wall,,,5.B,1220,925,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
+Кухня-вітальня + передпокій,wall,,,5.B,1220,810,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
 Кухня-вітальня + передпокій,wall,,,5.B,1220,350,5.B,,conduit_clip,2,wire_68 wire_39 wire_42 wire_43
 Кухня-вітальня + передпокій,wall,,,5.B,1570,2650,5.B,,conduit_clip.20,1,wire_67 wire_68
 Кухня-вітальня + передпокій,wall,,,5.B,1570,2100,5.B,,conduit_clip.20,1,wire_67 wire_68
@@ -541,65 +650,80 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 Кухня-вітальня + передпокій,wall,,,6.A,114,2100,6.A,,conduit_clip.20,1,wire_98
 Кухня-вітальня + передпокій,wall,,,6.A,114,1550,6.A,,conduit_clip.20,1,wire_98
 Кухня-вітальня + передпокій,wall,,,6.A,912,2650,6.A,,conduit_clip.20,2,wire_52 wire_62 wire_63 wire_73 wire_74
-Кухня-вітальня + передпокій,wall,,,6.A,912,2083,6.A,,conduit_clip.20,2,wire_52 wire_62 wire_63 wire_73 wire_74
-Кухня-вітальня + передпокій,wall,,,6.A,912,1517,6.A,,conduit_clip.20,2,wire_52 wire_62 wire_63 wire_73 wire_74
+Кухня-вітальня + передпокій,wall,,,6.A,912,2225,6.A,,conduit_clip.20,2,wire_52 wire_62 wire_63 wire_73 wire_74
+Кухня-вітальня + передпокій,wall,,,6.A,912,1800,6.A,,conduit_clip.20,2,wire_52 wire_62 wire_63 wire_73 wire_74
+Кухня-вітальня + передпокій,wall,,,6.A,912,1375,6.A,,conduit_clip.20,2,wire_52 wire_62 wire_63 wire_73 wire_74
 Кухня-вітальня + передпокій,wall,,,6.A,912,950,6.A,,conduit_clip.20,2,wire_52 wire_62 wire_63 wire_73 wire_74
 Кухня-вітальня + передпокій,wall,,,6.C,600,2500,6.C,,conduit_clip.20,1,wire_83
 Кухня-вітальня + передпокій,wall,,,6.C,920,2650,6.C,,conduit_clip.20,1,wire_74 wire_75
-Кухня-вітальня + передпокій,wall,,,6.C,920,2075,6.C,,conduit_clip.20,1,wire_74 wire_75
-Кухня-вітальня + передпокій,wall,,,6.C,920,1500,6.C,,conduit_clip.20,1,wire_74 wire_75
-Кухня-вітальня + передпокій,wall,,,6.C,920,925,6.C,,conduit_clip.20,1,wire_74 wire_75
+Кухня-вітальня + передпокій,wall,,,6.C,920,2190,6.C,,conduit_clip.20,1,wire_74 wire_75
+Кухня-вітальня + передпокій,wall,,,6.C,920,1730,6.C,,conduit_clip.20,1,wire_74 wire_75
+Кухня-вітальня + передпокій,wall,,,6.C,920,1270,6.C,,conduit_clip.20,1,wire_74 wire_75
+Кухня-вітальня + передпокій,wall,,,6.C,920,810,6.C,,conduit_clip.20,1,wire_74 wire_75
 Кухня-вітальня + передпокій,wall,,,6.C,920,350,6.C,,conduit_clip.20,1,wire_74 wire_75
 Кухня-вітальня + передпокій,wall,,,6.C,1406,2650,6.C,,conduit_clip.20,3,wire_75 wire_77 wire_78
+Кухня-вітальня + передпокій,wall,,,6.C,1406,2200,6.C,,conduit_clip.20,3,wire_75 wire_77 wire_78
 Кухня-вітальня + передпокій,wall,,,6.C,1406,1750,6.C,,conduit_clip.20,3,wire_75 wire_77 wire_78
 Кухня-вітальня + передпокій,wall,,,6.C,2260,2650,6.C,,conduit_clip.20,1,wire_108
+Кухня-вітальня + передпокій,wall,,,6.C,2260,2125,6.C,,conduit_clip.20,1,wire_108
 Кухня-вітальня + передпокій,wall,,,6.C,2260,1600,6.C,,conduit_clip.20,1,wire_108
 Кухня-вітальня + передпокій,wall,,,6.C,2536,2650,6.C,,conduit_clip.20,2,wire_63 wire_77
-Кухня-вітальня + передпокій,wall,,,6.C,2536,1875,6.C,,conduit_clip.20,2,wire_63 wire_77
+Кухня-вітальня + передпокій,wall,,,6.C,2536,2133,6.C,,conduit_clip.20,2,wire_63 wire_77
+Кухня-вітальня + передпокій,wall,,,6.C,2536,1617,6.C,,conduit_clip.20,2,wire_63 wire_77
 Кухня-вітальня + передпокій,wall,,,6.C,2536,1100,6.C,,conduit_clip.20,2,wire_63 wire_77
 Кухня-вітальня + передпокій,wall,,,6.C,2889,2650,6.C,,conduit_clip.20,2,wire_72 wire_80
-Кухня-вітальня + передпокій,wall,,,6.C,2889,2017,6.C,,conduit_clip.20,2,wire_72 wire_80
-Кухня-вітальня + передпокій,wall,,,6.C,2889,1383,6.C,,conduit_clip.20,2,wire_72 wire_80
+Кухня-вітальня + передпокій,wall,,,6.C,2889,2175,6.C,,conduit_clip.20,2,wire_72 wire_80
+Кухня-вітальня + передпокій,wall,,,6.C,2889,1700,6.C,,conduit_clip.20,2,wire_72 wire_80
+Кухня-вітальня + передпокій,wall,,,6.C,2889,1225,6.C,,conduit_clip.20,2,wire_72 wire_80
 Кухня-вітальня + передпокій,wall,,,6.C,2889,750,6.C,,conduit_clip.20,2,wire_72 wire_80
 Кухня-вітальня + передпокій,wall,,,6.D,570,2650,6.D,,conduit_clip.20,1,wire_71 wire_72
-Кухня-вітальня + передпокій,wall,,,6.D,570,1875,6.D,,conduit_clip.20,1,wire_71 wire_72
+Кухня-вітальня + передпокій,wall,,,6.D,570,2133,6.D,,conduit_clip.20,1,wire_71 wire_72
+Кухня-вітальня + передпокій,wall,,,6.D,570,1617,6.D,,conduit_clip.20,1,wire_71 wire_72
 Кухня-вітальня + передпокій,wall,,,6.D,570,1100,6.D,,conduit_clip.20,1,wire_71 wire_72
 Кухня-вітальня + передпокій,wall,,,6.D,1399,2650,6.D,,conduit_clip,2,wire_70 wire_71 wire_79
-Кухня-вітальня + передпокій,wall,,,6.D,1399,2033,6.D,,conduit_clip,2,wire_70 wire_71 wire_79
-Кухня-вітальня + передпокій,wall,,,6.D,1399,1417,6.D,,conduit_clip,2,wire_70 wire_71 wire_79
+Кухня-вітальня + передпокій,wall,,,6.D,1399,2188,6.D,,conduit_clip,2,wire_70 wire_71 wire_79
+Кухня-вітальня + передпокій,wall,,,6.D,1399,1725,6.D,,conduit_clip,2,wire_70 wire_71 wire_79
+Кухня-вітальня + передпокій,wall,,,6.D,1399,1262,6.D,,conduit_clip,2,wire_70 wire_71 wire_79
 Кухня-вітальня + передпокій,wall,,,6.D,1399,800,6.D,,conduit_clip,2,wire_70 wire_71 wire_79
 Кухня-вітальня + передпокій,wall,,,6.D,2371,2650,6.D,,conduit_clip.20,1,wire_69 wire_70
-Кухня-вітальня + передпокій,wall,,,6.D,2371,1875,6.D,,conduit_clip.20,1,wire_69 wire_70
+Кухня-вітальня + передпокій,wall,,,6.D,2371,2133,6.D,,conduit_clip.20,1,wire_69 wire_70
+Кухня-вітальня + передпокій,wall,,,6.D,2371,1617,6.D,,conduit_clip.20,1,wire_69 wire_70
 Кухня-вітальня + передпокій,wall,,,6.D,2371,1100,6.D,,conduit_clip.20,1,wire_69 wire_70
 Кухня-вітальня + передпокій,wall,,,5.C,192,2650,5.C,,conduit_clip,2,wire_47 wire_48 wire_100
-Кухня-вітальня + передпокій,wall,,,5.C,192,2083,5.C,,conduit_clip,2,wire_47 wire_48 wire_100
-Кухня-вітальня + передпокій,wall,,,5.C,192,1517,5.C,,conduit_clip,2,wire_47 wire_48 wire_100
+Кухня-вітальня + передпокій,wall,,,5.C,192,2225,5.C,,conduit_clip,2,wire_47 wire_48 wire_100
+Кухня-вітальня + передпокій,wall,,,5.C,192,1800,5.C,,conduit_clip,2,wire_47 wire_48 wire_100
+Кухня-вітальня + передпокій,wall,,,5.C,192,1375,5.C,,conduit_clip,2,wire_47 wire_48 wire_100
 Кухня-вітальня + передпокій,wall,,,5.C,192,950,5.C,,conduit_clip,2,wire_47 wire_48 wire_100
 Кухня-вітальня + передпокій,wall,,,5.C,228,2650,5.C,,conduit_clip,2,wire_54 wire_61 wire_62 wire_84 wire_88 wire_89
-Кухня-вітальня + передпокій,wall,,,5.C,228,2083,5.C,,conduit_clip,2,wire_54 wire_61 wire_62 wire_84 wire_88 wire_89
-Кухня-вітальня + передпокій,wall,,,5.C,228,1517,5.C,,conduit_clip,2,wire_54 wire_61 wire_62 wire_84 wire_88 wire_89
+Кухня-вітальня + передпокій,wall,,,5.C,228,2225,5.C,,conduit_clip,2,wire_54 wire_61 wire_62 wire_84 wire_88 wire_89
+Кухня-вітальня + передпокій,wall,,,5.C,228,1800,5.C,,conduit_clip,2,wire_54 wire_61 wire_62 wire_84 wire_88 wire_89
+Кухня-вітальня + передпокій,wall,,,5.C,228,1375,5.C,,conduit_clip,2,wire_54 wire_61 wire_62 wire_84 wire_88 wire_89
 Кухня-вітальня + передпокій,wall,,,5.C,228,950,5.C,,conduit_clip,2,wire_54 wire_61 wire_62 wire_84 wire_88 wire_89
 Кухня-вітальня + передпокій,wall,,,5.C,2052,2650,5.C,,conduit_clip,2,wire_47 wire_60 wire_61
 Кухня-вітальня + передпокій,wall,,,5.C,2052,2100,5.C,,conduit_clip,2,wire_47 wire_60 wire_61
 Кухня-вітальня + передпокій,wall,,,5.C,2052,1550,5.C,,conduit_clip,2,wire_47 wire_60 wire_61
 Кухня-вітальня + передпокій,wall,,,5.C,2070,2650,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
-Кухня-вітальня + передпокій,wall,,,5.C,2070,2075,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
-Кухня-вітальня + передпокій,wall,,,5.C,2070,1500,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
-Кухня-вітальня + передпокій,wall,,,5.C,2070,925,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
+Кухня-вітальня + передпокій,wall,,,5.C,2070,2190,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
+Кухня-вітальня + передпокій,wall,,,5.C,2070,1730,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
+Кухня-вітальня + передпокій,wall,,,5.C,2070,1270,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
+Кухня-вітальня + передпокій,wall,,,5.C,2070,810,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
 Кухня-вітальня + передпокій,wall,,,5.C,2070,350,5.C,,conduit_clip.20,2,wire_66 wire_67 wire_101
 Санвузол,wall,,,7.B,215,2550,7.B,,conduit_clip.20,1,wire_90
 Санвузол,wall,,,7.D,480,2650,7.D,,conduit_clip.20,3,wire_89 wire_90 wire_91 wire_94
-Санвузол,wall,,,7.D,480,2000,7.D,,conduit_clip.20,3,wire_89 wire_90 wire_91 wire_94
-Санвузол,wall,,,7.D,480,1350,7.D,,conduit_clip.20,3,wire_89 wire_90 wire_91 wire_94
+Санвузол,wall,,,7.D,480,2162,7.D,,conduit_clip.20,3,wire_89 wire_90 wire_91 wire_94
+Санвузол,wall,,,7.D,480,1675,7.D,,conduit_clip.20,3,wire_89 wire_90 wire_91 wire_94
+Санвузол,wall,,,7.D,480,1188,7.D,,conduit_clip.20,3,wire_89 wire_90 wire_91 wire_94
 Санвузол,wall,,,7.D,480,700,7.D,,conduit_clip.20,3,wire_89 wire_90 wire_91 wire_94
 Санвузол,wall,,,7.D,950,2650,7.D,,conduit_clip.20,1,wire_109
 Санвузол,wall,,,7.D,950,2100,7.D,,conduit_clip.20,1,wire_109
 Санвузол,wall,,,7.D,950,1550,7.D,,conduit_clip.20,1,wire_109
 Санвузол,wall,,,7.D,1461,2650,7.D,,conduit_clip.20,1,wire_110
-Санвузол,wall,,,7.D,1461,2025,7.D,,conduit_clip.20,1,wire_110
-Санвузол,wall,,,7.D,1461,1400,7.D,,conduit_clip.20,1,wire_110
-Санвузол,wall,,,7.D,1461,775,7.D,,conduit_clip.20,1,wire_110
+Санвузол,wall,,,7.D,1461,2150,7.D,,conduit_clip.20,1,wire_110
+Санвузол,wall,,,7.D,1461,1650,7.D,,conduit_clip.20,1,wire_110
+Санвузол,wall,,,7.D,1461,1150,7.D,,conduit_clip.20,1,wire_110
+Санвузол,wall,,,7.D,1461,650,7.D,,conduit_clip.20,1,wire_110
 Санвузол,wall,,,7.D,1461,150,7.D,,conduit_clip.20,1,wire_110
 Санвузол,wall,,,7.F,1438,2650,7.F,,conduit_clip.20,2,wire_94 wire_96
-Санвузол,wall,,,7.F,1438,2050,7.F,,conduit_clip.20,2,wire_94 wire_96
+Санвузол,wall,,,7.F,1438,2250,7.F,,conduit_clip.20,2,wire_94 wire_96
+Санвузол,wall,,,7.F,1438,1850,7.F,,conduit_clip.20,2,wire_94 wire_96
 Санвузол,wall,,,7.F,1438,1450,7.F,,conduit_clip.20,2,wire_94 wire_96
