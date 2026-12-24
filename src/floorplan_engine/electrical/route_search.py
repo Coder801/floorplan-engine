@@ -20,7 +20,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from floorplan_engine.electrical.route_bands import Crossing
+from floorplan_engine.electrical.route_bands import Crossing, across_axis
 from floorplan_engine.electrical.route_grid import APART, CLEARANCE, OVER_REACH, STEP, Grid
 from floorplan_engine.model.geometry import Vec
 
@@ -233,11 +233,54 @@ def _base_grid(inputs: SearchInputs) -> Grid:
         grid.penalty = _wall_penalty(grid, inputs.walls)
         for k, cost in _wall_penalty(grid, inputs.passes, WALL_PASS_COST - PASS_FAVOUR).items():
             grid.penalty[k] = max(grid.penalty.get(k, 0.0), cost)
+        grid.bands = (*inputs.walls, *inputs.passes)
+        grid.across = across_cells(grid, grid.bands)
+        grid.square = near_cells(grid, grid.bands, STEP)  # read only by search_any
     if inputs.lanes is not None:
         grid.off = inputs.lanes.off_cells(grid)
     if memo is not None:
         memo.grids[key] = grid
     return grid
+
+
+def across_cells(grid: Grid, bands: Sequence[Polygon]) -> dict[int, int]:
+    """Free cells with the centre inside a band (a wall or an opening) and the axis across it
+    there (route_bands.across_axis): 0 — x, 1 — y. A cell without an axis, or where the bands
+    disagree (two walls meet), gets none."""
+    out: dict[int, int] = {}
+    mixed: set[int] = set()
+    for band in bands:
+        minx, miny, maxx, maxy = band.bounds
+        idx = [
+            k
+            for k, ok in enumerate(grid.free)
+            if ok and minx <= (c := grid.center(k)).x <= maxx and miny <= c.y <= maxy
+        ]
+        if not idx:
+            continue
+        xs = [grid.center(k).x for k in idx]
+        ys = [grid.center(k).y for k in idx]
+        for k, hit in zip(idx, shapely.contains_xy(band, xs, ys), strict=True):
+            if not hit:
+                continue
+            axis = across_axis(band, grid.center(k))
+            if axis is None or out.get(k, axis) != axis:
+                mixed.add(k)
+            else:
+                out[k] = axis
+    return {k: a for k, a in out.items() if k not in mixed}
+
+
+def near_cells(grid: Grid, bands: Sequence[Polygon], reach: float) -> frozenset[int]:
+    """Free cells with the centre within reach of one of the bands."""
+    if not bands:
+        return frozenset()
+    idx = [k for k, ok in enumerate(grid.free) if ok]
+    xs = [grid.center(k).x for k in idx]
+    ys = [grid.center(k).y for k in idx]
+    zone = shapely.unary_union(list(bands)).buffer(reach)
+    hit = shapely.contains_xy(zone, xs, ys)
+    return frozenset(k for k, h in zip(idx, hit, strict=True) if h)
 
 
 def _wall_penalty(

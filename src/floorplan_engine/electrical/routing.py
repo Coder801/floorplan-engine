@@ -16,10 +16,12 @@ end of a bathroom wall sticking into the kitchen-living room), is a ledge and st
 room goes on past its free end, so the cables go round it rather than through one hole (on the
 lanes round it, axes.round_ledges). A wall marked `partition: true` is never a ledge.
 Its band plus CLEARANCE on each side is open, a pass across it costs about WALL_PASS_COST
-whatever the thickness (spread over the cells across the band); running along a wall inside its
-band costs several times the cable and is not worth it. Load-bearing walls, outer walls and thick
-walls (shafts, pylons, boxes) are never crossed: a room behind one is reached only through an
-opening.
+whatever the thickness (spread over the cells across the band). A route goes through a wall only
+straight across it: inside the band a step goes only along the axis across the wall (the shorter
+chord, route_bands.across_axis; Grid.across), next to it no diagonal (Grid.square), and the pull
+and the pieces slid after the search do not run along it either (route_bands.along_band).
+Load-bearing walls, outer walls and thick walls (shafts, pylons, boxes) are never crossed: a room
+behind one is reached only through an opening.
 
 Openings cost like a wall on the ceiling (ceiling_passes): a route on the
 ceiling passes a door or an opening above it, through the same wall the estimate drills

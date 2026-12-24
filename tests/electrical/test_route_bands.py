@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import pytest
+from shapely.geometry import Polygon, box
+from shapely.ops import unary_union
 
 from floorplan_engine.electrical.route_bands import (
     WALL_DRILL_MAX,
+    across_axis,
+    along_band,
     below_ceiling,
     ceiling_passes,
     crossings,
@@ -138,3 +142,42 @@ def test_marked_partition_is_never_a_ledge() -> None:
     geoms = list(room_geometries(plan, contours))
     assert ledges(geoms) == []
     assert len(drillable_walls(geoms)) == 1
+
+
+WALL = box(3000, 0, 3100, 3000)  # a 100 wall along y
+
+
+@pytest.mark.parametrize(
+    ("band", "at", "axis"),
+    [
+        (WALL, Vec(3050, 1500), 0),  # a wall along y is crossed along x
+        (box(0, 3000, 3000, 3100), Vec(1500, 3050), 1),
+        (box(0, 0, 400, 400), Vec(200, 200), None),  # chords alike: no axis
+        (WALL, Vec(2000, 1500), None),  # outside the band
+    ],
+)
+def test_across_axis_is_that_of_the_wall_thickness(
+    band: Polygon, at: Vec, axis: int | None
+) -> None:
+    assert across_axis(band, at) == axis
+
+
+def test_corner_of_two_walls_has_no_axis() -> None:
+    corner = unary_union([box(3000, 0, 3100, 1000), box(3000, 900, 4000, 1000)])
+    assert isinstance(corner, Polygon)
+    assert across_axis(corner, Vec(3050, 950)) is None
+    assert across_axis(corner, Vec(3050, 300)) == 0
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "along"),
+    [
+        ((3050, 500), (3050, 1000), True),  # along the wall inside it
+        ((2900, 500), (3200, 500), False),  # straight across
+        ((2900, 400), (3200, 700), True),  # slanted through it
+        ((3000, 500), (3000, 1000), False),  # on its face, not inside
+        ((1000, 500), (1000, 1000), False),  # away from it
+    ],
+)
+def test_along_band(a: tuple[float, float], b: tuple[float, float], along: bool) -> None:
+    assert along_band(Vec(*a), Vec(*b), [WALL]) is along

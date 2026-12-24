@@ -14,8 +14,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import shapely
+from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 
+from floorplan_engine.electrical.route_bands import along_band
 from floorplan_engine.model.geometry import Vec
 
 STEP = 100.0  # mm: grid step
@@ -71,6 +73,27 @@ class Grid:
     # search (slide_jog, slide_hook) do not go back over them
     over: frozenset[int] = field(default_factory=frozenset)
     over_points: tuple[Vec, ...] = ()
+    # Cells inside the band of a wall or an opening a route may cross (route_search.across_cells):
+    # the one axis a step there may go along, 0 — x, 1 — y, across the wall. A cable goes through a
+    # wall only straight across it, never along it inside its thickness
+    across: dict[int, int] = field(default_factory=dict)
+    bands: tuple[Polygon, ...] = ()  # those bands, so a piece slid after the search stays across
+    # Free cells within STEP of such a band: no diagonal step there, it would cut the band slanted
+    square: frozenset[int] = field(default_factory=frozenset)
+
+    def along_wall(self, cell: int, nxt: int, dx: int, dy: int) -> bool:
+        """A step from cell to nxt that does not go straight across a wall or an opening: off
+        the axis across it at a band cell of either end (across), or diagonal next to a band
+        (square)."""
+        if dx and dy and (cell in self.square or nxt in self.square):
+            return True
+        if not self.across:
+            return False
+        for k in (cell, nxt):
+            axis = self.across.get(k)
+            if axis is not None and ((dx and dy) or (dy if axis == 0 else dx)):
+                return True
+        return False
 
     @classmethod
     def of(cls, area: BaseGeometry) -> Grid:
@@ -153,6 +176,8 @@ class Grid:
                 if dx and dy and not (side_a and side_b):
                     continue
                 nxt = jy * self.nx + jx
+                if self.along_wall(iy * self.nx + ix, nxt, dx, dy):
+                    continue
                 ns = nxt * 4
                 c = cost + (diagonal if dx and dy else straight)
                 if self.penalty is not None:
@@ -184,8 +209,10 @@ class Grid:
 
     def pull(self, cells: Sequence[Vec]) -> list[Vec]:
         """Pull the cell path tight: from each vertex go to the farthest one that a straight segment
-        can reach without leaving the band at least CLEARANCE from walls nor passing over a ceiling
-        point of the search (Grid.over_points) but those at the path's ends."""
+        can reach without leaving the band at least CLEARANCE from walls, without going through a
+        wall or an opening other than straight across it (route_bands.along_band: on the ceiling a
+        door strip is in the area, there is wall above it) nor passing over a ceiling point of the
+        search (Grid.over_points) but those at the path's ends."""
         if self.inner is None or len(cells) <= 2:
             return list(cells)
         spots = foreign_spots(self, cells)
@@ -195,7 +222,11 @@ class Grid:
             j = len(cells) - 1
             while j > i + 1:
                 seg = shapely.LineString([cells[i].as_tuple(), cells[j].as_tuple()])
-                if self.inner.covers(seg) and not any(seg.distance(s) < OVER_REACH for s in spots):
+                if (
+                    self.inner.covers(seg)
+                    and not along_band(cells[i], cells[j], self.bands)
+                    and not any(seg.distance(s) < OVER_REACH for s in spots)
+                ):
                     break
                 j -= 1
             out.append(cells[j])
@@ -225,7 +256,7 @@ class Grid:
                 if not (0 <= jx < self.nx and 0 <= jy < self.ny):
                     continue
                 nxt = jy * self.nx + jx
-                if not self.free[nxt]:
+                if not self.free[nxt] or self.along_wall(cell, nxt, dx, dy):
                     continue
                 c = cost + straight + (TURN_COST if nd != d else 0.0)
                 if self.penalty is not None:
@@ -479,14 +510,15 @@ def foreign_spots(grid: Grid, path: Sequence[Vec]) -> list[shapely.Point]:
 
 
 def _clear(grid: Grid, a: Vec, b: Vec, spots: Sequence[shapely.Point] = ()) -> bool:
-    """A straight piece within the area at least CLEARANCE from walls, not over a ceiling point
+    """A straight piece within the area at least CLEARANCE from walls, not along a wall or an
+    opening inside its band (route_bands.along_band), not over a ceiling point
     of spots (closer than OVER_REACH) and, for a low-voltage route, not along a power cable
     closer than APART."""
     if (b - a).length() <= 1e-6:
         return True
     assert grid.inner is not None
     line = shapely.LineString([a.as_tuple(), b.as_tuple()])
-    if not grid.inner.covers(line):
+    if not grid.inner.covers(line) or along_band(a, b, grid.bands):
         return False
     if any(line.distance(s) < OVER_REACH for s in spots):
         return False

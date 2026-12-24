@@ -7,6 +7,9 @@ line or box id. scripts/check_rules.py runs it on the projects.
 - wall: a route crosses a load-bearing, outer or thicker-than-WALL_DRILL_MAX wall only through
   an opening, never through the wall body (what is outside the rooms, door openings and
   drillable walls);
+- across: a route goes through a drillable wall (and, on the ceiling, an opening lower than the
+  ceiling) only straight across it, never along it inside its thickness nor slanted through a
+  straight one (route_bands.along_band);
 - hole: a ceiling route past a door or opening lower than the ceiling has the Hole of that
   passage; a route across a drillable wall has a "wall:…" Hole near the crossing;
 - box: a box square touches no foreign line of its plane, as drawn (box_spots.passing_lines);
@@ -78,6 +81,7 @@ from floorplan_engine.electrical.detours import (
 )
 from floorplan_engine.electrical.route_bands import (
     WALL_DRILL_MAX,
+    along_band,
     crossings,
     drillable_walls,
     free_area,
@@ -97,8 +101,19 @@ from floorplan_engine.electrical.wiring_model import Run, Wiring
 from floorplan_engine.model.geometry import Contour, RoomGeometry, Vec, room_geometries
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan
 
-Rule = Literal["wall", "hole", "box", "wet", "apart", "chase", "jog", "hook", "over"]
-RULES: tuple[Rule, ...] = ("wall", "hole", "box", "wet", "apart", "chase", "jog", "hook", "over")
+Rule = Literal["wall", "across", "hole", "box", "wet", "apart", "chase", "jog", "hook", "over"]
+RULES: tuple[Rule, ...] = (
+    "wall",
+    "across",
+    "hole",
+    "box",
+    "wet",
+    "apart",
+    "chase",
+    "jog",
+    "hook",
+    "over",
+)
 
 WALL_TOL = 1.0  # mm of a route outside the passable area that still counts as touching a wall
 # mm of a low-voltage line beside power, in all, that is not a violation: the
@@ -136,6 +151,7 @@ def wiring_violations(
     ceiling = _ceiling_ids(elec.points)
     return [
         *wall_violations(geoms, wiring),
+        *across_violations(geoms, wiring),
         *hole_violations(geoms, wiring),
         *box_violations(wiring),
         *wet_violations(geoms, wiring),
@@ -199,6 +215,29 @@ def wall_violations(geoms: Sequence[RoomGeometry], wiring: Wiring) -> list[Viola
                     f"не через проём: {piece.length:.0f} мм у {_at(at)}",
                 )
             )
+    return out
+
+
+def across_violations(geoms: Sequence[RoomGeometry], wiring: Wiring) -> list[Violation]:
+    """Pieces of routes inside a drillable wall (on the ceiling, also an opening lower than the
+    ceiling) that do not go straight across it (route_bands.along_band)."""
+    walls = drillable_walls(geoms)
+    openings = [strip for _, strip in passages(geoms, wiring.ceiling_height)]
+    out: list[Violation] = []
+    for r in wiring.runs:
+        bands = [*walls, *openings] if r.route == "ceiling" else walls
+        for a, b in itertools.pairwise(r.path):
+            if along_band(a, b, bands):
+                mid = Point(((a + b) * 0.5).as_tuple())
+                out.append(
+                    Violation(
+                        "across",
+                        r.id,
+                        f"линия {r.id} ({r.source} → {r.target}) идёт вдоль стены или проёма "
+                        f"внутри его толщины у {_at(mid)}: сквозь стену — только поперёк",
+                    )
+                )
+                break
     return out
 
 

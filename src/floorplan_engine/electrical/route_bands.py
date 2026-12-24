@@ -27,6 +27,9 @@ WALL_DRILL_MAX = 300.0  # mm: thicker non-bearing walls (shafts, pylons, boxes) 
 # (ledge); the partition of an entrance hall (1900 in nahirna-16) is longer
 LEDGE_MAX = 1000.0
 LEDGE_PROBE = 50.0  # mm: probe step along a wall for its ledge pieces (_own_pieces)
+# A band has an axis across it at a spot (across_axis) when its chord that way is at most this
+# part of the other: a wall, not a slanted one nor the corner where two walls meet
+ACROSS_RATIO = 0.5
 # A ready hole: the piece of a routed line across a band of a wall or an opening (crossings)
 Crossing = tuple[Vec, Vec]
 
@@ -205,6 +208,56 @@ def crossings(path: Sequence[Vec], bands: Sequence[Polygon]) -> list[Crossing]:
                 (x0, y0), (x1, y1) = piece.coords[0], piece.coords[-1]
                 out.append((Vec(x0, y0), Vec(x1, y1)))
     return out
+
+
+def across_axis(band: Polygon, at: Vec) -> int | None:
+    """The axis a cable crosses the band (a wall or an opening) along at a spot inside it: 0 —
+    x, 1 — y, that of the shorter chord of the band through the spot (the wall thickness), if it is
+    at most ACROSS_RATIO of the other; None for a slanted wall, the corner where two walls meet or a
+    spot outside the band. A cable goes through a wall only straight across it, never along it
+    inside its thickness."""
+    minx, miny, maxx, maxy = band.bounds
+    h = _chord(band, LineString([(minx - 1, at.y), (maxx + 1, at.y)]), at)
+    v = _chord(band, LineString([(at.x, miny - 1), (at.x, maxy + 1)]), at)
+    if h <= 0.0 or v <= 0.0:
+        return None
+    return 0 if h <= ACROSS_RATIO * v else 1 if v <= ACROSS_RATIO * h else None
+
+
+def _chord(band: Polygon, line: LineString, at: Vec) -> float:
+    """Length of the piece of the line inside the band that holds the spot, 0 if none does."""
+    cut = line.intersection(band)
+    spot = shapely.Point(at.x, at.y)
+    return next(
+        (
+            p.length
+            for p in getattr(cut, "geoms", [cut])
+            if isinstance(p, LineString) and p.distance(spot) < 1e-6
+        ),
+        0.0,
+    )
+
+
+def along_band(a: Vec, b: Vec, bands: Sequence[Polygon]) -> bool:
+    """The straight piece a–b runs inside a band not straight across it (across_axis): along a
+    wall or an opening, or slanted through a straight one. Spots where the band has no axis (a
+    corner of two walls, a slanted wall) and a piece on the face of the band do not count."""
+    if (b - a).length() <= 1e-6 or not bands:
+        return False
+    way = 0 if abs(a.y - b.y) <= 1e-6 else 1 if abs(a.x - b.x) <= 1e-6 else None
+    line = LineString([a.as_tuple(), b.as_tuple()])
+    for band in bands:
+        cut = line.intersection(band)
+        for piece in getattr(cut, "geoms", [cut]):
+            if not isinstance(piece, LineString) or piece.length <= 1.0:
+                continue
+            mid = piece.interpolate(0.5, normalized=True)
+            if band.exterior.distance(mid) <= 1.0:  # on the face of the wall, not inside it
+                continue
+            axis = across_axis(band, Vec(mid.x, mid.y))
+            if axis is not None and axis != way:
+                return True
+    return False
 
 
 def room_area(g: RoomGeometry) -> BaseGeometry:

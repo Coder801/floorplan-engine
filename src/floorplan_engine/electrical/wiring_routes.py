@@ -61,7 +61,7 @@ from floorplan_engine.electrical.axes import align_path, settle_path, snap_path
 from floorplan_engine.electrical.box_leads import Way, one_side, with_path
 from floorplan_engine.electrical.boxes import anchor_end
 from floorplan_engine.electrical.detours import turn_mm
-from floorplan_engine.electrical.route_bands import Crossing, crossings, room_area
+from floorplan_engine.electrical.route_bands import Crossing, along_band, crossings, room_area
 from floorplan_engine.electrical.route_grid import (
     CLEARANCE,
     OVER_REACH,
@@ -236,7 +236,8 @@ def align_runs(ctx: Context, runs: Sequence[Run], edited: set[str]) -> list[Run]
     through a short step put onto the lane's line (axes.align_path), once
     internet and TV are routed apart from power (apart): the moved piece and the stretch its
     neighbour grows by keep at least CLEARANCE from walls (the free area of the plan, as
-    wiring_checks.jog_findings checks it) and do not come along an internet or TV line closer
+    wiring_checks.jog_findings checks it), do not run along a wall or an opening inside its band
+    (route_bands.along_band) and do not come along an internet or TV line closer
     than APART, which was laid apart from the power line where it was, nor over a ceiling point
     other than its ends (Router over: the search went round it). A manual
     route (wiring.yaml) stays as it is."""
@@ -257,15 +258,19 @@ def align_runs(ctx: Context, runs: Sequence[Run], edited: set[str]) -> list[Run]
             if pid not in (r.source, r.target) and r.route == "ceiling"
         ]
 
+        bands = ctx.bands(r.route)
+
         def clear(
             a: Vec,
             b: Vec,
             near: Sequence[Sequence[Vec]] = near,
             spots: Sequence[Point] = spots,
+            bands: Sequence[Polygon] = bands,
         ) -> bool:
             piece = LineString([a.as_tuple(), b.as_tuple()])
             return (
                 inner.covers(piece)
+                and not along_band(a, b, bands)
                 and not alongside(near, a, b)
                 and all(piece.distance(s) >= OVER_REACH for s in spots)
             )

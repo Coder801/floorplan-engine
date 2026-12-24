@@ -12,6 +12,7 @@ from shapely.geometry import box as shapely_box
 from floorplan_engine.electrical.anchors import Anchor
 from floorplan_engine.electrical.wiring import box_wiring
 from floorplan_engine.electrical.wiring_checks import (
+    across_violations,
     apart_violations,
     box_violations,
     chase_violations,
@@ -432,3 +433,16 @@ def test_line_over_a_light_held_is_a_warning(free: Any, extra: tuple[Any, ...], 
     wiring = _over(_line("w", "power", *ACROSS), *others, free=free)
     found = [v for v in over_findings({"l1", *extra[::2]}, wiring) if v.id == "w"]
     assert found and all(v.warning and why in v.message for v in found)
+
+
+def test_route_along_a_partition_inside_it() -> None:
+    """Through a wall only straight across: the line forced to run along the partition inside it
+    is caught."""
+    plan = two_rooms_with_door()
+    contours, wiring = _built(plan, _beyond())
+    geoms = room_geometries(plan, contours)
+    assert across_violations(geoms, wiring) == []
+    (run,) = wiring.runs
+    along = (run.path[0], Vec(3050, 300), Vec(3050, 900), Vec(6040, 900), run.path[-1])
+    (v,) = across_violations(geoms, replace(wiring, runs=(replace(run, path=along),)))
+    assert v.rule == "across" and v.id == run.id and "только поперёк" in v.message
