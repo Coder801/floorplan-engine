@@ -1,3 +1,9 @@
+## v0.48.0 (2026-12-24)
+
+### Feat
+
+- **epd**: draw the sleeves of a cable pass in its pinned hint
+
 ## v0.47.0 (2026-12-24)
 
 ### Feat
