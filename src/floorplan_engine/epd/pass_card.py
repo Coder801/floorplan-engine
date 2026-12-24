@@ -5,6 +5,9 @@ pass:<Hole.key>); its card says which wall (the rooms on both sides and their wa
 on it (from the wall start, under the ceiling or by the floor, above which door), the sleeves
 and the cables through it: group, cable type, from where to where. Power and low voltage at one
 passage are two passes, as in the calculation (chases.wall_holes).
+The key sleeves carries the same sleeves as data for the drawing of the pass in the viewer
+(sleeve_data): each sleeve by its outer and inner Ø with the cables in it, a cable by its shape
+only (flat or round, no sizes), the wall thickness and how far a sleeve sticks out of it.
 """
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 
 from floorplan_engine.electrical.chases import PassSide, pass_sides
-from floorplan_engine.electrical.sleeves import SLEEVE_OUT_MM
+from floorplan_engine.electrical.sleeves import SLEEVE_INNER, SLEEVE_OUT_MM
 from floorplan_engine.electrical.wiring_model import Hole, Run, Wiring, cable_parts
 from floorplan_engine.epd.object_info import ObjectInfo, mm, text
 from floorplan_engine.model.geometry import RoomGeometry
@@ -53,8 +56,43 @@ def pass_cards(
         rows += _cables(h, runs, short, lang)
         title = text("pass", lang)
         brief = ObjectInfo(title, tuple(where))
-        out[f"pass:{h.key}"] = ObjectInfo(title, tuple(rows), brief=brief)
+        data = sleeve_data(h, runs) if h.sleeves else None
+        out[f"pass:{h.key}"] = ObjectInfo(title, tuple(rows), brief=brief, sleeves=data)
     return out
+
+
+def sleeve_data(h: Hole, runs: Mapping[str, Run]) -> dict[str, object]:
+    """The sleeves of a pass for its drawing: the circuit, the wall thickness (0 — unknown) and
+    whether it is assumed, how far a sleeve sticks out of the wall, and each sleeve by its outer
+    and inner Ø with its cables in the order of the sleeve (sleeves.fit_sleeves)."""
+    return {
+        "circuit": h.circuit,
+        "wall_mm": h.wall_mm,
+        "wall_assumed": h.wall_assumed,
+        "out_mm": SLEEVE_OUT_MM,
+        "items": [
+            {
+                "d": s.diameter,
+                "inner": SLEEVE_INNER[s.diameter],
+                "by_section": s.by_section,
+                "cables": [_cable(runs[rid]) for rid in s.runs if rid in runs],
+            }
+            for s in h.sleeves
+        ],
+    }
+
+
+def _cable(run: Run) -> dict[str, object]:
+    """A line in a sleeve: its key, group, cable type and the shape of each of its cables: a
+    low-voltage one round, a power one flat. No sizes: the studio cable sizes (docs/mounting.md)
+    are not shown to clients, the drawing draws the cables to no scale."""
+    shape = "round" if run.lay == "low" else "flat"
+    return {
+        "key": f"wire:{run.id}",
+        "group": run.group,
+        "mark": run.mark,
+        "shapes": [shape] * len(cable_parts(run.mark)),
+    }
 
 
 def _cables(

@@ -1,0 +1,30 @@
+// Pass drawing: the sleeves face-on in a row (wrapping), then the cut through the wall
+
+@use "@/shared/styles/mixins" as *;
+
+.scheme { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+
+.faces { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.face { display: grid; justify-items: center; gap: var(--space-1); }
+.face svg { display: block; overflow: visible; }
+.caption { @include type(small); color: var(--muted); white-space: nowrap; }
+
+// The PVC sleeve: its wall as a ring, the foam inside it
+.pipe { fill: var(--soft); stroke: var(--text); stroke-width: 1.5; }
+.foam { fill: var(--wire-pe); fill-opacity: .18; stroke: var(--text); stroke-width: .75; }
+
+// A cable: the group colour, a light outline; a low-voltage one grey without a group colour
+.cable {
+  fill: var(--muted); stroke: var(--text); stroke-width: 1; cursor: default;
+  transition: stroke-width var(--t) var(--ease);
+  &.on { stroke: var(--hl); stroke-width: 2.5; }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}
+.low { fill: var(--raise); }
+
+.cut { display: block; overflow: visible; }
+.wall { stroke: var(--text); stroke-width: 1; }
+.hatch { stroke: var(--line); stroke-width: 1.5; }
+.tube { fill: var(--soft); stroke: var(--text); stroke-width: 1.5; }
+.dim { fill: none; stroke: var(--muted); stroke-width: 1; }
+.num { @include type(small); fill: var(--text); text-anchor: middle; }

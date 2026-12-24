@@ -172,12 +172,39 @@ export interface SpliceData {
   joints: SpliceJoint[];
 }
 
+// A line in a sleeve of a cable pass: the shape of each of its cables, no sizes (the studio cable
+// sizes are internal, the drawing draws cables to no scale)
+export interface SleeveCable {
+  key: string;                       // wire:<id>
+  group: string;
+  mark: string;
+  shapes: ("flat" | "round")[];      // power flat, low voltage round
+}
+
+// One sleeve of a pass: outer and inner Ø, mm, and its cables
+export interface SleeveItem {
+  d: number;
+  inner: number;
+  by_section: boolean;               // a cable without studio sizes, alone in the sleeve of its conduit
+  cables: SleeveCable[];
+}
+
+// Cable pass (pass:<id>): its sleeves for the drawing in the hint (PassScheme)
+export interface PassSleeves {
+  circuit: "power" | "low";
+  wall_mm: number;                   // 0 — unknown
+  wall_assumed: boolean;
+  out_mm: number;                    // a sleeve sticks out this far on each side
+  items: SleeveItem[];
+}
+
 export interface ObjectCard {
   title: string;
   rows: [string, string][];
   block?: PointBlock;  // absent in builds made before it appeared
   box?: BoxData;       // junction box (box:<id>): its cables; absent in older builds
   splice?: SpliceData; // point (point:<id>) whose flush box joins wires; absent in older builds
+  sleeves?: PassSleeves; // cable pass (pass:<id>): its sleeves and cables; absent in older builds
   brief?: ObjectCard;  // wiring line or box: the short card, its title names the row of the stack chooser (PickList)
   fixing?: FixingData; // fixing row, spot or wall drop on a ceiling (floor) view of the elevations; absent in older builds
 }

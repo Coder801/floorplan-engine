@@ -70,6 +70,44 @@ def test_wall_pass_card_has_wall_spot_sleeves_and_cables() -> None:
     assert [r[0] for r in card.brief.rows] == ["Стена", "Положение", "Высота"]
 
 
+def test_pass_card_carries_its_sleeves_for_the_drawing() -> None:
+    plan = two_rooms_with_door()
+    wiring, cards = _cards(plan, _sockets([2700], "floor"))
+    (hole,) = wiring.holes
+    data = cards[f"pass:{hole.key}"].as_dict()["sleeves"]
+    run = wiring.runs[0]
+    assert data == {
+        "circuit": "power",
+        "wall_mm": 100.0,
+        "wall_assumed": False,
+        "out_mm": 10.0,
+        "items": [
+            {
+                "d": 20,
+                "inner": 17.6,
+                "by_section": False,
+                "cables": [
+                    {"key": f"wire:{run.id}", "group": "QF1", "mark": "3x2.5", "shapes": ["flat"]}
+                ],
+            }
+        ],
+    }
+
+
+def test_sleeve_data_has_no_cable_sizes() -> None:
+    """Studio cable sizes are internal: the drawing data gives only the cable shape."""
+    plan = two_rooms_with_door()
+    data = _sockets([300 + 350 * k for k in range(7)])
+    data["board"]["offset"] = 1500
+    wiring, cards = _cards(plan, data)
+    (hole,) = wiring.holes
+    items = cards[f"pass:{hole.key}"].as_dict()["sleeves"]["items"]
+    assert [it["d"] for it in items] == [s.diameter for s in hole.sleeves]
+    cables = [c for it in items for c in it["cables"]]
+    assert len(cables) == 7
+    assert all(set(c) == {"key", "group", "mark", "shapes"} for c in cables)
+
+
 def test_door_pass_card_says_above_which_door() -> None:
     plan = two_rooms_with_door()
     data = _sockets([1500])

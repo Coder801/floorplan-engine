@@ -221,6 +221,8 @@ class ObjectInfo:
     splice: dict[str, object] | None = None
     # A fixing row, spot or wall drop on a ceiling view: its binding as data (fixing_cards)
     fixing: dict[str, Any] | None = None
+    # A cable pass: its sleeves and the cables in each, for the drawing of the sleeves (pass_card)
+    sleeves: dict[str, object] | None = None
 
     def as_dict(self) -> dict[str, object]:
         out: dict[str, object] = {"title": self.title, "rows": [list(r) for r in self.rows]}
@@ -232,6 +234,8 @@ class ObjectInfo:
             out["splice"] = self.splice
         if self.fixing is not None:
             out["fixing"] = self.fixing
+        if self.sleeves is not None:
+            out["sleeves"] = self.sleeves
         if self.brief is not None:
             out["brief"] = self.brief.as_dict()
         return out
