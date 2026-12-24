@@ -101,6 +101,7 @@ from floorplan_engine.electrical.route_bands import (
     free_area,
     ledges,
 )
+from floorplan_engine.electrical.route_search import remembered
 from floorplan_engine.electrical.sleeves import with_sleeves
 from floorplan_engine.electrical.switch_links import switch_links
 from floorplan_engine.electrical.wet_rooms import wet_exits, wet_note
@@ -109,7 +110,7 @@ from floorplan_engine.electrical.wiring_links import group_links
 from floorplan_engine.electrical.wiring_model import JunctionBox, Route, Run, Wiring
 from floorplan_engine.electrical.wiring_routes import align_runs, apart, manual_runs, route_runs
 from floorplan_engine.model.geometry import Contour, room_geometries
-from floorplan_engine.model.scale import DEFAULT_SCALE, drawing_scale
+from floorplan_engine.model.scale import DEFAULT_SCALE, drawing_scale, sheet_scale
 from floorplan_engine.model.schema import Electrical, ElectricalPoint, Plan, PointType, WiringEdits
 from floorplan_engine.model.zones import room_floors
 
@@ -138,7 +139,26 @@ def box_wiring(
     edits: WiringEdits | None = None,
 ) -> Wiring | None:
     """Wiring through boxes; None without a panel or grouped points. edits are manual edits from
-    wiring.yaml: box spots and line routes."""
+    wiring.yaml: box spots and line routes. Within a build (route_search.search_memo) the wiring
+    of the same model at the same sheet scale is routed once: the sheets, the cable log, the
+    estimate and the chosen variant summary share it (Wiring is frozen)."""
+    key = (
+        "box_wiring",
+        sheet_scale(),
+        plan.model_dump_json(),
+        elec.model_dump_json(),
+        edits.model_dump_json() if edits is not None else None,
+        repr(tuple(contours.items())),
+    )
+    return remembered(key, lambda: _box_wiring(plan, contours, elec, edits))
+
+
+def _box_wiring(
+    plan: Plan,
+    contours: dict[str, Contour],
+    elec: Electrical,
+    edits: WiringEdits | None,
+) -> Wiring | None:
     if elec.board is None:
         return None
     master = master_point(elec)

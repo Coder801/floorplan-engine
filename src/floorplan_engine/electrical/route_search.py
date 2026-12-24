@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
+from typing import TypeVar, cast
 
 import shapely
 from shapely.geometry import LineString, Point, Polygon
@@ -144,9 +145,13 @@ class _Memo:
 
     searches: dict[tuple[object, ...], Search] = field(default_factory=dict)
     grids: dict[tuple[object, ...], Grid] = field(default_factory=dict)
+    # Whole results by their inputs (remembered): the wiring of a build, frozen, shared as is
+    results: dict[tuple[object, ...], object] = field(default_factory=dict)
 
 
 _MEMO: ContextVar[_Memo | None] = ContextVar("routing_memo", default=None)
+
+T = TypeVar("T")
 
 
 @contextmanager
@@ -165,6 +170,18 @@ def search_memo() -> Iterator[None]:
         yield
     finally:
         _MEMO.reset(token)
+
+
+def remembered(key: tuple[object, ...], make: Callable[[], T]) -> T:
+    """make() once per key in the memo of the build (search_memo), else every time. For results
+    nobody changes (frozen): every caller gets the same object. The key holds every input of
+    make, the sheet scale included when the result depends on it."""
+    memo = _MEMO.get()
+    if memo is None:
+        return make()
+    if key not in memo.results:
+        memo.results[key] = make()
+    return cast(T, memo.results[key])
 
 
 def search(inputs: SearchInputs) -> Search:

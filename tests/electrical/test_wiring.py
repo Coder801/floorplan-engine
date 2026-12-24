@@ -888,3 +888,35 @@ def test_switch_lines_of_two_cables_in_chases_and_box_entries() -> None:
     assert chase.cables == 2 and chase.doubled == 1 and chase.conduits == 1
     entries = 1 + sum(r.cables for r in wiring.runs if r.source == box.id)
     assert entries == 6 and box.size == box_size(entries)
+
+
+def test_build_memo_routes_the_same_wiring_once() -> None:
+    """Within search_memo the same model at the same sheet scale gives the same Wiring object;
+    another scale or another model is routed again; outside the memo every call routes."""
+    from floorplan_engine.electrical.route_search import search_memo
+    from floorplan_engine.model.scale import drawing_scale
+
+    points = [
+        {
+            "id": "s1",
+            "type": "socket",
+            "room": "r",
+            "wall": "w3",
+            "offset": 1000,
+            "height": 300,
+            "group": "QF1",
+        }
+    ]
+    _, elec = room_wiring(points)
+    walls = [{"length": 3000}, {"length": 4000}, {"length": 3000}, {"length": 4000}]
+    plan = make_plan(walls, [{"wall": "w2", "type": "door", "offset": 1000, "width": 900}])
+    _, contours = validate_plan(plan)
+    assert box_wiring(plan, contours, elec) is not box_wiring(plan, contours, elec)
+    with search_memo():
+        first = box_wiring(plan, contours, elec)
+        assert box_wiring(plan, contours, elec) is first
+        assert box_wiring(plan, contours, elec.model_copy(deep=True)) is first  # by value
+        with drawing_scale(50.0):
+            assert box_wiring(plan, contours, elec) is not first
+        other = elec.model_copy(update={"distribution": "chain"})
+        assert box_wiring(plan, contours, other) is not first
