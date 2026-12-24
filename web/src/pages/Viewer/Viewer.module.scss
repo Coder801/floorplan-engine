@@ -107,6 +107,17 @@
   padding: var(--space-1) var(--space-4); color: var(--major);
   background: var(--panel); border-bottom: 1px solid var(--line);
 }
+// The background rebuild: a muted line with a small spinner, the sheets under it stay usable
+.building {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: center;
+  color: var(--muted);
+}
+.ring {
+  width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--text); border-radius: 50%;
+  animation: ring 1s linear infinite;
+  @include no-motion;
+}
+@keyframes ring { to { transform: rotate(360deg); } }
 .pill {
   @include focus-ring;
   min-height: 28px; padding: 0 10px; border-radius: 0; font-size: 12px;

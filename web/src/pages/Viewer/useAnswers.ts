@@ -1,6 +1,8 @@
 // What the viewer writes about the open project: answers to questions, the studio review of an
 // answer, threads settled by the AI check, the setup wizard and its reset. A write that rebuilt the project
-// re-reads the sheets (rebuilt), any other one only the project.
+// re-reads the sheets (rebuilt), any other one only the project. A write the server rebuilds in the
+// background (queued) re-reads only the project — the answer is saved — and the sheets wait for
+// the build (queued: useProjectData polls the card until it is over).
 
 import { useState } from "react";
 import { getProject, resetSetup, reviewAnswer, saveAnswer, saveWizard, type ReviewOutcome, type WizardBody } from "@/shared/api";
@@ -10,20 +12,30 @@ import type { Project } from "@/shared/types";
 type Writes = {
   setProject: (p: Project) => void;
   rebuilt: () => void;       // the project was rebuilt: the sheets are read again
+  queued: () => void;        // the rebuild runs in the background: wait for it, the old sheets stay
   closeWizard: () => void;
 };
 
-export function useAnswers(current: string | null, { setProject, rebuilt, closeWizard }: Writes) {
+export function useAnswers(current: string | null, { setProject, rebuilt, queued, closeWizard }: Writes) {
   const [answering, setAnswering] = useState(false);  // an answer from a question card is being saved
   const [choosing, setChoosing] = useState(false);  // the variant is being saved and the project rebuilt
 
+  // What the server answered a write with: queued — the answer is saved, the build waits; rebuilt —
+  // the build is over; neither — only the project changed (read: read it again)
+  const after = async (project: string, result: { rebuilt: boolean; queued?: boolean }, read = true) => {
+    if (result.queued) {
+      queued();
+      try { setProject(await getProject(project)); } catch { /* the build check reads it */ }
+    } else if (result.rebuilt) rebuilt();
+    else if (read) setProject(await getProject(project));
+  };
+
   // Saves an answer while the card shows it is busy, then reads what changed
-  const saved = async <R extends { rebuilt: boolean }>(project: string, save: () => Promise<R>): Promise<R> => {
+  const saved = async <R extends { rebuilt: boolean; queued?: boolean }>(project: string, save: () => Promise<R>): Promise<R> => {
     setAnswering(true);
     try {
       const result = await save();
-      if (result.rebuilt) rebuilt();
-      else setProject(await getProject(project));
+      await after(project, result);
       return result;
     } finally {
       setAnswering(false);
@@ -52,8 +64,7 @@ export function useAnswers(current: string | null, { setProject, rebuilt, closeW
     setChoosing(true);
     try {
       const result = await saveWizard(current, body);
-      if (result.rebuilt) rebuilt();
-      else setProject(await getProject(current));
+      await after(current, result);
       closeWizard();
       return true;
     } finally {
@@ -67,7 +78,7 @@ export function useAnswers(current: string | null, { setProject, rebuilt, closeW
     setChoosing(true);
     try {
       const result = await resetSetup(current);
-      if (result.rebuilt) rebuilt();
+      await after(current, result, false);
       return result.rebuilt;
     } finally {
       setChoosing(false);

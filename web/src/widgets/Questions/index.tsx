@@ -141,7 +141,9 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
       }
       setEditing(null);
       setDrafts(({ [q.id]: _, ...rest }) => rest);
-      if (result.rebuilt) settled.current = true;
+      // queued: saved, the build runs in the background — the viewer's band says so, not this list
+      if (result.queued) setWorking(null);
+      else if (result.rebuilt) settled.current = true;
       else if (isText) setExpanded(next());
     } catch (e) {
       fail(q.id, e instanceof AnswerRefused ? e : (e as Error).message);
@@ -160,7 +162,7 @@ export function Questions({ project: p, busy, onAnswer, onReview, stages, onShow
       const result = await onReview(q.id, outcome, comment);
       if (result === null) { setWorking(null); return; }
       setDrafts(({ [q.id]: _, ...rest }) => rest);
-      if (result.rebuilt) settled.current = true;
+      if (result.rebuilt && !result.queued) settled.current = true;
       else setWorking(null);
     } catch (e) {
       fail(q.id, e instanceof AnswerRefused ? e : (e as Error).message);

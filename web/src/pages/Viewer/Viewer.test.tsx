@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildingPoll } from "@/shared/rebuild";
 import { resetSelection, view } from "@/shared/store";
 import { fail, stubApi } from "@/shared/testApi";
 import { note, overview, page, pricePage, project, question, revision, revisionList, summary, variants } from "@/shared/testData";
@@ -711,5 +712,109 @@ describe("Viewer: the first visit", () => {
     render(<Viewer />);
     expect(await screen.findByRole("button", { name: "Общие сведения" })).toBeInTheDocument();
     expect(screen.queryByTestId("sketch")).toBeNull();
+  });
+});
+
+describe("Viewer: the rebuild in the background", () => {
+  const BUILT = summary().built!;
+  const card = (over = {}) => project({ report: { questions: [question()], issues: [] }, files: ["estimate.xlsx"], ...over });
+  // GET of the card answers from a list: each read takes the next one, the last one stays
+  const cards = (...list: ReturnType<typeof card>[]) => () => (list.length > 1 ? list.shift() : list[0]);
+  const band = () => screen.queryByText(/Пересчитываем проект/);
+  const reads = (sent: { path: string }[], path: string) => sent.filter((r) => r.path === path).length;
+
+  beforeEach(() => { buildingPoll.every = 20; localStorage.setItem("sketch:p1", "done"); });
+  afterEach(() => { buildingPoll.every = 2_500; });
+
+  async function answer() {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "Вопросы: открытых 1" }));
+    const drawer = screen.getByRole("dialog", { name: "Вопросы" });
+    await user.type(within(drawer).getByRole("textbox", { name: "Ваш ответ" }), "2650");
+    await user.click(within(drawer).getByRole("button", { name: "Сохранить" }));
+  }
+
+  it("queued: the band says the project is recalculated, the sheets stay; a new build reads them again", async () => {
+    let done = false;
+    const sent = serve({
+      [`POST ${P}/answers`]: { built: false, rebuilt: true, queued: true },
+      [`GET ${P}`]: () => card(done ? { built: BUILT + 60 } : { building: true }),
+    });
+    location.hash = "#p1";
+    render(<Viewer />);
+    await waitFor(() => expect(reads(sent, `${P}/sheets`)).toBe(1));
+    await answer();
+    await waitFor(() => expect(band()).toHaveAttribute("role", "status"));
+    // Several reads of the card while it builds; the sheets are not read again yet
+    await waitFor(() => expect(reads(sent, P)).toBeGreaterThan(4));
+    expect(reads(sent, `${P}/sheets`)).toBe(1);
+    expect(screen.getByRole("heading", { level: 1, name: "Общие сведения" })).toBeInTheDocument();
+    done = true;
+    await waitFor(() => expect(reads(sent, `${P}/sheets`)).toBe(2));
+    await waitFor(() => expect(band()).toBeNull());
+  });
+
+  it("a project opened while it builds waits for it the same way", async () => {
+    const sent = serve({ [`GET ${P}`]: cards(card({ building: true }), card({ building: true }), card({ building: true }), card({ built: BUILT + 60 })) });
+    location.hash = "#p1";
+    render(<Viewer />);
+    await waitFor(() => expect(band()).toBeInTheDocument());
+    await waitFor(() => expect(reads(sent, `${P}/sheets`)).toBe(2));
+    await waitFor(() => expect(band()).toBeNull());
+  });
+
+  it("the build ended without a new build: the band goes, the sheets stay as they were", async () => {
+    const sent = serve({ [`GET ${P}`]: cards(card({ building: true }), card({ building: true }), card()) });
+    location.hash = "#p1";
+    render(<Viewer />);
+    await waitFor(() => expect(band()).toBeInTheDocument());
+    await waitFor(() => expect(band()).toBeNull());
+    expect(reads(sent, `${P}/sheets`)).toBe(1);
+  });
+
+  it("an answer without queued is built already: no band, no frequent reads", async () => {
+    const sent = serve({ [`POST ${P}/answers`]: { built: true, rebuilt: false } });
+    location.hash = "#p1";
+    render(<Viewer />);
+    await answer();
+    await waitFor(() => expect(reads(sent, P)).toBe(2));
+    await act(() => new Promise((r) => setTimeout(r, 150)));
+    expect(reads(sent, P)).toBe(2);
+    expect(band()).toBeNull();
+  });
+
+  it("network errors only miss a read; leaving the page stops the reads", async () => {
+    let fails = true;
+    const sent = serve({ [`GET ${P}`]: () => (sent.filter((r) => r.path === P).length > 1 && fails ? fail(502, "нет") : card({ building: true })) });
+    location.hash = "#p1";
+    const view = render(<Viewer />);
+    await waitFor(() => expect(band()).toBeInTheDocument());
+    await waitFor(() => expect(reads(sent, P)).toBeGreaterThan(3));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fails = false;
+    await waitFor(() => expect(reads(sent, P)).toBeGreaterThan(6));
+    expect(band()).toBeInTheDocument();
+    view.unmount();
+    const before = reads(sent, P);
+    await act(() => new Promise((r) => setTimeout(r, 150)));
+    expect(reads(sent, P)).toBe(before);
+  });
+
+  it("another project stops the wait of the first one", async () => {
+    const sent = serve({
+      [`GET ${P}`]: card({ building: true }),
+      "GET /api/projects/p2": project({ id: "p2", name: "dacha", title: "Дача" }),
+      "GET /api/projects/p2/sheets": manifest(),
+      "GET /api/projects/p2/sheets/0": page({ name: "План" }),
+      "GET /api/projects/p2/sheets/1": page({ name: "Проводка", stage: "wiring", estimate }),
+    });
+    location.hash = "#p1";
+    render(<Viewer />);
+    await waitFor(() => expect(band()).toBeInTheDocument());
+    await go("#p2");
+    await waitFor(() => expect(band()).toBeNull());
+    const before = reads(sent, P);
+    await act(() => new Promise((r) => setTimeout(r, 150)));
+    expect(reads(sent, P)).toBe(before);
   });
 });

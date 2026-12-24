@@ -60,6 +60,9 @@ export interface ProjectSummary {
   name: string;  // folder name (slug): shown under the title
   title: string;
   built: number | null;
+  // A build of the latest model version is queued or running (the database service builds in the
+  // background after an edit); missing on an old server and in the folder viewer: never
+  building?: boolean;
   stale: boolean;
   stages: Stage[];
   open_questions: number;

@@ -214,6 +214,7 @@ export const en: Messages = {
     projects: "Projects", sheets: "Sheets", more: "More", project: "Project",
     openCount: "{{name}}: {{n}} open", pages: "Pages: {{n}}",
     comingSoon: "Coming in the next release", domainSheet: "Layout", sectionSheets: "Sheets of \"{{name}}\"",
+    building: "Recalculating the project — your changes are saved and the sheets will update by themselves. The previous build is shown meanwhile.",
     newVersion: "A new version of {{brand}} is available — this tab was opened before the update and may show sheets incorrectly.",
     loadingSheet: "Loading sheet…", loadingProject: "Loading project…",
     sheetPages: "Sheet pages", prevPage: "Previous page", nextPage: "Next page",

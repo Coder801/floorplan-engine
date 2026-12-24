@@ -9,7 +9,7 @@ import { isWallStage } from "@/shared/consts";
 import { pendingOf } from "@/shared/intake";
 import { servicePages } from "@/shared/domains";
 import { remember, remembered } from "@/shared/palette";
-import { watchRebuild } from "@/shared/rebuild";
+import { buildingPoll, watchBuilding, watchRebuild } from "@/shared/rebuild";
 import { openedRevision } from "@/shared/revisions";
 import { hideSplash } from "@/shared/splash";
 import { resetSelection } from "@/shared/store";
@@ -87,12 +87,33 @@ export function useProjectData(current: string | null, revisionParam: number | n
   const [revisions, setRevisions] = useState<RevisionList | null>(null);
   const read = useRef<number | null>(null);
 
-  // The project was rebuilt while the tab is open: reload the sheets (reloads)
+  // A rebuild the server runs in the background (an edit answered queued, or the project opened
+  // with building): the sheets on screen are the previous build, a quiet band says they are being
+  // updated, edits go on. One wait whatever the number of edits (shared/rebuild.ts, watchBuilding)
+  const [building, setBuilding] = useState(false);
+  // The build time the sheets on screen were read with: an edit during the wait re-reads the card,
+  // whose built may be a build in between — the wait is for a build newer than the sheets
+  const readBuilt = useRef<number | null>(null);
+
+  // The project was rebuilt while the tab is open: reload the sheets (reloads). While a queued
+  // rebuild is waited for, the frequent check below does it
   const built = project?.built;
   useEffect(() => {
-    if (!current || built === undefined) return;
+    if (!current || built === undefined || building) return;
     return watchRebuild(() => getProject(current).then((p) => p.built), built, () => setReloads((n) => n + 1));
-  }, [current, built]);
+  }, [current, built, building]);
+
+  // The queued rebuild: the card every few seconds until it is over. A new build — the sheets are
+  // read again under placeholders, as after a build that answered at once; none (it failed) —
+  // only the card, so the page shows what the server says
+  useEffect(() => {
+    if (!current || !building) return;
+    return watchBuilding(() => getProject(current), readBuilt.current, (rebuilt, now) => {
+      setBuilding(false);
+      if (rebuilt) { setRefreshing(true); setReloads((n) => n + 1); }
+      else setProject(now);
+    }, buildingPoll.every);
+  }, [current, building]);
 
   // The open project tab (a sheet or "Estimate") is kept in the browser, so after a page reload
   // or a rebuild it is the same. It is written only once the project is open in its place (placed)
@@ -119,7 +140,7 @@ export function useProjectData(current: string | null, revisionParam: number | n
       placed.current = null;
       setProject(null); setPages([]); setSceneSheet(undefined); setPage(null); setLoaded(null); setDrawn([]); setElevs([]); setScene(null);
       setError(null); setOverview(null);
-      setRefreshing(false); setShown(reloadsRef.current);
+      setRefreshing(false); setShown(reloadsRef.current); setBuilding(false);
       ui.reset(sameProject);
       if (!sameProject) setRevisions(null);
     }
@@ -131,12 +152,15 @@ export function useProjectData(current: string | null, revisionParam: number | n
         const [p, revs] = await Promise.all([getProject(current), getRevisions(current)]);
         if (!alive) return;
         setProject(p);
+        readBuilt.current = p.built;
         setRevisions(revs);
         if (holdPending && pendingOf(p)) { setRefreshing(false); return; }
         // An older revision: its own build (a number the list does not know — the server says so)
         const rev = openedRevision(revs, revisionParam);
         read.current = rev;
         const art = rev === null ? p : revs?.revisions.find((r) => r.number === rev);
+        // Someone's edit is being built (or the tab was reloaded meanwhile): wait for it too
+        if (rev === null && p.building) setBuilding(true);
         // The tab exists only with the database, and not in an older revision (read only)
         if (!again) setWorkTab(!!p.work && rev === null && !!savedPlace(current)?.work);
         if (art && !art.artifact) { setRefreshing(false); return; }
@@ -219,6 +243,6 @@ export function useProjectData(current: string | null, revisionParam: number | n
 
   return {
     list, listed, project, setProject, pages, sheet, setSheet, page, loaded, drawn, elevs, scene, error,
-    overview, variants, comparing, revisions, setRevisions, refreshing, setRefreshing, setReloads, shown, drawingSheets, sheetStage, elevSheets,
+    overview, variants, comparing, revisions, setRevisions, refreshing, setRefreshing, setReloads, building, setBuilding, shown, drawingSheets, sheetStage, elevSheets,
   };
 }

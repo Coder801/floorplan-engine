@@ -123,7 +123,10 @@ export async function getText(path: string): Promise<string> {
   return r.text();
 }
 
-export interface AnswerResult { built: boolean; rebuilt: boolean }
+// queued: the edit is saved and the rebuild runs in the background (the database service): the
+// sheets are read again once GET /api/projects/{key} says building false with a new built. Without
+// it (the folder viewer) the build is already over when the answer comes
+export interface AnswerResult { built: boolean; rebuilt: boolean; queued?: boolean }
 export interface RefusedIssue { file: string; path: string; message: string }
 
 // The check refused an answer (422): nothing changed. blockedBy: answered questions in its way

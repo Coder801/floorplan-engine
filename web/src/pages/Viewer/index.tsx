@@ -131,7 +131,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
 
   const {
     list, listed, project, setProject, pages, sheet, setSheet, page, loaded, drawn, elevs, scene, error,
-    overview, variants, comparing, revisions, setRevisions, refreshing, setRefreshing, setReloads, shown, drawingSheets, sheetStage, elevSheets,
+    overview, variants, comparing, revisions, setRevisions, refreshing, setRefreshing, setReloads, building, setBuilding, shown, drawingSheets, sheetStage, elevSheets,
   } = useProjectData(current, revisionParam, {
     estimate, info, workTab, wizard, setEstimate, setInfo, setWorkTab,
     reset: (sameProject) => {
@@ -215,7 +215,7 @@ export function Viewer({ account = null }: { account?: Account | null }) {
     setReloads((n) => n + 1);
   };
   const { answering, choosing, answerQuestion, reviewQuestion, settleThreads, applyWizard, startOver } =
-    useAnswers(current, { setProject, rebuilt, closeWizard: () => setWizard(false) });
+    useAnswers(current, { setProject, rebuilt, queued: () => setBuilding(true), closeWizard: () => setWizard(false) });
   // An older revision is open (revision.ts): read only — nothing that writes is shown
   const { revision, readOnly, revisionOpen, art, outUrl, pickRevision, fixCurrent, rebuildRevision } =
     revisionOf(current, { revisions, setRevisions, revisionParam, setRevisionParam, project, rebuilt });
@@ -501,6 +501,12 @@ export function Viewer({ account = null }: { account?: Account | null }) {
         {revision !== null && (
           <RevisionBanner name={revisionOpen?.name ?? `v${revision}`} onCurrent={() => pickRevision(null)}
                           onBuild={revisions?.can_fix && revisionOpen && (!revisionOpen.artifact || !!error) ? rebuildRevision : undefined} />
+        )}
+        {/* The server rebuilds in the background: the sheets on screen are the previous build, edits go on */}
+        {building && revision === null && (
+          <div className={cx(css.banner, css.building)} role="status" aria-live="polite">
+            <span className={css.ring} aria-hidden="true" />{t("app.building")}
+          </div>
         )}
         {outdated && (
           <div className={css.banner}>

@@ -132,6 +132,19 @@ describe("Questions", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("a queued answer is saved: no band of its own (the viewer shows the background build), no «done»", async () => {
+    const user = userEvent.setup();
+    const onAnswer = vi.fn().mockResolvedValue({ built: false, rebuilt: true, queued: true });
+    const qs = [question(), question({ id: "q2", text: "Где щит?", answer: "text", assumption: undefined })];
+    const view = setup(withQuestions(qs), { onAnswer });
+    await user.click(screen.getByRole("button", { name: "Оставить 2700 мм" }));
+    view.rerender({ busy: true });
+    view.rerender({ busy: false });
+    expect(screen.queryByText("Пересобираю проект…")).toBeNull();
+    expect(screen.queryByText("Готово, листы обновлены.")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Ваш ответ" })).toBeInTheDocument();  // the next one can be answered
+  });
+
   it("closed questions fold away; an answer can be changed or removed", async () => {
     const user = userEvent.setup();
     const { onAnswer } = setup(withQuestions([question()], { answers: { q1: 2800 } }));
