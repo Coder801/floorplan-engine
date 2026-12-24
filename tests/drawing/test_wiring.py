@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import pytest
+from ezdxf.entities.lwpolyline import LWPolyline
 
 from floorplan_engine.drawing.wiring import _to_walls, lay_out, turned
 from floorplan_engine.electrical.bundles import Bundle, Segment, segments
-from floorplan_engine.electrical.wiring_model import Run, Wiring
+from floorplan_engine.electrical.wiring_model import Circuit, Hole, Route, Run, Wiring
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet
 
@@ -101,3 +102,74 @@ def test_route_areas_split_lighting_from_the_rest() -> None:
     rest = route_areas(wiring, classes, light=False)
     assert len(light) == 1 and abs(light[0].centroid.y) < 1e-6
     assert len(rest) == 1 and abs(rest[0].centroid.y - 500) < 1e-6
+
+
+def _pass_wiring(circuit: Circuit = "power", route: Route = "ceiling") -> Wiring:
+    """Two lines through a 100 mm wall x 0…100 (the wall along y), one pass of both."""
+
+    def run(rid: str, y: float) -> Run:
+        path = (Vec(-1000, y), Vec(1000, y))
+        return Run(rid, "QF1", "3x1.5", False, "board", rid, path, 2000.0, 0.0, 0.0, 0.0,
+                   route=route, circuit=circuit)  # fmt: skip
+
+    hole = Hole(
+        "wall:0:ceiling:50,0",
+        2,
+        circuit=circuit,
+        runs=("a", "b"),
+        wall_mm=100.0,
+        route=route,
+        at=Vec(50, 0),
+        along=Vec(0, 1),
+    )
+    return Wiring(2700.0, False, (), (run("a", 0), run("b", 200)), holes=(hole,))
+
+
+def test_pass_mark_spans_the_wall_and_the_lanes_of_its_lines() -> None:
+    """The pass rectangle: through the wall thickness, across the drawn lanes of its lines with a
+    margin on both sides."""
+    from floorplan_engine.drawing.wiring import PASS_PAD_MM, pass_marks
+
+    wiring = _pass_wiring()
+    paths, _ = lay_out(wiring)
+    ((hole, frame),) = pass_marks(wiring, paths)
+    assert hole is wiring.holes[0]
+    x0, y0, x1, y1 = frame.bounds
+    assert (x0, x1) == pytest.approx((0, 100))
+    ys = [p.y for path in paths for p in path]
+    assert y0 == pytest.approx(min(ys) - sheet(PASS_PAD_MM))
+    assert y1 == pytest.approx(max(ys) + sheet(PASS_PAD_MM))
+
+
+@pytest.mark.parametrize(
+    ("circuit", "route", "layer"),
+    [("power", "ceiling", "W-BOX"), ("low", "ceiling", "W-CABLE-LOW"),
+     ("low", "floor", "W-CABLE-LOW-FLOOR")],
+)  # fmt: skip
+def test_pass_is_its_own_object_on_the_layer_of_its_view(
+    circuit: Circuit, route: Route, layer: str
+) -> None:
+    """A pass is tagged pass:<passage>:<circuit>: power on the box layer, low voltage on its
+    cable layer, solid, so every view shows the passes of its own lines."""
+    from floorplan_engine.drawing.ids import object_id
+    from floorplan_engine.drawing.layers import new_document
+    from floorplan_engine.drawing.wiring import draw_wiring
+    from floorplan_engine.model.schema import Electrical
+
+    wiring = _pass_wiring(circuit, route)
+    msp = new_document().modelspace()
+    draw_wiring(msp, wiring, Electrical.model_validate({"points": []}), {})
+    key = wiring.holes[0].key
+    (mark,) = [e for e in msp.query("LWPOLYLINE") if object_id(e) == ("pass", key)]
+    assert isinstance(mark, LWPolyline) and mark.closed
+    assert mark.dxf.layer == layer and mark.dxf.linetype == "Continuous"
+
+
+def test_pass_without_a_spot_is_not_drawn() -> None:
+    from dataclasses import replace
+
+    from floorplan_engine.drawing.wiring import pass_marks
+
+    wiring = _pass_wiring()
+    bare = replace(wiring, holes=(replace(wiring.holes[0], at=None),))
+    assert pass_marks(bare, lay_out(bare)[0]) == []

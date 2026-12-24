@@ -269,3 +269,18 @@ def test_a_strip_lights_its_switch_and_the_output_that_feeds_it() -> None:
     )
     chains = light_chains(elec, None)
     assert chains["led_strip:s1"] == ["point:sw", "switch_link:sw", "point:o1", "led_strip:s1"]
+
+
+def test_line_chains_light_a_pass_and_its_lines() -> None:
+    """A click on a cable pass lights the pass and every line through it."""
+    from floorplan_engine.electrical.wiring_model import Hole, Run, Wiring
+    from floorplan_engine.epd.highlights import line_chains
+    from floorplan_engine.model.geometry import Vec
+
+    def run(rid: str) -> Run:
+        return Run(rid, "QF1", "3x1.5", False, "board", f"p_{rid}", (Vec(0, 0), Vec(1, 0)),
+                   1.0, 0.0, 0.0, 0.0)  # fmt: skip
+
+    hole = Hole("d1", 2, runs=("a", "b"))
+    chains = line_chains(Wiring(2700.0, False, (), (run("a"), run("b"), run("c")), holes=(hole,)))
+    assert chains["pass:d1:power"] == ["pass:d1:power", "wire:a", "wire:b"]

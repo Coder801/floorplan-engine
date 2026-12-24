@@ -176,8 +176,8 @@ def line_chains(wiring: Wiring) -> dict[str, list[str]]:
     lights the line to the point and the way up to the panel (or the cabinet) through every node it
     passes: boxes, and points of a daisy chain. Other branches of those nodes and whatever the
     point feeds further stay dim (2026-12-20: no branches across). A box lights the same way up
-    plus its own lines to the next nodes. The first key is the object's own line (a point gets the
-    card of the line to it)."""
+    plus its own lines to the next nodes; a cable pass lights itself and every line through it.
+    The first key is the object's own line (a point gets the card of the line to it)."""
     boxes = {b.id for b in wiring.boxes}
 
     def node(end: str) -> str:
@@ -214,6 +214,8 @@ def line_chains(wiring: Wiring) -> dict[str, list[str]]:
         out[f"wire:{r.id}"] = chain
         if r.target not in boxes:
             out[node(r.target)] = chain
+    for h in wiring.holes:  # a cable pass: itself and the lines through it
+        out[f"pass:{h.key}"] = [f"pass:{h.key}", *(f"wire:{rid}" for rid in h.runs)]
     return out
 
 

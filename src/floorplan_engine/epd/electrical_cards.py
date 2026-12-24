@@ -29,7 +29,8 @@ from floorplan_engine.electrical.wiring_model import (
 from floorplan_engine.epd.box_card import box_card, box_places, splice_card
 from floorplan_engine.epd.led_card import strip_cards
 from floorplan_engine.epd.object_info import ObjectInfo, metres, mm, text
-from floorplan_engine.model.geometry import Contour
+from floorplan_engine.epd.pass_card import pass_cards
+from floorplan_engine.model.geometry import Contour, room_geometries
 from floorplan_engine.model.schema import Conduit, Electrical, ElectricalPoint, Plan
 from floorplan_engine.model.texts import Language, tr
 from floorplan_engine.model.zones import point_places
@@ -154,6 +155,9 @@ def electrical_cards(
                 b, wiring, numbers, points, short, box_wires.get(b.id), box_at.get(b.id)
             )
             out[f"box:{b.id}"] = ObjectInfo(title, tuple(rows), brief=brief, box=card)
+        if contours is not None:  # where a pass is needs the rooms
+            geoms = room_geometries(plan, contours)
+            out.update(pass_cards(plan, geoms, wiring, codes or {}, short))
 
     if elec.board is not None:
         groups = sorted({r.group for r in wiring.runs}) if wiring else []

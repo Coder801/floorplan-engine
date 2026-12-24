@@ -53,7 +53,7 @@ def cable_count(mark: str) -> int:
 @dataclass(frozen=True)
 class JunctionBox:
     id: str
-    label: str  # "К1" on the drawing
+    label: str  # "JB1" on the drawing
     room: str
     group: str
     anchor: Anchor
@@ -232,6 +232,15 @@ class Hole:
     wall_mm: float = 0.0  # wall thickness at the pass; 0 — unknown
     wall_assumed: bool = False  # room.yaml gives that wall no thickness: default_wall_thickness
     sleeves: tuple[Sleeve, ...] = ()  # the cable passes, sleeves.with_sleeves
+    route: Route = "ceiling"  # under the ceiling or by the floor
+    at: Vec | None = None  # the middle of where its lines cross the wall, mm of the model
+    along: Vec | None = None  # the wall direction there, unit
+
+    @property
+    def key(self) -> str:
+        """Its object id on the sheets and in the viewer: power and low voltage at one passage are
+        two passes."""
+        return f"{self.passage}:{self.circuit}"
 
 
 @dataclass(frozen=True)

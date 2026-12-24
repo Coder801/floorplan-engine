@@ -60,7 +60,7 @@ STAGE_OBJECTS: dict[str, frozenset[str]] = {
     "plan": frozenset({"room", "zone", "wall", "dimension", "opening", "furniture"}),
     "electrical": frozenset({"point", "label", "board", "cable", "led_strip"}),
     "lighting": frozenset({"point", "led_strip"}),
-    "wiring": frozenset({"wire", "box", "board"}),
+    "wiring": frozenset({"wire", "box", "board", "pass"}),
     "panel": frozenset({"device", "board"}),
     # walls, ceilings, ceiling scale values, the lines on a ceiling, the
     # boxes on a ceiling (2026-11-18), the fixing rows, spots and wall drops on a ceiling

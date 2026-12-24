@@ -25,6 +25,8 @@ at the panel "↓h1,7". Bundles are computed separately for ceiling and floor. A
 round with the radius the cable takes, as on the ceiling views (mounting.lane_turns: the inner cable
 of a bundle at its radius, the others concentric); a turn of a cable without sizes (low voltage)
 gets a small FILLET_MM.
+A cable pass through a wall (wiring.holes) is a rectangle through the wall across the lanes of
+its lines, its own object (pass_marks); labels keep off it, its card is epd/pass_card.py.
 Each line from the panel (and a leg whose cable differs from it) is marked with its group and
 cable "QF3 3×1,5" beside it (wiring_marks.py), every group at least once.
 A label is never placed over other routes, boxes, points or other labels: the bundle itself,
@@ -40,7 +42,7 @@ from collections.abc import Sequence
 
 from ezdxf.colors import RGB
 from ezdxf.layouts.layout import Modelspace
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from floorplan_engine.drawing.ids import tagged
@@ -62,13 +64,14 @@ from floorplan_engine.electrical.bundles import Bundle, lane_paths
 from floorplan_engine.electrical.colors import group_families
 from floorplan_engine.electrical.mounting_conduits import plan_in_conduit, plane_fits
 from floorplan_engine.electrical.panel import OTHER_LINE, LineClass
-from floorplan_engine.electrical.wiring_model import Run, Wiring
+from floorplan_engine.electrical.wiring_model import Hole, Run, Wiring
 from floorplan_engine.model.geometry import Vec
 from floorplan_engine.model.scale import sheet
 from floorplan_engine.model.schema import Conduit, Electrical
 
 FILLET_MM = 1.5  # corner radius on the sheet of a cable without sizes (low voltage)
 WHITE = 0xFFFFFF
+PASS_KIND = "pass"  # object type of a cable pass, its id is Hole.key
 LENGTH_KIND = "wire_len"  # object type of a length label, its id is the bundle lines with ","
 ROUTE_CLEAR_MM = 0.6  # point labels keep this far off a cable line, on the sheet (route_areas)
 
@@ -96,12 +99,75 @@ def draw_wiring(
     for b in wiring.boxes:
         labels.block(Point(box_center(b.anchor, size).as_tuple()).buffer(size))
     walls = {p.id: sheet(SYMBOL_DEPTH[symbol_key(p)]) for p in elec.points if p.wall is not None}
+    passes = pass_marks(wiring, paths)
+    for _, frame in passes:
+        labels.block(frame)
     _draw_runs(msp, wiring, paths, layers, labels, families, walls)
     _draw_board_rises(msp, wiring, paths, labels)
     missing = draw_marks(msp, wiring, paths, plane_bundles, layers, labels)
     _draw_bundle_lengths(msp, wiring, plane_bundles, layers, labels)
+    _draw_passes(msp, passes)
     _draw_boxes(msp, wiring)
     return missing
+
+
+PASS_REACH_MM = 400.0  # how far along the wall the lanes of one pass are looked for, model mm
+PASS_PAD_MM = 0.8  # the pass mark reaches this far past its outer lanes, on the sheet
+PASS_DEPTH_MM = 1.0  # the pass mark is at least this thick across the wall, on the sheet
+
+
+def pass_marks(wiring: Wiring, paths: Sequence[Sequence[Vec]]) -> list[tuple[Hole, Polygon]]:
+    """The mark of each cable pass on the sheet: a rectangle through the wall at the pass, across
+    the drawn lanes of its lines (lanes shift the cables off the route) with PASS_PAD_MM on each
+    side, as thick as the wall. A pass with no spot (no rooms) gets none."""
+    lane = {r.id: paths[k] for k, r in enumerate(wiring.runs)}
+    out: list[tuple[Hole, Polygon]] = []
+    for h in wiring.holes:
+        if h.at is None or h.along is None:
+            continue
+        at, u = h.at, h.along
+        n = u.left()
+        axis = LineString(
+            [(at - u * PASS_REACH_MM).as_tuple(), (at + u * PASS_REACH_MM).as_tuple()]
+        )
+        spots = [0.0]
+        for rid in h.runs:
+            path = lane.get(rid, ())
+            if len(path) < 2:
+                continue
+            cut = axis.intersection(LineString([p.as_tuple() for p in path]))
+            for piece in getattr(cut, "geoms", [cut]):
+                for x, y in getattr(piece, "coords", []):
+                    spots.append((Vec(x, y) - at).dot(u))
+        pad = sheet(PASS_PAD_MM)
+        lo, hi = min(spots) - pad, max(spots) + pad
+        half = max(h.wall_mm, sheet(PASS_DEPTH_MM)) / 2
+        corners = [
+            at + u * a + n * b for a, b in ((lo, -half), (hi, -half), (hi, half), (lo, half))
+        ]
+        out.append((h, Polygon([c.as_tuple() for c in corners])))
+    return out
+
+
+def _draw_passes(msp: Modelspace, passes: Sequence[tuple[Hole, Polygon]]) -> None:
+    """Cable passes: a rectangle through the wall over the lines that cross it, in the wiring ink;
+    what goes through, from where to where, is in its card in the viewer (epd.pass_card). Power
+    passes are on the box layer, low-voltage ones on the low-voltage cable layer: each view
+    shows the passes of its lines."""
+    for h, frame in passes:
+        layer = (
+            W_BOX.name
+            if h.circuit == "power"
+            else W_CABLES[("low", False, h.route == "floor")].name
+        )
+        attribs = {
+            "layer": layer,
+            "true_color": WIRE_INK,
+            "lineweight": LW_BOX,
+            "linetype": SOLID,
+        }
+        with tagged(msp, PASS_KIND, h.key):
+            msp.add_lwpolyline(list(frame.exterior.coords)[:-1], close=True, dxfattribs=attribs)
 
 
 def route_areas(wiring: Wiring, classes: dict[str, LineClass], light: bool) -> list[BaseGeometry]:
@@ -272,7 +338,7 @@ def _white_back(msp: Modelspace, corners: Sequence[tuple[float, ...]], layer: st
 
 def _draw_boxes(msp: Modelspace, wiring: Wiring) -> None:
     """Boxes: a white square at the wall (on the ceiling, on the axes at the box point) over
-    the lines, with its "К1" label inside (2026-11-18), outline and label in the wiring ink
+    the lines, with its "JB1" label inside (2026-11-18), outline and label in the wiring ink
     (2026-12-10); what goes in and out of a box is in its card in the viewer (epd.box_card)."""
     size = sheet(BOX_SIZE_MM)
     for b in wiring.boxes:

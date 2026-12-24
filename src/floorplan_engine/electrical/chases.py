@@ -7,7 +7,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from shapely.geometry import LineString, Point, Polygon
 
@@ -24,7 +24,7 @@ from floorplan_engine.electrical.wiring_model import (
     Route,
     Run,
 )
-from floorplan_engine.model.geometry import RoomGeometry, WallSegment
+from floorplan_engine.model.geometry import RoomGeometry, Vec, WallSegment
 from floorplan_engine.model.schema import (
     Board,
     CableChannel,
@@ -378,6 +378,19 @@ def passages(
     return out
 
 
+def wall_band(seg: WallSegment) -> Polygon:
+    """The wall body of a room wall: through its whole thickness outward from the room."""
+    out_v = seg.outward * seg.thickness
+    return Polygon(
+        [
+            seg.start.as_tuple(),
+            seg.end.as_tuple(),
+            (seg.end + out_v).as_tuple(),
+            (seg.start + out_v).as_tuple(),
+        ]
+    )
+
+
 def pass_wall(geoms: Sequence[RoomGeometry], at: Point) -> WallSegment | None:
     """The wall at a point of the plan: of the wall bands (through the whole thickness outward
     from the room) the nearest to the point, the thickest of those at the same distance (a
@@ -387,16 +400,7 @@ def pass_wall(geoms: Sequence[RoomGeometry], at: Point) -> WallSegment | None:
     wall: WallSegment | None = None
     for g in geoms:
         for seg in g.contour.segments:
-            out_v = seg.outward * seg.thickness
-            band = Polygon(
-                [
-                    seg.start.as_tuple(),
-                    seg.end.as_tuple(),
-                    (seg.end + out_v).as_tuple(),
-                    (seg.start + out_v).as_tuple(),
-                ]
-            )
-            key = (round(band.distance(at), 1), -seg.thickness, seg.thickness_assumed)
+            key = (round(wall_band(seg).distance(at), 1), -seg.thickness, seg.thickness_assumed)
             if best is None or key < best:
                 best, wall = key, seg
     return wall
@@ -424,12 +428,15 @@ def wall_holes(
     out: list[Hole] = []
     for pid, strip in passes:
         through: dict[Circuit, list[str]] = defaultdict(list)
+        cuts: dict[Circuit, list[Point]] = defaultdict(list)
         for r, line in lines:
-            if r.route == "ceiling" and line.intersection(strip).length > 1.0:
+            cut = line.intersection(strip)
+            if r.route == "ceiling" and cut.length > 1.0:
                 through[r.lay].append(r.id)
+                cuts[r.lay].append(cut.centroid)
         wall = pass_wall(geoms, strip.centroid) if through else None
         for circuit, ids in sorted(through.items()):
-            out.append(_hole(pid, circuit, ids, wall))
+            out.append(_hole(pid, circuit, ids, wall, "ceiling", _middle(cuts[circuit])))
     for k, strip in enumerate(walls):
         spots: dict[tuple[str, Circuit], list[tuple[Point, list[str]]]] = defaultdict(list)
         for r, line in lines:
@@ -447,12 +454,59 @@ def wall_holes(
         for (route, circuit), found in sorted(spots.items()):
             for at, ids in found:
                 pid = f"wall:{k}:{route}:{at.x:.0f},{at.y:.0f}"
-                out.append(_hole(pid, circuit, ids, pass_wall(geoms, at)))
+                plane: Route = "floor" if route == "floor" else "ceiling"
+                out.append(_hole(pid, circuit, ids, pass_wall(geoms, at), plane, Vec(at.x, at.y)))
     return tuple(out)
 
 
-def _hole(pid: str, circuit: Circuit, ids: Sequence[str], wall: WallSegment | None) -> Hole:
+def _middle(points: Sequence[Point]) -> Vec | None:
+    """The middle of the spots where the lines of one pass cross the wall."""
+    if not points:
+        return None
+    return Vec(sum(p.x for p in points) / len(points), sum(p.y for p in points) / len(points))
+
+
+def _hole(
+    pid: str,
+    circuit: Circuit,
+    ids: Sequence[str],
+    wall: WallSegment | None,
+    route: Route,
+    at: Vec | None,
+) -> Hole:
     """A pass place through this wall: its thickness (0 — unknown) and whether it is assumed."""
     thick = wall.thickness if wall is not None else 0.0
     assumed = wall is not None and wall.thickness_assumed
-    return Hole(pid, len(ids), circuit, tuple(ids), thick, wall_assumed=assumed)
+    along = wall.direction if wall is not None else None
+    return Hole(pid, len(ids), circuit, tuple(ids), thick, assumed, route=route, at=at, along=along)
+
+
+@dataclass(frozen=True)
+class PassSide:
+    """A room a cable pass opens into: its wall there and the spot along it from the wall start."""
+
+    room: str
+    wall: WallSegment
+    offset: float  # mm along the wall from its start
+
+
+PASS_SIDE_MM = 60.0  # a room wall this close to a pass spot is a side of the pass
+
+
+def pass_sides(geoms: Sequence[RoomGeometry], at: Vec) -> list[PassSide]:
+    """The rooms on both sides of a pass at a spot of the plan: in each room the nearest wall band
+    (through the whole thickness outward from the room), if it is closer than PASS_SIDE_MM; the
+    nearest first, then by room order."""
+    found: list[tuple[float, int, PassSide]] = []
+    spot = Point(at.x, at.y)
+    for k, g in enumerate(geoms):
+        best: tuple[float, WallSegment] | None = None
+        for seg in g.contour.segments:
+            d = wall_band(seg).distance(spot)
+            if d <= PASS_SIDE_MM and (best is None or d < best[0]):
+                best = (d, seg)
+        if best is not None:
+            seg = best[1]
+            offset = min(max((at - seg.start).dot(seg.direction), 0.0), seg.length)
+            found.append((round(best[0], 1), k, PassSide(g.room.id, seg, offset)))
+    return [side for _, _, side in sorted(found, key=lambda f: (f[0], f[1]))]
