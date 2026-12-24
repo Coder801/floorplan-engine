@@ -1,3 +1,16 @@
+## v0.46.0 (2026-12-24)
+
+### Feat
+
+- **admin**: chat section per project with the full talk
+- **viewer**: forward card and assistant talk hidden from studio feed
+- **service**: assistant talks freely, studio sees only forwarded talk
+
+### Perf
+
+- **drawing**: vectorize room label spot search with shapely
+- **electrical**: build memo for whole wiring results
+
 ## v0.45.0 (2026-12-24)
 
 ### Feat
