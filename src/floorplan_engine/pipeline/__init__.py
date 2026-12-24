@@ -29,6 +29,7 @@ from floorplan_engine.pipeline.assessment import (
     write_report,
 )
 from floorplan_engine.pipeline.build import BuildResult, build_project, render_sheets
+from floorplan_engine.pipeline.delivery import is_delivery, write_delivery
 from floorplan_engine.pipeline.estimates import (
     EstimateResult,
     estimate_project,
@@ -110,6 +111,7 @@ __all__ = [
     "for_client",
     "for_installer",
     "furniture_of",
+    "is_delivery",
     "load_market",
     "load_price_layers",
     "load_prices",
@@ -128,6 +130,7 @@ __all__ = [
     "save_wizard",
     "variant_block",
     "variant_comparison",
+    "write_delivery",
     "write_estimate",
     "write_plumbing_estimate",
     "write_report",

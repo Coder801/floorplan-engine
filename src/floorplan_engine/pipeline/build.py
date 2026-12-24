@@ -60,6 +60,12 @@ from floorplan_engine.pipeline.assessment import (
     save_checked,
     write_report,
 )
+from floorplan_engine.pipeline.delivery import (
+    has_rooms,
+    remove_rooms,
+    remove_stickers,
+    write_sticker_files,
+)
 from floorplan_engine.pipeline.estimates import write_estimate, write_plumbing_estimate
 from floorplan_engine.pipeline.files import (
     ARTIFACT_FILE,
@@ -69,13 +75,10 @@ from floorplan_engine.pipeline.files import (
     OUT_DIR,
     PLUMBING_ESTIMATE_FILES,
     PROJECT_FILE,
+    ROOMS_ARCHIVE,
     SEWER_ROUTES_FILE,
     SHEETS_DIR,
-    STICKERS_COLOR_FILE,
-    STICKERS_COLOR_SHORT_FILE,
-    STICKERS_FILE,
     STICKERS_FILES,
-    STICKERS_SHORT_FILE,
     VARIANTS_FILE,
     WIRING_JOURNAL_FILE,
 )
@@ -88,7 +91,6 @@ from floorplan_engine.plumbing.network import Network, build_network, routes_jso
 from floorplan_engine.plumbing.rows import water_views
 from floorplan_engine.sheets.document import build_project_document, document_scale, sheet_png_name
 from floorplan_engine.sheets.preview import render_png, sheet_layouts
-from floorplan_engine.sheets.stickers import write_stickers
 from floorplan_engine.validation.issues import (
     ELECTRICAL_FILE,
     WIRING_FILE,
@@ -114,6 +116,9 @@ class BuildResult:
     sewer_routes: Path | None = None  # sewer routes (JSON, routing spec format)
     rooms: list[Path] = field(default_factory=list)  # a DXF per room for the installer
     rooms_archive: Path | None = None  # all of them in rooms.zip
+    # Delivery files left out (delivery=False) that the project has: rooms.zip and the sticker
+    # PDFs by their names in out/, made by request (delivery.write_delivery)
+    deferred: list[str] = field(default_factory=list)
     price_issues: list[Issue] = field(default_factory=list)  # prices.yaml could not be read
     sheets: list[Path] = field(default_factory=list)
 
@@ -151,6 +156,7 @@ class _Build:
     prices: Prices | None
     plumbing: Plumbing | None
     furniture: Furniture | None = None
+    delivery: bool = True  # write the room files and the sticker PDFs
 
     @property
     def out(self) -> Path:
@@ -212,22 +218,20 @@ def _wiring_step(run: _Build, saved: Drawing) -> _Wiring:
 
 
 def _panel_step(run: _Build) -> BoardPanel | None:
-    """The panel, its load list and stickers."""
+    """The panel, its load list and stickers (without delivery — only their names)."""
     panel = build_panel(run.plan, run.elec) if run.elec is not None else None
     loads = run.out / LOADS_FILE
     if panel is None:
         loads.unlink(missing_ok=True)
-        for file in STICKERS_FILES:
-            (run.out / file).unlink(missing_ok=True)
+        remove_stickers(run.out)
         return None
     run.result.loads = write_loads(panel, loads)
     assert run.elec is not None
-    board = run.elec.board.name if run.elec.board is not None else "ЩР"
-    lang, colors = run.plan.language, group_colors(run.elec)
-    run.result.stickers = write_stickers(panel, board, lang, run.out / STICKERS_FILE)
-    write_stickers(panel, board, lang, run.out / STICKERS_COLOR_FILE, colors)
-    write_stickers(panel, board, lang, run.out / STICKERS_SHORT_FILE, short=True)
-    write_stickers(panel, board, lang, run.out / STICKERS_COLOR_SHORT_FILE, colors, short=True)
+    if run.delivery:
+        run.result.stickers = write_sticker_files(run.out, run.plan, run.elec, panel)
+    else:
+        remove_stickers(run.out)
+        run.result.deferred += STICKERS_FILES
     if panel.warnings:
         run.warn(
             [
@@ -394,7 +398,10 @@ def _export(
 
 
 def build_project(
-    project: Path, previews: bool = False, prices_from: PriceSource | None = None
+    project: Path,
+    previews: bool = False,
+    prices_from: PriceSource | None = None,
+    delivery: bool = True,
 ) -> BuildResult:
     """Assess the project, write the report and, if the plan can be built, build the DXF and the
     .epd artifact from the stages that can be built. Sheets are shown from the .epd (canvas);
@@ -403,12 +410,15 @@ def build_project(
     studio price list (no mock). Router searches are remembered for the
     build (search_memo): the sheets, the estimate and the chosen variant's summary route the same
     cables many times. The neighbour variants are not summed up here: variant_comparison, by
-    request."""
+    request. delivery=False leaves out the room files and the sticker PDFs (removing old ones):
+    their names go to result.deferred, write_delivery makes them by request."""
     with search_memo():
-        return _build_project(project, previews, prices_from)
+        return _build_project(project, previews, prices_from, delivery)
 
 
-def _build_project(project: Path, previews: bool, prices_from: PriceSource | None) -> BuildResult:
+def _build_project(
+    project: Path, previews: bool, prices_from: PriceSource | None, delivery: bool
+) -> BuildResult:
     assessment = assess_project(project)
     out = project / OUT_DIR
     result = BuildResult(assessment, write_report(out, assessment, project.name))
@@ -435,15 +445,23 @@ def _build_project(project: Path, previews: bool, prices_from: PriceSource | Non
     result.dxf = out / PROJECT_FILE
     # Preview for the project card in the viewer
     (out / PREVIEW_FILE).write_text(plan_thumbnail(report.plan, report.contours), "utf-8")
-    run = _Build(project, assessment, result, report.plan, elec, prices, plumbing, furniture)
+    run = _Build(
+        project, assessment, result, report.plan, elec, prices, plumbing, furniture, delivery
+    )
     found = _wiring_step(run, saved)
     panel = _panel_step(run)
     net = _plumbing_step(run)
     result.artifact = _export(run, saved, found, panel, net)
     # Room files for the installer at the set's scale, from the same wiring
-    result.rooms, result.rooms_archive = write_rooms(
-        out, report.plan, report.contours, elec, found.wiring, document_scale(saved)
-    )
+    scale = document_scale(saved)
+    if delivery:
+        result.rooms, result.rooms_archive = write_rooms(
+            out, report.plan, report.contours, elec, found.wiring, scale
+        )
+    else:
+        remove_rooms(out)
+        if has_rooms(report.plan, report.contours, elec, found.wiring, scale):
+            result.deferred.insert(0, ROOMS_ARCHIVE)
     if previews:
         result.sheets = render_sheets(out)
     else:
