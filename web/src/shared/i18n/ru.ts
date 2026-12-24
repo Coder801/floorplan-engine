@@ -181,6 +181,14 @@ export const ru = {
     message: "Ваш ответ", generalMessage: "Сообщение студии", send: "Отправить",
     // The object selected on the drawing goes with the message to the assistant (meta.about)
     about: "Вопрос о: {{name}}", aboutSelected: "Вопрос о выбранном на чертеже", aboutClear: "Не привязывать вопрос к объекту",
+    // The question for the studio the assistant proposes (meta.forward, widgets/ForwardCard)
+    forward: {
+      ask_personal: "Отправить специалисту вопрос:", text_personal: "Вопрос специалисту", sent_personal: "Отправлено специалисту",
+      group_personal: "Отправить ли вопрос специалисту",
+      ask: "Отправить студии вопрос:", text: "Вопрос студии", sent: "Отправлено студии", group: "Отправить ли вопрос студии",
+      quote: "„{{text}}“",
+      send: "Отправить", dismiss: "Не надо", edit: "изменить текст",
+    },
     confirm: "Да", fix: "Исправить", cancelFix: "Не исправлять", fixMessage: "Что исправить?", confirmSay: "Да, верно.", confirmGroup: "Верно ли понял ассистент",
   },
   drawer: {

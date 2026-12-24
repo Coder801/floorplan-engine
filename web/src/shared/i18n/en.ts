@@ -180,6 +180,14 @@ export const en: Messages = {
     earlier: "Show earlier: {{n}}", showEarlier: "Show earlier",
     message: "Your answer", generalMessage: "Message to the studio", send: "Send",
     about: "About: {{name}}", aboutSelected: "About the object selected on the drawing", aboutClear: "Don’t tie the question to the object",
+    // The question for the studio the assistant proposes (meta.forward, widgets/ForwardCard)
+    forward: {
+      ask_personal: "Send the specialist a question:", text_personal: "Question for the specialist", sent_personal: "Sent to the specialist",
+      group_personal: "Send the question to the specialist?",
+      ask: "Send the studio a question:", text: "Question for the studio", sent: "Sent to the studio", group: "Send the question to the studio?",
+      quote: "“{{text}}”",
+      send: "Send", dismiss: "No, thanks", edit: "edit the text",
+    },
     confirm: "Yes", fix: "Correct it", cancelFix: "Leave as it is", fixMessage: "What should be corrected?", confirmSay: "Yes, that's right.", confirmGroup: "Did the assistant get it right",
   },
   drawer: {

@@ -44,6 +44,21 @@ describe("API тредов", () => {
     ]);
   });
 
+  it("вопрос студии от ассистента: «Отправить» — с поправленным текстом или без, «Не надо» — без тела", async () => {
+    const sent = stubApi({
+      [`POST ${T}/g1/messages/m%202/forward`]: row,
+      [`POST ${T}/g1/messages/m%202/forward/dismiss`]: row,
+    });
+    await threadsApi.forward("kv 42", "g1", "m 2");
+    await threadsApi.forward("kv 42", "g1", "m 2", "Когда начнёте?");
+    expect(await threadsApi.dismissForward("kv 42", "g1", "m 2")).toMatchObject({ id: "t 1" });
+    expect(sent.map((s) => [s.path.slice(T.length), s.body])).toEqual([
+      ["/g1/messages/m%202/forward", {}],
+      ["/g1/messages/m%202/forward", { text: "Когда начнёте?" }],
+      ["/g1/messages/m%202/forward/dismiss", {}],
+    ]);
+  });
+
   it("202 с тредом — принято", async () => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ ...row, state: "checking" }), { status: 202 }));
     await expect(threadsApi.accept("kv 42", "t1", "m1")).resolves.toMatchObject({ state: "checking" });

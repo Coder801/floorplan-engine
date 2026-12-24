@@ -2,7 +2,7 @@
 // body scrolls; 360 px — a phone, Wide — the desktop panel, 420 px): Client — a short conversation
 // in progress (an answer in the drawing, one with the studio, the current question with its
 // chips); Greeting — the whole history behind "Показать раньше", the greeting with "Начать" /
-// "Позже"; Answered — the assistant's own answer about objects with «Показать на чертеже»; the setup chat of the first visit at the start of the history; a general message to the studio and its reply; all answered, read only, empty, a server
+// "Позже"; Forward — a proposed question for the studio with «Отправить» / «Не надо»; Answered — the assistant's own answer about objects with «Показать на чертеже»; the setup chat of the first visit at the start of the history; a general message to the studio and its reply; all answered, read only, empty, a server
 // error; dark, English and Ukrainian. AskAssistant — opened by "Спросить ассистента" in the pinned
 // hint: the question being asked steps aside, the chip names the object, the input has the focus. The API is a fake in memory (mock.ts): a reply is added and
 // the assistant asks the next question, nothing is sent
@@ -11,7 +11,9 @@ import { useRef, useState } from "react";
 import type { QuestionsMemory } from "@/shared/questions";
 import type { Project } from "@/shared/types";
 import { ClientFeed } from ".";
-import { CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, SETUP_TALK, answeredThread, clientThreadsApi, requestThread, thinkingThread } from "./mock";
+import {
+  CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, SETUP_TALK, answeredThread, chatThread, clientThreadsApi, forwardThread, requestThread, thinkingThread,
+} from "./mock";
 
 const base: Project = {
   id: "kv42", name: "kv42", title: "Квартира", built: 1, stale: false, stages: [], open_questions: 2, preview: false,
@@ -64,6 +66,14 @@ export const Answered: Story = {
           stageOf: (k: string) => (k.startsWith("point:") ? "electrical" : "wiring") },
 };
 export const AnsweredDark: Story = { ...Answered, globals: { theme: "dark" } };
+// The assistant talks and proposes a question only the studio decides: «Отправить» / «Не надо»,
+// «изменить текст»; an older open proposal above without buttons. Sent — the mark; personal — the specialist
+export const Forward: Story = { args: { api: clientThreadsApi([forwardThread({ earlier: true })]), notes: [] } };
+export const ForwardDark: Story = { ...Forward, globals: { theme: "dark" } };
+export const ForwardSent: Story = { args: { api: clientThreadsApi([forwardThread({ status: "sent" })]), notes: [] } };
+export const ForwardPersonal: Story = { args: { project: { ...base, side: "client", personal: true }, api: clientThreadsApi([forwardThread()]), notes: [] } };
+// A plain conversational reply: an ordinary bubble
+export const Chat: Story = { args: { api: clientThreadsApi([chatThread()]), notes: [] } };
 export const Thinking: Story = { args: { api: clientThreadsApi([CLIENT_THREADS[0], thinkingThread()]), notes: [] } };
 export const AllAnswered: Story = { args: { api: clientThreadsApi(CLIENT_THREADS.filter((d) => !d.waiting_for_you)) } };
 export const ReadOnly: Story = { args: { project: { ...base, can: { choose_variant: false, answer: false, review: false } } } };

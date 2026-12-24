@@ -97,6 +97,7 @@ describe("права в треде", () => {
     const ai = (meta: ThreadMessage["meta"]) => message({ author: "analyzer", meta });
     expect(byAssistant(ai({ assistant: "answered", by: "code", about: "point:k_s1" }))).toBe(true);
     expect(byAssistant(ai({ assistant: "forwarded" }))).toBe(true);
+    expect(byAssistant(ai({ forward: { text: "Когда начнёте?" } }))).toBe(true);
     expect(byAssistant(ai({ verdict: "satisfied", by: "code" }))).toBe(false);
     expect(byAssistant(message({ meta: { assistant: "answered" } }))).toBe(false);
   });

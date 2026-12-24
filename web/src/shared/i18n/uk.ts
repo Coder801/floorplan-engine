@@ -180,6 +180,14 @@ export const uk: Messages = {
     earlier: "Показати раніші: {{n}}", showEarlier: "Показати раніше",
     message: "Ваша відповідь", generalMessage: "Повідомлення студії", send: "Надіслати",
     about: "Питання про: {{name}}", aboutSelected: "Питання про вибране на кресленні", aboutClear: "Не прив’язувати питання до об’єкта",
+    // The question for the studio the assistant proposes (meta.forward, widgets/ForwardCard)
+    forward: {
+      ask_personal: "Надіслати фахівцю питання:", text_personal: "Питання фахівцю", sent_personal: "Надіслано фахівцю",
+      group_personal: "Чи надіслати питання фахівцю",
+      ask: "Надіслати студії питання:", text: "Питання студії", sent: "Надіслано студії", group: "Чи надіслати питання студії",
+      quote: "«{{text}}»",
+      send: "Надіслати", dismiss: "Не треба", edit: "змінити текст",
+    },
     confirm: "Так", fix: "Виправити", cancelFix: "Не виправляти", fixMessage: "Що виправити?", confirmSay: "Так, правильно.", confirmGroup: "Чи правильно зрозумів асистент",
   },
   drawer: {

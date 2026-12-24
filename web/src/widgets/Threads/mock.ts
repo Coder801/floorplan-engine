@@ -155,6 +155,26 @@ export function fakeThreadsApi(start: ThreadDetail[] = THREADS, { delay = 300, c
       Object.assign(d, { waiting_for: "studio", waiting_for_you: false });
       return out(d);
     },
+    // The assistant's proposed question (meta.forward): sent — the client's message with its words
+    // (forwarded_from) and the thread turns to the studio; dismissed — only the mark
+    async forward(_key, id, messageId, text) {
+      await wait(delay);
+      const d = find(id);
+      const f = d.messages.find((m) => m.id === messageId)?.meta.forward;
+      if (!f || f.status) throw new Error("409: этот вопрос уже отправлен или отклонён");
+      f.status = "sent";
+      d.messages.push(message({ id: `m${n++}`, author_label: "Иван", role: "client", text: text ?? f.text, created_at: new Date().toISOString(),
+                                mine: true, meta: { forwarded_from: messageId } }));
+      Object.assign(d, { waiting_for: "studio", waiting_for_you: false });
+      return out(d);
+    },
+    async dismissForward(_key, id, messageId) {
+      await wait(delay);
+      const f = find(id).messages.find((m) => m.id === messageId)?.meta.forward;
+      if (!f || f.status) throw new Error("409: этот вопрос уже отправлен или отклонён");
+      f.status = "dismissed";
+      return out(find(id));
+    },
     async close(_key, id, comment) {
       await wait(delay);
       const d = find(id);

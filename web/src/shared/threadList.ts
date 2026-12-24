@@ -85,9 +85,10 @@ export const isThinking = (t: Pick<Thread, "assistant">) => t.assistant?.thinkin
 // Something happens to the thread without a person: the page asks for it again every POLL_MS
 export const isMoving = (t: Pick<Thread, "state" | "assistant">) => t.state === "checking" || isThinking(t);
 // A message of the chat assistant, not of the AI check of an accepted answer: a request, «передал
-// студии», or a plain question about the selected object answered by code (answered, by: code)
+// студии», or a plain question about the selected object answered by code (answered, by: code), or a
+// reply that proposes a question for the studio (forward)
 export const byAssistant = (m: ThreadMessage) =>
-  m.author === "analyzer" && (!!m.meta.request || m.meta.assistant === "forwarded" || m.meta.assistant === "answered");
+  m.author === "analyzer" && (!!m.meta.request || !!m.meta.forward || m.meta.assistant === "forwarded" || m.meta.assistant === "answered");
 // The thread's latest request — the only one the client may confirm
 export const latestRequest = (messages: ThreadMessage[]): ThreadMessage | null =>
   [...messages].reverse().find((m) => m.author === "analyzer" && m.meta.request) ?? null;

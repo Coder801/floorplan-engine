@@ -28,7 +28,7 @@ describe("ReportDialog", () => {
   it("Скачать PDF fetches the PDF of the same choice, saves it under the server's name and closes", async () => {
     const user = userEvent.setup();
     const name = "Кв 42 — Однолинейная схема щита.pdf";
-    const fetch = vi.fn().mockResolvedValue(new Response(new Blob(["%PDF-1.7"]), {
+    const fetch = vi.fn().mockResolvedValue(new Response("%PDF-1.7", {
       status: 200,
       headers: { "Content-Disposition": `attachment; filename="report.pdf"; filename*=UTF-8''${encodeURIComponent(name)}` },
     }));
@@ -91,7 +91,7 @@ describe("ReportDialog", () => {
   it("Excel: only the estimate sections, fetches result.xlsx of the choice and saves it", async () => {
     const user = userEvent.setup();
     const name = "Кв 42 — Смета электрики.xlsx";
-    const fetch = vi.fn().mockResolvedValue(new Response(new Blob(["PK"]), {
+    const fetch = vi.fn().mockResolvedValue(new Response("PK", {
       status: 200,
       headers: { "Content-Disposition": `attachment; filename="estimate.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}` },
     }));

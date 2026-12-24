@@ -32,6 +32,18 @@ export interface MessageMeta {
   // «Показать на чертеже»
   topic?: "drawing" | "estimate" | "mounting" | "other";
   refs?: string[];
+  // The assistant's reply: a question it proposes to send to the studio (docs/assistant-conversation.md,
+  // decision 3); the client sends it (POST …/forward) or not (…/forward/dismiss) — status, none — open
+  forward?: AssistantForward;
+  // The client's message sent by «Отправить»: the id of the assistant's reply that proposed it
+  forwarded_from?: string;
+}
+
+// A question for the studio the assistant proposes: text — its words; status — sent (the client
+// sent it), dismissed («Не надо»), none — waits for the client
+export interface AssistantForward {
+  text: string;
+  status?: "sent" | "dismissed";
 }
 
 export type ChangeAction = "add" | "remove" | "move" | "change" | "separate_circuit" | "connect";
@@ -164,6 +176,7 @@ const post = (body?: unknown): RequestInit => ({
 });
 const threads = (key: string) => `${base(key)}/threads`;
 const one = (key: string, id: string) => `${threads(key)}/${encodeURIComponent(id)}`;
+const forwardPath = (key: string, id: string, messageId: string) => `${one(key, id)}/messages/${encodeURIComponent(messageId)}/forward`;
 
 // What the widgets call: the real API by default, a fake one in stories. Every write answers with
 // the thread (all its messages; previous — not sent, the card keeps what it read)
@@ -182,6 +195,10 @@ export interface ThreadsApi {
   general: (key: string, text: string, about?: string) => Promise<Thread>;
   // The client's «Да» to the assistant's latest proposed request; 409 — no longer the latest
   confirm: (key: string, id: string, messageId: string) => Promise<Thread>;
+  // «Отправить» under the assistant's proposed question (meta.forward): the client's message to the
+  // studio with its text, or the edited text; «Не надо» — dismissForward, only a mark on the reply
+  forward: (key: string, id: string, messageId: string, text?: string) => Promise<Thread>;
+  dismissForward: (key: string, id: string, messageId: string) => Promise<Thread>;
 }
 
 export const threadsApi: ThreadsApi = {
@@ -192,4 +209,6 @@ export const threadsApi: ThreadsApi = {
   close: (key, id, comment) => call<Thread>(`${one(key, id)}/close`, post(comment ? { comment } : undefined)),
   general: (key, text, about) => call<Thread>(threads(key), post(about ? { text, about } : { text })),
   confirm: (key, id, messageId) => call<Thread>(`${one(key, id)}/request/confirm`, post({ message_id: messageId })),
+  forward: (key, id, messageId, text) => call<Thread>(forwardPath(key, id, messageId), post(text === undefined ? undefined : { text })),
+  dismissForward: (key, id, messageId) => call<Thread>(`${forwardPath(key, id, messageId)}/dismiss`, post()),
 };

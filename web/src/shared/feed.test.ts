@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clientSpoke, dialog, feedItems, feedWord, linkOf, optionText, queueOf, quoteOf, RECENT, refsLink, refsOf, sayText, setupLines, valueText, type Line } from "./feed";
+import { clientSpoke, dialog, feedItems, feedWord, forwardOf, linkOf, openForward, optionText, queueOf, quoteOf, RECENT, refsLink, refsOf, sayText, setupLines, valueText, type Line } from "./feed";
 import i18n from "./i18n";
 import { note, noteMessage } from "./testData";
 import type { Thread, ThreadMessage, ThreadQuestion } from "./threads";
@@ -272,6 +272,57 @@ describe("ответ ассистента об объектах чертежа",
     expect(refsLink(["box:gone"], stageOf, present)).toBeNull();
     expect(refsLink([], stageOf, present)).toBeNull();
     expect(refsLink(["point:s1"], undefined, present)).toBeNull();
+  });
+});
+
+describe("вопрос студии, который предлагает ассистент", () => {
+  const reply = (id: string, forward: ThreadMessage["meta"]["forward"], at = "2026-12-14T08:31:00Z") =>
+    message({ id, author: "analyzer", mine: false, role: "", text: "Сроки решает студия.", created_at: at,
+              meta: { assistant: "answered", topic: "other", ...(forward ? { forward } : {}) } });
+  const client = (id: string, at: string, meta: ThreadMessage["meta"] = {}) => message({ id, text: "Когда начнёте?", created_at: at, meta });
+  const general = (messages: ThreadMessage[], over: Partial<Thread> = {}) => thread({
+    id: "g", kind: "general", question: null, waiting_for: null, waiting_for_you: false, messages_count: messages.length, messages, ...over,
+  });
+
+  it("состояние: открыт, отправлен (отметкой или сообщением заказчика), отклонён; без текста — предложения нет", () => {
+    expect(forwardOf(reply("a", { text: " Когда начнёте? " }))).toEqual({ text: "Когда начнёте?", state: "open" });
+    expect(forwardOf(reply("a", { text: "?", status: "sent" }))).toEqual({ text: "?", state: "sent" });
+    expect(forwardOf(reply("a", { text: "?", status: "dismissed" }))).toEqual({ text: "?", state: "dismissed" });
+    expect(forwardOf(reply("a", { text: "?" }), [client("c", "2026-12-14T09:00:00Z", { forwarded_from: "a" })])).toMatchObject({ state: "sent" });
+    expect(forwardOf(reply("a", { text: "  " }))).toBeNull();
+    expect(forwardOf(reply("a", undefined))).toBeNull();
+    expect(forwardOf(message({ meta: { forward: { text: "?" } } }))).toBeNull();  // only the assistant proposes
+  });
+
+  it("действует только последнее открытое предложение, пока тред открыт и ассистент не отвечает", () => {
+    const msgs = [client("c1", "2026-12-14T08:00:00Z"), reply("a1", { text: "Сколько стоит?" }, "2026-12-14T08:01:00Z"),
+                  client("c2", "2026-12-14T08:30:00Z"), reply("a2", { text: "Когда начнёте?" })];
+    expect(openForward(general(msgs), msgs)).toBe("a2");
+    expect(openForward(general(msgs, { assistant: { thinking: true } }), msgs)).toBeNull();
+    expect(openForward(general(msgs, { state: "closed" }), msgs)).toBeNull();
+    const done = [...msgs.slice(0, 3), reply("a2", { text: "Когда начнёте?", status: "dismissed" })];
+    expect(openForward(general(done), done)).toBeNull();  // the latest is dismissed: the older one is not revived
+    const lines = dialog(feedItems([general(msgs)])).lines;
+    expect(lines.find((l) => l.id === "a1")).toMatchObject({ kind: "assistant", own: true, forward: { text: "Сколько стоит?", state: "open", live: false } });
+    expect(lines.find((l) => l.id === "a2")).toMatchObject({ forward: { text: "Когда начнёте?", state: "open", live: true } });
+  });
+
+  it("обычная реплика — пузырь ассистента без предложения; после «Отправить» — сообщение заказчика без «спасибо»", () => {
+    const chat = [client("c1", "2026-12-14T08:00:00Z"), reply("a1", undefined)];
+    expect(dialog(feedItems([general(chat)])).lines.find((l) => l.id === "a1")).toMatchObject({ kind: "assistant", own: true, say: { text: "Сроки решает студия." } });
+    expect(dialog(feedItems([general(chat)])).lines.find((l) => l.id === "a1")).not.toHaveProperty("forward");
+    const sent = [client("c1", "2026-12-14T08:00:00Z"), reply("a1", { text: "Когда начнёте?", status: "sent" }),
+                  client("c2", "2026-12-14T09:00:00Z", { forwarded_from: "a1" })];
+    const d = dialog(feedItems([general(sent, { waiting_for: "studio" })]));
+    expect(ids(d.lines)).toEqual(["c1", "a1", "c2", "done"]);
+    expect(d.lines.find((l) => l.id === "c2")).toMatchObject({ kind: "client", forwarded: true, status: "sent" });
+  });
+
+  it("открытое предложение не прячется за «Показать раньше»", () => {
+    const many = Array.from({ length: RECENT + 4 }, (_, i) => client(`c${i}`, `2026-12-14T08:${String(10 + i).padStart(2, "0")}:00Z`));
+    const msgs = [client("c", "2026-12-14T08:00:00Z"), reply("a1", { text: "?" }, "2026-12-14T08:01:00Z"), ...many];
+    const d = dialog(feedItems([general(msgs)]));
+    expect(d.from).toBeLessThanOrEqual(d.lines.findIndex((l) => l.id === "a1"));
   });
 });
 

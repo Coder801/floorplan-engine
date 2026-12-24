@@ -106,6 +106,42 @@ export const answeredThread = (meta: ThreadMessage["meta"] = { topic: "drawing",
              message({ id: "am2", author: "analyzer", author_label: "", role: "", text: ANSWERED, created_at: "2026-12-16T19:00:05Z",
                        meta: { assistant: "answered", reply_to: "am1", ...meta } })],
 });
+// The assistant talked and proposed a question only the studio decides (meta.forward,
+// docs/assistant-conversation.md): open — «Отправить» / «Не надо»; earlier — an older open
+// proposal before it (shown without buttons); status — sent or dismissed
+export const TALK = "Сроки зависят от бригады и от того, когда закончат черновые работы. Это решает студия.";
+export const PROPOSED = "Когда бригада сможет начать электромонтаж?";
+export const forwardThread = (opts: { status?: "sent" | "dismissed"; earlier?: boolean } = {}) => {
+  const older = opts.earlier ? [
+    { ...mine("fm0", "Сколько будет стоить?", "2026-12-16T18:00:00Z"), meta: { assistant: "done" as const } },
+    message({ id: "fm00", author: "analyzer", author_label: "", role: "", text: "Цены пока скрыты: их называет студия.", created_at: "2026-12-16T18:00:05Z",
+              meta: { assistant: "answered", topic: "other", reply_to: "fm0", forward: { text: "Сколько будет стоить электрика?" } } }),
+  ] : [];
+  const sent = opts.status === "sent"
+    ? [message({ id: "fm3", author_label: "Иван", role: "client", text: PROPOSED, created_at: "2026-12-16T19:01:00Z", mine: true, meta: { forwarded_from: "fm2" } })]
+    : [];
+  const messages = [
+    ...older,
+    { ...mine("fm1", "Когда начнёте?", "2026-12-16T19:00:00Z"), meta: { assistant: "done" as const } },
+    message({ id: "fm2", author: "analyzer", author_label: "", role: "", text: TALK, created_at: "2026-12-16T19:00:05Z",
+              meta: { assistant: "answered", topic: "other", reply_to: "fm1", forward: { text: PROPOSED, ...(opts.status ? { status: opts.status } : {}) } } }),
+    ...sent,
+  ];
+  return thread({
+    id: "f1", kind: "general", question: null, audience: "client", anchor: null, mine: true, assistant: { thinking: false },
+    created_at: older[0]?.created_at ?? "2026-12-16T19:00:00Z", waiting_for: sent.length ? "studio" : null, waiting_for_you: false,
+    messages_count: messages.length, messages,
+  });
+};
+// A plain conversational reply: no proposal, an ordinary bubble of the assistant
+export const CHAT = "Пожалуйста! Если появятся вопросы по проекту — пишите.";
+export const chatThread = () => thread({
+  id: "h1", kind: "general", question: null, audience: "client", anchor: null, mine: true, assistant: { thinking: false },
+  created_at: "2026-12-16T19:00:00Z", waiting_for: null, waiting_for_you: false, messages_count: 2,
+  messages: [{ ...mine("hm1", "Спасибо!", "2026-12-16T19:00:00Z"), meta: { assistant: "done" } },
+             message({ id: "hm2", author: "analyzer", author_label: "", role: "", text: CHAT, created_at: "2026-12-16T19:00:05Z",
+                       meta: { assistant: "answered", topic: "other", reply_to: "hm1" } })],
+});
 // The assistant is still answering
 export const thinkingThread = () => {
   const t = requestThread();
@@ -142,6 +178,11 @@ export function clientThreadsApi(start = CLIENT_THREADS, opts?: { delay?: number
     },
     async confirm(key, id, messageId) {
       const t = await api.confirm(key, id, messageId);
+      answered.add(id);
+      return turned(t);
+    },
+    async forward(key, id, messageId, text) {
+      const t = await api.forward(key, id, messageId, text);
       answered.add(id);
       return turned(t);
     },

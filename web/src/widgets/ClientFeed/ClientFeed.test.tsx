@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,10 @@ import { ThreadError, type ThreadsApi } from "@/shared/threads";
 import type { Project } from "@/shared/types";
 import { ask, thread } from "@/widgets/Threads/mock";
 import { ClientFeed } from "./index";
-import { ANSWERED, answeredThread, CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi, requestThread, thinkingThread, UNDERSTOOD } from "./mock";
+import {
+  ANSWERED, answeredThread, CHAT, chatThread, CLIENT_GENERAL, CLIENT_NOTES, CLIENT_THREADS, clientThreadsApi, forwardThread, PROPOSED, requestThread, TALK,
+  thinkingThread, UNDERSTOOD,
+} from "./mock";
 
 const CLIENT = project({ id: "p1", work: true, can: { choose_variant: true, answer: true, review: false, note: true } });
 
@@ -476,6 +479,91 @@ describe("ClientFeed", () => {
     expect(general).toHaveBeenCalledWith("p1", "Добавьте розетку на балконе");
     expect(send).not.toHaveBeenCalled();
     expect(await screen.findByRole("textbox", { name: "Ваш ответ, мм" })).toBeInTheDocument();
+  });
+
+  it("the assistant proposes a question for the studio: «Отправить» sends it, the card becomes «Отправлено студии»", async () => {
+    const api = clientThreadsApi([forwardThread({ earlier: true })], { delay: 0 });
+    const forward = vi.spyOn(api, "forward");
+    const user = userEvent.setup();
+    setup({ api, notes: [] });
+    expect(await screen.findByText(TALK)).toBeInTheDocument();
+    expect(screen.queryByText(/Уточню|Передал/)).toBeNull();
+    // The older open proposal is only its words; the latest has the buttons
+    const cards = screen.getAllByRole("group", { name: "Отправить ли вопрос студии" });
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0]).queryByRole("button")).toBeNull();
+    await user.click(within(cards[1]).getByRole("button", { name: "Отправить" }));
+    expect(forward).toHaveBeenCalledWith("p1", "f1", "fm2", undefined);
+    expect(await screen.findByText("Отправлено студии")).toBeInTheDocument();
+    expect(screen.getByText(PROPOSED)).toBeInTheDocument();  // the client's message with the question
+    expect(screen.queryByText("Спасибо!")).toBeNull();
+  });
+
+  it("«изменить текст» sends the edited question; «Не надо» takes the card away", async () => {
+    const api = clientThreadsApi([forwardThread()], { delay: 0 });
+    const forward = vi.spyOn(api, "forward");
+    const user = userEvent.setup();
+    const first = setup({ api, notes: [] });
+    const card = await screen.findByRole("group", { name: "Отправить ли вопрос студии" });
+    await user.click(within(card).getByRole("button", { name: "изменить текст" }));
+    const field = within(card).getByRole("textbox", { name: "Вопрос студии" });
+    await user.clear(field);
+    await user.type(field, "Когда начнёте электрику?");
+    await user.click(within(card).getByRole("button", { name: "Отправить" }));
+    expect(forward).toHaveBeenCalledWith("p1", "f1", "fm2", "Когда начнёте электрику?");
+    expect(await screen.findByText("Когда начнёте электрику?")).toBeInTheDocument();
+    first.unmount();
+    const other = clientThreadsApi([forwardThread()], { delay: 0 });
+    const dismiss = vi.spyOn(other, "dismissForward");
+    setup({ api: other, notes: [] });
+    await user.click(within(await screen.findByRole("group", { name: "Отправить ли вопрос студии" })).getByRole("button", { name: "Не надо" }));
+    expect(dismiss).toHaveBeenCalledWith("p1", "f1", "fm2");
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Отправить ли вопрос студии" })).toBeNull());
+    expect(screen.getByText(TALK)).toBeInTheDocument();
+  });
+
+  it("a refused «Отправить» says why and reads the chat again; sent and dismissed proposals come back as they were", async () => {
+    const api = clientThreadsApi([forwardThread()], { delay: 0 });
+    vi.spyOn(api, "forward").mockRejectedValueOnce(new ThreadError(409, "этот вопрос уже отправлен"));
+    const list = vi.spyOn(api, "list");
+    const user = userEvent.setup();
+    const first = setup({ api, notes: [] });
+    await user.click(within(await screen.findByRole("group", { name: "Отправить ли вопрос студии" })).getByRole("button", { name: "Отправить" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("уже отправлен");
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(4));
+    first.unmount();
+    const sent = setup({ api: clientThreadsApi([forwardThread({ status: "sent" })], { delay: 0 }), notes: [] });
+    expect(await screen.findByText("Отправлено студии")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Отправить ли вопрос студии" })).toBeNull();
+    sent.unmount();
+    setup({ api: clientThreadsApi([forwardThread({ status: "dismissed" })], { delay: 0 }), notes: [] });
+    expect(await screen.findByText(TALK)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Отправить ли вопрос студии" })).toBeNull();
+    expect(screen.queryByText("Отправлено студии")).toBeNull();
+  });
+
+  it("a plain conversational reply is an ordinary bubble: no proposal, no «передал»", async () => {
+    setup({ api: clientThreadsApi([chatThread()], { delay: 0 }), notes: [] });
+    expect(await screen.findByText(CHAT)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /Отправить ли вопрос/ })).toBeNull();
+    expect(screen.queryByText(/Уточню|Передал|передано/)).toBeNull();
+  });
+
+  it("«Мой ремонт»: a proposal for the specialist", async () => {
+    const user = userEvent.setup();
+    const { container } = setup({ api: clientThreadsApi([forwardThread()], { delay: 0 }), notes: [] }, project({ ...CLIENT, side: "client", personal: true }));
+    const card = await screen.findByRole("group", { name: "Отправить ли вопрос специалисту" });
+    expect(within(card).getByText("Отправить специалисту вопрос:")).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Отправить" }));
+    expect(await screen.findByText("Отправлено специалисту")).toBeInTheDocument();
+    // The assistant's own words are the model's; none of the interface says the studio
+    expect((container.textContent ?? "").replace(TALK, "")).not.toMatch(/студи/i);
+  });
+
+  it("a view code (no right note) sees the proposal without buttons", async () => {
+    setup({ api: clientThreadsApi([forwardThread()], { delay: 0 }), notes: [] }, { ...CLIENT, can: { choose_variant: false, answer: true, review: false, note: false } });
+    const card = await screen.findByRole("group", { name: "Отправить ли вопрос студии" });
+    expect(within(card).queryByRole("button")).toBeNull();
   });
 
   it("«Мой ремонт»: the specialist everywhere, never the studio", async () => {

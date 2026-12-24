@@ -94,6 +94,29 @@ export function refsLink(refs: string[] | undefined, stageOf?: (key: string) => 
   return stage ? { kind: "objects", stage, key: keys[0], also: keys.slice(1) } : null;
 }
 
+// A question for the studio the assistant proposed under its reply (meta.forward; docs/assistant-
+// conversation.md, decision 3): open — waits for «Отправить» / «Не надо»; sent — the client sent
+// it (the status on the reply, or a client's message forwarded from it); dismissed — «Не надо».
+// No text — no proposal
+export type ForwardState = "open" | "sent" | "dismissed";
+export interface Forward { text: string; state: ForwardState }
+
+export function forwardOf(m: ThreadMessage, messages: ThreadMessage[] = []): Forward | null {
+  const f = m.meta.forward;
+  const text = f?.text?.trim() ?? "";
+  if (m.author !== "analyzer" || !f || !text) return null;
+  const sent = f.status === "sent" || messages.some((x) => x.author === "user" && x.meta.forwarded_from === m.id);
+  return { text, state: sent ? "sent" : f.status === "dismissed" ? "dismissed" : "open" };
+}
+
+// The proposal the client may act on: the thread's latest one, while it is open (an older open one
+// is only shown); none while the thread is closed or the assistant is answering
+export function openForward(t: Pick<Thread, "state" | "assistant">, messages: ThreadMessage[]): string | null {
+  if (t.state !== "open" || isThinking(t)) return null;
+  const latest = [...messages].reverse().find((m) => forwardOf(m) !== null);
+  return latest && forwardOf(latest, messages)?.state === "open" ? latest.id : null;
+}
+
 // The messages of a thread the dialog tells: the quote of a follow-up is said by the assistant, so
 // the system message that only carries it goes; the AI check's verdict is the studio's (the client
 // reads the state word); empty messages go. What the chat assistant answered stays
@@ -120,11 +143,13 @@ export type AnswerStatus = Exclude<FeedWord, "waitingYou">;
 export type Line =
   // ask — the question of a thread (its element can be shown); now — the assumption of a value question
   // own — the chat assistant's own words (not a template, not the studio's); confirm — the message
-  // whose request waits for the client's «Да»; refs — the objects its answer is about (refsOf)
-  | { id: string; kind: "assistant"; say: Say; thread?: string; at?: string; ask?: boolean; now?: unknown; own?: boolean; confirm?: string; refs?: string[] }
+  // whose request waits for the client's «Да»; refs — the objects its answer is about (refsOf);
+  // forward — the question for the studio it proposes (forwardOf), live — the one the client may send
+  | { id: string; kind: "assistant"; say: Say; thread?: string; at?: string; ask?: boolean; now?: unknown; own?: boolean; confirm?: string; refs?: string[];
+      forward?: Forward & { live: boolean } }
   // start — "Начнём" of the client; note — the client's note (its pin); status — under the latest answer
-  // yes — the client's «Да» to a request
-  | { id: string; kind: "client"; text: string; thread?: string; at?: string; start?: boolean; yes?: boolean; note?: Note; status?: AnswerStatus }
+  // yes — the client's «Да» to a request; forwarded — the question the client sent by «Отправить»
+  | { id: string; kind: "client"; text: string; thread?: string; at?: string; start?: boolean; yes?: boolean; forwarded?: boolean; note?: Note; status?: AnswerStatus }
   | { id: string; kind: "earlier"; thread: string; hidden: number };
 
 // The session: the client pressed "Начать" or "Позже" (nothing — not yet), the threads put off by
@@ -215,7 +240,8 @@ interface Block { at: string; id: string; lines: Line[]; waiting?: boolean }
 
 // A general thread is told message by message, each at its own time among the questions: the
 // client's words on the right, the assistant's own answer as it is («Понял так… Верно?» with the
-// buttons while its request is the latest and waits for the client), the studio's reply relayed
+// buttons while its request is the latest and waits for the client; the question for the studio it
+// proposes, with «Отправить» / «Не надо» while it is the latest and open), the studio's reply relayed
 // ("Студия ответила"), the status under the client's latest words
 function generalBlocks(x: FeedItem, messages: ThreadMessage[], whole: boolean): Block[] {
   const t = x.thread;
@@ -223,12 +249,15 @@ function generalBlocks(x: FeedItem, messages: ThreadMessage[], whole: boolean): 
   const hidden = whole ? 0 : t.messages_count - messages.length;
   const asked = t.state === "open" && !isThinking(t) ? latestRequest(messages) : null;
   const open = asked?.meta.request?.status === "proposed" ? asked.id : undefined;
+  const live = openForward(t, messages);
   const lines = markLatest(said.map((m): Line => {
     const at = { id: m.id, thread: t.id, at: m.created_at };
-    if (m.mine) return { ...at, kind: "client", text: m.text, yes: m.meta.assistant === "confirm" };
+    if (m.mine) return { ...at, kind: "client", text: m.text, yes: m.meta.assistant === "confirm", ...(m.meta.forwarded_from ? { forwarded: true } : {}) };
     if (byAssistant(m)) {
       const refs = refsOf(m);
-      return { ...at, kind: "assistant", own: true, say: { key: "relay", text: m.text }, confirm: m.id === open ? m.id : undefined, ...(refs.length ? { refs } : {}) };
+      const f = forwardOf(m, messages);
+      return { ...at, kind: "assistant", own: true, say: { key: "relay", text: m.text }, confirm: m.id === open ? m.id : undefined,
+               ...(refs.length ? { refs } : {}), ...(f ? { forward: { ...f, live: m.id === live } } : {}) };
     }
     return { ...at, kind: "assistant", say: { key: "relayGeneral", params: { text: m.text } } };
   }), t);
@@ -241,11 +270,12 @@ function generalBlocks(x: FeedItem, messages: ThreadMessage[], whole: boolean): 
 const byTime = (a: Block, b: Block) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id);
 
 // One short thanks after the client's newest answer while it is with the studio (the status says
-// where it went; older thanks would only repeat it), unless the assistant has answered it or is about to
+// where it went; older thanks would only repeat it), unless the assistant has answered it or is about to;
+// none after a question sent by «Отправить» (its card says it went)
 function thank(lines: Line[], thinking: boolean): Line[] {
   const i = lines.map((l) => l.kind === "client" && !l.start).lastIndexOf(true);
   const l = lines[i];
-  if (i < 0 || l.kind !== "client" || l.status !== "sent") return lines;
+  if (i < 0 || l.kind !== "client" || l.status !== "sent" || l.forwarded) return lines;
   if (thinking || lines.slice(i + 1).some((x) => x.kind === "assistant" && x.own && x.thread === l.thread)) return lines;
   return [...lines.slice(0, i + 1), { id: `${l.id}:ack`, kind: "assistant", thread: l.thread, say: { key: "ack" } }, ...lines.slice(i + 1)];
 }
@@ -294,8 +324,8 @@ export function dialog(
     const k = anchor ? lines.findIndex((l) => l.id === anchor) : lines.length - 1;
     const progress = stage === "asking" ? { n: ofSession.length + 1, total } : null;
     const recent = Math.max(0, (k < 0 ? lines.length - 1 : k) - RECENT);
-    // A request to confirm is never behind "Показать раньше"
-    const c = lines.findIndex((l) => l.kind === "assistant" && l.confirm);
+    // A request to confirm, a question to send are never behind "Показать раньше"
+    const c = lines.findIndex((l) => l.kind === "assistant" && (l.confirm || l.forward?.live));
     return { lines, current, queue, stage, progress, thinking, from: c < 0 ? recent : Math.min(recent, c) };
   };
   if (!total) {

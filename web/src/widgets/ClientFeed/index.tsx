@@ -29,7 +29,11 @@
 // its own words: "typing" while the thread says thinking (useFeedList polls), then «Понял так…
 // Верно?» with «Да» (POST …/request/confirm) and «Исправить» under the bubble. «Исправить» turns the
 // input to the studio's message even while a question is being asked; that message makes the
-// assistant propose anew. Without the assistant on the server the chat is as before.
+// assistant propose anew. A reply may propose a question for the studio (meta.forward,
+// docs/assistant-conversation.md): a card under it (widgets/ForwardCard) — «Отправить» (POST
+// …/messages/{id}/forward, the edited words if changed) or «Не надо» (…/forward/dismiss); only the
+// latest open one has buttons, a sent one is the mark «Отправлено студии». Without the assistant on
+// the server the chat is as before.
 // The object selected on the drawing (store.pinned: point:…, wire:…, lane:…, box:…, wall:…) goes
 // with a message to the assistant as about: a plain question about it («какая высота?») is answered
 // by code (docs/assistant-answers.md, «Ответ без ИИ»). A chip above the input says which object
@@ -60,6 +64,7 @@ import { Tag } from "@/ui/Tag";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
 import { Grow, SendButton } from "@/widgets/ChatInput";
+import { ForwardCard } from "@/widgets/ForwardCard";
 import css from "./ClientFeed.module.scss";
 import { useFeedList } from "./useFeedList";
 
@@ -258,6 +263,13 @@ export function ClientFeed({
     // A refusal (a newer message, another tab): the chat is read again, its buttons with it
     void write(() => api.confirm(p.id, thread, message).catch((e: unknown) => { void reload(); throw e; }), "", null);
   };
+  // «Отправить» / «Не надо» under the assistant's proposed question; a refusal reads the chat again
+  const forward = (thread: string, message: string, text?: string) => {
+    void write(() => api.forward(p.id, thread, message, text).catch((e: unknown) => { void reload(); throw e; }), "", null);
+  };
+  const dismiss = (thread: string, message: string) => {
+    void write(() => api.dismissForward(p.id, thread, message).catch((e: unknown) => { void reload(); throw e; }), "", null);
+  };
   const earlier = async (id: string) => {
     try {
       const got = await api.get(p.id, id);
@@ -349,7 +361,7 @@ export function ClientFeed({
                 <Bubble key={l.id} line={l} last={i === r.lines.length - 1} item={itemOf("thread" in l ? l.thread : undefined)}
                         stages={stages} present={present} stageOf={stageOf} titleOf={titleOf} onShow={show} personal={p.personal === true}
                         busy={busy} onConfirm={canWrite && !correcting ? confirm : undefined}
-                        onFix={() => setAside("fix")} />
+                        onFix={() => setAside("fix")} onForward={canWrite ? forward : undefined} onDismiss={canWrite ? dismiss : undefined} />
               ))}
             </Group>
           );
@@ -427,13 +439,15 @@ interface BubbleProps {
   busy: boolean;
   onConfirm?: (thread: string, message: string) => void;  // none — the person may not confirm, or is correcting
   onFix: () => void;
+  onForward?: (thread: string, message: string, text?: string) => void;  // none — the person may not write
+  onDismiss?: (thread: string, message: string) => void;
   personal: boolean;              // "Мой ремонт": the specialist instead of the studio
 }
 
 // A bubble: the assistant's words (a question with its assumption), the client's (a note with its
 // pin); the link to the drawing inside, the status of the latest answer and the time under it, the
 // buttons of a request that waits for the client
-function Bubble({ line: l, last, item, stages, present, stageOf, titleOf, onShow, busy, onConfirm, onFix, personal }: BubbleProps) {
+function Bubble({ line: l, last, item, stages, present, stageOf, titleOf, onShow, busy, onConfirm, onFix, onForward, onDismiss, personal }: BubbleProps) {
   const { t } = useTranslation();
   if (l.kind === "earlier") return null;
   const linked = l.kind === "assistant" && l.refs ? refsLink(l.refs, stageOf, present)
@@ -487,6 +501,11 @@ function Bubble({ line: l, last, item, stages, present, stageOf, titleOf, onShow
           </Button>
           <Button variant="bare" className={css.chip} disabled={busy} onClick={onFix}><span className={css.pill}>{t("feed.fix")}</span></Button>
         </div>
+      )}
+      {l.kind === "assistant" && l.forward && (
+        <ForwardCard text={l.forward.text} state={l.forward.state} live={l.forward.live && !!l.thread} busy={busy} personal={personal}
+                     onSend={onForward && l.thread ? (text) => onForward(l.thread ?? "", l.id, text) : undefined}
+                     onDismiss={onDismiss && l.thread ? () => onDismiss(l.thread ?? "", l.id) : undefined} />
       )}
     </>
   );
