@@ -8,7 +8,9 @@ api/viewer_revisions.py); writes go to the latest version only.
 Writes keep the core as it is: an answer or a wiring variant is applied by the same core
 function (save_answer, save_wizard) in a temporary folder with the latest version (intake.yaml and
 answers.yaml made from the question tables), the changed files become a new model version by the
-user — its answers become answer revisions (db/questions.py) — and the project is rebuilt.
+user — its answers become answer revisions (db/questions.py) — and the project goes into the
+background build queue (service/build_queue.py): the request answers at once, the card says
+`building` until the build of the latest version is done.
 Routes are not edited in the viewer. The studio price list is the caller's
 studio row in price_list (text with comments).
 
@@ -37,7 +39,6 @@ from floorplan_engine.model.intake import ANSWERS_FILE, INTAKE_FILE, AnswerNote
 from floorplan_engine.pipeline import (
     ARTIFACT_FILE,
     PROJECT_FILE,
-    VARIANTS_FILE,
     AnswerSaved,
     price_page,
     reset_setup,
@@ -73,6 +74,7 @@ from floorplan_engine.service.api.viewer_common import (
 from floorplan_engine.service.api.viewer_revisions import shown_build
 from floorplan_engine.service.api.viewer_variants import install_db_variant_routes
 from floorplan_engine.service.api.work import install_work_routes
+from floorplan_engine.service.build_queue import BuildQueue
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import intake_queue as iq
 from floorplan_engine.service.db import notes, plans
@@ -81,8 +83,7 @@ from floorplan_engine.service.db.models import Build, ModelVersion, PriceList, P
 from floorplan_engine.service.db.services import WORK, enabled, normalize
 from floorplan_engine.service.db.setup_talk import set_setup_talk, setup_talk
 from floorplan_engine.service.objects import ObjectStore
-from floorplan_engine.validation.answers_file import build_digest
-from floorplan_engine.validation.issues import WIRING_FILE, Issue
+from floorplan_engine.validation.issues import Issue
 
 SOURCE_DIR = ps.SOURCE_DIR
 
@@ -95,17 +96,6 @@ def _answers_of(version: ModelVersion | None) -> dict[str, Any]:
     answers = version.data.get(ANSWERS_FILE) if version is not None else None
     found = answers.get("answers") if isinstance(answers, dict) else None
     return found if isinstance(found, dict) else {}
-
-
-def _stale(built_on: ModelVersion, latest: ModelVersion, report: dict[str, Any]) -> bool:
-    """The model was changed after the build; a pending text answer alone changes nothing in it."""
-    if latest.version <= built_on.version:
-        return False
-    old, new = repo.model_files(built_on), repo.model_files(latest)
-    others = (new | old).keys() - {ANSWERS_FILE}
-    if any(old.get(f) != new.get(f) for f in others):
-        return True
-    return report.get("answers_digest") != build_digest(new.get(ANSWERS_FILE))
 
 
 def revealed(project: Project, role: str | None) -> bool:
@@ -150,7 +140,7 @@ def summary(
         "title": report.get("project") or project.name,
         "built": build.created_at.timestamp() if build is not None else None,
         # The model was changed after the build: the sheets show the old state
-        "stale": built_on is not None and latest is not None and _stale(built_on, latest, report),
+        "stale": built_on is not None and latest is not None and ps.stale(built_on, latest, report),
         "stages": report.get("stages", []),
         # Enabled services (db/services.py): the viewer hides the sections of the rest
         "services": normalize(project.services),
@@ -167,6 +157,7 @@ def waiting_card(session: Session, project: Project) -> dict[str, Any]:
     files, nothing built and no rights to change anything yet."""
     return {
         **_hidden_card(session, project),
+        "building": False,
         "report": None,
         "answers": {},
         "artifact": False,
@@ -212,6 +203,7 @@ def _read_routes(
     store: ObjectStore,
     project_of: Callable[[Session, Request, str], Project],
     allowed: Callable[[Request, acc.Action], bool],
+    builds: BuildQueue,
 ) -> None:
     """What the viewer shows, from the database and file storage."""
 
@@ -249,11 +241,13 @@ def _read_routes(
             own_prices = db.scalar(select(PriceList.id).where(PriceList.project_id == p.id))
             return {
                 **summary(db, p, request_side(request)),
+                # The build of the latest model version waits in the queue or runs
+                "building": builds.building(p.id),
                 "report": report,
                 "answers": answers,
                 "artifact": ARTIFACT_FILE in names,
                 "dxf": PROJECT_FILE if PROJECT_FILE in names else None,
-                "files": sorted(n for n in names if "/" not in n and n != VARIANTS_FILE),
+                "files": ps.shown_files(build),
                 "sources": sorted(
                     db.scalars(select(Source.file_name).where(Source.project_id == p.id))
                 ),
@@ -351,9 +345,19 @@ def _read_routes(
 
     @app.get("/api/projects/{key}/out/{rel:path}")
     def out_file(request: Request, key: str, rel: str, revision: int | None = None) -> Response:
+        """A file of the build; a delivery file the build left out (rooms.zip, a room DXF, a
+        sticker PDF) is made now and kept with the build (project_store.delivery_file)."""
         with auth.db() as db:
-            build = shown_build(db, project_of(db, request, key), revision)
+            p = project_of(db, request, key)
+            build = shown_build(db, p, revision)
             f = ps.build_file(db, build, rel) if build is not None else None
+            if f is None and build is not None:
+                try:
+                    f = ps.delivery_file(db, store, p, build, rel)
+                except FileNotFoundError as exc:
+                    raise HTTPException(
+                        404, f"файл сборки потерян, нужна пересборка: {exc}"
+                    ) from exc
             if f is None:
                 raise HTTPException(404, f"файла {rel} нет")
             return _file_response(store, f.object_key, rel)
@@ -386,8 +390,9 @@ def _edit_routes(
     store: ObjectStore,
     project_of: Callable[[Session, Request, str], Project],
     allowed: Callable[[Request, acc.Action], bool],
+    builds: BuildQueue,
 ) -> None:
-    """What the viewer writes: a new model version and a rebuild."""
+    """What the viewer writes: a new model version and a rebuild in the background."""
 
     def rewrite(
         request: Request,
@@ -399,10 +404,12 @@ def _edit_routes(
         """A change by a core function in the latest version's folder → a new version by the user
         and a rebuild (unless rebuild() says the change does not need one, it is asked after
         apply); errors (with a field path) give 422 and change nothing. keep() false, asked after
-        apply too: nothing changed, no new version."""
+        apply too: nothing changed, no new version. The check and the version are made here, the
+        build goes into the queue once the version is committed: queued — built later (the card's
+        `building`); a queue without workers (tests) builds at once and says how it went."""
         with auth.db() as db:
             p = project_of(db, request, key)
-            ps.lock(db, p)
+            ps.edit_lock(db, p)
             with ps.workdir(db, store, p) as folder:
                 issues = apply(folder)
                 if issues:
@@ -417,13 +424,17 @@ def _edit_routes(
             version = repo.add_model_version(db, p.id, files, "user", user_id, label)
             if not rebuild():
                 return {"built": False, "notes": []}
-            build = ps.build(db, store, p, version)
-            notes = [
-                f"{i.get('path')}: {i.get('message')}"
-                for i in build.report.get("issues", [])
-                if i.get("file") == WIRING_FILE
-            ]
-            return {"built": build.status == "built", "notes": notes}
+            project_id, version_id = p.id, version.id
+        if builds.submit(project_id):
+            return {"built": False, "notes": [], "queued": True}
+        with auth.db() as db:
+            build = db.scalar(
+                select(Build)
+                .where(Build.model_version_id == version_id)
+                .order_by(Build.created_at.desc())
+                .limit(1)
+            )
+            return {"built": build is not None and build.status == "built", "notes": []}
 
     def rewrite_answers(
         request: Request, key: str, save: Callable[[Path, AnswerNote], AnswerSaved]
@@ -442,7 +453,7 @@ def _edit_routes(
             return []
 
         result = rewrite(request, key, apply, lambda: saved.rebuild)
-        return {"built": result["built"], "rebuilt": saved.rebuild}
+        return _rebuilt(result, saved.rebuild)
 
     @app.post("/api/projects/{key}/answers")
     def answer(
@@ -512,7 +523,15 @@ def _edit_routes(
             return []
 
         result = rewrite(request, key, apply, keep=lambda: saved.rebuild)
-        return {"built": result["built"], "rebuilt": saved.rebuild}
+        return _rebuilt(result, saved.rebuild)
+
+
+def _rebuilt(result: dict[str, Any], rebuilt: bool) -> dict[str, Any]:
+    """{built, rebuilt} of an edit, and queued: true when its build went into the queue."""
+    body = {"built": result["built"], "rebuilt": rebuilt}
+    if result.get("queued"):
+        body["queued"] = True
+    return body
 
 
 def _price_routes(app: FastAPI, auth: Auth, market_root: Path) -> None:
@@ -583,17 +602,25 @@ def project_finder(auth: Auth) -> Callable[[Session, Request, str], Project]:
     return project_of
 
 
-def install_db_routes(app: FastAPI, auth: Auth, store: ObjectStore, market_root: Path) -> None:
+def install_db_routes(
+    app: FastAPI,
+    auth: Auth,
+    store: ObjectStore,
+    market_root: Path,
+    builds: BuildQueue | None = None,
+) -> None:
     """The viewer's project and price routes on the database; market.yaml (the shared market
     sample) stays a file in market_root. The question threads are api/viewer_threads.py
-    (create_viewer installs them next to these)."""
+    (create_viewer installs them next to these). builds — the background build queue; None —
+    one without workers: an edit is built inside its request."""
     project_of = project_finder(auth)
+    queue = builds or BuildQueue(auth.sessions, store, workers=0)
 
     def allowed(request: Request, action: acc.Action) -> bool:
         return permitted(request, action)
 
-    _read_routes(app, auth, store, project_of, allowed)
-    _edit_routes(app, auth, store, project_of, allowed)
+    _read_routes(app, auth, store, project_of, allowed, queue)
+    _edit_routes(app, auth, store, project_of, allowed, queue)
     install_work_routes(app, auth, store, project_of)
     install_db_variant_routes(app, auth, store, project_of)
     install_purchase_routes(app, auth, project_of)

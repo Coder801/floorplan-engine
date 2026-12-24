@@ -458,7 +458,7 @@ class AnswerChecks:
         thread = db.get(QuestionThread, thread.id) or thread
         if thread.state != "checking":
             return  # closed or answered by hand meanwhile: the result is not needed
-        ps.lock(db, project)
+        ps.edit_lock(db, project)
         latest = repo.latest_model(db, project.id)
         if outcome.failure:
             threads.reopen(db, thread, outcome.failure)
@@ -519,7 +519,7 @@ class AnswerChecks:
         thread = db.get(QuestionThread, thread.id) or thread
         if thread.state != "checking":
             return  # closed meanwhile: the edit is not needed
-        ps.lock(db, project)
+        ps.edit_lock(db, project)
         latest = repo.latest_model(db, project.id)
         if outcome.failure:
             threads.reopen(db, thread, outcome.failure)

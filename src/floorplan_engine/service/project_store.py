@@ -3,10 +3,13 @@
 temporary folder — the model files byte for byte, the project's own price list, and above the
 project the price list and profile of its studio and the core studio's price list under them —
 runs build_project there and takes out/ into
-file storage (build, build_file). The folder is deleted afterwards.
+file storage (build, build_file). The folder is deleted afterwards. A build here leaves out the
+delivery files (the room DXFs with rooms.zip, the sticker PDFs: build_project(delivery=False)),
+their names stay in build.report["delivery"], and delivery_file makes one by request.
 
 One build of a project at a time: a Postgres advisory lock by the project id, so it holds with
-several servers too. Functions take an open Session and do not commit, like repositories.py.
+several servers too; the writers of the model have a lock of their own (edit_lock). Functions
+take an open Session and do not commit, like repositories.py.
 """
 
 from __future__ import annotations
@@ -28,13 +31,19 @@ from sqlalchemy.orm import Session
 
 from floorplan_engine.electrical.price_list import CORE_PRICES_FILE, PRICES_FILE
 from floorplan_engine.epd.artifact import MANIFEST
+from floorplan_engine.model.intake import ANSWERS_FILE
 from floorplan_engine.pipeline import (
     ARTIFACT_FILE,
     OUT_DIR,
+    PROJECT_FILE,
+    ROOMS_ARCHIVE,
+    ROOMS_DIR,
     VARIANTS_FILE,
     AuditError,
     build_project,
     cached_comparison,
+    is_delivery,
+    write_delivery,
 )
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import notes, questions, revisions, work
@@ -55,10 +64,12 @@ from floorplan_engine.service.objects import (
     build_prefix,
     project_prefix,
 )
+from floorplan_engine.validation.answers_file import build_digest
 from floorplan_engine.validation.issues import STUDIO_FILE
 from floorplan_engine.validation.report import REPORT_JSON
 
 SOURCE_DIR = "source"
+DELIVERY = "delivery"  # build.report key: the delivery files the build left out, by request
 # File kinds of a build by extension, for build_file.kind
 KINDS = {
     ".epd": "epd", ".dxf": "dxf", ".pdf": "pdf", ".png": "png", ".svg": "svg",
@@ -73,6 +84,13 @@ class NoModelError(LookupError):
 def lock(session: Session, project: Project) -> None:
     """Wait for other builds of this project (until the end of the transaction)."""
     session.execute(select(func.pg_advisory_xact_lock(func.hashtext(str(project.id)))))
+
+
+def edit_lock(session: Session, project: Project) -> None:
+    """Wait for other writers of this project's model (until the end of the transaction): the
+    viewer's edits and the AI's check read the latest version and add the next one under it. Not
+    the build's lock: an edit does not wait for a build that runs in the background."""
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"model:{project.id}"))))
 
 
 def studio_files(session: Session, studio_id: uuid.UUID) -> dict[str, str]:
@@ -180,14 +198,18 @@ def build(
     session.flush()
     with workdir(session, store, project, version) as folder:
         try:
-            result = build_project(folder)
+            result = build_project(folder, delivery=False)
             row.status = "built" if result.built else "insufficient"
+            left_out = result.deferred
         except AuditError as exc:
             row.report = {"error": str(exc)}
+            left_out = []
         out = folder / OUT_DIR
         report = out / REPORT_JSON
         if report.is_file():
             row.report = {**json.loads(report.read_text("utf-8")), **row.report}
+        if left_out:
+            row.report = {**row.report, DELIVERY: left_out}
             if current:
                 questions.record_code(session, project.id, version.id, row.report)
         for path in sorted(p for p in out.rglob("*") if p.is_file()):
@@ -288,6 +310,95 @@ def build_file(session: Session, build: Build, name: str) -> BuildFile | None:
     return session.scalar(
         select(BuildFile).where(BuildFile.build_id == build.id, BuildFile.name == name)
     )
+
+
+def stale(built_on: ModelVersion, latest: ModelVersion, report: dict[str, Any]) -> bool:
+    """The model was changed after the build of built_on (report — that build's); a pending text
+    answer alone changes nothing in it."""
+    if latest.version <= built_on.version:
+        return False
+    old, new = repo.model_files(built_on), repo.model_files(latest)
+    others = (new | old).keys() - {ANSWERS_FILE}
+    if any(old.get(f) != new.get(f) for f in others):
+        return True
+    return report.get("answers_digest") != build_digest(new.get(ANSWERS_FILE))
+
+
+def deferred(build: Build) -> list[str]:
+    """The delivery files the build left out (build.report["delivery"]): rooms.zip, sticker
+    PDFs; an older build wrote them as files and has none here."""
+    names = build.report.get(DELIVERY) if isinstance(build.report, dict) else None
+    return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+
+
+def shown_files(build: Build | None) -> list[str]:
+    """The out/ files of a build for the card (no subfolders, no variants.json): its files and the
+    delivery files it left out (deferred), which delivery_file makes by request."""
+    if build is None:
+        return []
+    names = {f.name for f in build.files}
+    if ARTIFACT_FILE in names:
+        names |= set(deferred(build))
+    return sorted(n for n in names if "/" not in n and n != VARIANTS_FILE)
+
+
+def delivery_file(
+    session: Session, store: ObjectStore, project: Project, build: Build, name: str
+) -> BuildFile | None:
+    """A delivery file of a build by request (GET …/out/<name>): rooms.zip, rooms/<room>.dxf or a
+    sticker PDF the build left out (deferred). Made in a folder of the build's model version with
+    its project.dxf (pipeline.write_delivery, the title block dated by the build) and kept as
+    files of that build — everything the call wrote (all room files, all four PDFs), pruned with
+    the build. One count per project at a time: an advisory lock of its own (not the build's — a
+    rebuild does not wait for it), as build_variants; the second request waits and finds the
+    file. None — not a delivery file of this build, or the project has no such file. Raises
+    FileNotFoundError if the build's project.dxf is lost."""
+    names = deferred(build)
+    room = name.startswith(f"{ROOMS_DIR}/") and ROOMS_ARCHIVE in names
+    if not is_delivery(name) or not (name in names or room):
+        return None
+    found = build_file(session, build, name)
+    if found is None:
+        key = f"delivery:{project.id}"
+        session.execute(select(func.pg_advisory_xact_lock(func.hashtext(key))))
+        found = build_file(session, build, name)  # made while we waited
+    if found is not None:
+        return found
+    dxf = build_file(session, build, PROJECT_FILE)
+    if dxf is None:
+        return None
+    version = session.get(ModelVersion, build.model_version_id)
+    with workdir(session, store, project, version) as folder:
+        out = folder / OUT_DIR
+        out.mkdir()
+        (out / PROJECT_FILE).write_bytes(store.get(dxf.object_key))
+        if write_delivery(folder, name, build.created_at.date()) is None:
+            return None
+        have = set(session.scalars(select(BuildFile.name).where(BuildFile.build_id == build.id)))
+        made = [
+            (path.relative_to(out).as_posix(), path)
+            for path in sorted(out.rglob("*"))
+            if path.is_file() and path.name != PROJECT_FILE
+        ]
+        try:
+            with session.begin_nested():
+                for rel, path in made:
+                    if rel in have:
+                        continue
+                    key = build_key(project.id, build.id, rel)
+                    store.put(key, path.read_bytes())
+                    session.add(
+                        BuildFile(
+                            build_id=build.id,
+                            kind=KINDS.get(path.suffix.lower(), "file"),
+                            name=rel,
+                            object_key=key,
+                        )
+                    )
+        except IntegrityError:  # the build was pruned meanwhile: its files go too
+            store.delete_prefix(build_prefix(project.id, build.id))
+            return None
+    return build_file(session, build, name)
 
 
 def build_variants(

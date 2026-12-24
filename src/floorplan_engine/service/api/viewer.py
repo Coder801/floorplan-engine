@@ -100,6 +100,7 @@ from floorplan_engine.service.objects import ObjectStore
 if TYPE_CHECKING:
     from floorplan_engine.service.answer_check import AnswerChecks
     from floorplan_engine.service.assistant_chat import AssistantReplies
+    from floorplan_engine.service.build_queue import BuildQueue
 from floorplan_engine.validation.answers_file import build_digest
 from floorplan_engine.validation.issues import (
     ELECTRICAL_FILE,
@@ -245,6 +246,7 @@ def _read_routes(
         )
         return {
             **_summary(path, request_side(request)),
+            "building": False,  # over a folder an edit is built inside its request
             "report": report,
             "answers": answers,
             "artifact": ARTIFACT_FILE in out,
@@ -438,14 +440,18 @@ def _file_routes(
 
 
 def _checks_lifespan(
-    checks: AnswerChecks | None, assistant: AssistantReplies | None = None
+    checks: AnswerChecks | None,
+    assistant: AssistantReplies | None = None,
+    builds: BuildQueue | None = None,
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     """Start the answer-check queue with the app (it re-queues threads left `checking` and sweeps
-    for them) and the chat assistant's queue (it re-queues messages left pending), stop them on
-    shutdown."""
+    for them), the chat assistant's queue (it re-queues messages left pending) and the background
+    builds (they re-queue edits left unbuilt), stop them on shutdown."""
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if builds is not None:
+            builds.start()
         if checks is not None:
             checks.start()
         if assistant is not None:
@@ -457,6 +463,8 @@ def _checks_lifespan(
                 assistant.stop()
             if checks is not None:
                 checks.stop()
+            if builds is not None:
+                builds.stop()
 
     return lifespan
 
@@ -468,6 +476,7 @@ def create_viewer(
     check_thread: ThreadCheck | None = no_check,
     checks: AnswerChecks | None = None,
     assistant: AssistantReplies | None = None,
+    builds: BuildQueue | None = None,
 ) -> FastAPI:
     """Viewer API for folder root; auth is login and access (None means everything is open,
     locally). With store, projects come from the database and file storage (viewer_db.py; login
@@ -476,10 +485,12 @@ def create_viewer(
     the AI), the default leaves it `checking`, None turns accepting off (503). checks — the queue
     of AI checks (service/answer_check.py): its check_thread is used, it starts and stops with
     the app. assistant — the chat assistant's queue (service/assistant_chat.py), started and
-    stopped with the app too."""
+    stopped with the app too. builds — the background builds of edits (service/build_queue.py),
+    started and stopped with the app; None — an edit is built inside its request."""
     if checks is not None:
         check_thread = checks.check_thread
-    lifespan = _checks_lifespan(checks, assistant) if checks or assistant else None
+    queues = checks or assistant or builds
+    lifespan = _checks_lifespan(checks, assistant, builds) if queues else None
     app = FastAPI(title=f"{BRAND} · просмотр", version=__version__, lifespan=lifespan)
     if store is not None:
         if auth is None:
@@ -491,7 +502,7 @@ def create_viewer(
         def about_db() -> dict[str, str]:
             return {"service": f"{BRAND} · API просмотра", "front": FRONT_HINT, "docs": "/docs"}
 
-        install_db_routes(app, auth, store, root)
+        install_db_routes(app, auth, store, root, builds)
         install_upload_routes(app, auth, store, project_finder(auth))  # «Мой ремонт»
         notes = NoteIndex(store)  # the latest builds' elements: the pins and the notes' list
         install_thread_routes(app, auth, project_finder(auth), check_thread, notes.drawn, assistant)

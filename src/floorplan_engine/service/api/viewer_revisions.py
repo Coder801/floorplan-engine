@@ -75,7 +75,7 @@ def revision_json(
         "built_at": _time(build.created_at) if build is not None else None,
         "artifact": ARTIFACT_FILE in names,
         "dxf": PROJECT_FILE if PROJECT_FILE in names else None,
-        "files": sorted(n for n in names if "/" not in n),
+        "files": ps.shown_files(build),  # delivery files too, made by request
     }
 
 

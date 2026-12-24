@@ -4,6 +4,7 @@ versions with a rebuild, the price list of the caller's own studio."""
 
 from __future__ import annotations
 
+import threading
 import uuid
 import zipfile
 from io import BytesIO
@@ -14,10 +15,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
 
+from floorplan_engine.pipeline import STICKERS_FILES
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service import sync
 from floorplan_engine.service.api.auth import COOKIE, Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
+from floorplan_engine.service.build_queue import BuildQueue
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import questions
 from floorplan_engine.service.db import repositories as repo
@@ -522,7 +525,7 @@ def test_switched_off_service_is_not_in_the_card(
 
 
 def test_room_files_are_served_like_project_dxf(
-    setup: tuple[TestClient, LocalObjectStore, dict[str, str]],
+    setup: tuple[TestClient, LocalObjectStore, dict[str, str]], auth: Auth
 ) -> None:
     """The room files for the installer (rooms.zip, rooms/*.dxf) are in the build's files and
     are served like project.dxf, the free plan too: they close with it in step 2 of
@@ -536,3 +539,53 @@ def test_room_files_are_served_like_project_dxf(
     assert zipfile.ZipFile(BytesIO(archive.content)).namelist() == ["r.dxf"]
     assert client.get(f"/api/projects/{pid}/out/rooms/r.dxf").status_code == 200
     assert client.get(f"/api/projects/{pid}/out/project.dxf").status_code == 200
+    # Made by the first request (project_store.delivery_file) and kept with the build
+    p = client.get(f"/api/projects/{pid}").json()
+    assert set(STICKERS_FILES) <= set(p["files"]) and p["building"] is False
+    sticker = client.get(f"/api/projects/{pid}/out/{STICKERS_FILES[1]}")
+    assert sticker.status_code == 200 and sticker.content.startswith(b"%PDF")
+    with auth.db() as db:
+        build = db.scalars(select(Build)).one()
+        kept = {f.name for f in build.files}
+        assert {"rooms.zip", "rooms/r.dxf", *STICKERS_FILES} <= kept
+
+
+def test_edits_are_built_in_the_background(
+    setup: tuple[TestClient, LocalObjectStore, dict[str, str]],
+    auth: Auth,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """With a build queue the edit is saved in the request and built after it: queued, the card
+    says building until the build of the new version is there."""
+    _, store, tokens = setup
+    pid = tokens["id"]
+    gate = threading.Event()
+    real = ps.build
+
+    def held(*args: Any, **kwargs: Any) -> Build:
+        assert gate.wait(30)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(ps, "build", held)
+    builds = BuildQueue(auth.sessions, store, workers=1)
+    client = TestClient(create_viewer(tmp_path / "market", auth, store, builds=builds))
+    client.cookies.set(COOKIE, tokens["a"])
+    before = client.get(f"/api/projects/{pid}").json()
+    try:
+        url = f"/api/projects/{pid}/wizard"
+        bad = client.post(url, json={"variant": {"mode": "cheap"}})
+        assert bad.status_code == 422  # checked in the request, as before
+        saved = client.post(url, json={"variant": {"mode": "economy", "route": "floor"}})
+        assert saved.json() == {"built": False, "rebuilt": True, "queued": True}
+        card = client.get(f"/api/projects/{pid}").json()
+        assert card["building"] is True and card["stale"] is True
+        assert card["built"] == before["built"]  # the old sheets meanwhile
+        gate.set()
+        builds.join()
+    finally:
+        gate.set()
+        builds.stop()
+    card = client.get(f"/api/projects/{pid}").json()
+    assert card["building"] is False and card["stale"] is False
+    assert card["built"] != before["built"]

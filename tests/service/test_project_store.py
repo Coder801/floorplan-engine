@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import uuid
 import zipfile
+from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -13,6 +14,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from floorplan_engine.pipeline import (
+    LOADS_FILE,
+    ROOMS_ARCHIVE,
+    ROOMS_DIR,
+    STICKERS_FILES,
+    write_delivery,
+)
 from floorplan_engine.service import project_store as ps
 from floorplan_engine.service.db import questions
 from floorplan_engine.service.db import repositories as repo
@@ -200,3 +208,46 @@ def test_fix_revision_builds_a_version_without_sheets(db: Session, tmp_path: Pat
     with pytest.raises(rv.AlreadyFixedError):
         ps.fix_revision(db, store, project, "operator")
     assert len(db.scalars(select(Build.id)).all()) == 1  # no second build
+
+
+def test_delivery_files_are_made_by_request(
+    db: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A build leaves out the room files and the sticker PDFs and names them; the first request
+    makes them in a folder of the build and keeps them as its files, the next one reads them."""
+    store = LocalObjectStore(tmp_path / "store")
+    project = repo.create_project(db, repo.create_studio(db, "Искра").id, "Кв")
+    repo.add_model_version(db, project.id, _files(_project(tmp_path)), "operator")
+    build = ps.build(db, store, project)
+    names = {f.name for f in build.files}
+    assert ps.deferred(build) == [ROOMS_ARCHIVE, *STICKERS_FILES]
+    assert not names & {ROOMS_ARCHIVE, *STICKERS_FILES}
+    assert not any(n.startswith(f"{ROOMS_DIR}/") for n in names) and LOADS_FILE in names
+    made: list[str] = []
+
+    def counted(folder: Path, name: str, today: date | None = None) -> Path | None:
+        made.append(name)
+        return write_delivery(folder, name, today)
+
+    monkeypatch.setattr(ps, "write_delivery", counted)
+    assert ps.delivery_file(db, store, project, build, "report.md") is None  # a build file
+    assert ps.delivery_file(db, store, project, build, "rooms/../x.dxf") is None
+    pdf = ps.delivery_file(db, store, project, build, STICKERS_FILES[2])
+    assert pdf is not None and pdf.kind == "pdf" and made == [STICKERS_FILES[2]]
+    assert store.get(pdf.object_key).startswith(b"%PDF")
+    assert pdf.object_key == build_key(project.id, build.id, STICKERS_FILES[2])
+    plain = ps.delivery_file(db, store, project, build, STICKERS_FILES[0])  # made with it
+    assert plain is not None and made == [STICKERS_FILES[2]]
+    archive = ps.delivery_file(db, store, project, build, ROOMS_ARCHIVE)
+    assert archive is not None and archive.kind == "file" and len(made) == 2
+    with zipfile.ZipFile(BytesIO(store.get(archive.object_key))) as zf:
+        [room] = zf.namelist()
+    one = ps.delivery_file(db, store, project, build, f"{ROOMS_DIR}/{room}")
+    assert one is not None and one.kind == "dxf" and len(made) == 2  # kept with the archive
+    assert ps.delivery_file(db, store, project, build, f"{ROOMS_DIR}/nope.dxf") is None
+    assert made[-1] == f"{ROOMS_DIR}/nope.dxf"  # not there: counted, nothing kept
+    # Pruned with the build: the files live under its prefix
+    assert all(
+        f.object_key.startswith(build_prefix(project.id, build.id))
+        for f in db.scalars(select(BuildFile).where(BuildFile.build_id == build.id))
+    )

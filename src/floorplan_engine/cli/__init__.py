@@ -137,10 +137,15 @@ def _viewer_app(root: Path) -> FastAPI:
     kind = os.environ.get(ANSWER_CHECK_ENV, "").strip().lower()
     if store is None or auth is None:
         return create_viewer(root, auth, store)
+    from floorplan_engine.service.build_queue import BuildQueue
+
+    builds = BuildQueue(auth.sessions, store)  # edits in the viewer are built in the background
     assistant = _assistant(auth, store)
     if not kind:
         typer.echo(f"Проверка ответов ИИ выключена: нет {ANSWER_CHECK_ENV}", err=True)
-        return create_viewer(root, auth, store, check_thread=None, assistant=assistant)
+        return create_viewer(
+            root, auth, store, check_thread=None, assistant=assistant, builds=builds
+        )
     from floorplan_engine.service.analysis.check_answer import NOTE_SCHEMA, make_check_backend
     from floorplan_engine.service.analysis.llm_backends import DEFAULT_MODEL
     from floorplan_engine.service.answer_check import AnswerChecks
@@ -154,7 +159,7 @@ def _viewer_app(root: Path) -> FastAPI:
         raise typer.Exit(2) from exc
     typer.echo(f"Проверка ответов ИИ: {kind}, {model}", err=True)
     checks = AnswerChecks(auth.sessions, store, backend, make_note_backend=note_backend)
-    return create_viewer(root, auth, store, checks=checks, assistant=assistant)
+    return create_viewer(root, auth, store, checks=checks, assistant=assistant, builds=builds)
 
 
 ASSISTANT_ENV = "SHTROBA_ASSISTANT"  # the chat assistant: claude-code | api; unset — off

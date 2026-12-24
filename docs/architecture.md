@@ -257,6 +257,7 @@ API на FastAPI ([service-api.md](service-api.md)). Проект проходи
 | Доступ к API сервиса | `service/api/project_guard.py` |
 | Хранение на диске | `service/storage.py` |
 | Анализатор: ручной или LLM | `service/analysis/analyzer.py`, `llm_analyzer.py` |
+| Правка в просмотре из базы (ответ, мастер, сброс): проверка ядром и новая версия модели — в запросе, сборка последней версии — в фоне, одна на проект, правки во время сборки — ещё одна сборка последней версии (решение D-346); `building` в карточке | `service/build_queue.BuildQueue`, `api/viewer_db._edit_routes.rewrite` |
 | Треды вопросов и проверка принятого ответа: студия принимает сообщение, LLM проверяет ответ, ядро проверяет правку; новая версия модели и пересборка, повтор при новых ошибках или новый вопрос цепочки; одна проверка на проект за раз | `service/db/threads.py`, `service/answer_check.AnswerChecks` (`check_thread` — после принятия), `service/analysis/check_answer.py` |
 | Заметки и общие треды (тред без вопроса; общий — сообщение студии без якоря, решение D-267): студия принимает сообщение, LLM правит `electrical.yaml` по тексту (у заметки — и по якорю; простую команду на точке — «удалить», «сдвинуть на N», «высота N» — правит код, `service/analysis/quick_notes.py`), ядро проверяет; новая версия без сборки (`applied`), перерисовка — одной сборкой | `service/db/notes.py` (`create`, `write_general`, `is_free`), `service/answer_check.AnswerChecks._check_note`, `check_answer.note_prompt` |
 
