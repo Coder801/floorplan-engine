@@ -1,23 +1,23 @@
 ﻿section;key;name;unit;qty
 material_rough;cable.2x0.75;Кабель ВВГнг 2×0,75;м;0,3
-material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;98,4
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;333,5
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;384,6
-material_rough;cable.3x4;Кабель ВВГнг 3×4;м;18,2
+material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;106,4
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;329,3
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;349,5
+material_rough;cable.3x4;Кабель ВВГнг 3×4;м;15,6
 material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;12,8
-material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,5
-material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,6
-material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,4
+material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,3
+material_rough;sleeve.25;Гільза ПВХ Ø25 для проходу крізь стіну;м;0,8
+material_rough;sleeve.40;Гільза ПВХ Ø40 для проходу крізь стіну;м;1,2
 material_rough;firestop_foam;Піна монтажна вогнестійка B1, балон 750 мл;шт;1
-material_rough;socket_box;Підрозетник;шт;72
-material_rough;junction_box.80;Коробка розподільча 80×80;шт;3
-material_rough;junction_box.100x100;Коробка розподільча 100×100;шт;6
-material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;7
-material_rough;junction_box.190x140;Коробка розподільча 190×140;шт;1
-material_rough;crimp;Гільза і термоусадка (опресування);шт;68
-material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом;шт;773
-material_rough;cable_tie;Стяжка кабельна;шт;773
-material_rough;dowel_clamp;Дюбель-хомут для кабелю;шт;534
+material_rough;socket_box;Підрозетник;шт;70
+material_rough;junction_box.80;Коробка розподільча 80×80;шт;4
+material_rough;junction_box.100x100;Коробка розподільча 100×100;шт;7
+material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;4
+material_rough;junction_box.190x140;Коробка розподільча 190×140;шт;2
+material_rough;crimp;Гільза і термоусадка (опресування);шт;73
+material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом;шт;743
+material_rough;cable_tie;Стяжка кабельна;шт;743
+material_rough;dowel_clamp;Дюбель-хомут для кабелю;шт;509
 material_rough;board_enclosure;Корпус щита Hager Golf VS412PD, 48 мод.;шт;1
 material_rough;rough_holder;Патрон E27 чорновий;шт;6
 material_rough;rough_lamp;Лампа LED E27 чорнова;шт;6
@@ -25,6 +25,7 @@ material_rough;rough_switch;Вимикач чорновий;шт;6
 material_finish;input.C63 2P;Вступний автомат, C63 2P;шт;1
 material_finish;relay.63 А;Реле напруги, 63 А;шт;1
 material_finish;diff.C16 30 мА;Дифавтомат 1P+N C16 30 мА;шт;5
+material_finish;diff.C10 30 мА;Дифавтомат 1P+N C10 30 мА;шт;1
 material_finish;rcd.40 А 30 мА;ПЗВ 2P 40 А 30 мА;шт;2
 material_finish;breaker.C16;Автомат 1P C16;шт;8
 material_finish;breaker.C20;Автомат 1P C20;шт;1
@@ -32,13 +33,13 @@ material_finish;changeover.I-0-II;Перекидний рубильник I-0-II
 material_finish;breaker.C10;Автомат 1P C10;шт;7
 material_finish;busbar.1P;Шина гребінчаста 1P, 1 м;шт;1
 material_finish;busbar.2P;Шина гребінчаста 2P, 1 м;шт;1
-material_finish;socket;Розетка із заземленням;шт;52
-material_finish;switch1;Вимикач одноклавішний;шт;10
-material_finish;switch2;Вимикач двоклавішний;шт;7
+material_finish;socket;Розетка із заземленням;шт;50
+material_finish;switch1;Вимикач одноклавішний;шт;9
+material_finish;switch2;Вимикач двоклавішний;шт;8
 material_finish;pass_switch;Вимикач прохідний;шт;2
 material_finish;data;Розетка інтернет;шт;1
 material_finish;frame.1;Рамка 1-постова;шт;30
-material_finish;frame.2;Рамка 2-постова;шт;16
+material_finish;frame.2;Рамка 2-постова;шт;15
 material_finish;frame.3;Рамка 3-постова;шт;2
 material_finish;frame.4;Рамка 4-постова;шт;1
 material_finish;light;Світильник стельовий;шт;3
@@ -47,7 +48,7 @@ material_finish;pendant;Світильник підвісний;шт;3
 material_finish;sconce;Бра;шт;11
 material_finish;led_output;Вивід для підсвітки;шт;8
 material_finish;outlet;Вивід кабелю до техніки;шт;4
-material_finish;thermostat;Регулятор теплої підлоги;шт;2
+material_finish;thermostat;Регулятор теплої підлоги;шт;1
 material_finish;fan;Вивід під вентиляцію / витяжку;шт;2
 material_finish;led_strip.cob_24_10;LED-стрічка COB 24 В, 10 Вт/м;м;5,42
 material_finish;led_strip.cob_24_15;LED-стрічка COB 24 В, 15 Вт/м;м;0,21
@@ -56,19 +57,19 @@ material_finish;led_profile_cap;Заглушка профілю LED;шт;10
 material_finish;led_psu.20 Вт 24 В;Блок живлення LED герметичний, біля стрічки 20 Вт 24 В;шт;4
 material_finish;led_psu.35 Вт 24 В;Блок живлення LED герметичний, біля стрічки 35 Вт 24 В;шт;1
 material_finish;led_psu.100 Вт 24 В;Блок живлення LED герметичний, біля стрічки 100 Вт 24 В;шт;3
-rough;work.cable;Прокладання кабелю;м;736,9
-rough;work.chase.aerated;Штроба вузька, 1–2 кабелі, газоблок;м;90,9
-rough;work.chase_wide.aerated;Штроба широка, 3–4 кабелі, газоблок;м;28,2
-rough;work.cable_pass;Кабельний прохід;шт;15
-rough;work.socket_box;Свердління і встановлення підрозетника;шт;72
+rough;work.cable;Прокладання кабелю;м;707,5
+rough;work.chase.aerated;Штроба вузька, 1–2 кабелі, газоблок;м;86,1
+rough;work.chase_wide.aerated;Штроба широка, 3–4 кабелі, газоблок;м;27,6
+rough;work.cable_pass;Кабельний прохід;шт;14
+rough;work.socket_box;Свердління і встановлення підрозетника;шт;70
 rough;work.junction_box;Монтаж коробки з опресуванням;шт;17
-rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;1
+rough;work.splice;З'єднання N і PE в підрозетнику вимикача;шт;3
 rough;work.board_install;Встановлення щита;шт;1
 rough;work.rough_light;Підключення чорнового патрона з лампою до готового виводу;шт;6
 rough;work.rough_switch;Встановлення тимчасового вимикача;шт;6
-finish;work.board_module;Збирання щита;мод.;38
+finish;work.board_module;Збирання щита;мод.;40
 finish;work.panel_labels;Маркування апаратів щита наліпками;щит;1
-finish;work.mechanism;Встановлення механізмів;шт;72
+finish;work.mechanism;Встановлення механізмів;шт;70
 finish;work.led_strip;Монтаж LED-стрічки в профіль з підключенням;м;5,63
 finish;work.led_cable;Прокладання низьковольтного кабелю від блока живлення до стрічки;м;0,2
 finish;work.led_psu;Встановлення і підключення блока живлення LED біля стрічки;шт;8

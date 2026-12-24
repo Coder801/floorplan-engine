@@ -2,7 +2,8 @@ group,device,cable,point,room,consumer,count,watts,power_from
 QF1,C10,3x1.5,kitchen_led_1,Кухня,LED цоколя,1,50,typical
 QF1,C10,3x1.5,kitchen_pendant_1,Кухня,Світильник підвісний,1,100,typical
 QF1,C10,3x1.5,kitchen_pendant_2,Кухня,Світильник підвісний,1,100,typical
-QF1,C10,3x1.5,living_led_1,Вітальня,LED поличок,1,50,typical
+QF1,C10,3x1.5,living_led_1,Вітальня,LED за ТВ,1,50,typical
+QF1,C10,3x1.5,living_sconce_1,Вітальня,Бра,1,40,typical
 QF1,C10,3x1.5,living_sconce_2,Вітальня,Бра,1,40,typical
 QF1,C10,3x1.5,living_dl_1,Коридор,Світильник точковий,1,10,typical
 QF1,C10,3x1.5,living_dl_2,Коридор,Світильник точковий,1,10,typical
@@ -25,7 +26,6 @@ QF1,C10,3x1.5,living_dl_18,Коридор,Світильник точковий,
 QF1,C10,3x1.5,living_dl_19,Коридор,Світильник точковий,1,10,typical
 QF2,C10,3x1.5,hall_sconce_1,Коридор,Бра,1,40,typical
 QF2,C10,3x1.5,hall_sconce_2,Коридор,Бра,1,40,typical
-QF2,C10,3x1.5,living_sconce_1,Коридор,Бра,1,40,typical
 QF2,C10,3x1.5,entry_led_1,Коридор,LED дзеркала,1,50,typical
 QF2,C10,3x1.5,entry_sconce_1,Коридор,Бра,1,40,typical
 QF2,C10,3x1.5,entry_sconce_2,Коридор,Бра,1,40,typical
@@ -64,10 +64,9 @@ QF9,C16,3x2.5,kitchen_socket_8,Кухня,Побутова техніка,2,200,
 QF9,C16,3x2.5,kitchen_socket_2,Кухня,Розетка,1,100,typical
 QF9,C16,3x2.5,kitchen_socket_3,Кухня,Розетка,2,200,typical
 QF10,C16,3x2.5,living_socket_1,Вітальня,Розетка,2,200,typical
-QF10,C16,3x2.5,living_socket_2,Вітальня,Розетка,1,100,typical
 QF10,C16,3x2.5,living_socket_3,Вітальня,Розетка,2,200,typical
 QF10,C16,3x2.5,living_socket_4,Вітальня,Розетка,2,200,typical
-QF10,C16,3x2.5,living_socket_5,Вітальня,Розетка,2,200,typical
+QF10,C16,3x2.5,living_socket_5,Вітальня,Камін,2,200,typical
 QF10,C16,3x2.5,living_socket_6,Вітальня,Розетка,3,300,typical
 QF11,C16,3x2.5,bedroom_socket_1,Спальня,Розетка,2,200,typical
 QF11,C16,3x2.5,bedroom_socket_2,Спальня,Розетка,2,200,typical
@@ -76,7 +75,6 @@ QF12,C16,3x2.5,study_socket_1,Кабінет,Розетка,2,200,typical
 QF12,C16,3x2.5,study_socket_2,Кабінет,Розетка,4,400,typical
 QF13,C16,3x2.5,dining_socket_1,Їдальня,Розетка,2,200,typical
 QF13,C16,3x2.5,dining_socket_2,Їдальня,Розетка,1,100,typical
-QF14,C16 30 мА,3x2.5,bath_socket_1,Санвузол,Розетка,2,200,typical
 QF14,C16 30 мА,3x2.5,bath_socket_2,Санвузол,Вологостійка,1,100,typical
 QF14,C16 30 мА,3x2.5,bath_towel,Санвузол,Рушникосушка,1,300,typical
 QF15,C16 30 мА,3x2.5,bath2_socket_iron,Санвузол 2 (пральня),Праски,2,200,typical
@@ -84,10 +82,10 @@ QF15,C16 30 мА,3x2.5,bath2_socket_3,Санвузол 2 (пральня),Роз
 QF15,C16 30 мА,3x2.5,bath2_socket_4,Санвузол 2 (пральня),Розетка,2,200,typical
 QF15,C16 30 мА,3x2.5,hall_socket_1,Коридор,Розетка,1,100,typical
 QF15,C16 30 мА,3x2.5,entry_socket_1,Коридор,Розетка,2,200,typical
-QF16,C16 30 мА,3x2.5,kitchen_ac,Спальня,Кондиціонер кухні,1,1500,typical
+QF16,C10 30 мА,3x1.5,kitchen_ac,Спальня,Кондиціонер кухні,1,1500,typical
 QF18,C16 30 мА,3x2.5,bath_floor_reg,Санвузол,Регулятор ТП,1,612,source
-QF18,C16 30 мА,3x2.5,entry_floor_reg,Коридор,Регулятор ТП,1,1500,typical
 QF19,C20,3x4,kitchen_hob,Кухня,"Варильна поверхня, 2 секції",1,3700,source
 QF20,C16 30 мА,3x2.5,bath2_socket_washer,Санвузол 2 (пральня),Пральна машина,2,2200,typical
 QF21,C16,3x2.5,kitchen_socket_6,Кухня,Холодильник,1,300,typical
 QF22,C16,3x2.5,kitchen_socket_5,Кухня,Мікрохвильова піч,1,1200,typical
+QF23,C16 30 мА,3x2.5,bath_socket_boiler,Санвузол,Бойлер,1,2000,typical

@@ -1,23 +1,22 @@
 kind,room,wall,offset_mm,length_m,cables,width,route,circuit,points
 point,bath,w1,130,0.95,1,narrow,ceiling,power,bath_led_1
-point,bath,w1,349,2.39,1,narrow,ceiling,power,bath_socket_1
-point,bath,w2,340,1.80,3,wide,ceiling,power,bath_socket_2 bath_switch_1
-point,bath,w5,120,1.16,1,narrow,ceiling,power,bath_led_2
+point,bath,w2,376,1.80,1,narrow,ceiling,power,bath_socket_2
+point,bath,w5,92,1.16,2,narrow,ceiling,power,bath_socket_boiler bath_led_2
 point,bath,w6,1450,0.15,1,narrow,ceiling,power,bath_hood
 point,bath,w7,2150,2.05,1,narrow,ceiling,power,bath_towel
-point,bath,w9,274,1.45,1,narrow,ceiling,power,bath_floor_reg
+point,bath,w9,274,2.05,3,wide,ceiling,power,bath_floor_reg bath_switch_1
 point,bath2,w1,620,2.85,1,narrow,ceiling,power,bath2_led_1
 point,bath2,w1,2379,2.35,1,narrow,ceiling,power,bath2_socket_washer
 point,bath2,w2,1320,0.15,1,narrow,ceiling,power,bath2_hood
 point,bath2,w3,164,2.35,2,narrow,ceiling,power,bath2_socket_iron bath2_switch_hood
-point,bath2,w3,1376,2.05,2,narrow,ceiling,power,bath2_switch_1
+point,bath2,w3,1304,2.05,2,narrow,ceiling,power,bath2_switch_1
 point,bath2,w3,1914,2.65,1,narrow,ceiling,power,bath2_socket_3
 point,bath2,w4,341,2.65,1,narrow,ceiling,power,bath2_socket_4
 point,bedroom,w1,1466,2.05,1,narrow,ceiling,power,bedroom_switch_1
 point,bedroom,w2,324,2.20,1,narrow,ceiling,power,bedroom_socket_1
-point,bedroom,w2,536,2.35,3,wide,ceiling,power,bedroom_sconce_1 bedroom_switch_2
+point,bedroom,w2,536,2.20,2,narrow,ceiling,power,bedroom_switch_2
 point,bedroom,w2,2524,2.20,1,narrow,ceiling,power,bedroom_socket_2
-point,bedroom,w2,2736,2.35,2,narrow,ceiling,power,bedroom_sconce_2 bedroom_switch_3
+point,bedroom,w2,2736,2.20,2,narrow,ceiling,power,bedroom_switch_3
 point,bedroom,w3,2924,2.45,1,narrow,ceiling,power,bedroom_socket_3
 point,bedroom,w4,150,0.45,1,narrow,ceiling,power,kitchen_ac
 point,bedroom,w4,2630,0.35,1,narrow,ceiling,power,bedroom_led_1
@@ -27,14 +26,12 @@ point,dining,w4,790,1.27,1,narrow,ceiling,power,dining_sconce_1
 point,dining,w4,2240,1.27,2,narrow,ceiling,power,dining_sconce_2
 point,dining,w4,2859,2.05,3,wide,ceiling,power,dining_switch_1 dining_switch_2
 point,living,w1,760,0.97,2,narrow,ceiling,power,hall_sconce_1
-point,living,w1,2407,2.19,4,wide,ceiling,power,hall_sconce_2 hall_switch_1
-point,living,w1,2634,2.05,1,narrow,ceiling,power,hall_switch_2
-point,living,w11,170,1.07,1,narrow,ceiling,power,living_sconce_1
+point,living,w1,2407,2.19,3,wide,ceiling,power,hall_sconce_2 hall_switch_1
+point,living,w1,2706,2.05,1,narrow,ceiling,power,hall_switch_2
 point,living,w11,980,0.04,1,narrow,ceiling,power,entry_led_1
 point,living,w11,2119,1.85,1,narrow,ceiling,power,entry_socket_1
-point,living,w12,430,1.25,3,wide,ceiling,power,entry_sconce_2 entry_sconce_1
+point,living,w12,430,1.25,2,narrow,ceiling,power,entry_sconce_2 entry_sconce_1
 point,living,w12,601,1.85,4,wide,ceiling,power,entry_pass_1 entry_switch_1
-point,living,w12,656,1.65,1,narrow,ceiling,power,entry_floor_reg
 point,living,w2,396,2.65,1,narrow,ceiling,power,hall_socket_1
 point,living,w3,224,2.35,4,wide,ceiling,power,kitchen_socket_8 kitchen_socket_1 kitchen_switch_1
 point,living,w3,260,1.75,1,narrow,ceiling,power,kitchen_switch_2
@@ -45,19 +42,20 @@ point,living,w4,456,1.85,1,narrow,ceiling,power,kitchen_socket_4
 point,living,w4_2,574,2.65,3,wide,ceiling,power,kitchen_socket_7 kitchen_socket_5 kitchen_socket_6
 point,living,w5_2,3249,2.65,1,narrow,ceiling,power,living_socket_1
 point,living,w6,2046,1.75,1,narrow,ceiling,low,living_data_1
-point,living,w6,1176,2.84,1,narrow,ceiling,power,living_socket_2
-point,living,w6,1902,2.55,2,narrow,ceiling,power,living_socket_4 living_socket_3
-point,living,w6,2529,2.35,1,narrow,ceiling,power,living_socket_5
-point,living,w6_pylon1_2,478,0.30,1,narrow,ceiling,power,living_led_1
-point,living,w7,1481,2.10,3,wide,ceiling,power,living_socket_6 living_switch_1
-point,living,w7,1904,2.15,3,wide,ceiling,power,living_pass_1 living_switch_2
+point,living,w6,1902,2.55,3,wide,ceiling,power,living_socket_4 living_led_1 living_socket_3
+point,living,w6_2,463,2.35,1,narrow,ceiling,power,living_socket_5
+point,living,w7,1268,2.10,1,narrow,ceiling,power,living_socket_6
+point,living,w7,1552,2.30,4,wide,ceiling,power,living_sconce_1 living_switch_1
+point,living,w7,1890,2.15,4,wide,ceiling,power,living_pass_1 living_switch_2
+point,living,w7,2050,1.27,1,narrow,ceiling,power,living_sconce_2
 point,study,w1,1241,2.65,1,narrow,ceiling,power,study_socket_1
 point,study,w2,1460,1.65,1,narrow,ceiling,power,study_led_1
 point,study,w2,2608,2.10,1,narrow,ceiling,power,study_socket_2
 point,study,w4,1036,2.05,1,narrow,ceiling,power,study_switch_2
-point,study,w4,2700,2.15,1,narrow,ceiling,power,study_switch_1
-point,study,w4,2860,1.27,1,narrow,ceiling,power,study_sconce_1
-point,living,w7,1990,0.80,1,narrow,ceiling,power,living_switch_2 living_sconce_2
+point,study,w4,2836,2.05,1,narrow,ceiling,power,study_switch_1
+point,bedroom,w2,536,0.15,1,narrow,ceiling,power,bedroom_switch_2 bedroom_sconce_1
+point,bedroom,w2,2736,0.15,1,narrow,ceiling,power,bedroom_switch_3 bedroom_sconce_2
+point,study,w4,2800,0.80,1,narrow,ceiling,power,study_switch_1 study_sconce_1
 board,bath2,w4,240,1.25,1,narrow,ceiling,low,
 board,bath2,w4,240,1.25,4,wide,ceiling,power,
 board,bath2,w4,240,1.25,4,wide,ceiling,power,
