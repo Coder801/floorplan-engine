@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -19,6 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy import true as sql_true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -277,7 +279,9 @@ class QuestionThread(Base):
 class ThreadMessage(Base):
     """A message of a thread. author: user (user_id, or a client code by author_label), analyzer
     (its verdict, changes and reason in meta) or system (a failed check, a quote of the accepted
-    answer). role — the author's project role when it was written ("" — not known)."""
+    answer). role — the author's project role when it was written ("" — not known).
+    studio_visible — the studio sees it (migration 0036): false — the client's talk with the chat
+    assistant, until the client sends a question or confirms a request."""
 
     __tablename__ = "thread_message"
     __table_args__ = (Index("ix_thread_message_thread", "thread_id", "created_at"),)
@@ -294,6 +298,7 @@ class ThreadMessage(Base):
     text: Mapped[str] = mapped_column(Text, default="")
     meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
     created_at: Mapped[datetime] = _created()
+    studio_visible: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sql_true())
 
 
 class Build(Base):

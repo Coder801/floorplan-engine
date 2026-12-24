@@ -227,8 +227,9 @@ def note_by_code(folder: Path, inp: ca.NoteInput) -> _Outcome | None:
 
 
 def gather_note(session: Session, thread: QuestionThread, folder: Path) -> ca.NoteInput:
-    """The input of a note's edit from the tables and the model folder."""
-    messages = threads.messages(session, thread)
+    """The input of a note's edit from the tables and the model folder: the messages the studio
+    saw when it accepted (not the client's talk with the chat assistant)."""
+    messages = threads.studio_messages(threads.messages(session, thread))
     said = [
         ca.Said(m.author, m.role, m.author_label, m.text, m.id == thread.accepted_message_id)
         for m in messages

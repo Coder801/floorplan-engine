@@ -78,6 +78,7 @@ class World(Setup):
             workers=0,
             cards=ac.BuildCards(self.store),
             make_answer=lambda: self.reasoner,
+            notifier=auth.notifier,
         )
         app = create_viewer(
             tmp_path / "market",
@@ -143,7 +144,8 @@ def test_the_client_confirms(world: World) -> None:
     tid = world.say("client", "Две розетки у окна")["id"]
     answer = world.messages(tid)[-1]
     confirm = world.url(f"/{tid}/request/confirm")
-    assert world.act("a").post(confirm, json={"message_id": str(answer.id)}).status_code == 403
+    # The studio does not see the talk: the thread is not there for it yet
+    assert world.act("a").post(confirm, json={"message_id": str(answer.id)}).status_code == 404
     assert world.act("client").post(confirm, json={}).status_code == 422
     done = world.act("client").post(confirm, json={"message_id": str(answer.id)})
     assert done.status_code == 200, done.text
@@ -160,6 +162,11 @@ def test_the_client_confirms(world: World) -> None:
     again = world.act("client").post(confirm, json={"message_id": str(answer.id)})
     assert again.status_code == 409 and "confirmed" in again.json()["detail"]
     assert world.backend.answers == []  # no second call
+    # The studio sees the request and the «Да», not the client's message before them
+    seen = world.act("a").get(world.url(f"/{tid}")).json()
+    assert [m["id"] for m in seen["messages"]] == [str(answer.id), last["id"]]
+    assert seen["waiting_for"] == "studio" and seen["waiting_for_you"]
+    assert all(m["studio_visible"] for m in seen["messages"])
 
 
 def test_a_new_message_supersedes_the_request(world: World) -> None:
@@ -183,11 +190,13 @@ def test_a_new_message_supersedes_the_request(world: World) -> None:
 def test_a_failure_forwards_to_the_studio(world: World) -> None:
     world.answers.append(AnalyzerError("нет ключа"))
     tid = world.say("client", "Когда будет готово?")["id"]
-    answer = world.messages(tid)[-1]
+    said, answer = world.messages(tid)
     assert answer.text == asst.FORWARDED and answer.meta[ac.META] == ac.FORWARDED
     assert ac.REQUEST not in answer.meta
+    # No model to answer: the studio sees the message and the template, as without the assistant
+    assert said.studio_visible and answer.studio_visible
     thread = world.act("a").get(world.url(f"/{tid}")).json()
-    assert thread["waiting_for"] == "studio"
+    assert thread["waiting_for"] == "studio" and len(thread["messages"]) == 2
 
 
 def test_on_by_default_without_the_assistant_on_the_server(pg: Engine, tmp_path: Path) -> None:
@@ -256,21 +265,27 @@ def test_only_the_client_side_is_heard(world: World) -> None:
     assert fitter["assistant"] is None and len(fitter["messages"]) == 1
     world.answers.append(ADD)
     tid = world.say("client", "Две розетки у окна")["id"]
+    answer = world.messages(tid)[-1]
+    confirm = world.url(f"/{tid}/request/confirm")
+    world.act("client").post(confirm, json={"message_id": str(answer.id)})
     reply = world.act("a").post(world.url(f"/{tid}/messages"), json={"text": "Сделаем"})
     assert reply.status_code == 201
-    assert [m.author for m in world.messages(tid)] == ["user", "analyzer", "user"]
+    assert [m.author for m in world.messages(tid)] == ["user", "analyzer", "user", "user"]
     assert world.backend.answers == [] and len(world.backend.prompts) == 1
 
 
 def test_accept_waits_for_the_assistant(world: World) -> None:
     world.answers.append(ADD)
     tid = world.say("client", "Две розетки у окна")["id"]
+    answer = world.messages(tid)[-1]
+    confirm = world.url(f"/{tid}/request/confirm")
+    world.act("client").post(confirm, json={"message_id": str(answer.id)})
     with world.auth.db() as db:  # a message the assistant has not answered yet
         thread = db.get(QuestionThread, uuid.UUID(tid))
         assert thread is not None
         said = th.add_message(db, thread, th.Writer("user", label="x", role="client"), "ещё")
         ac.mark_pending(said)
-        mid = str(said.id)
+        mid = str(answer.id)
     busy = world.act("a").post(world.url(f"/{tid}/accept"), json={"message_id": mid})
     assert busy.status_code == 409 and "ассистент" in busy.json()["detail"]
     assert world.act("client").get(world.url(f"/{tid}")).json()["assistant"]["thinking"] is True
@@ -387,9 +402,9 @@ def test_the_owner_of_a_personal_project_talks_to_the_assistant(home: World) -> 
     last = {"message_id": done.json()["messages"][-1]["id"]}
     assert home.act("a").post(home.url(f"/{tid}/accept"), json=last).status_code == 403
     assert home.act("b").post(home.url(f"/{tid}/accept"), json=last).status_code == 202
-    # The operator hears of the chat; no question id in the words
+    # The operator hears of the confirmed request, not of the talk; no question id in the words
     [notice] = home.told
-    assert "сообщение в чате" in notice.subject and "Две розетки у окна" in notice.text
+    assert "сообщение в чате" in notice.subject and ADD["summary"] in notice.text
 
 
 def test_the_owner_of_a_personal_project_sees_no_spend(home: World) -> None:
@@ -402,6 +417,9 @@ def test_a_forwarded_message_names_the_specialist(home: World) -> None:
     home.answers.append(RuntimeError("нет связи"))
     tid = home.say("a", "Две розетки у окна")["id"]
     assert home.messages(tid)[-1].text == asst.FORWARDED_PERSONAL
+    # No model: the message went to the operator, who is told of it now
+    [notice] = home.told
+    assert "Две розетки у окна" in notice.text
 
 
 def test_the_owner_is_asked_until_they_answer(home: World) -> None:
@@ -478,7 +496,9 @@ def test_the_assistant_answers_a_question_about_the_drawing(world: World) -> Non
     # The viewer reads the refs from the message (for «Показать на чертеже»)
     thread = world.act("client").get(world.url(f"/{tid}")).json()
     assert thread["messages"][-1]["meta"]["refs"] == ["point:s1"]
-    assert thread["waiting_for"] == "studio"  # the studio sees the answer as before
+    assert thread["waiting_for"] is None and not thread["waiting_for_you"]  # nobody owes
+    assert not thread["messages"][-1]["studio_visible"]
+    assert world.act("a").get(world.url(f"/{tid}")).status_code == 404  # the talk is theirs
 
 
 def test_a_why_goes_to_the_second_call(world: World) -> None:
@@ -503,25 +523,29 @@ def test_a_why_goes_to_the_second_call(world: World) -> None:
         )
 
 
-@pytest.mark.parametrize(
-    ("patch", "text"),
-    [
-        ({"topic": "estimate", "reply": ""}, asst.UNSURE),  # prices are hidden for now
-        ({"refs": ["point:gone"]}, asst.UNSURE),  # nothing on the drawing under the answer
-        ({"topic": "other", "reply": ""}, asst.FORWARDED),
-    ],
-)
-def test_a_question_without_data_goes_to_the_studio(
-    world: World, patch: dict[str, Any], text: str
-) -> None:
-    world.answers.append({**QUESTION, **patch})
+def test_a_question_without_data_is_answered_in_own_words(world: World) -> None:
+    """The estimate (prices hidden), a question with nothing of the build under it, a talk: the
+    model's own reply, never a template; the estimate offers a question to the studio."""
+    said = "Смета складывается из работ, материалов и щита; цены сейчас показывает студия."
+    ask = "Сколько будет стоить электрика по проекту?"
+    world.answers += [
+        {**QUESTION, "topic": "estimate", "refs": [], "reply": said, "forward": {"text": ask}},
+        {**QUESTION, "refs": ["point:gone"]},
+        {**QUESTION, "kind": "chat", "topic": "other", "refs": [], "reply": "Пожалуйста!"},
+    ]
     tid = world.say("client", "Сколько это стоит?")["id"]
-    answer = world.messages(tid)[-1]
-    assert answer.text == text and answer.meta[ac.META] == ac.FORWARDED
-    assert ac.REFS not in answer.meta and world.reasoner.prompts == []
-    assert answer.meta[ac.TOPIC] == patch.get("topic", "drawing")
-    thread = world.act("a").get(world.url(f"/{tid}")).json()
-    assert thread["waiting_for"] == "studio"
+    price = world.messages(tid)[-1]
+    assert price.text == said and price.meta[ac.META] == ac.ANSWERED
+    assert price.meta[ac.TOPIC] == "estimate" and price.meta[ac.FORWARD] == {"text": ask}
+    world.say("client", "Сколько розеток в комнате?")
+    brief = world.messages(tid)[-1]
+    assert brief.text == QUESTION["reply"] and brief.meta[ac.REFS] == []
+    world.say("client", "Спасибо!")
+    thanks = world.messages(tid)[-1]
+    assert thanks.text == "Пожалуйста!" and ac.FORWARD not in thanks.meta
+    assert (thanks.meta[ac.META], thanks.meta[ac.TOPIC]) == (ac.ANSWERED, "other")
+    assert world.reasoner.prompts == []
+    assert not any(m.studio_visible for m in world.messages(tid))
 
 
 def test_internal_names_never_reach_the_client(world: World) -> None:
@@ -541,8 +565,124 @@ def test_a_mounting_question_is_answered_by_the_knowledge(world: World) -> None:
     answer = world.messages(tid)[-1]
     assert answer.text == said and answer.meta[ac.TOPIC] == "mounting"
     assert answer.meta[ac.REFS] == [] and ac.ABOUT not in answer.meta
-    world.second.append({"known": False, "reply": "", "refs": []})
+    honest = "Номер пункта не подскажу, а правило такое: кабель в стене — только в гофре."
+    world.second.append({"known": False, "reply": honest, "refs": []})
     world.answers.append({**QUESTION, "topic": "mounting", "refs": [], "reply": ""})
     world.say("client", "По какому пункту ДБН?")
     unsure = world.messages(tid)[-1]
-    assert unsure.text == asst.UNSURE and unsure.meta[ac.TOPIC] == "mounting"
+    assert unsure.text == honest and unsure.meta[ac.TOPIC] == "mounting"
+
+
+# --- A question to the studio: the client sends it or not ------------------------------------
+
+OFFER: dict[str, Any] = {
+    "kind": "chat",
+    "summary": "",
+    "changes": [],
+    "clarify": [],
+    "reply": "Перенести щит решает студия. Отправить ей вопрос?",
+    "forward": {"text": "Можно ли перенести щит в кладовку?"},
+}
+
+
+def _offer(world: World, text: str = "Можно перенести щит?") -> tuple[str, ThreadMessage]:
+    world.answers.append(OFFER)
+    tid = world.say("client", text)["id"]
+    return tid, world.messages(tid)[-1]
+
+
+def test_the_studio_does_not_see_the_talk(world: World) -> None:
+    tid, offer = _offer(world)
+    assert offer.meta[ac.FORWARD] == {"text": "Можно ли перенести щит в кладовку?"}
+    assert offer.meta[ac.META] == ac.ANSWERED and offer.meta[ac.TOPIC] == "other"
+    mine = world.act("client").get(world.url(f"/{tid}")).json()
+    assert [m["studio_visible"] for m in mine["messages"]] == [False, False]
+    assert mine["waiting_for"] is None
+    # Not in the studio's list, not its thread, not its counter; no message to accept
+    listed = world.act("a").get(world.url("?kind=general")).json()
+    assert tid not in {t["id"] for t in listed["threads"]} and listed["waiting_for_you"] == 0
+    assert world.act("a").get(world.url(f"/{tid}")).status_code == 404
+    accept = world.act("a").post(world.url(f"/{tid}/accept"), json={"message_id": str(offer.id)})
+    assert accept.status_code == 404
+
+
+def test_the_client_sends_the_question(home: World) -> None:
+    tid, offer = _offer(home)
+    assert home.told == []  # the talk is not the operator's
+    url = home.url(f"/{tid}/messages/{offer.id}/forward")
+    assert home.act("b").post(url, json={}).status_code == 403  # the operator is not the client
+    sent = home.act("a").post(url, json={"text": "Можно ли перенести щит в коридор?"})
+    assert sent.status_code == 200, sent.text
+    body = sent.json()
+    question = body["messages"][-1]
+    assert question["text"] == "Можно ли перенести щит в коридор?" and question["mine"]
+    assert question["meta"][ac.FORWARDED_FROM] == str(offer.id) and question["studio_visible"]
+    forward = body["messages"][-2]["meta"][ac.FORWARD]
+    assert forward["status"] == ac.SENT and forward["message_id"] == question["id"]
+    assert body["waiting_for"] == "studio" and not body["waiting_for_you"]
+    [notice] = home.told
+    assert "перенести щит в коридор" in notice.text
+    again = home.act("a").post(url, json={})
+    assert again.status_code == 409 and "уже отправлен" in again.json()["detail"]
+    assert not ac.thinking(home.messages(tid))  # the sent question is not for the assistant
+
+
+def test_the_studio_sees_only_the_sent_question(world: World) -> None:
+    tid, offer = _offer(world)
+    url = world.url(f"/{tid}/messages/{offer.id}/forward")
+    assert world.act("client").post(url).status_code == 200  # no body: the offer's text
+    seen = world.act("a").get(world.url(f"/{tid}")).json()
+    [question] = seen["messages"]
+    assert question["text"] == OFFER["forward"]["text"] and seen["messages_count"] == 1
+    assert seen["waiting_for"] == "studio" and seen["waiting_for_you"]
+    listed = world.act("a").get(world.url("?kind=general")).json()
+    assert listed["waiting_for_you"] == 1
+    # The client goes on talking: the question still waits for the studio, the talk stays theirs
+    world.answers.append({**OFFER, "forward": None, "reply": "Хорошо!"})
+    world.say("client", "Спасибо")
+    again = world.act("a").get(world.url(f"/{tid}")).json()
+    assert [m["id"] for m in again["messages"]] == [question["id"]]
+    assert again["waiting_for"] == "studio"
+    # The studio answers; the client chats on — nobody owes anything
+    world.act("a").post(world.url(f"/{tid}/messages"), json={"text": "Можно, это +1 день"})
+    assert world.act("client").get(world.url(f"/{tid}")).json()["waiting_for"] == "client"
+    world.answers.append({**OFFER, "forward": None, "reply": "Отлично."})
+    world.say("client", "Понятно")
+    assert world.act("client").get(world.url(f"/{tid}")).json()["waiting_for"] is None
+
+
+def test_the_client_declines_the_question(world: World) -> None:
+    tid, offer = _offer(world)
+    url = world.url(f"/{tid}/messages/{offer.id}/forward/dismiss")
+    done = world.act("client").post(url)
+    assert done.status_code == 200, done.text
+    assert done.json()["messages"][-1]["meta"][ac.FORWARD]["status"] == ac.DISMISSED
+    assert len(done.json()["messages"]) == 2  # nothing sent
+    assert world.act("a").get(world.url(f"/{tid}")).status_code == 404
+    send = world.act("client").post(world.url(f"/{tid}/messages/{offer.id}/forward"))
+    assert send.status_code == 409 and "уже отклонён" in send.json()["detail"]
+    said = world.messages(tid)[0]
+    plain = world.act("client").post(world.url(f"/{tid}/messages/{said.id}/forward"))
+    assert plain.status_code == 409 and "нет вопроса" in plain.json()["detail"]
+    wrong = world.act("client").post(world.url(f"/{tid}/messages/nope/forward"))
+    assert wrong.status_code == 404
+
+
+def test_the_platform_sees_the_talk_marked(home: World) -> None:
+    """The operator of «Мой ремонт» (a superuser) sees the hidden talk, marked; a firm's studio
+    does not (test_the_studio_does_not_see_the_talk)."""
+    tid, _ = _offer(home)
+    seen = home.act("b").get(home.url(f"/{tid}"))
+    assert seen.status_code == 200
+    assert [m["studio_visible"] for m in seen.json()["messages"]] == [False, False]
+    assert seen.json()["waiting_for"] is None and not seen.json()["waiting_for_you"]
+
+
+def test_over_a_limit_the_studio_sees_the_message(home: World) -> None:
+    with home.auth.db() as db:
+        db.get_one(Project, uuid.UUID(home.pid)).assistant_usd = 0
+    tid = home.say("a", "Когда начнут?")["id"]
+    said, over = home.messages(tid)
+    assert over.meta[ac.LIMIT] == "project" and said.studio_visible and over.studio_visible
+    [notice] = home.told
+    assert "Когда начнут?" in notice.text

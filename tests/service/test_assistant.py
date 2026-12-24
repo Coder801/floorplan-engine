@@ -206,7 +206,8 @@ def test_group_change_needs_no_room(brief: ProjectBrief) -> None:
         ({**KITCHEN, "changes": []}, "changes пустой"),
         ({**KITCHEN, "summary": ""}, "summary пустой"),
         ({**KITCHEN, "kind": "clarification", "clarify": []}, "clarify пустой"),
-        ({**KITCHEN, "kind": "other"}, "kind = other"),
+        ({**KITCHEN, "kind": "chat"}, "kind = chat"),
+        ({**KITCHEN, "forward": {"text": "Можно?"}}, "forward только у answer и chat"),
         ({**KITCHEN, "reply": " "}, "reply пустой"),
     ],
 )
@@ -223,10 +224,53 @@ def test_clarification_may_leave_room_open(brief: ProjectBrief) -> None:
     assert not request.proposes and request.to_meta()["status"] == "noted"
 
 
-def test_other_is_forwarded(brief: ProjectBrief) -> None:
-    raw = {"kind": "other", "summary": "", "changes": [], "clarify": [], "reply": a.FORWARDED}
-    request, problems = a.check_request(a.parse_request(raw), brief)
-    assert problems == [] and request.reply == a.FORWARDED
+CHAT: dict[str, Any] = {
+    "kind": "chat",
+    "summary": "",
+    "changes": [],
+    "clarify": [],
+    "reply": "Здравствуйте! Спрашивайте про проект или про ремонт — расскажу.",
+}
+
+
+def test_a_talk_needs_its_own_reply(brief: ProjectBrief) -> None:
+    request, problems = a.check_request(a.parse_request(CHAT), brief)
+    assert problems == [] and request.kind == "chat" and not request.proposes
+    _, empty = a.check_request(a.parse_request({**CHAT, "reply": ""}), brief)
+    assert "reply пустой" in empty
+    old = a.parse_request({**CHAT, "kind": "other"})  # the older name
+    assert old.kind == "chat"
+
+
+def test_a_forward_is_parsed(brief: ProjectBrief) -> None:
+    raw = {**CHAT, "forward": {"text": " Можно ли перенести щит? "}}
+    assert a.parse_request(raw).forward == "Можно ли перенести щит?"
+    assert a.parse_request({**CHAT, "forward": None}).forward == ""
+    with pytest.raises(a.AssistantError, match="forward"):
+        a.parse_request({**CHAT, "forward": "перенести щит"})
+
+
+def test_ask_talks(brief: ProjectBrief, tmp_path: Path) -> None:
+    """A greeting, a question about the renovation: the model's own reply, no template."""
+    offer = {**CHAT, "forward": {"text": "Когда начнутся работы?"}}
+    outcome, backend = _run(brief, [offer], tmp_path)
+    assert outcome.request is None and outcome.answer is not None
+    assert outcome.reply == CHAT["reply"] and outcome.forward == "Когда начнутся работы?"
+    assert outcome.answer.topic == "other" and outcome.answer.refs == ()
+    assert len(backend.prompts) == 1
+
+
+def test_a_forward_with_an_internal_name_is_sent_back_then_dropped(
+    brief: ProjectBrief, tmp_path: Path
+) -> None:
+    leak = {**CHAT, "forward": {"text": "Можно ли перенести QF3?"}}
+    fixed = {**CHAT, "forward": {"text": "Можно ли перенести автомат кухни?"}}
+    outcome, backend = _run(brief, [leak, fixed], tmp_path)
+    assert outcome.forward == "Можно ли перенести автомат кухни?"
+    assert "forward.text" in backend.prompts[1] and "QF3" in backend.prompts[1]
+    twice, _ = _run(brief, [leak, leak], tmp_path)
+    assert twice.answer is not None and twice.reply == CHAT["reply"] and twice.forward == ""
+    assert "forward.text" in twice.problem
 
 
 def _run(brief: ProjectBrief, answers: list[Any], tmp_path: Path) -> tuple[a.Outcome, FakeBackend]:
@@ -369,9 +413,14 @@ def test_check_a_question(brief: ProjectBrief, patch: dict[str, Any], problem: s
 
 
 def test_a_question_for_the_second_call_may_have_no_reply(brief: ProjectBrief) -> None:
-    for patch in ({"needs_reasoning": True}, {"topic": "mounting"}, {"topic": "estimate"}):
+    for patch in ({"needs_reasoning": True}, {"topic": "mounting"}):
         _, problems = a.check_request(a.parse_request({**QUESTION, **patch, "reply": ""}), brief)
         assert problems == [], patch
+    # The estimate and the rest are the first call's own words
+    for topic in ("estimate", "other"):
+        raw = {**QUESTION, "topic": topic, "reply": ""}
+        _, problems = a.check_request(a.parse_request(raw), brief)
+        assert "reply пустой" in problems, topic
 
 
 def test_a_request_reply_with_an_id_is_sent_back(brief: ProjectBrief, tmp_path: Path) -> None:
@@ -410,14 +459,32 @@ def test_ask_escalates_a_why(brief: ProjectBrief, tmp_path: Path) -> None:
     assert "- трасса: по потолку" in two.prompts[0]
 
 
-def test_ask_is_unsure_without_data(brief: ProjectBrief, tmp_path: Path) -> None:
-    outcome, _, _ = _ask(brief, [{**QUESTION, "refs": ["point:gone"]}], [], tmp_path)
+def test_ask_answers_by_the_brief_without_an_object(brief: ProjectBrief, tmp_path: Path) -> None:
+    """No object of the build under a question about the drawing: the first call's reply by the
+    brief, not «уточню у студии»."""
+    outcome, _, two = _ask(brief, [{**QUESTION, "refs": ["point:gone"]}], [], tmp_path)
+    assert outcome.answer is not None and not outcome.unsure
+    assert outcome.reply == QUESTION["reply"] and outcome.answer.refs == () and two.prompts == []
+
+
+def test_ask_answers_the_estimate_in_its_own_words(brief: ProjectBrief, tmp_path: Path) -> None:
+    said = "Смета складывается из работ, материалов и щита; цены сейчас показывает студия."
+    price = {**QUESTION, "topic": "estimate", "refs": [], "reply": said}
+    price["forward"] = {"text": "Сколько стоит электрика по проекту?"}
+    outcome, _, two = _ask(brief, [price], [], tmp_path, personal=True)
+    assert outcome.answer is not None and outcome.reply == said and two.prompts == []
+    assert outcome.forward == "Сколько стоит электрика по проекту?"
+    assert outcome.answer.to_meta() == {
+        "topic": "estimate",
+        "refs": [],
+        "forward": {"text": "Сколько стоит электрика по проекту?"},
+    }
+
+
+def test_ask_is_unsure_without_a_second_call(brief: ProjectBrief, tmp_path: Path) -> None:
+    """The template is left only where there is no model: here — no second call."""
+    one = FakeBackend([{**QUESTION, "needs_reasoning": True, "reply": ""}])
+    inp = a.AssistantInput(brief, [SAID], cards=CARDS, personal=True)
+    outcome = a.ask(lambda: one, inp, tmp_path, None)
     assert outcome.answer is None and outcome.unsure and outcome.topic == "drawing"
-    assert outcome.reply == a.UNSURE
-    personal, _, _ = _ask(brief, [{**QUESTION, "topic": "estimate"}], [], tmp_path, personal=True)
-    assert personal.reply == a.UNSURE_PERSONAL and personal.topic == "estimate"
-
-
-def test_ask_forwards_other_questions(brief: ProjectBrief, tmp_path: Path) -> None:
-    outcome, _, _ = _ask(brief, [{**QUESTION, "topic": "other", "reply": ""}], [], tmp_path)
-    assert outcome.answer is None and not outcome.unsure and outcome.reply == a.FORWARDED
+    assert outcome.reply == a.UNSURE_PERSONAL

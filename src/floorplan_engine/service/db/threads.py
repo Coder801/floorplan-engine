@@ -108,6 +108,17 @@ def messages(session: Session, thread: QuestionThread) -> list[ThreadMessage]:
     )
 
 
+def hidden(message: ThreadMessage) -> bool:
+    """The client's talk with the chat assistant: the studio does not see it (a message not
+    saved yet has no value and is seen)."""
+    return message.studio_visible is False
+
+
+def studio_messages(messages: list[ThreadMessage]) -> list[ThreadMessage]:
+    """The messages the studio sees."""
+    return [m for m in messages if not hidden(m)]
+
+
 def chain(session: Session, thread: QuestionThread) -> list[QuestionThread]:
     """The thread and the unresolved ones before it, newest first (its length is «3-й тред»)."""
     out = [thread]
@@ -152,9 +163,11 @@ def add_message(
     text: str,
     meta: dict[str, Any] | None = None,
     at: datetime | None = None,
+    studio_visible: bool = True,
 ) -> ThreadMessage:
     """A message in a thread. A message to a thread that is over (resolved, superseded, closed)
-    is kept too: the discussion may go on after the answer."""
+    is kept too: the discussion may go on after the answer. studio_visible false — the client's
+    talk with the chat assistant, the studio does not see it."""
     if writer.kind not in AUTHORS:
         raise ThreadError(f"автор сообщения: {' | '.join(AUTHORS)}, не «{writer.kind}»")
     message = ThreadMessage(
@@ -166,6 +179,7 @@ def add_message(
         text=text,
         meta={**(meta or {}), **({CODE_META: str(writer.code_id)} if writer.code_id else {})},
         created_at=at or now(),
+        studio_visible=studio_visible,
     )
     session.add(message)
     session.flush()

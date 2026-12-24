@@ -152,7 +152,8 @@ def test_trace_writes_the_svg_and_refuses_an_empty_filter(tmp_path: Path) -> Non
 def test_assistant_from_the_environment(
     env: dict[str, str], daily: float, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    auth: Any = SimpleNamespace(sessions=None)
+    notifier = object()
+    auth: Any = SimpleNamespace(sessions=None, notifier=notifier)
     for name in (
         "SHTROBA_ASSISTANT",
         "SHTROBA_ASSISTANT_MODEL",
@@ -169,6 +170,7 @@ def test_assistant_from_the_environment(
     assert replies is not None and replies.daily_usd == daily
     assert replies.cards is not None  # plain questions about an object — from the builds
     assert replies.make_answer is not None  # «почему» and mounting — the second call (Sonnet)
+    assert replies.notifier is notifier  # a message that goes to the studio is told of
 
 
 @pytest.mark.parametrize(

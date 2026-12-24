@@ -5,7 +5,10 @@ then agent 2 (the edit by a note, check_answer.py) patches the model and the cor
 
 A question about the drawing or the mounting it answers (`kind = answer`, docs/assistant-answers.md,
 step 1): a simple one itself, a «почему» and a general question about mounting by a second call
-with the data and the knowledge file (assistant_answer.py). An answer changes nothing either.
+with the data and the knowledge file (assistant_answer.py). Anything else it talks about in its
+own words (`kind = chat`, docs/assistant-conversation.md): greetings, the renovation, how the work
+goes. A question only the studio decides it offers to send (`forward`): the client sends it with a
+button, the code never does by itself. An answer changes nothing either.
 
 No database here, as in check_answer.py: the service gathers the input (AssistantInput), this
 module makes the prompt, parses the envelope (parse_request) and checks its references against the
@@ -39,8 +42,11 @@ from floorplan_engine.service.analysis.llm_backends import (
 TASK = "Ассистент в чате"
 PROMPT = aa.first_prompt()  # assistant_prompt.md without the second call's section
 DEFAULT_MODEL = "claude-haiku-5-5"  # docs/ai-agents.md; the service takes ASSISTANT_MODEL
-KINDS = ("modification", "clarification", "answer", "other")
+# other — the older name of chat: read as chat
+KINDS = ("modification", "clarification", "answer", "chat", "other")
 ANSWER = "answer"
+TALK = ("chat", "other")  # a reply without a request and without a question about the data
+REQUESTS = ("modification", "clarification")  # these carry no forward
 ACTIONS = ("add", "remove", "move", "change", "separate_circuit", "connect")
 GROUP = "group"
 ELEMENTS = (*(t.value for t in PointType), GROUP)
@@ -55,13 +61,12 @@ REQUEST_VERSION = 1
 FORWARDED = "Передал студии, ответят здесь."  # the reply when the assistant cannot help
 # «Мой ремонт» has no studio: the operator decides
 FORWARDED_PERSONAL = "Передал специалисту, ответят здесь."
-# A question the assistant understood but has no data to answer (docs/assistant-answers.md, 3)
+# A question the assistant understood with no model to answer it (no second call)
 UNSURE = "Уточню у студии, ответят здесь."
 UNSURE_PERSONAL = "Уточню у специалиста, ответят здесь."
 PERSONAL_RULE = (
-    "Это личный проект заказчика: студии нет, решения принимает специалист. В ответе говори "
-    f"«специалист», а не «студия»; вместо «{FORWARDED}» — «{FORWARDED_PERSONAL}», вместо "
-    f"«{UNSURE}» — «{UNSURE_PERSONAL}»"
+    "Это личный проект заказчика: студии нет, решения принимает специалист. В ответе и в "
+    "`forward` говори «специалист», а не «студия»: «Это решает специалист. Отправить ему вопрос?»"
 )
 
 _NULLABLE_STR = {"type": ["string", "null"]}
@@ -103,6 +108,7 @@ SCHEMA: dict[str, Any] = {
         "refs": {"type": "array", "items": {"type": "string"}},
         "needs_reasoning": {"type": "boolean"},
         "reply": {"type": "string"},
+        "forward": aa.FORWARD_SCHEMA,
     },
     "required": [
         "kind",
@@ -113,6 +119,7 @@ SCHEMA: dict[str, Any] = {
         "refs",
         "needs_reasoning",
         "reply",
+        "forward",
     ],
     "additionalProperties": False,
 }
@@ -165,6 +172,7 @@ class Request:
     topic: str = "other"
     refs: tuple[str, ...] = ()
     needs_reasoning: bool = False
+    forward: str = ""  # a question to the studio offered to the client; "" — none
 
     @property
     def proposes(self) -> bool:
@@ -315,8 +323,12 @@ def parse_request(raw: Any) -> Request:
     reasoning = raw.get("needs_reasoning", False)
     if not isinstance(reasoning, bool):
         raise AssistantError("needs_reasoning — не да/нет")
+    try:
+        forward = aa.parse_forward(raw.get("forward"))
+    except ValueError as exc:
+        raise AssistantError(str(exc)) from exc
     return Request(
-        kind=kind,
+        kind="chat" if kind == "other" else kind,
         summary=_text(raw.get("summary", ""), "summary"),
         changes=tuple(_change(c, n) for n, c in enumerate(changes)),
         clarify=tuple(q for q in (_text(c, "clarify[]") for c in clarify) if q),
@@ -324,6 +336,7 @@ def parse_request(raw: Any) -> Request:
         topic=topic,
         refs=tuple(r for r in (_text(x, "refs[]") for x in refs) if r),
         needs_reasoning=reasoning,
+        forward=forward,
     )
 
 
@@ -365,10 +378,14 @@ def check_request(request: Request, brief: ProjectBrief) -> tuple[Request, list[
         problems.append("kind = modification, но summary пустой")
     if request.kind == "clarification" and not request.clarify:
         problems.append("kind = clarification, но clarify пустой")
-    if request.kind in ("other", ANSWER) and (fixed or request.clarify):
+    if request.kind in (*TALK, ANSWER) and (fixed or request.clarify):
         problems.append(f"kind = {request.kind} — changes и clarify должны быть пустыми")
+    if request.kind in REQUESTS and request.forward:
+        problems.append(
+            f"kind = {request.kind} — forward только у answer и chat: заявку студия и так увидит"
+        )
     # A question for the second call may come without a reply: that call writes it
-    later = request.kind == ANSWER and (request.needs_reasoning or request.topic != "drawing")
+    later = request.kind == ANSWER and (request.needs_reasoning or request.topic == "mounting")
     if not request.reply and not later:
         problems.append("reply пустой")
     shown = aa.internals(request.reply, brief.ids)
@@ -386,8 +403,22 @@ def check_request(request: Request, brief: ProjectBrief) -> tuple[Request, list[
         topic=request.topic,
         refs=request.refs,
         needs_reasoning=request.needs_reasoning,
+        forward=request.forward,
     )
     return checked, problems
+
+
+def without_forward(request: Request) -> Request:
+    return Request(
+        kind=request.kind,
+        summary=request.summary,
+        changes=request.changes,
+        clarify=request.clarify,
+        reply=request.reply,
+        topic=request.topic,
+        refs=request.refs,
+        needs_reasoning=request.needs_reasoning,
+    )
 
 
 def _with_room(c: Change, room: str | None) -> Change:
@@ -401,10 +432,10 @@ def _with_room(c: Change, room: str | None) -> Change:
 
 @dataclass
 class Outcome:
-    """What the service writes: the request or the answer to a question (neither — forward the
-    message to the studio as is: «передал студии», or «уточню у студии» when the assistant
-    understood a question it has no data for — unsure), the calls' usage and why the assistant
-    gave up."""
+    """What the service writes: the request, or the answer — to a question or to a talk (topic
+    other); neither — no model to answer, the message goes to the studio as is: «передал
+    студии», or «уточню у студии» when the assistant understood a question with no second call
+    to answer it (unsure). The calls' usage and why the assistant gave up."""
 
     request: Request | None
     usage: list[Usage] = field(default_factory=list)
@@ -422,6 +453,11 @@ class Outcome:
             return self.answer.reply
         return unsure(self.personal) if self.unsure else forwarded(self.personal)
 
+    @property
+    def forward(self) -> str:
+        """The question to the studio the assistant offers; "" — none."""
+        return self.answer.forward if self.answer is not None else ""
+
 
 def ask(
     make: Callable[[], Backend],
@@ -433,7 +469,8 @@ def ask(
     envelope or a second bad request is not an error for the chat: the message goes to the
     studio without a request (docs/assistant-chat.md, decision 5). A question (`kind = answer`)
     is answered by `answer`: make_answer — the second call's backend (None — no second call:
-    what needs it is «уточню у студии»)."""
+    what needs it is «уточню у студии»). A talk (`kind = chat`) is an answer of topic other.
+    A bad `forward` is sent back once too; the second time it is dropped, the reply stays."""
     outcome = Outcome(request=None, personal=inp.personal)
     try:
         backend = make()
@@ -459,12 +496,20 @@ def ask(
         except AssistantError as exc:
             outcome.problem = f"ответ ИИ не разобран: {exc}"
             return outcome
-        if not problems:
+        bad_forward = aa.forward_problems(request.forward, inp.brief.ids)
+        if not problems and (not bad_forward or attempt == 1):
+            if bad_forward:
+                request = without_forward(request)
             if request.kind == ANSWER:
                 answer(make_answer, inp, request, outcome, workdir)
+            elif request.kind in TALK:
+                outcome.answer = aa.Answer("other", (), request.reply, request.forward)
             else:
                 outcome.request = request
+            if bad_forward:
+                outcome.problem = "; ".join(x for x in [*bad_forward, outcome.problem] if x)
             return outcome
+        problems += bad_forward
         outcome.problem = "; ".join(problems)
         prompt = retry_prompt(problems)
     return outcome
@@ -486,6 +531,7 @@ def answer(
             needs_reasoning=request.needs_reasoning,
             draft=request.reply,
             about=inp.about,
+            forward=request.forward,
             cards=inp.cards,
             thread=_thread(inp),
             brief=inp.brief.text(),

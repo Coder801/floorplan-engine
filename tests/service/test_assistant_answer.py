@@ -68,6 +68,7 @@ def _second(answers: list[Any]) -> tuple[FakeBackend, Any]:
 def test_the_first_call_does_not_get_the_second_calls_rules() -> None:
     first = aa.first_prompt()
     assert "## Вопросы (`kind = answer`)" in first and "## Правила" in first
+    assert "## Разговор" in first and "Передал студии" not in first
     assert aa.ANSWER_SECTION not in first
     assert first.startswith("# Ассистент в чате заказчика")
 
@@ -75,6 +76,7 @@ def test_the_first_call_does_not_get_the_second_calls_rules() -> None:
 def test_the_second_call_gets_its_rules_and_the_knowledge() -> None:
     system = aa.answer_system()
     assert f"## {aa.ANSWER_SECTION}" in system and "## Правила" in system
+    assert "## Разговор" in system  # the tone and the forward: both calls talk to the client
     assert "## Изменения (`changes`)" not in system  # the request's fields are not its job
     assert system.endswith(aa.KNOWLEDGE)
     assert "Коробки ванной и санузла — снаружи" in aa.KNOWLEDGE
@@ -180,6 +182,7 @@ def test_the_second_calls_message() -> None:
         ({"known": "да", "reply": "", "refs": []}, "known"),
         ({"known": True, "reply": 5, "refs": []}, "reply"),
         ({"known": True, "reply": "", "refs": [1]}, "refs"),
+        ({"known": True, "reply": "", "refs": [], "forward": "вопрос"}, "forward"),
     ],
 )
 def test_parse_answer_rejects_wrong_shape(raw: Any, message: str) -> None:
@@ -226,21 +229,30 @@ def test_refs_fall_back_to_the_selected_object(tmp_path: Path) -> None:
     assert done.answer is not None and done.answer.refs == ("point:s1",)
 
 
-def test_no_object_under_a_drawing_answer_is_unsure(tmp_path: Path) -> None:
+def test_no_object_under_a_drawing_answer_is_answered_by_the_brief(tmp_path: Path) -> None:
     done = aa.respond(None, _question(refs=("point:nope",), about=""), tmp_path)
-    assert done.answer is None and done.unsure and "без объекта" in done.problem
+    assert done.answer is not None and done.answer.refs == () and not done.unsure
     no_build = aa.respond(None, _question(cards=None), tmp_path)
-    assert no_build.answer is None and no_build.unsure
+    assert no_build.answer is not None and no_build.answer.reply == _question().draft
 
 
-@pytest.mark.parametrize(("topic", "unsure"), [("estimate", True), ("other", False)])
-def test_the_estimate_and_the_rest_go_to_the_studio(
-    topic: str, unsure: bool, tmp_path: Path
-) -> None:
+def test_a_why_without_an_object_gets_the_brief(tmp_path: Path) -> None:
+    backend, make = _second([{"known": True, "reply": WHY, "refs": []}])
+    q = _question(refs=(), about="", cards=None, needs_reasoning=True, draft="")
+    done = aa.respond(make, q, tmp_path)
+    assert done.answer == aa.Answer("drawing", (), WHY)
+    assert "сборки нет или объект не найден" in backend.prompts[0]
+
+
+@pytest.mark.parametrize("topic", ["estimate", "other"])
+def test_the_estimate_and_the_rest_are_the_first_calls_words(topic: str, tmp_path: Path) -> None:
     backend, make = _second([])
-    done = aa.respond(make, _question(topic=topic, needs_reasoning=True), tmp_path)
-    assert done.answer is None and done.unsure is unsure
-    assert backend.prompts == []
+    q = _question(topic=topic, needs_reasoning=True, forward="Сколько стоит?")
+    done = aa.respond(make, q, tmp_path)
+    assert done.answer == aa.Answer(topic, (), q.draft, "Сколько стоит?")
+    assert backend.prompts == [] and not done.unsure
+    empty = aa.respond(make, _question(topic=topic, draft=""), tmp_path)
+    assert empty.answer is None and empty.unsure
 
 
 def test_why_goes_to_the_second_call_with_the_data(tmp_path: Path) -> None:
@@ -263,10 +275,27 @@ def test_mounting_always_goes_to_the_second_call(tmp_path: Path) -> None:
     assert aa.respond(None, q, tmp_path).unsure  # no second call — «уточню у студии»
 
 
-def test_no_answer_in_the_data_is_unsure(tmp_path: Path) -> None:
-    _, make = _second([{"known": False, "reply": "", "refs": []}])
+def test_no_answer_in_the_data_is_said_in_own_words(tmp_path: Path) -> None:
+    said = "В чертеже причина этого поворота не записана. Это решает студия. Отправить ей вопрос?"
+    ask = "Почему линия розетки идёт через коридор?"
+    _, make = _second(
+        [{"known": False, "reply": said, "refs": ["point:s1"], "forward": {"text": ask}}]
+    )
     done = aa.respond(make, _question(needs_reasoning=True), tmp_path)
-    assert done.answer is None and done.unsure and len(done.usage) == 1
+    assert done.answer == aa.Answer("drawing", (), said, ask)
+    assert not done.unsure and len(done.usage) == 1 and done.problem == "в данных нет ответа"
+    # An empty reply is sent back, as any bad one; twice — the template
+    _, make = _second([{"known": False, "reply": "", "refs": []}] * 2)
+    twice = aa.respond(make, _question(needs_reasoning=True), tmp_path)
+    assert twice.answer is None and len(twice.usage) == 2
+
+
+def test_a_bad_forward_of_the_second_call_is_dropped(tmp_path: Path) -> None:
+    leak = {"known": False, "reply": WHY, "refs": [], "forward": {"text": "Почему QF4?"}}
+    backend, make = _second([leak, leak])
+    done = aa.respond(make, _question(needs_reasoning=True), tmp_path)
+    assert done.answer is not None and done.answer.reply == WHY and done.answer.forward == ""
+    assert "forward.text" in backend.prompts[1] and "forward.text" in done.problem
 
 
 def test_internal_names_are_sent_back_once(tmp_path: Path) -> None:

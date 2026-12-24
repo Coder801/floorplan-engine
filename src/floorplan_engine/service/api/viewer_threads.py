@@ -31,6 +31,13 @@ accepted (409). A message to a general thread may name the object the client sel
 ({text, about: "point:s1"}): the assistant answers a plain question about it by the code
 (analysis/quick_replies.py).
 
+The studio sees only what the client sent it (docs/assistant-conversation.md): with the assistant
+on, the client's messages in their general thread and the assistant's replies are hidden from it
+(studio_visible false, viewer_thread_view.Caller.shown), and the operator of «Мой ремонт» is told
+only of what the studio sees. A reply may offer a question to the studio (meta.forward):
+POST …/messages/{message_id}/forward with {text?} sends it (the client's edit, or the offer's
+text) as the client's message the studio sees; …/forward/dismiss declines it.
+
 The folder viewer (viewer.py without the database) has no threads.
 """
 
@@ -195,6 +202,19 @@ def install_thread_routes(
         notice = auth.notifier.thread_message(project, qid, caller.label, text)
         background.add_task(auth.notifier.operator, notice)
 
+    def told(
+        project: Project,
+        thread: QuestionThread,
+        question: Question | None,
+        caller: Caller,
+        text: str,
+        background: BackgroundTasks,
+        queued: uuid.UUID | None,
+    ) -> None:
+        """The operator hears of a message the studio sees: not one the assistant is answering."""
+        if queued is None:
+            tell_operator(project, thread, question, caller, text, background)
+
     def drawn(db: Session, thread: QuestionThread) -> nt.Drawn | None:
         if drawn_of is None or not nt.is_note(thread):
             return None
@@ -211,9 +231,25 @@ def install_thread_routes(
             if thread is not None and thread.question_id is not None
             else None
         )
-        if thread is None or thread.project_id != project.id or not caller.sees(question, thread):
+        if (
+            thread is None
+            or thread.project_id != project.id
+            or not caller.sees(question, thread)
+            or not caller.sees_messages(th.messages(db, thread))
+        ):
             raise HTTPException(404, f"треда {thread_id} нет")
         return thread, question
+
+    def own_chat(
+        db: Session, request: Request, key: str, thread_id: str
+    ) -> tuple[QuestionThread, Question | None, Caller, Project]:
+        """The client's own general thread with the assistant, locked; else 403 (404 — not
+        seen)."""
+        project, caller = entered(db, request, key)
+        t, question = thread_of(db, project, caller, thread_id, lock=True)
+        if not ac.listens(t) or caller.chat != ac.LISTENS_TO or not caller.may_write(t):
+            raise HTTPException(403, "это делает заказчик в своём треде")
+        return t, question, caller, project
 
     def one(
         db: Session, thread: QuestionThread, question: Question | None, caller: Caller
@@ -247,7 +283,7 @@ def install_thread_routes(
             for t in rows:
                 c = current.get(t.question_id) if t.question_id is not None else None
                 question = c.row if c is not None else None
-                if caller.sees(question, t):
+                if caller.sees(question, t) and caller.sees_messages(th.messages(db, t)):
                     wording = c.wording if c is not None else None
                     out.append(
                         thread_json(db, t, question, wording, caller, LAST_MESSAGES, elements)
@@ -285,8 +321,8 @@ def install_thread_routes(
                 )
             if not created:
                 response.status_code = 200
-            tell_operator(project, t, None, caller, text, background)
             queued = heard(db, t, caller)
+            told(project, t, None, caller, text, background, queued)
             body = one(db, t, None, caller)
         submit(background, queued)
         return body
@@ -332,26 +368,70 @@ def install_thread_routes(
                 raise HTTPException(422, "about: объект прикладывается только в общем треде")
             th.add_message(db, t, caller.writer(), text, about)
             queued = heard(db, t, caller)
-            tell_operator(project, t, question, caller, text, background)
+            told(project, t, question, caller, text, background, queued)
             body = one(db, t, question, caller)
         submit(background, queued)
         return body
 
     @app.post("/api/projects/{key}/threads/{thread_id}/request/confirm")
     def confirm_request(
-        request: Request, key: str, thread_id: str, data: Annotated[dict[str, Any], Body()]
+        request: Request,
+        key: str,
+        thread_id: str,
+        data: Annotated[dict[str, Any], Body()],
+        background: BackgroundTasks,
     ) -> dict[str, Any]:
         """{message_id} — the client's «Да» to the assistant's latest proposed request (the
-        thread's author side, right `note`). Not the latest request, not proposed, a thread that
+        thread's author side, right `note`): the studio sees the request and the «Да» now, the
+        operator of «Мой ремонт» is told. Not the latest request, not proposed, a thread that
         is not open or the assistant still answering — 409."""
         mid = message_id(data)
         with auth.db() as db:
-            project, caller = entered(db, request, key)
-            t, question = thread_of(db, project, caller, thread_id, lock=True)
-            if not ac.listens(t) or caller.chat != ac.LISTENS_TO or not caller.may_write(t):
-                raise HTTPException(403, "подтверждает заявку заказчик в своём треде")
+            t, question, caller, project = own_chat(db, request, key, thread_id)
             with conflict():
                 ac.confirm(db, t, mid, caller.writer())
+            summary = (ac.request_of(db.get_one(ThreadMessage, mid)) or {}).get("summary")
+            told(project, t, question, caller, str(summary or ""), background, None)
+            return one(db, t, question, caller)
+
+    @app.post("/api/projects/{key}/threads/{thread_id}/messages/{message_id}/forward")
+    def forward(
+        request: Request,
+        key: str,
+        thread_id: str,
+        message_id: str,
+        background: BackgroundTasks,
+        data: Annotated[dict[str, Any] | None, Body()] = None,
+    ) -> dict[str, Any]:
+        """{text?} — «Отправить»: the question the assistant's reply offers (meta.forward), or the
+        client's edit of it, is the client's message the studio sees (meta.forwarded_from), the
+        thread waits for the studio, the operator of «Мой ремонт» is told. The client in their
+        own general thread (right `note`); no offer, already sent or declined, a thread not
+        open — 409."""
+        text = body_text((data or {}).get("text"), "text", required=False)
+        mid = parse_uuid(message_id)
+        with auth.db() as db:
+            t, question, caller, project = own_chat(db, request, key, thread_id)
+            if mid is None:
+                raise HTTPException(404, f"сообщения {message_id} нет")
+            with conflict():
+                sent = ac.forward(db, t, mid, caller.writer(), text)
+            told(project, t, question, caller, sent.text, background, None)
+            return one(db, t, question, caller)
+
+    @app.post("/api/projects/{key}/threads/{thread_id}/messages/{message_id}/forward/dismiss")
+    def dismiss_forward(
+        request: Request, key: str, thread_id: str, message_id: str
+    ) -> dict[str, Any]:
+        """«Не надо»: the offer of the assistant's reply is declined (meta.forward.status), nothing
+        is sent. The same rights and conflicts as forward."""
+        mid = parse_uuid(message_id)
+        with auth.db() as db:
+            t, question, caller, _ = own_chat(db, request, key, thread_id)
+            if mid is None:
+                raise HTTPException(404, f"сообщения {message_id} нет")
+            with conflict():
+                ac.dismiss(db, t, mid)
             return one(db, t, question, caller)
 
     @app.post("/api/projects/{key}/threads/{thread_id}/accept", status_code=202)
@@ -371,7 +451,7 @@ def install_thread_routes(
             project, caller = entered(db, request, key)
             t, question = thread_of(db, project, caller, thread_id, lock=True)
             m = db.get(ThreadMessage, mid)
-            if m is None:
+            if m is None or not caller.shown([m]):
                 raise HTTPException(404, f"сообщения {mid} нет")
             if ac.listens(t) and ac.thinking(th.messages(db, t)):
                 raise HTTPException(409, "ассистент ещё отвечает заказчику: дождитесь ответа")

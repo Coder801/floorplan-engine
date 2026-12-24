@@ -206,7 +206,12 @@ def _assistant(auth: Auth, store: ObjectStore) -> AssistantReplies | None:
         err=True,
     )
     return AssistantReplies(
-        auth.sessions, backend, daily_usd=daily, cards=BuildCards(store), make_answer=answer
+        auth.sessions,
+        backend,
+        daily_usd=daily,
+        cards=BuildCards(store),
+        make_answer=answer,
+        notifier=auth.notifier,
     )
 
 

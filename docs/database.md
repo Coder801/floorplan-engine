@@ -400,8 +400,21 @@ erDiagram
       text text
       jsonb meta "у analyzer: verdict, changes, reason; у цитаты: quote, previous_thread_id"
       datetime created_at
+      bool studio_visible "видит ли студия; false — разговор заказчика с ассистентом (0036)"
     }
   ```
+
+  - **Видимость студии** (решение D-344, миграция `0036`, `docs/assistant-conversation.md`):
+    `thread_message.studio_visible`, не `NULL`, по умолчанию `true` — у всех сообщений до
+    миграции тоже. В общем треде заказчика при включённом ассистенте сообщения заказчика и
+    ответы ассистента пишутся с `false` (`assistant_chat.mark_pending`, ответ ассистента); `true`
+    становятся заявка и «Да» после подтверждения (`assistant_chat.confirm`), сообщения, ушедшие
+    студии без модели (лимит, выключен, сбой вызова), а вопрос, отправленный кнопкой
+    «Отправить», пишется сразу видимым (`assistant_chat.forward`, `meta.forwarded_from`). Фильтр —
+    в API (`viewer_thread_view.Caller.shown`): студия скрытых не получает, тред без видимых ей
+    сообщений для неё не существует; правка ИИ после «Принять» (`answer_check.gather_note`) видит
+    только видимые студии сообщения. Индекса нет: фильтр идёт по сообщениям одного треда.
+    Откат миграции удаляет колонку — скрытый разговор становится видимым студии.
 
   - **Один открытый тред на вопрос** (`open` или `checking`; частичный уникальный индекс
     `uq_question_thread_live`). Новый вопрос — открытый тред: `questions.ingest` и `record_code`

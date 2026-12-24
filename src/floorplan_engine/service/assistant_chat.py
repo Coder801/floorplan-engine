@@ -18,8 +18,18 @@ A question about the drawing or the mounting the model answers itself (docs/assi
 step 1; analysis/assistant_answer.py): the first call reads it, a «почему» and a general question
 about mounting go to the second call (make_answer_backend) with the cards of the latest build, the
 wiring variant and the knowledge file. The answer is an `analyzer` message with `assistant:
-answered`, `topic` and `refs` (the objects it is about, keys of the build's cards); a question
-without data under it — «уточню у студии», forwarded. Both calls go into usage and the limits.
+answered`, `topic` and `refs` (the objects it is about, keys of the build's cards). Anything else
+— a talk — is an answer of topic `other` (docs/assistant-conversation.md). Both calls go into
+usage and the limits.
+
+The studio sees only what the client sent it: the client's messages and the assistant's replies
+are kept with `studio_visible = false`. A reply may offer a question to the studio
+(meta.forward = {text}); the client sends it (forward: a client message with meta.forwarded_from,
+seen by the studio) or declines it (dismiss); the offer keeps meta.forward.status = sent |
+dismissed. «Да» to a request shows the request and the confirmation to the studio. Where there is
+no model — a limit, the assistant switched off, a failed call — the message goes to the studio as
+without the assistant: it and the template reply become visible. A message that becomes visible
+in «Мой ремонт» is a notice to the operator (notifier).
 
 Nothing here changes the model. One run per thread at a time on this server (TaskQueue keyed by
 the thread); messages left `pending` by a stop are queued again on start (recover). A message that
@@ -36,7 +46,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
@@ -58,6 +68,9 @@ from floorplan_engine.service.db.models.base import now
 from floorplan_engine.service.objects import ObjectStore
 from floorplan_engine.service.tasks import TaskQueue
 
+if TYPE_CHECKING:
+    from floorplan_engine.service.api.notify import Notice, Notifier
+
 log = logging.getLogger(__name__)
 
 META = "assistant"  # the meta key of a client's message: pending | done
@@ -70,6 +83,9 @@ BY_CODE = {"by": "code"}  # as answer_check.BY_CODE: made without the AI
 ABOUT = "about"  # the meta key of a client's message: the object selected on a sheet
 TOPIC = "topic"  # the meta keys of an answer by the model: what about (drawing | mounting …)
 REFS = "refs"  # and the objects it is about (keys of the build's cards)
+FORWARD = aa.FORWARD  # the meta key of a reply offering a question to the studio: {text, status?}
+SENT, DISMISSED = "sent", "dismissed"  # meta.forward.status: the client sent it or declined
+FORWARDED_FROM = "forwarded_from"  # the meta key of the sent question: the offer's message id
 CACHED_BUILDS = 16  # the cards of so many builds stay in memory: a .epd is megabytes of JSON
 CONFIRM = "confirm"  # meta.assistant of the client's «Да, верно»
 CONFIRMED_TEXT = "Да, верно."
@@ -100,7 +116,17 @@ def thinking(messages: list[ThreadMessage]) -> bool:
 
 
 def mark_pending(message: ThreadMessage) -> None:
+    """The client's message is for the assistant: «печатает…», and the studio does not see it."""
     message.meta = {**_meta(message), META: PENDING}  # a new dict: JSONB sees the change
+    message.studio_visible = False
+
+
+def show(messages: list[ThreadMessage]) -> list[ThreadMessage]:
+    """The messages become visible to the studio; returns those that were hidden."""
+    shown = [m for m in messages if th.hidden(m)]
+    for m in shown:
+        m.studio_visible = True
+    return shown
 
 
 def request_of(message: ThreadMessage) -> dict[str, Any] | None:
@@ -161,7 +187,64 @@ def confirm(
         confirmed_at=now().isoformat(),
         confirmed_by=writer.label or str(writer.user_id or writer.code_id or ""),
     )
+    latest.studio_visible = True  # the studio sees the request and the «Да»
     return th.add_message(session, thread, writer, CONFIRMED_TEXT, {META: CONFIRM})
+
+
+def offer_of(message: ThreadMessage) -> dict[str, Any] | None:
+    """The question to the studio an assistant's reply offers: {text, status?}; None — none."""
+    raw = _meta(message).get(FORWARD) if message.author == "analyzer" else None
+    return raw if isinstance(raw, dict) and isinstance(raw.get("text"), str) else None
+
+
+def _offer(session: Session, thread: QuestionThread, message_id: uuid.UUID) -> ThreadMessage:
+    """The assistant's reply of the thread with an open offer, else ThreadError."""
+    if thread.state != "open":
+        raise th.ThreadError("тред не открыт: отправлять нечего")
+    message = session.get(ThreadMessage, message_id)
+    offer = offer_of(message) if message is not None and message.thread_id == thread.id else None
+    if message is None or offer is None:
+        raise th.ThreadError("у этого сообщения нет вопроса для студии")
+    if offer.get("status"):
+        done = "уже отправлен" if offer["status"] == SENT else "уже отклонён"
+        raise th.ThreadError(f"вопрос студии {done}")
+    return message
+
+
+def forward(
+    session: Session,
+    thread: QuestionThread,
+    message_id: uuid.UUID,
+    writer: th.Writer,
+    text: str = "",
+) -> ThreadMessage:
+    """«Отправить»: the question the assistant offered (or the client's edit of it) is the
+    client's message the studio sees (meta.forwarded_from — the offer); the offer is `sent`.
+    Not an offer of this thread, one already sent or declined, a thread not open — ThreadError."""
+    offer_message = _offer(session, thread, message_id)
+    offer = offer_of(offer_message) or {}
+    said = text.strip() or str(offer["text"]).strip()
+    if not said:
+        raise th.ThreadError("вопрос студии пустой")
+    sent = th.add_message(session, thread, writer, said, {FORWARDED_FROM: str(offer_message.id)})
+    stamp = now().isoformat()
+    offer_message.meta = {
+        **_meta(offer_message),
+        FORWARD: {**offer, "status": SENT, "sent_at": stamp, "message_id": str(sent.id)},
+    }
+    session.flush()
+    return sent
+
+
+def dismiss(session: Session, thread: QuestionThread, message_id: uuid.UUID) -> None:
+    """«Не надо»: the offer is declined; nothing is sent."""
+    offer_message = _offer(session, thread, message_id)
+    offer = offer_of(offer_message) or {}
+    offer_message.meta = {
+        **_meta(offer_message),
+        FORWARD: {**offer, "status": DISMISSED, "dismissed_at": now().isoformat()},
+    }
+    session.flush()
 
 
 def answered(messages: list[ThreadMessage], upto: datetime) -> None:
@@ -225,7 +308,8 @@ class AssistantReplies:
     cards — the latest build's object cards for answers by the code and the model (BuildCards;
     None — every message goes to the model without them); make_answer — the second call of an
     answer (assistant_answer.make_answer_backend; None — a question that needs it is «уточню у
-    студии»)."""
+    студии»); notifier — tells the operator of «Мой ремонт» about a message that goes to the
+    studio because there is no model (None — nobody is told)."""
 
     def __init__(
         self,
@@ -235,8 +319,10 @@ class AssistantReplies:
         daily_usd: float = al.PLATFORM_DAY_USD,
         cards: CardsOf | None = None,
         make_answer: Callable[[], Backend] | None = None,
+        notifier: Notifier | None = None,
     ) -> None:
         self.sessions = sessions
+        self.notifier = notifier
         self.cards = cards
         self.make_answer = make_answer
         self.daily_usd = daily_usd  # the whole server's spend per day
@@ -294,8 +380,10 @@ class AssistantReplies:
                 return True
             if limit is not None:
                 log.info("ассистент, тред %s: лимит %s", thread_id, limit)
-                self._over(db, thread, messages, limit, _personal(project))
+                shown = self._over(db, thread, messages, limit, _personal(project))
+                notices = self._notices(project, shown)
                 db.commit()
+                self._tell(notices)
                 return True
             version = repo.latest_model(db, thread.project_id)
             files = (
@@ -368,9 +456,22 @@ class AssistantReplies:
             return False
         answered(messages, said.created_at)
         meta = {REPLY_TO: str(said.id), META: ANSWERED, ABOUT: about, **BY_CODE}
-        th.add_message(db, thread, th.ANALYZER, reply, meta)
+        th.add_message(db, thread, th.ANALYZER, reply, meta, studio_visible=False)
         log.info("ассистент, тред %s: ответ кодом о %s", thread.id, about)
         return True
+
+    def _notices(self, project: Project, shown: list[ThreadMessage]) -> list[Notice]:
+        """The notices to the operator of «Мой ремонт» about the client's messages that went to
+        the studio (made in the session: the project is read there)."""
+        if self.notifier is None or not _personal(project):
+            return []
+        said = [m for m in shown if m.author == "user"]
+        return [self.notifier.thread_message(project, None, m.author_label, m.text) for m in said]
+
+    def _tell(self, notices: list[Notice]) -> None:
+        for notice in notices:
+            if self.notifier is not None:
+                self.notifier.operator(notice)
 
     @staticmethod
     def _over(
@@ -379,10 +480,12 @@ class AssistantReplies:
         messages: list[ThreadMessage],
         limit: al.Limit,
         personal: bool,
-    ) -> None:
-        """Over a limit: the messages wait for the studio as without the assistant. It says so
-        once, not under every message; switched off for the project it is silent."""
+    ) -> list[ThreadMessage]:
+        """Over a limit: the messages wait for the studio as without the assistant — the studio
+        sees them now (returned). It says so once, not under every message; switched off for the
+        project it is silent."""
         pending = [m for m in messages if is_pending(m)]
+        shown = show(pending)
         answered(messages, pending[-1].created_at)
         said = next((m for m in reversed(messages) if m.author == "analyzer"), None)
         daily = limit in al.DAILY  # a limit of the day is said again on another day
@@ -391,11 +494,12 @@ class AssistantReplies:
             and _meta(said).get(LIMIT) == limit
             and (not daily or said.created_at >= al.day_start())
         ):
-            return
+            return shown
         over_today = OVER_TODAY_PERSONAL if personal else OVER_TODAY
         text = over_today if daily else asst.forwarded(personal)
         meta = {REPLY_TO: str(pending[-1].id), META: FORWARDED, LIMIT: limit}
         th.add_message(db, thread, th.ANALYZER, text, meta)
+        return shown
 
     def _write(
         self,
@@ -413,8 +517,8 @@ class AssistantReplies:
             if thread is None:
                 return False
             messages = th.messages(db, thread)
-            answered(messages, upto)
             meta: dict[str, Any] = {REPLY_TO: str(last_id)}
+            shown: list[ThreadMessage] = []
             if outcome.request is not None:
                 meta[REQUEST] = outcome.request.to_meta(brief)
             elif outcome.answer is not None:
@@ -422,10 +526,14 @@ class AssistantReplies:
                 if about:
                     meta[ABOUT] = about
             else:
+                # No model to answer: the messages go to the studio as without the assistant
+                shown = show([m for m in messages if is_pending(m) and m.created_at <= upto])
                 meta[META] = FORWARDED
                 if outcome.topic:
                     meta[TOPIC] = outcome.topic
-            th.add_message(db, thread, th.ANALYZER, outcome.reply, meta)
+            answered(messages, upto)
+            visible = outcome.request is None and outcome.answer is None
+            th.add_message(db, thread, th.ANALYZER, outcome.reply, meta, studio_visible=visible)
             project = db.get(Project, thread.project_id)
             for u in outcome.usage:
                 u.priced()
@@ -443,5 +551,7 @@ class AssistantReplies:
                     by_author=True,
                 )
             more = any(is_pending(m) and m.created_at > upto for m in messages)
+            notices = self._notices(project, shown) if project is not None else []
             db.commit()
-            return more
+        self._tell(notices)
+        return more

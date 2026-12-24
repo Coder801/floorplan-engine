@@ -7,12 +7,17 @@ itself from the brief and the selected object's card; a «почему» about t
 general question about mounting go to the second call (Sonnet, `make_answer_backend`) with the
 cards of the objects (`objects` of the latest build's .epd), their way up to the panel (`chains`),
 the group's panel card, the project's wiring variant and the client-facing knowledge file
-(assistant_knowledge.md). Prices are hidden (PRICES.shown = false): a question about the estimate
-is not answered yet, it goes to the studio.
+(assistant_knowledge.md). Prices are hidden (PRICES.shown = false): about the estimate the first
+call says in its own words what it can and offers to send the question to the studio.
+
+The assistant always answers in its own words (docs/assistant-conversation.md): what it does not
+know it says so and offers `forward` — a question to the studio the client sends with a button;
+the code never sends it by itself. A template («уточню у студии») is left only where there is no
+model: no second call, a failed or broken call.
 
 The code trusts no answer: `refs` are kept only if the build has a card of the object
-(`filter_refs`), a reply with an internal name (`QF3`, `wire_12`, `point:…`, `YAML`) goes back to
-the model once (`internals`), an answer without data under it — «уточню у студии».
+(`filter_refs`), a reply or a forward with an internal name (`QF3`, `wire_12`, `point:…`, `YAML`)
+goes back to the model once (`internals`; a bad forward is then dropped, the reply stays).
 
 Pure functions, no database; the rules of both calls — assistant_prompt.md.
 """
@@ -42,10 +47,12 @@ HERE = Path(__file__).parent
 PROMPT_TEXT = (HERE / "assistant_prompt.md").read_text(encoding="utf-8")
 KNOWLEDGE = (HERE / "assistant_knowledge.md").read_text(encoding="utf-8")
 ANSWER_SECTION = "Ответ по данным (второй вызов)"  # the heading of the second call's rules
-ANSWER_SHARED = ("Правила",)  # sections both calls need
+ANSWER_SHARED = ("Разговор", "Правила")  # sections both calls need
 
 TOPICS = ("drawing", "estimate", "mounting", "other")
-ANSWERED = ("drawing", "mounting")  # the estimate waits for the prices (step 3 of the plan)
+# Answered by the data (the second call may help); the estimate and the rest — by the first
+# call's own words: the prices are hidden yet
+ANSWERED = ("drawing", "mounting")
 DEFAULT_ANSWER_MODEL = "claude-sonnet-5-5"  # SHTROBA_ASSISTANT_ANSWER_MODEL
 ANSWER_EFFORT = "low"
 ANSWER_MAX_TOKENS = 3000  # the ceiling of one second call by a key (thinking counts too)
@@ -53,14 +60,28 @@ ANSWER_BUDGET_USD = 0.3  # the same by the subscription (`claude -p --max-budget
 MAX_CARDS = 14  # object cards in the second call's context
 MAX_ROWS = 12  # rows of one card
 
+FORWARD = "forward"  # the meta key of the assistant's message: {text, status?}
+# A question the assistant offers to send to the studio; null — none
+FORWARD_SCHEMA: dict[str, Any] = {
+    "anyOf": [
+        {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+            "additionalProperties": False,
+        },
+        {"type": "null"},
+    ]
+}
 ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "known": {"type": "boolean"},
         "reply": {"type": "string"},
         "refs": {"type": "array", "items": {"type": "string"}},
+        "forward": FORWARD_SCHEMA,
     },
-    "required": ["known", "reply", "refs"],
+    "required": ["known", "reply", "refs", "forward"],
     "additionalProperties": False,
 }
 
@@ -84,19 +105,24 @@ class Answer:
     topic: str
     refs: tuple[str, ...]
     reply: str
+    forward: str = ""  # a question to the studio the assistant offers to send; "" — none
 
     def to_meta(self) -> dict[str, Any]:
-        return {"topic": self.topic, "refs": list(self.refs)}
+        meta: dict[str, Any] = {"topic": self.topic, "refs": list(self.refs)}
+        if self.forward:
+            meta[FORWARD] = {"text": self.forward}
+        return meta
 
 
 @dataclass(frozen=True)
 class Reasoned:
-    """The second call's envelope: known — the data answer the question; else «уточню у
-    студии»."""
+    """The second call's envelope: known — the data answer the question; else the reply says
+    what is missing, and forward offers the question to the studio."""
 
     known: bool
     reply: str
     refs: tuple[str, ...]
+    forward: str = ""
 
 
 # --- The prompts ----------------------------------------------------------------------------
@@ -286,6 +312,27 @@ def answer_retry(problems: list[str]) -> str:
     return f"Ответ не прошёл проверку:\n{listed}\nИсправь и верни конверт заново целиком."
 
 
+def parse_forward(raw: Any, name: str = "forward") -> str:
+    """`forward` of an envelope: {text} or null; "" — none. A wrong shape — ValueError."""
+    if raw is None:
+        return ""
+    if not isinstance(raw, dict) or not isinstance(raw.get("text", ""), str):
+        raise ValueError(f"{name} — не объект {{text}} и не null")
+    text: str = raw.get("text", "")
+    return text.strip()
+
+
+def forward_problems(text: str, ids: Iterable[str] = ()) -> list[str]:
+    """What is wrong with a forward offered (empty text is no forward): internal names."""
+    shown = internals(text, ids)
+    if not shown:
+        return []
+    return [
+        f"forward.text: внутренние обозначения ({', '.join(shown)}) — студии вопрос читает "
+        "заказчик, называй объекты словами"
+    ]
+
+
 def parse_answer(raw: Any) -> Reasoned:
     if isinstance(raw, str):
         try:
@@ -301,7 +348,11 @@ def parse_answer(raw: Any) -> Reasoned:
         raise AnswerError("reply — не строка")
     if not isinstance(refs, list) or not all(isinstance(r, str) for r in refs):
         raise AnswerError("refs — не список строк")
-    return Reasoned(known=known, reply=reply.strip(), refs=tuple(refs))
+    try:
+        forward = parse_forward(raw.get("forward"))
+    except ValueError as exc:
+        raise AnswerError(str(exc)) from exc
+    return Reasoned(known=known, reply=reply.strip(), refs=tuple(refs), forward=forward)
 
 
 def make_answer_backend(
@@ -350,6 +401,7 @@ class Question:
     needs_reasoning: bool
     draft: str  # the first call's reply
     about: str = ""
+    forward: str = ""  # the first call's question to the studio, checked already
     cards: qr.Cards | None = None
     thread: str = ""
     brief: str = ""
@@ -360,8 +412,8 @@ class Question:
 
 @dataclass
 class Responded:
-    """The answer (None — the message goes to the studio: unsure — «уточню у студии», else
-    «передал студии»), the second call's usage and why there is no answer."""
+    """The answer (None — no model to answer, the message goes to the studio: unsure — «уточню у
+    студии», else «передал студии»), the second call's usage and why there is no answer."""
 
     answer: Answer | None = None
     unsure: bool = False
@@ -370,22 +422,20 @@ class Responded:
 
 
 def respond(make_answer: Callable[[], Backend] | None, q: Question, workdir: Path) -> Responded:
-    """A topic not answered yet (the estimate) or no data under the answer — «уточню у студии»;
-    a simple question about the drawing — the first call's reply; a «почему» and every general
-    question about mounting (the first call has no knowledge file) — the second call, whose reply
-    is checked for internal names and sent back once. A failed second call — «передал студии»;
-    make_answer None — no second call, what needs it is «уточню у студии»."""
+    """The estimate and the rest (talk, greetings, the course of the work) — the first call's own
+    reply; a simple question about the drawing — the first call's reply too, by the brief when no
+    object of the build is under it; a «почему» and every general question about mounting (the
+    first call has no knowledge file) — the second call, with the brief and the cards there are.
+    Its reply and forward are checked for internal names and sent back once; then a bad forward is
+    dropped. No answer in the data — the model's own words and a forward, not a template. A failed
+    second call — «передал студии»; make_answer None — what needs it is «уточню у студии»."""
     done = Responded()
-    if q.topic == "other":
-        done.problem = "вопрос не о чертеже и не о монтаже"
-        return done
-    if q.topic not in ANSWERED:
-        return _unsure(done, f"тема {q.topic} пока не отвечается")
     refs = filter_refs(q.refs, q.cards) or filter_refs([q.about], q.cards)
-    if q.topic == "drawing" and not refs:
-        return _unsure(done, "ответ о чертеже без объекта из последней сборки")
-    if q.topic == "drawing" and not q.needs_reasoning:
-        done.answer = Answer(q.topic, refs, q.draft)
+    if q.topic not in ANSWERED or (q.topic == "drawing" and not q.needs_reasoning):
+        if not q.draft:
+            return _unsure(done, f"тема {q.topic}: первый разбор не дал ответа")
+        about = refs if q.topic in ANSWERED else ()
+        done.answer = Answer(q.topic, about, q.draft, q.forward)
         return done
     if make_answer is None:
         return _unsure(done, "второго вызова нет")
@@ -423,18 +473,25 @@ def respond(make_answer: Callable[[], Backend] | None, q: Question, workdir: Pat
         except AnswerError as exc:
             done.problem = f"ответ ИИ не разобран: {exc}"
             return done
-        if not reasoned.known:
-            return _unsure(done, "в данных нет ответа")
         problems = [] if reasoned.reply else ["reply пустой"]
         shown = internals(reasoned.reply, q.ids)
         if shown:
             problems.append(
                 f"reply: внутренние обозначения ({', '.join(shown)}) — называй объекты словами"
             )
-        if not problems:
+        forward = reasoned.forward
+        bad_forward = forward_problems(forward, q.ids)
+        if not problems and (not bad_forward or attempt == 1):
+            if bad_forward:
+                forward = ""  # the second try failed too: the reply stays, the offer goes
             found = filter_refs(reasoned.refs, q.cards) or refs
-            done.answer, done.problem = Answer(q.topic, found, reasoned.reply), ""
+            kept = found if reasoned.known else ()
+            done.answer = Answer(q.topic, kept, reasoned.reply, forward)
+            done.problem = "" if reasoned.known else "в данных нет ответа"
+            if bad_forward:
+                done.problem = "; ".join(bad_forward)
             return done
+        problems += bad_forward
         done.problem = "; ".join(problems)
         prompt = answer_retry(problems)
     return done

@@ -1,6 +1,11 @@
 """A question thread as the caller sees it (api/viewer_threads.py, api/viewer_notes.py): who the
 caller is and which threads they see and write in, whose turn it is in an open thread, the JSON of
 a thread, its question and messages, and the text of a message from a request body.
+
+The studio does not see the client's talk with the chat assistant (thread_message.studio_visible
+false): not in a thread, not in the list, not in the counters; a thread with nothing it sees is
+not there for it. The platform's people (superuser, support) see everything, the hidden messages
+marked `studio_visible: false`.
 """
 
 from __future__ import annotations
@@ -66,7 +71,18 @@ def waiting_for(
     if thread.state != "open":
         return None
     to = addressee(question, thread)
-    return to if to == "studio" else _turn(to, messages, project)
+    if to == "studio":
+        return to
+    last = messages[-1] if messages else None
+    if last is not None and th.hidden(last) and ac.asks(last):
+        return to  # the assistant asked the client
+    seen = th.studio_messages(messages)
+    if len(seen) < len(messages) and not seen:
+        return None  # only the client's talk with the assistant: the studio owes nothing
+    turn = _turn(to, seen, project)
+    if turn == to and last is not None and th.hidden(last):
+        return None  # the client went on talking to the assistant after the studio's answer
+    return turn
 
 
 def _turn(to: Side, messages: list[ThreadMessage], project: Project | None) -> Side:
@@ -94,6 +110,9 @@ class Caller:
         self.user_id = who.user.id if who is not None and who.user is not None else None
         self.label = answer_note(who).by or ""
         self.code_id = who.code_id if who is not None and who.by_code else None
+        # The client's talk with the assistant: the client side sees it, the platform's people
+        # too; the studio does not
+        self.sees_hidden = self.chat != "studio" or self.role in ("superuser", "support")
 
     def writer(self) -> th.Writer:
         return th.Writer("user", self.user_id, self.label, self.role, self.code_id)
@@ -111,6 +130,14 @@ class Caller:
         if code is not None:
             return self.code_id is not None and code == str(self.code_id)
         return bool(self.label) and message.author_label == self.label
+
+    def shown(self, messages: list[ThreadMessage]) -> list[ThreadMessage]:
+        """The messages the caller sees (the studio — not the client's talk with the assistant)."""
+        return messages if self.sees_hidden else th.studio_messages(messages)
+
+    def sees_messages(self, messages: list[ThreadMessage]) -> bool:
+        """A thread with messages, none of which the caller sees, is not there for them."""
+        return not messages or bool(self.shown(messages))
 
     def sees(self, question: Question | None, thread: QuestionThread | None = None) -> bool:
         """A note or a general thread — by the side of its author; a question thread — by its
@@ -193,6 +220,8 @@ def message_json(
         "created_at": _time(message.created_at),
         "mine": caller.wrote(message),
         "accepted": message.id == accepted,
+        # false — the client's talk with the assistant, the studio does not see it
+        "studio_visible": not th.hidden(message),
     }
 
 
@@ -206,8 +235,9 @@ def thread_json(
     drawn: nt.Drawn | None = None,
 ) -> dict[str, Any]:
     """A thread as the caller sees it; last — only so many latest messages (the list); drawn —
-    the elements of the latest build (a note's anchor.present; None — no build with sheets)."""
-    messages = th.messages(db, thread)
+    the elements of the latest build (a note's anchor.present; None — no build with sheets). The
+    studio gets only the messages it sees (Caller.shown), and the turn by them."""
+    messages = caller.shown(th.messages(db, thread))
     shown = messages[-last:] if last is not None else messages
     waits = waiting_for(thread, question, messages, caller.project)
     return {

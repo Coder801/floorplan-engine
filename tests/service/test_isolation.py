@@ -23,7 +23,10 @@ from floorplan_engine.service.api.auth import COOKIE, Auth, AuthConfig
 from floorplan_engine.service.api.viewer import create_viewer
 from floorplan_engine.service.db import access as acc
 from floorplan_engine.service.db import access_codes
+from floorplan_engine.service.db import notes as nt
 from floorplan_engine.service.db import repositories as repo
+from floorplan_engine.service.db import threads as th
+from floorplan_engine.service.db.models import QuestionThread
 from floorplan_engine.service.db.session import make_sessions
 from floorplan_engine.service.objects import LocalObjectStore
 from tests.electrical.test_variants import _project
@@ -119,6 +122,7 @@ class Firm:
             "name": self.pid,
             "thread_id": threads[0]["id"],
             "general_id": general.json()["id"],
+            "message_id": general.json()["messages"][0]["id"],
             "task_id": task["id"],
             "line_id": task["lines"][0]["id"],
             "photo_id": done["photos"][0]["id"],
@@ -297,6 +301,49 @@ def _lists_show_only_own(firms: Firms) -> None:
     for value in firms.b.ids.values():
         if len(value) == 36:  # uuids of B's rows
             assert value not in threads and value not in work
+
+
+HIDDEN = "разговор с ассистентом"
+
+
+def test_the_studio_never_sees_the_talk(pg: Engine, tmp_path: Path) -> None:
+    """The client's talk with the chat assistant (studio_visible false) is in no answer the
+    studio gets — on every GET route of the project — and a thread of nothing but that talk is
+    not there for it; the client sees it."""
+    auth, store, client = _viewer(pg, tmp_path)
+    firm = Firm(auth, store, client, "a", tmp_path / "a")
+    with auth.db() as db:
+        general = db.get_one(QuestionThread, uuid.UUID(firm.ids["general_id"]))
+        said = th.Writer("user", label="Иван", role="client_code")
+        th.add_message(db, general, said, f"{HIDDEN} 1", studio_visible=False)
+        th.add_message(db, general, th.ANALYZER, f"{HIDDEN} 2", studio_visible=False)
+        talk = QuestionThread(
+            project_id=uuid.UUID(firm.pid), kind=nt.GENERAL, audience="client", state="open"
+        )
+        db.add(talk)
+        db.flush()
+        th.add_message(db, talk, said, f"{HIDDEN} 3", studio_visible=False)
+        hidden_only = str(talk.id)
+        hidden_message = str(th.messages(db, talk)[0].id)
+    owner = firm.act("owner")
+    checked = 0
+    for method, path in _routes(client):
+        if method != "GET" or not PROJECT_PREFIX.match(path):
+            continue
+        got = owner.get(_fill(path, firm.ids))
+        assert HIDDEN not in got.text and hidden_only not in got.text, path
+        checked += 1
+    assert checked > 10
+    base = f"/api/projects/{firm.pid}/threads"
+    assert owner.get(f"{base}/{hidden_only}").status_code == 404
+    accept = owner.post(
+        f"{base}/{firm.ids['general_id']}/accept", json={"message_id": hidden_message}
+    )
+    assert accept.status_code == 404
+    seen = owner.get(f"{base}/{firm.ids['general_id']}").json()
+    assert [m["text"] for m in seen["messages"]] == ["Привет"] and seen["messages_count"] == 1
+    mine = firm.act("code").get(f"{base}/{firm.ids['general_id']}").json()
+    assert [m["studio_visible"] for m in mine["messages"]] == [True, False, False]
 
 
 def test_plan_intake_and_uploads_stay_with_their_owner(pg: Engine, tmp_path: Path) -> None:
