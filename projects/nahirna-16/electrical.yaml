@@ -78,10 +78,10 @@ points:
   - { id: living_socket_5, room: living, wall: w6, offset: 2600, type: socket, height: 600, count: 2, group: QF10 }
   - { id: living_led_1, room: living, wall: w6_pylon1_2, offset: 478, type: led_output, height: 2650, note: "LED поличок", group: QF1 }  # вывод на каждую полочку
   - { id: living_socket_6, room: living, wall: w7, offset: 1410, type: socket, height: 850, count: 3, group: QF10 }
-  - { id: living_switch_1, room: living, wall: w7, offset: 1410, type: switch, keys: 2, height: 850, group: QF1 }
+  - { id: living_switch_1, room: living, wall: w7, offset: 1410, type: switch, keys: 2, height: 850, controls: [living_dl_1, living_dl_2, living_dl_3, living_dl_4, living_dl_5, living_dl_10, living_dl_11, living_dl_12, living_dl_13, living_dl_14, living_dl_15, living_dl_16, living_dl_17, living_dl_18, living_dl_19, living_led_1], group: QF1 }  # 2026-12-24: клавіша 1 — основне світло, клавіша 2 — LED поличок (вказівка студії)
   - { id: living_pass_1, room: living, wall: w7, offset: 1990, type: pass_switch, height: 900, group: QF2 }  # 2026-12-20: зі стіни шафи (4.J, знесена) на перегородку 4.G, на тій самій висоті від низу плану (1900 + 310)  # прохідний коридору — з групою світла коридору (допущення)
-  - { id: living_switch_2, room: living, wall: w7, offset: 1990, type: switch, height: 900, count: 2, group: QF1 }
-  - { id: living_sconce_1, room: living, wall: w7, offset: 1990, type: sconce, height: 1900, group: QF1 }
+  - { id: living_switch_2, room: living, wall: w7, offset: 1990, type: switch, height: 900, controls: [living_sconce_2], group: QF1 }  # 2026-12-24: вимикач бра; другий пост прибрано — друге бра перенесено в коридор (вказівка студії)
+  - { id: living_sconce_1, room: living, wall: w11, offset: 230, type: sconce, height: 1900, group: QF2 }  # 2026-12-24: зі стіни вітальні (w7, 1990) на стіну коридору напроти, та сама висота; QF1 → QF2, вмикається зі світлом коридору (вказівка студії)
   - { id: living_sconce_2, room: living, wall: w7, offset: 1990, type: sconce, height: 1700, group: QF1 }
 
   # --- Передпокій (living, стены w13–w14)
@@ -154,9 +154,9 @@ board: { room: bath2, wall: w4, offset: 240, height: 1700, width: 470, name: "Щ
 # дизайнера групп нет, вопрос q6 в intake.yaml. Кабели здесь задают только марку группы.
 cables:
   # QF1 — світло: кухня-вітальня
-  - { id: cable_1, from: board, to: [kitchen_switch_1, kitchen_switch_2, kitchen_led_1, kitchen_pendant_1, kitchen_pendant_2, living_led_1, living_switch_1, living_switch_2, living_sconce_1, living_sconce_2, living_dl_1, living_dl_2, living_dl_3, living_dl_4, living_dl_5, living_dl_6, living_dl_7, living_dl_8, living_dl_9, living_dl_10, living_dl_11, living_dl_12, living_dl_13, living_dl_14, living_dl_15, living_dl_16, living_dl_17, living_dl_18, living_dl_19], group: QF1, cable: "3x1.5", route: ceiling }
+  - { id: cable_1, from: board, to: [kitchen_switch_1, kitchen_switch_2, kitchen_led_1, kitchen_pendant_1, kitchen_pendant_2, living_led_1, living_switch_1, living_switch_2, living_sconce_2, living_dl_1, living_dl_2, living_dl_3, living_dl_4, living_dl_5, living_dl_6, living_dl_7, living_dl_8, living_dl_9, living_dl_10, living_dl_11, living_dl_12, living_dl_13, living_dl_14, living_dl_15, living_dl_16, living_dl_17, living_dl_18, living_dl_19], group: QF1, cable: "3x1.5", route: ceiling }
   # QF2 — світло: коридор, передпокій (+ майстер-вимикач)
-  - { id: cable_2, from: board, to: [hall_sconce_1, hall_switch_1, hall_sconce_2, hall_switch_2, living_pass_1, entry_led_1, entry_sconce_1, entry_sconce_2, entry_switch_1, entry_pass_1, entry_master], group: QF2, cable: "3x1.5", route: ceiling }
+  - { id: cable_2, from: board, to: [hall_sconce_1, hall_switch_1, hall_sconce_2, hall_switch_2, living_sconce_1, living_pass_1, entry_led_1, entry_sconce_1, entry_sconce_2, entry_switch_1, entry_pass_1, entry_master], group: QF2, cable: "3x1.5", route: ceiling }
   # QF3 — світло: спальня
   - { id: cable_3, from: board, to: [bedroom_switch_1, bedroom_switch_2, bedroom_sconce_1, bedroom_switch_3, bedroom_sconce_2, bedroom_led_1, bedroom_dl_1, bedroom_dl_2, bedroom_dl_3, bedroom_dl_4], group: QF3, cable: "3x1.5", route: ceiling }
   # QF4 — світло: кабінет

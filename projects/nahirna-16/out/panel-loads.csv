@@ -3,7 +3,6 @@ QF1,C10,3x1.5,kitchen_led_1,Кухня,LED цоколя,1,50,typical
 QF1,C10,3x1.5,kitchen_pendant_1,Кухня,Світильник підвісний,1,100,typical
 QF1,C10,3x1.5,kitchen_pendant_2,Кухня,Світильник підвісний,1,100,typical
 QF1,C10,3x1.5,living_led_1,Вітальня,LED поличок,1,50,typical
-QF1,C10,3x1.5,living_sconce_1,Вітальня,Бра,1,40,typical
 QF1,C10,3x1.5,living_sconce_2,Вітальня,Бра,1,40,typical
 QF1,C10,3x1.5,living_dl_1,Коридор,Світильник точковий,1,10,typical
 QF1,C10,3x1.5,living_dl_2,Коридор,Світильник точковий,1,10,typical
@@ -26,6 +25,7 @@ QF1,C10,3x1.5,living_dl_18,Коридор,Світильник точковий,
 QF1,C10,3x1.5,living_dl_19,Коридор,Світильник точковий,1,10,typical
 QF2,C10,3x1.5,hall_sconce_1,Коридор,Бра,1,40,typical
 QF2,C10,3x1.5,hall_sconce_2,Коридор,Бра,1,40,typical
+QF2,C10,3x1.5,living_sconce_1,Коридор,Бра,1,40,typical
 QF2,C10,3x1.5,entry_led_1,Коридор,LED дзеркала,1,50,typical
 QF2,C10,3x1.5,entry_sconce_1,Коридор,Бра,1,40,typical
 QF2,C10,3x1.5,entry_sconce_2,Коридор,Бра,1,40,typical
