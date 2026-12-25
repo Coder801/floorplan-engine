@@ -42,7 +42,7 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 Санвузол 2 (пральня),ceiling,Р3,Р3.5,,1320,2118,2.A,2.D,cable_pad,3,wire_125 | wire_116 | wire_84 wire_86
 Санвузол 2 (пральня),ceiling,Р3,Р3.6,,1320,2585,2.A,2.D,cable_pad,1,wire_84
 Санвузол 2 (пральня),ceiling,Р4,Р4.1,,1545,2550,2.A,2.D,cable_pad,1,wire_86 wire_116
-Санвузол 2 (пральня),ceiling,Р5,Р5.1,,1590,125,2.A,2.D,cable_pad,12,wire_125 | wire_129 | wire_123 | wire_128 | wire_75 wire_82 wire_115 | wire_56 wire_88 wire_112 | wire_126 wire_127 | wire_65 wire_92 wire_109 | wire_106 wire_119 | wire_124 | wire_45 wire_102 wire_122 | wire_11 wire_28 wire_96
+Санвузол 2 (пральня),ceiling,Р5,Р5.1,,1590,125,2.A,2.D,cable_pad,12,wire_125 | wire_129 | wire_123 | wire_128 | wire_82 wire_115 | wire_75 wire_106 wire_112 | wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_119 | wire_124 | wire_45 wire_102 wire_122 | wire_11 wire_28 wire_96
 Санвузол 2 (пральня),ceiling,Р5,Р5.2,,1590,610,2.A,2.D,cable_pad,3,wire_123 | wire_128 | wire_82 wire_115
 Санвузол 2 (пральня),ceiling,Р5,Р5.3,,1590,1095,2.A,2.D,cable_pad,3,wire_123 | wire_128 | wire_82 wire_115
 Санвузол 2 (пральня),ceiling,Р5,Р5.4,,1590,1580,2.A,2.D,cable_pad,3,wire_123 | wire_128 | wire_82 wire_115
@@ -66,7 +66,7 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 Санвузол 2 (пральня),ceiling,Р12,Р12.4,,1270,620,2.A,2.D,cable_pad,1,wire_83
 Санвузол 2 (пральня),ceiling,Р13,Р13.1,,1600,450,2.A,2.D,cable_pad,1,wire_129
 Санвузол 2 (пральня),ceiling,Р14,Р14.1,,1550,400,2.A,2.D,cable_pad,1,wire_129
-Санвузол 2 (пральня),ceiling,Р15,Р15.1,,1640,250,2.A,2.D,cable_pad,8,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_106 wire_119 | wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_56 wire_88 wire_112 | wire_75
+Санвузол 2 (пральня),ceiling,Р15,Р15.1,,1640,250,2.A,2.D,cable_pad,7,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_92 wire_119 | wire_65 wire_109 wire_126 | wire_56 wire_88 wire_127 | wire_75 wire_106 wire_112
 Санвузол 2 (пральня),ceiling,Р16,Р16.1,,1455,200,2.A,2.D,cable_pad,2,wire_118 | wire_125
 Санвузол 2 (пральня),ceiling,Р17,Р17.1,,1560,130,2.A,2.D,cable_pad,1,wire_118
 Кабінет,ceiling,Р1,Р1.1,,2750,1220,3.A,3.D,cable_pad,1,wire_108
@@ -87,27 +87,31 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 Кабінет,ceiling,Р5,Р5.1,,2130,710,3.A,3.D,cable_pad,1,wire_64
 Кабінет,ceiling,Р5,Р5.2,,2130,1060,3.A,3.D,cable_pad,1,wire_64
 Кабінет,ceiling,Р5,Р5.3,,2130,1410,3.A,3.D,cable_pad,1,wire_64
-Кабінет,ceiling,Р6,Р6.1,,110,1170,3.A,3.D,cable_pad,1,wire_107
-Кабінет,ceiling,Р6,Р6.2,,561,1170,3.A,3.D,cable_pad,1,wire_58 wire_107
-Кабінет,ceiling,Р6,Р6.3,,1013,1170,3.A,3.D,cable_pad,1,wire_58 wire_61 wire_107
-Кабінет,ceiling,Р6,Р6.4,,1464,1170,3.A,3.D,cable_pad,4,wire_60 wire_106 wire_107 | wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_88
-Кабінет,ceiling,Р6,Р6.5,,1916,1170,3.A,3.D,cable_pad,4,wire_60 | wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_88 wire_108
-Кабінет,ceiling,Р6,Р6.6,,2367,1170,3.A,3.D,cable_pad,3,wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_88 wire_108
-Кабінет,ceiling,Р6,Р6.7,,2819,1170,3.A,3.D,cable_pad,3,wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_88
-Кабінет,ceiling,Р7,Р7.1,,210,300,3.A,3.D,cable_pad,1,wire_58
-Кабінет,ceiling,Р7,Р7.2,,210,710,3.A,3.D,cable_pad,1,wire_58
-Кабінет,ceiling,Р7,Р7.3,,210,1120,3.A,3.D,cable_pad,1,wire_58
-Кабінет,ceiling,Р8,Р8.1,,1370,160,3.A,3.D,cable_pad,3,wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106
-Кабінет,ceiling,Р8,Р8.2,,1370,640,3.A,3.D,cable_pad,3,wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106
-Кабінет,ceiling,Р8,Р8.3,,1370,1120,3.A,3.D,cable_pad,3,wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106
-Кабінет,ceiling,Р9,Р9.1,,2050,600,3.A,3.D,cable_pad,1,wire_60
-Кабінет,ceiling,Р9,Р9.2,,2050,860,3.A,3.D,cable_pad,1,wire_60
-Кабінет,ceiling,Р9,Р9.3,,2050,1120,3.A,3.D,cable_pad,1,wire_60
-Кабінет,ceiling,Р10,Р10.1,,1050,1060,3.A,3.D,cable_pad,2,wire_58 wire_61 | wire_56 wire_57 wire_60
-Кабінет,ceiling,Р11,Р11.1,,1650,1060,3.A,3.D,cable_pad,2,wire_106 wire_107 | wire_108
+Кабінет,ceiling,Р6,Р6.1,,1250,220,3.A,3.D,cable_pad,1,wire_106
+Кабінет,ceiling,Р6,Р6.2,,1250,580,3.A,3.D,cable_pad,1,wire_106
+Кабінет,ceiling,Р6,Р6.3,,1250,940,3.A,3.D,cable_pad,1,wire_106
+Кабінет,ceiling,Р6,Р6.4,,1250,1300,3.A,3.D,cable_pad,2,wire_106 wire_107 | wire_108
+Кабінет,ceiling,Р7,Р7.1,,1050,1260,3.A,3.D,cable_pad,2,wire_58 wire_61 | wire_56 wire_57 wire_60
+Кабінет,ceiling,Р8,Р8.1,,110,1170,3.A,3.D,cable_pad,1,wire_107
+Кабінет,ceiling,Р8,Р8.2,,561,1170,3.A,3.D,cable_pad,2,wire_107 | wire_58
+Кабінет,ceiling,Р8,Р8.3,,1013,1170,3.A,3.D,cable_pad,2,wire_107 | wire_58 wire_61
+Кабінет,ceiling,Р8,Р8.4,,1464,1170,3.A,3.D,cable_pad,3,wire_60 wire_92 wire_109 | wire_65 wire_126 wire_127 | wire_88 wire_108
+Кабінет,ceiling,Р8,Р8.5,,1916,1170,3.A,3.D,cable_pad,3,wire_60 wire_92 wire_109 | wire_65 wire_126 wire_127 | wire_88 wire_108
+Кабінет,ceiling,Р8,Р8.6,,2367,1170,3.A,3.D,cable_pad,3,wire_92 wire_109 | wire_65 wire_126 wire_127 | wire_88 wire_108
+Кабінет,ceiling,Р8,Р8.7,,2819,1170,3.A,3.D,cable_pad,3,wire_92 wire_109 | wire_65 wire_126 wire_127 | wire_88
+Кабінет,ceiling,Р9,Р9.1,,210,300,3.A,3.D,cable_pad,1,wire_58
+Кабінет,ceiling,Р9,Р9.2,,210,710,3.A,3.D,cable_pad,1,wire_58
+Кабінет,ceiling,Р9,Р9.3,,210,1120,3.A,3.D,cable_pad,1,wire_58
+Кабінет,ceiling,Р10,Р10.1,,1370,160,3.A,3.D,cable_pad,3,wire_56 wire_88 wire_106 | wire_126 wire_127 | wire_65 wire_92 wire_109
+Кабінет,ceiling,Р10,Р10.2,,1370,640,3.A,3.D,cable_pad,3,wire_56 wire_88 | wire_126 wire_127 | wire_65 wire_92 wire_109
+Кабінет,ceiling,Р10,Р10.3,,1370,1120,3.A,3.D,cable_pad,3,wire_56 wire_88 | wire_126 wire_127 | wire_65 wire_92 wire_109
+Кабінет,ceiling,Р11,Р11.1,,2050,600,3.A,3.D,cable_pad,1,wire_60
+Кабінет,ceiling,Р11,Р11.2,,2050,860,3.A,3.D,cable_pad,1,wire_60
+Кабінет,ceiling,Р11,Р11.3,,2050,1120,3.A,3.D,cable_pad,1,wire_60
 Кабінет,ceiling,Р12,Р12.1,,2070,314,3.A,3.D,cable_pad,1,wire_60
 Кабінет,ceiling,Р13,Р13.1,,240,250,3.A,3.D,cable_pad,1,wire_58
-Кабінет,ceiling,Р14,Р14.1,,270,155,3.A,3.D,cable_pad,1,wire_58
+Кабінет,ceiling,Р14,Р14.1,,1310,170,3.A,3.D,cable_pad,1,wire_106
+Кабінет,ceiling,Р15,Р15.1,,270,155,3.A,3.D,cable_pad,1,wire_58
 "Кухня-вітальня, коридор, передпокій",ceiling,Р1,Р1.1,,5840,1822,4.A,6.C,cable_pad,1,wire_1
 "Кухня-вітальня, коридор, передпокій",ceiling,Р1,Р1.2,,5840,2307,4.A,6.C,cable_pad,1,wire_1
 "Кухня-вітальня, коридор, передпокій",ceiling,Р1,Р1.3,,5840,2793,4.A,6.C,cable_pad,1,wire_1
@@ -153,7 +157,7 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 "Кухня-вітальня, коридор, передпокій",ceiling,Р11,Р11.4,,4826,5040,4.A,6.C,cable_pad,1,wire_92 wire_94
 "Кухня-вітальня, коридор, передпокій",ceiling,Р11,Р11.5,,5308,5040,4.A,6.C,cable_pad,1,wire_92 wire_94
 "Кухня-вітальня, коридор, передпокій",ceiling,Р11,Р11.6,,5790,5040,4.A,6.C,cable_pad,1,wire_92 wire_94
-"Кухня-вітальня, коридор, передпокій",ceiling,Р12,Р12.1,,3370,4980,4.A,6.C,cable_pad,3,wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_88
+"Кухня-вітальня, коридор, передпокій",ceiling,Р12,Р12.1,,3370,4980,4.A,6.C,cable_pad,3,wire_92 wire_109 | wire_65 wire_126 wire_127 | wire_88
 "Кухня-вітальня, коридор, передпокій",ceiling,Р13,Р13.1,,3580,4100,4.A,6.C,cable_pad,1,wire_6
 "Кухня-вітальня, коридор, передпокій",ceiling,Р13,Р13.2,,3580,4490,4.A,6.C,cable_pad,1,wire_6
 "Кухня-вітальня, коридор, передпокій",ceiling,Р13,Р13.3,,3580,4880,4.A,6.C,cable_pad,1,wire_6
@@ -193,13 +197,13 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 "Кухня-вітальня, коридор, передпокій",ceiling,Р26,Р26.3,,1083,3510,4.A,6.C,cable_pad,1,wire_120
 "Кухня-вітальня, коридор, передпокій",ceiling,Р26,Р26.4,,1420,3510,4.A,6.C,cable_pad,1,wire_120
 "Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.1,,1470,128,4.A,6.C,cable_pad,2,wire_35 | wire_36
-"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.2,,1470,608,4.A,6.C,cable_pad,10,wire_33 wire_75 wire_112 | wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106 | wire_119 wire_121 | wire_124 | wire_45 wire_102 | wire_96 wire_122 | wire_11 wire_28 wire_35 | wire_31 wire_36
-"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.3,,1470,1088,4.A,6.C,cable_pad,10,wire_75 wire_112 | wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106 | wire_119 wire_121 | wire_124 | wire_45 wire_102 | wire_96 wire_122 | wire_11 wire_28 wire_35 | wire_31 wire_36
-"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.4,,1470,1569,4.A,6.C,cable_pad,11,wire_30 | wire_29 | wire_41 wire_44 wire_75 wire_112 | wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106 | wire_119 wire_121 | wire_124 | wire_45 wire_102 | wire_96 wire_122 | wire_11
-"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.5,,1470,2049,4.A,6.C,cable_pad,7,wire_30 | wire_29 | wire_41 wire_44 wire_75 wire_112 | wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106 | wire_119 wire_121
-"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.6,,1470,2529,4.A,6.C,cable_pad,4,wire_75 wire_112 | wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106
-"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.7,,1470,3009,4.A,6.C,cable_pad,4,wire_75 wire_112 wire_120 | wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106
-"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.8,,1470,3489,4.A,6.C,cable_pad,4,wire_120 | wire_56 wire_88 wire_127 | wire_65 wire_109 wire_126 | wire_92 wire_106
+"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.2,,1470,608,4.A,6.C,cable_pad,10,wire_33 wire_75 wire_112 | wire_56 wire_88 wire_106 | wire_126 wire_127 | wire_65 wire_92 wire_109 | wire_119 wire_121 | wire_124 | wire_45 wire_102 | wire_96 wire_122 | wire_11 wire_28 wire_35 | wire_31 wire_36
+"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.3,,1470,1088,4.A,6.C,cable_pad,10,wire_75 wire_112 | wire_56 wire_88 wire_106 | wire_126 wire_127 | wire_65 wire_92 wire_109 | wire_119 wire_121 | wire_124 | wire_45 wire_102 | wire_96 wire_122 | wire_11 wire_28 wire_35 | wire_31 wire_36
+"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.4,,1470,1569,4.A,6.C,cable_pad,11,wire_30 | wire_29 | wire_41 wire_44 wire_75 wire_112 | wire_56 wire_88 wire_106 | wire_126 wire_127 | wire_65 wire_92 wire_109 | wire_119 wire_121 | wire_124 | wire_45 wire_102 | wire_96 wire_122 | wire_11
+"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.5,,1470,2049,4.A,6.C,cable_pad,6,wire_30 | wire_29 wire_120 | wire_41 wire_44 wire_75 wire_112 | wire_56 wire_88 wire_106 | wire_126 wire_127 | wire_65 wire_92 wire_109
+"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.6,,1470,2529,4.A,6.C,cable_pad,4,wire_75 wire_112 | wire_56 wire_88 wire_106 | wire_126 wire_127 | wire_65 wire_92 wire_109
+"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.7,,1470,3009,4.A,6.C,cable_pad,4,wire_75 wire_112 wire_120 | wire_56 wire_88 wire_106 | wire_126 wire_127 | wire_65 wire_92 wire_109
+"Кухня-вітальня, коридор, передпокій",ceiling,Р27,Р27.8,,1470,3489,4.A,6.C,cable_pad,4,wire_120 | wire_56 wire_88 wire_106 | wire_126 wire_127 | wire_65 wire_92 wire_109
 "Кухня-вітальня, коридор, передпокій",ceiling,Р28,Р28.1,,250,3300,4.A,6.C,cable_pad,2,wire_114 | wire_112 wire_113
 "Кухня-вітальня, коридор, передпокій",ceiling,Р29,Р29.1,,32,3290,4.A,6.C,cable_pad,2,wire_76 wire_77 wire_79 | wire_113 wire_114
 "Кухня-вітальня, коридор, передпокій",ceiling,Р29,Р29.2,,495,3290,4.A,6.C,cable_pad,1,wire_75 wire_112
@@ -256,9 +260,9 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 "Кухня-вітальня, коридор, передпокій",ceiling,Р45,Р45.4,,1471,2240,4.A,6.C,cable_pad,4,wire_30 | wire_29 wire_41 | wire_42 wire_44 wire_120 | wire_43
 "Кухня-вітальня, коридор, передпокій",ceiling,Р45,Р45.5,,1878,2240,4.A,6.C,cable_pad,2,wire_42 | wire_43
 "Кухня-вітальня, коридор, передпокій",ceiling,Р46,Р46.1,,2239,2110,4.A,6.C,cable_pad,1,wire_14
-"Кухня-вітальня, коридор, передпокій",ceiling,Р47,Р47.1,,1560,2050,4.A,6.C,cable_pad,2,wire_121 | wire_119 wire_120
-"Кухня-вітальня, коридор, передпокій",ceiling,Р48,Р48.1,,2350,2021,4.A,6.C,cable_pad,1,wire_16
-"Кухня-вітальня, коридор, передпокій",ceiling,Р49,Р49.1,,200,1950,4.A,6.C,cable_pad,2,wire_82 wire_83 wire_85 | wire_84 wire_86 wire_87
+"Кухня-вітальня, коридор, передпокій",ceiling,Р47,Р47.1,,2350,2021,4.A,6.C,cable_pad,1,wire_16
+"Кухня-вітальня, коридор, передпокій",ceiling,Р48,Р48.1,,200,1950,4.A,6.C,cable_pad,2,wire_82 wire_83 wire_85 | wire_84 wire_86 wire_87
+"Кухня-вітальня, коридор, передпокій",ceiling,Р49,Р49.1,,1560,1950,4.A,6.C,cable_pad,2,wire_121 | wire_119 wire_120
 "Кухня-вітальня, коридор, передпокій",ceiling,Р50,Р50.1,,-30,1910,4.A,6.C,cable_pad,2,wire_117 | wire_116 wire_118
 "Кухня-вітальня, коридор, передпокій",ceiling,Р51,Р51.1,,2300,1870,4.A,6.C,cable_pad,1,wire_14
 "Кухня-вітальня, коридор, передпокій",ceiling,Р52,Р52.1,,20,1830,4.A,6.C,cable_pad,2,wire_117 | wire_116 wire_118
@@ -328,10 +332,10 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 "Кухня-вітальня, коридор, передпокій",ceiling,Р71,Р71.11,,5070,450,4.A,6.C,cable_pad,1,wire_129
 "Кухня-вітальня, коридор, передпокій",ceiling,Р72,Р72.1,,5120,350,4.A,6.C,cable_pad,1,wire_129
 "Кухня-вітальня, коридор, передпокій",ceiling,Р73,Р73.1,,6910,330,4.A,6.C,cable_pad,1,wire_97
-"Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.1,,146,250,4.A,6.C,cable_pad,8,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_106 wire_119 | wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_56 wire_88 wire_112 | wire_75
-"Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.2,,582,250,4.A,6.C,cable_pad,8,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_106 wire_119 | wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_56 wire_88 wire_112 | wire_75
-"Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.3,,1018,250,4.A,6.C,cable_pad,8,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_106 wire_119 | wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_56 wire_88 wire_112 | wire_75
-"Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.4,,1454,250,4.A,6.C,cable_pad,8,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_106 wire_119 | wire_65 wire_92 wire_109 | wire_126 wire_127 | wire_56 wire_88 wire_112 | wire_75
+"Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.1,,146,250,4.A,6.C,cable_pad,7,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_92 wire_119 | wire_65 wire_109 wire_126 | wire_56 wire_88 wire_127 | wire_75 wire_106 wire_112
+"Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.2,,582,250,4.A,6.C,cable_pad,7,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_92 wire_119 | wire_65 wire_109 wire_126 | wire_56 wire_88 wire_127 | wire_75 wire_106 wire_112
+"Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.3,,1018,250,4.A,6.C,cable_pad,7,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_92 wire_119 | wire_65 wire_109 wire_126 | wire_56 wire_88 wire_127 | wire_75 wire_106 wire_112
+"Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.4,,1454,250,4.A,6.C,cable_pad,7,wire_11 wire_28 wire_96 | wire_45 wire_102 wire_122 | wire_124 | wire_92 wire_119 | wire_65 wire_109 wire_126 | wire_56 wire_88 wire_127 | wire_75 wire_106 wire_112
 "Кухня-вітальня, коридор, передпокій",ceiling,Р74,Р74.5,,1890,250,4.A,6.C,cable_pad,1,wire_121
 "Кухня-вітальня, коридор, передпокій",ceiling,Р75,Р75.1,,1570,155,4.A,6.C,cable_pad,1,wire_31 wire_33
 "Кухня-вітальня, коридор, передпокій",ceiling,Р76,Р76.1,,5140,155,4.A,6.C,cable_pad,1,wire_98
@@ -499,13 +503,13 @@ room,surface,row,spot,wall,x_mm,y_mm,x_from,y_from,item,count,lines
 Санвузол 2 (пральня),wall,,,2.D,341,1200,2.D,,dowel_clamp,1,wire_118
 Санвузол 2 (пральня),wall,,,2.D,341,775,2.D,,dowel_clamp,1,wire_118
 Санвузол 2 (пральня),wall,,,2.D,341,350,2.D,,dowel_clamp,1,wire_118
-Кабінет,wall,,,3.A,1099,2900,3.A,,dowel_clamp,1,wire_107
-Кабінет,wall,,,3.A,1099,2475,3.A,,dowel_clamp,1,wire_107
-Кабінет,wall,,,3.A,1099,2050,3.A,,dowel_clamp,1,wire_107
-Кабінет,wall,,,3.A,1099,1625,3.A,,dowel_clamp,1,wire_107
-Кабінет,wall,,,3.A,1099,1200,3.A,,dowel_clamp,1,wire_107
-Кабінет,wall,,,3.A,1099,775,3.A,,dowel_clamp,1,wire_107
-Кабінет,wall,,,3.A,1099,350,3.A,,dowel_clamp,1,wire_107
+Кабінет,wall,,,3.A,1241,2900,3.A,,dowel_clamp,1,wire_107
+Кабінет,wall,,,3.A,1241,2475,3.A,,dowel_clamp,1,wire_107
+Кабінет,wall,,,3.A,1241,2050,3.A,,dowel_clamp,1,wire_107
+Кабінет,wall,,,3.A,1241,1625,3.A,,dowel_clamp,1,wire_107
+Кабінет,wall,,,3.A,1241,1200,3.A,,dowel_clamp,1,wire_107
+Кабінет,wall,,,3.A,1241,775,3.A,,dowel_clamp,1,wire_107
+Кабінет,wall,,,3.A,1241,350,3.A,,dowel_clamp,1,wire_107
 Кабінет,wall,,,3.B,1460,2900,3.B,,dowel_clamp,1,wire_57
 Кабінет,wall,,,3.B,1460,2512,3.B,,dowel_clamp,1,wire_57
 Кабінет,wall,,,3.B,1460,2125,3.B,,dowel_clamp,1,wire_57
