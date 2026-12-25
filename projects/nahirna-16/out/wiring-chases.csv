@@ -49,7 +49,7 @@ point,living,w7,1268,2.10,1,narrow,ceiling,power,living_socket_6
 point,living,w7,1552,2.30,4,wide,ceiling,power,living_sconce_1 living_switch_1
 point,living,w7,1890,2.15,2,narrow,ceiling,power,living_switch_2
 point,living,w7,2050,1.27,1,narrow,ceiling,power,living_sconce_2
-point,study,w1,1099,2.65,1,narrow,ceiling,power,study_socket_1
+point,study,w1,1241,2.65,1,narrow,ceiling,power,study_socket_1
 point,study,w2,1460,1.65,1,narrow,ceiling,power,study_led_1
 point,study,w2,2608,2.10,1,narrow,ceiling,power,study_socket_2
 point,study,w4,1036,2.05,1,narrow,ceiling,power,study_switch_2

@@ -1,8 +1,8 @@
 ﻿section;key;name;unit;qty
 material_rough;cable.2x0.75;Кабель ВВГнг 2×0,75;м;0,1
 material_rough;cable.2x1.5;Кабель ВВГнг 2×1,5;м;105,8
-material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;335,2
-material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;350,1
+material_rough;cable.3x1.5;Кабель ВВГнг 3×1,5;м;335
+material_rough;cable.3x2.5;Кабель ВВГнг 3×2,5;м;349,7
 material_rough;cable.3x4;Кабель ВВГнг 3×4;м;15,6
 material_rough;cable.UTP cat.6;Кабель UTP cat.6;м;12,8
 material_rough;sleeve.20;Гільза ПВХ Ø20 для проходу крізь стіну;м;0,5
@@ -15,8 +15,8 @@ material_rough;junction_box.100x100;Коробка розподільча 100×1
 material_rough;junction_box.150x110;Коробка розподільча 150×110;шт;4
 material_rough;junction_box.190x140;Коробка розподільча 190×140;шт;2
 material_rough;crimp;Гільза і термоусадка (опресування);шт;77
-material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом;шт;740
-material_rough;cable_tie;Стяжка кабельна;шт;740
+material_rough;cable_pad;Площадка під монтажний пістолет з дюбель-цвяхом;шт;738
+material_rough;cable_tie;Стяжка кабельна;шт;738
 material_rough;dowel_clamp;Дюбель-хомут для кабелю;шт;514
 material_rough;board_enclosure;Корпус щита Hager Golf VS412PD, 48 мод.;шт;1
 material_rough;rough_holder;Патрон E27 чорновий;шт;6
@@ -57,7 +57,7 @@ material_finish;led_profile_cap;Заглушка профілю LED;шт;8
 material_finish;led_psu.20 Вт 24 В;Блок живлення LED герметичний, біля стрічки 20 Вт 24 В;шт;3
 material_finish;led_psu.35 Вт 24 В;Блок живлення LED герметичний, біля стрічки 35 Вт 24 В;шт;1
 material_finish;led_psu.100 Вт 24 В;Блок живлення LED герметичний, біля стрічки 100 Вт 24 В;шт;4
-rough;work.cable;Прокладання кабелю;м;712,6
+rough;work.cable;Прокладання кабелю;м;712
 rough;work.chase.aerated;Штроба вузька, 1–2 кабелі, газоблок;м;88,9
 rough;work.chase_wide.aerated;Штроба широка, 3–4 кабелі, газоблок;м;26,7
 rough;work.cable_pass;Кабельний прохід;шт;15

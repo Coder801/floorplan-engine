@@ -1,71 +1,71 @@
 id,label,group,mark,from,to,route,plan_m,vertical_m,ends_m,length_m
-wire_1,QF1: ЩР → К1,QF1,3x1.5,board,box_1,ceiling,1.50,1.00,1.90,4.40
-wire_2,"QF1: К1 → Вимикач, Коридор",QF1,3x1.5,box_1,living_switch_4,ceiling,1.58,1.80,0.40,3.78
-wire_3,"QF1: К1 → Світильник точковий, Коридор",QF1,3x1.5,box_1,living_downlight_1,ceiling,1.73,0.00,0.80,2.53
+wire_1,QF1: ЩР → JB1,QF1,3x1.5,board,box_1,ceiling,1.50,1.00,1.90,4.40
+wire_2,"QF1: JB1 → Вимикач, Коридор",QF1,3x1.5,box_1,living_switch_4,ceiling,1.58,1.80,0.40,3.78
+wire_3,"QF1: JB1 → Світильник точковий, Коридор",QF1,3x1.5,box_1,living_downlight_1,ceiling,1.73,0.00,0.80,2.53
 wire_4,"QF1: Світильник точковий, Коридор → Світильник точковий, Коридор",QF1,3x1.5,living_downlight_1,living_downlight_2,ceiling,0.88,0.00,0.60,1.48
-wire_5,QF1: К1 → К2,QF1,3x1.5,box_1,box_2,ceiling,4.02,0.00,0.40,4.42
-wire_6,"QF1: К2 → Вивід для підсвітки, Зал-вітальня",QF1,3x1.5,box_2,living_led_output_1,ceiling,2.24,0.50,0.40,3.14
-wire_7,"QF1: К2 → Вимикач, Зал-вітальня",QF1,3x1.5,box_2,living_switch_1,ceiling,2.03,1.60,0.40,4.03
-wire_8,"QF1: К2 → Вимикач, Зал-вітальня",QF1,3x1.5,box_2,living_switch_2,ceiling,1.89,1.60,0.40,3.89
-wire_9,"QF1: К2 → Вимикач двоклавішний, Коридор",QF1,2x1.5+2x1.5,box_2,living_switch_3,ceiling,3.64,1.80,0.40,5.84
-wire_10,"QF1: К2 → Світильник точковий, Зал-вітальня",QF1,3x1.5,box_2,living_downlight_4,ceiling,1.45,0.00,0.80,2.25
+wire_5,QF1: JB1 → JB2,QF1,3x1.5,box_1,box_2,ceiling,4.02,0.00,0.40,4.42
+wire_6,"QF1: JB2 → Вивід для підсвітки, Зал-вітальня",QF1,3x1.5,box_2,living_led_output_1,ceiling,2.24,0.50,0.40,3.14
+wire_7,"QF1: JB2 → Вимикач, Зал-вітальня",QF1,3x1.5,box_2,living_switch_1,ceiling,2.03,1.60,0.40,4.03
+wire_8,"QF1: JB2 → Вимикач, Зал-вітальня",QF1,3x1.5,box_2,living_switch_2,ceiling,1.89,1.60,0.40,3.89
+wire_9,"QF1: JB2 → Вимикач двоклавішний, Коридор",QF1,2x1.5+2x1.5,box_2,living_switch_3,ceiling,3.64,1.80,0.40,5.84
+wire_10,"QF1: JB2 → Світильник точковий, Зал-вітальня",QF1,3x1.5,box_2,living_downlight_4,ceiling,1.45,0.00,0.80,2.25
 wire_11,"QF1: Світильник точковий, Зал-вітальня → Світильник точковий, Зал-вітальня",QF1,3x1.5,living_downlight_4,living_downlight_9,ceiling,0.78,0.00,0.60,1.38
 wire_12,"QF1: Світильник точковий, Зал-вітальня → Світильник точковий, Зал-вітальня",QF1,3x1.5,living_downlight_9,living_downlight_3,ceiling,0.78,0.00,0.60,1.38
 wire_13,"QF1: Світильник точковий, Зал-вітальня → Світильник точковий, Зал-вітальня",QF1,3x1.5,living_downlight_3,living_downlight_5,ceiling,2.29,0.00,0.60,2.90
 wire_14,"QF1: Світильник точковий, Зал-вітальня → Світильник точковий, Зал-вітальня",QF1,3x1.5,living_downlight_5,living_downlight_7,ceiling,1.20,0.00,0.60,1.80
 wire_15,"QF1: Світильник точковий, Зал-вітальня → Світильник точковий, Зал-вітальня",QF1,3x1.5,living_downlight_7,living_downlight_8,ceiling,1.56,0.00,0.60,2.16
 wire_16,"QF1: Світильник точковий, Зал-вітальня → Світильник точковий, Зал-вітальня",QF1,3x1.5,living_downlight_8,living_downlight_6,ceiling,1.20,0.00,0.60,1.80
-wire_17,"QF1: К2 → Світильник підвісний, Зал-вітальня",QF1,3x1.5,box_2,living_pendant_1,ceiling,0.65,0.00,0.80,1.45
+wire_17,"QF1: JB2 → Світильник підвісний, Зал-вітальня",QF1,3x1.5,box_2,living_pendant_1,ceiling,0.65,0.00,0.80,1.45
 wire_18,"QF1: Світильник підвісний, Зал-вітальня → Світильник підвісний, Зал-вітальня",QF1,3x1.5,living_pendant_1,living_pendant_2,ceiling,0.78,0.00,0.60,1.38
-wire_19,QF2: ЩР → К3,QF2,3x1.5,board,box_3,ceiling,4.48,1.00,1.90,7.38
-wire_20,"QF2: К3 → Вимикач, Спальня",QF2,3x1.5,box_3,bedroom_switch_3,ceiling,0.42,1.60,0.40,2.42
-wire_21,"QF2: К3 → Вивід для підсвітки, Спальня",QF2,3x1.5,box_3,bedroom_led_output_1,ceiling,0.37,1.05,0.40,1.82
-wire_22,QF2: К3 → К4,QF2,3x1.5,box_3,box_4,ceiling,2.40,0.00,0.40,2.80
+wire_19,QF2: ЩР → JB3,QF2,3x1.5,board,box_3,ceiling,4.48,1.00,1.90,7.38
+wire_20,"QF2: JB3 → Вимикач, Спальня",QF2,3x1.5,box_3,bedroom_switch_3,ceiling,0.42,1.60,0.40,2.42
+wire_21,"QF2: JB3 → Вивід для підсвітки, Спальня",QF2,3x1.5,box_3,bedroom_led_output_1,ceiling,0.37,1.05,0.40,1.82
+wire_22,QF2: JB3 → JB4,QF2,3x1.5,box_3,box_4,ceiling,2.40,0.00,0.40,2.80
 wire_23,"QF2: Вимикач, Спальня → Бра, Спальня",QF2,3x1.5,bedroom_switch_1,bedroom_sconce_1,ceiling,0.02,0.94,0.40,1.36
 wire_24,"QF2: Вимикач, Спальня → Бра, Спальня",QF2,3x1.5,bedroom_switch_5,bedroom_sconce_2,ceiling,0.02,0.94,0.40,1.36
-wire_25,"QF2: К4 → Вимикач, Спальня",QF2,3x1.5,box_4,bedroom_switch_1,ceiling,2.58,2.00,0.40,4.98
-wire_26,"QF2: К4 → Вимикач перехресний, Спальня",QF2,2x1.5+2x1.5,box_4,bedroom_cross_switch_1,ceiling,2.58,2.00,0.40,4.98
-wire_27,"QF2: К4 → Вимикач прохідний, Спальня",QF2,2x1.5+2x1.5,box_4,bedroom_pass_switch_2,ceiling,2.76,2.00,0.40,5.16
-wire_28,"QF2: К4 → Вимикач, Спальня",QF2,3x1.5,box_4,bedroom_switch_5,ceiling,2.76,2.00,0.40,5.16
-wire_29,"QF2: К4 → Вимикач прохідний, Спальня",QF2,2x1.5+2x1.5,box_4,bedroom_switch_4,ceiling,1.64,1.80,0.40,3.84
-wire_30,"QF2: К4 → Світильник точковий, Спальня",QF2,3x1.5,box_4,bedroom_downlight_3,ceiling,1.44,0.00,0.80,2.24
+wire_25,"QF2: JB4 → Вимикач, Спальня",QF2,3x1.5,box_4,bedroom_switch_1,ceiling,2.58,2.00,0.40,4.98
+wire_26,"QF2: JB4 → Вимикач перехресний, Спальня",QF2,2x1.5+2x1.5,box_4,bedroom_cross_switch_1,ceiling,2.58,2.00,0.40,4.98
+wire_27,"QF2: JB4 → Вимикач прохідний, Спальня",QF2,2x1.5+2x1.5,box_4,bedroom_pass_switch_2,ceiling,2.76,2.00,0.40,5.16
+wire_28,"QF2: JB4 → Вимикач, Спальня",QF2,3x1.5,box_4,bedroom_switch_5,ceiling,2.76,2.00,0.40,5.16
+wire_29,"QF2: JB4 → Вимикач прохідний, Спальня",QF2,2x1.5+2x1.5,box_4,bedroom_switch_4,ceiling,1.64,1.80,0.40,3.84
+wire_30,"QF2: JB4 → Світильник точковий, Спальня",QF2,3x1.5,box_4,bedroom_downlight_3,ceiling,1.44,0.00,0.80,2.24
 wire_31,"QF2: Світильник точковий, Спальня → Світильник точковий, Спальня",QF2,3x1.5,bedroom_downlight_3,bedroom_downlight_4,ceiling,1.20,0.00,0.60,1.80
 wire_32,"QF2: Світильник точковий, Спальня → Світильник точковий, Спальня",QF2,3x1.5,bedroom_downlight_4,bedroom_downlight_2,ceiling,1.64,0.00,0.60,2.24
 wire_33,"QF2: Світильник точковий, Спальня → Світильник точковий, Спальня",QF2,3x1.5,bedroom_downlight_2,bedroom_downlight_1,ceiling,1.20,0.00,0.60,1.80
-wire_34,QF3: ЩР → К5,QF3,3x1.5,board,box_5,ceiling,1.30,1.00,1.90,4.20
-wire_35,"QF3: К5 → Вимикач, Санвузол",QF3,3x1.5,box_5,bathroom_switch_1,ceiling,2.07,1.60,0.40,4.07
-wire_36,"QF3: К5 → Вивід для підсвітки, Санвузол",QF3,3x1.5,box_5,bathroom_led_output_1,ceiling,2.43,0.90,0.40,3.73
-wire_37,"QF3: К5 → Світильник точковий, Санвузол",QF3,3x1.5,box_5,bathroom_downlight_3,ceiling,1.26,0.00,0.80,2.06
+wire_34,QF3: ЩР → JB5,QF3,3x1.5,board,box_5,ceiling,1.30,1.00,1.90,4.20
+wire_35,"QF3: JB5 → Вимикач, Санвузол",QF3,3x1.5,box_5,bathroom_switch_1,ceiling,2.07,1.60,0.40,4.07
+wire_36,"QF3: JB5 → Вивід для підсвітки, Санвузол",QF3,3x1.5,box_5,bathroom_led_output_1,ceiling,2.43,0.90,0.40,3.73
+wire_37,"QF3: JB5 → Світильник точковий, Санвузол",QF3,3x1.5,box_5,bathroom_downlight_3,ceiling,1.26,0.00,0.80,2.06
 wire_38,"QF3: Світильник точковий, Санвузол → Світильник точковий, Санвузол",QF3,3x1.5,bathroom_downlight_3,bathroom_downlight_2,ceiling,0.77,0.00,0.60,1.37
 wire_39,"QF3: Світильник точковий, Санвузол → Світильник точковий, Санвузол",QF3,3x1.5,bathroom_downlight_2,bathroom_downlight_1,ceiling,0.77,0.00,0.60,1.37
-wire_40,"QF3: К5 → Вимикач, Коридор",QF3,3x1.5,box_5,living_switch_6,ceiling,0.90,1.80,0.40,3.10
-wire_41,QF4: ЩР → К6,QF4,3x1.5,board,box_6,ceiling,8.84,1.00,1.90,11.73
-wire_42,"QF4: К6 → Вивід для підсвітки, Балкон",QF4,3x1.5,box_6,balcony_led_output_1,ceiling,1.53,0.50,0.40,2.43
-wire_43,"QF4: К6 → Вимикач, Балкон",QF4,3x1.5,box_6,balcony_switch_1,ceiling,1.32,1.60,0.40,3.32
-wire_44,"QF4: К6 → Вимикач, Балкон",QF4,3x1.5,box_6,balcony_switch_2,ceiling,1.65,1.80,0.40,3.85
-wire_45,"QF4: К6 → Світильник точковий, Балкон",QF4,3x1.5,box_6,balcony_downlight_1,ceiling,0.35,0.00,0.80,1.15
+wire_40,"QF3: JB5 → Вимикач, Коридор",QF3,3x1.5,box_5,living_switch_6,ceiling,0.90,1.80,0.40,3.10
+wire_41,QF4: ЩР → JB6,QF4,3x1.5,board,box_6,ceiling,8.84,1.00,1.90,11.73
+wire_42,"QF4: JB6 → Вивід для підсвітки, Балкон",QF4,3x1.5,box_6,balcony_led_output_1,ceiling,1.53,0.50,0.40,2.43
+wire_43,"QF4: JB6 → Вимикач, Балкон",QF4,3x1.5,box_6,balcony_switch_1,ceiling,1.32,1.60,0.40,3.32
+wire_44,"QF4: JB6 → Вимикач, Балкон",QF4,3x1.5,box_6,balcony_switch_2,ceiling,1.65,1.80,0.40,3.85
+wire_45,"QF4: JB6 → Світильник точковий, Балкон",QF4,3x1.5,box_6,balcony_downlight_1,ceiling,0.35,0.00,0.80,1.15
 wire_46,"QF4: Світильник точковий, Балкон → Світильник точковий, Балкон",QF4,3x1.5,balcony_downlight_1,balcony_downlight_2,ceiling,0.90,0.00,0.60,1.50
-wire_47,QF5: ЩР → К7,QF5,3x1.5,board,box_7,ceiling,2.23,1.00,1.90,5.13
-wire_48,"QF5: К7 → Світильник підвісний, Комора",QF5,3x1.5,box_7,storage_pendant_1,ceiling,0.48,0.00,0.40,0.88
-wire_49,"QF5: К7 → Вимикач, Коридор",QF5,3x1.5,box_7,living_switch_5,ceiling,1.16,1.80,0.40,3.36
-wire_50,QF6: ЩР → К8,QF6,3x2.5,board,box_8,ceiling,5.71,1.00,1.90,8.61
-wire_51,"QF6: К8 → Розетка із заземленням, Зал-вітальня",QF6,3x2.5,box_8,living_socket_9,ceiling,1.83,2.40,0.40,4.63
-wire_52,"QF6: К8 → Розетка із заземленням, Зал-вітальня",QF6,3x2.5,box_8,living_socket_11,ceiling,2.59,2.00,0.40,4.99
-wire_53,"QF6: К8 → Розетка із заземленням, Зал-вітальня",QF6,3x2.5,box_8,living_socket_12,ceiling,2.56,1.30,0.40,4.26
-wire_54,QF7: ЩР → К9,QF7,3x2.5,board,box_9,ceiling,5.48,1.00,1.90,8.38
-wire_55,"QF7: К9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_1,ceiling,2.10,2.00,0.40,4.50
-wire_56,"QF7: К9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_2,ceiling,3.88,2.00,0.40,6.28
-wire_57,"QF7: К9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_3,ceiling,1.44,1.60,0.40,3.44
-wire_58,"QF7: К9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_4,ceiling,1.94,2.40,0.40,4.74
-wire_59,"QF7: К9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_5,ceiling,2.22,2.40,0.40,5.02
-wire_60,QF8: ЩР → К10,QF8,3x2.5,board,box_10,ceiling,1.10,1.00,1.90,4.00
-wire_61,"QF8: К10 → Розетка із заземленням, Санвузол",QF8,3x2.5,box_10,bathroom_socket_1,ceiling,2.29,1.60,0.40,4.29
-wire_62,"QF8: К10 → Розетка із заземленням, Санвузол",QF8,3x2.5,box_10,bathroom_socket_2,ceiling,2.94,1.80,0.40,5.14
-wire_63,"QF8: К10 → Розетка із заземленням, Санвузол",QF8,3x2.5,box_10,bathroom_socket_3,ceiling,2.94,0.70,0.40,4.04
-wire_64,QF9: ЩР → К11,QF9,3x2.5,board,box_11,ceiling,9.13,1.00,1.90,12.04
-wire_65,"QF9: К11 → Розетка із заземленням, Балкон",QF9,3x2.5,box_11,balcony_socket_1,ceiling,1.04,1.60,0.40,3.04
-wire_66,"QF9: К11 → Розетка із заземленням, Балкон",QF9,3x2.5,box_11,balcony_socket_2,ceiling,1.48,2.40,0.40,4.28
-wire_67,"QF9: К11 → Розетка із заземленням, Балкон",QF9,3x2.5,box_11,balcony_socket_3,ceiling,1.97,2.40,0.40,4.76
+wire_47,QF5: ЩР → JB7,QF5,3x1.5,board,box_7,ceiling,2.23,1.00,1.90,5.13
+wire_48,"QF5: JB7 → Світильник підвісний, Комора",QF5,3x1.5,box_7,storage_pendant_1,ceiling,0.48,0.00,0.40,0.88
+wire_49,"QF5: JB7 → Вимикач, Коридор",QF5,3x1.5,box_7,living_switch_5,ceiling,1.16,1.80,0.40,3.36
+wire_50,QF6: ЩР → JB8,QF6,3x2.5,board,box_8,ceiling,5.71,1.00,1.90,8.61
+wire_51,"QF6: JB8 → Розетка із заземленням, Зал-вітальня",QF6,3x2.5,box_8,living_socket_9,ceiling,1.83,2.40,0.40,4.63
+wire_52,"QF6: JB8 → Розетка із заземленням, Зал-вітальня",QF6,3x2.5,box_8,living_socket_11,ceiling,2.59,2.00,0.40,4.99
+wire_53,"QF6: JB8 → Розетка із заземленням, Зал-вітальня",QF6,3x2.5,box_8,living_socket_12,ceiling,2.56,1.30,0.40,4.26
+wire_54,QF7: ЩР → JB9,QF7,3x2.5,board,box_9,ceiling,5.48,1.00,1.90,8.38
+wire_55,"QF7: JB9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_1,ceiling,2.10,2.00,0.40,4.50
+wire_56,"QF7: JB9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_2,ceiling,3.88,2.00,0.40,6.28
+wire_57,"QF7: JB9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_3,ceiling,1.44,1.60,0.40,3.44
+wire_58,"QF7: JB9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_4,ceiling,1.94,2.40,0.40,4.74
+wire_59,"QF7: JB9 → Розетка із заземленням, Спальня",QF7,3x2.5,box_9,bedroom_socket_5,ceiling,2.22,2.40,0.40,5.02
+wire_60,QF8: ЩР → JB10,QF8,3x2.5,board,box_10,ceiling,1.10,1.00,1.90,4.00
+wire_61,"QF8: JB10 → Розетка із заземленням, Санвузол",QF8,3x2.5,box_10,bathroom_socket_1,ceiling,2.29,1.60,0.40,4.29
+wire_62,"QF8: JB10 → Розетка із заземленням, Санвузол",QF8,3x2.5,box_10,bathroom_socket_2,ceiling,2.94,1.80,0.40,5.14
+wire_63,"QF8: JB10 → Розетка із заземленням, Санвузол",QF8,3x2.5,box_10,bathroom_socket_3,ceiling,2.94,0.70,0.40,4.04
+wire_64,QF9: ЩР → JB11,QF9,3x2.5,board,box_11,ceiling,9.13,1.00,1.90,12.04
+wire_65,"QF9: JB11 → Розетка із заземленням, Балкон",QF9,3x2.5,box_11,balcony_socket_1,ceiling,1.04,1.60,0.40,3.04
+wire_66,"QF9: JB11 → Розетка із заземленням, Балкон",QF9,3x2.5,box_11,balcony_socket_2,ceiling,1.48,2.40,0.40,4.28
+wire_67,"QF9: JB11 → Розетка із заземленням, Балкон",QF9,3x2.5,box_11,balcony_socket_3,ceiling,1.97,2.40,0.40,4.76
 wire_68,"QF10: ЩР → Розетка із заземленням, Зал-вітальня",QF10,3x2.5,board,living_socket_8,ceiling,6.39,2.60,1.90,10.89
 wire_69,"QF11: ЩР → Розетка із заземленням, Зал-вітальня",QF11,3x2.5,board,living_socket_4,ceiling,5.98,3.60,1.90,11.48
 wire_70,"QF12: ЩР → Розетка із заземленням, Зал-вітальня",QF12,3x2.5,board,living_socket_5,ceiling,5.78,3.60,1.90,11.28
@@ -77,9 +77,9 @@ wire_75,"QF16: ЩР → Розетка із заземленням, Зал-ві�
 wire_76,"QF17: ЩР → Розетка із заземленням, Зал-вітальня",QF17,3x2.5,board,living_socket_2,ceiling,4.34,2.60,1.90,8.84
 wire_77,"QF18: ЩР → Розетка із заземленням, Зал-вітальня",QF18,3x2.5,board,living_socket_1,ceiling,3.78,3.60,1.90,9.28
 wire_78,"QF19: ЩР → Розетка із заземленням, Зал-вітальня",QF19,3x2.5,board,living_socket_7,ceiling,5.78,1.90,1.90,9.58
-wire_79,QF20: ЩР → К12,QF20,3x2.5,board,box_12,ceiling,2.50,1.00,1.90,5.40
-wire_80,"QF20: К12 → Розетка із заземленням, Коридор",QF20,3x2.5,box_12,living_socket_10,ceiling,0.86,2.40,0.40,3.66
-wire_81,"QF20: К12 → Розетка із заземленням, Коридор",QF20,3x2.5,box_12,living_socket_13,ceiling,2.63,2.40,0.40,5.43
+wire_79,QF20: ЩР → JB12,QF20,3x2.5,board,box_12,ceiling,2.50,1.00,1.90,5.40
+wire_80,"QF20: JB12 → Розетка із заземленням, Коридор",QF20,3x2.5,box_12,living_socket_10,ceiling,0.86,2.40,0.40,3.66
+wire_81,"QF20: JB12 → Розетка із заземленням, Коридор",QF20,3x2.5,box_12,living_socket_13,ceiling,2.63,2.40,0.40,5.43
 wire_82,"Зв'язок: ЩР → Розетка інтернет, Зал-вітальня",Зв'язок,UTP cat.6,board,living_data_1,ceiling,5.67,2.30,1.90,9.87
 wire_83,"Зв'язок: Розетка інтернет, Зал-вітальня → Розетка інтернет, Спальня",Зв'язок,UTP cat.6,living_data_1,bedroom_data_1,ceiling,3.86,3.70,0.40,7.96
 wire_84,"Зв'язок: Розетка інтернет, Зал-вітальня → Розетка інтернет, Балкон",Зв'язок,UTP cat.6,living_data_1,balcony_data_1,ceiling,4.79,3.70,0.40,8.89

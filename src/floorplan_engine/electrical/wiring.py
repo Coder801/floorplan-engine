@@ -176,7 +176,7 @@ def _box_wiring(
     notes: Notes = []
     if edits is not None:
         boxes, links = moved_boxes(ctx, boxes, links, edits, edited, notes)
-    boxes, runs, box_notes, wire_notes = _routed(ctx, boxes, links, edits, edited)
+    boxes, runs, box_notes, wire_notes = _routed(ctx, elec, boxes, links, edits, edited)
     box_notes += _wet_notes(ctx, boxes)
     box_notes += set_notes(boxes, runs, elec, plan)  # a light from several places too big for a box
     notes += wire_notes
@@ -315,16 +315,19 @@ def _control_link(ctx: Context, elec: Electrical, p: ElectricalPoint) -> Link:
 
 def _routed(
     ctx: Context,
+    elec: Electrical,
     boxes: Sequence[JunctionBox],
     links: Sequence[Link],
     edits: WiringEdits | None,
     edited: set[str],
 ) -> tuple[list[JunctionBox], list[Run], Notes, Notes]:
     """The lines routed, in rounds: auto, the manual routes from wiring.yaml, then internet and
-    TV apart from power, then the steps off the room axes put onto them (align_runs); a box on
-    lines that pass by moves and the round is repeated (box_spots.clear_boxes). Returns the
-    boxes, the runs, the box notes and the manual-route notes of the last round."""
+    TV apart from power, then the steps off the room axes put onto them (align_runs), with their
+    stacks on the pads (with_stacks: the stacks set the lanes as drawn, which a box keeps off); a
+    box on lines that pass by moves and the round is repeated (box_spots.clear_boxes). Returns
+    the boxes, the runs, the box notes and the manual-route notes of the last round."""
     passable = shapely.unary_union([ctx.free, *ctx.walls]) if ctx.walls else ctx.free
+    sockets = socket_groups(elec)
     wire_notes: Notes = []
     rounds = itertools.count()
 
@@ -334,7 +337,8 @@ def _routed(
             wire_notes.clear()
             if edits is not None:
                 runs = manual_runs(runs, edits.wires, passable, edited, wire_notes, ctx.any_angle)
-            return align_runs(ctx, apart(ctx, links, boxes, runs, edited), edited)
+            runs = align_runs(ctx, apart(ctx, links, boxes, runs, edited), edited)
+            return with_stacks(runs, ctx.heavy, elec.conduit_level, sockets)
 
     runs = route(boxes, links)
     boxes, _, runs, box_notes = clear_boxes(ctx, boxes, links, runs, route, edited)
