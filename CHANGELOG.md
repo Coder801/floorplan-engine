@@ -1,3 +1,9 @@
+## v0.49.1 (2026-12-25)
+
+### Fix
+
+- **electrical**: keep junction boxes off bundle lanes as drawn with pad stacks
+
 ## v0.49.0 (2026-12-25)
 
 ### Feat
